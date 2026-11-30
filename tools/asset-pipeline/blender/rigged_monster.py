@@ -268,15 +268,15 @@ GOBLIN_PARTS = [
     # 0.1 mouth (0.545), 0.06 chin.
     ("ell", (0.34, 0, 0.71), (0.17, 0.13, 0.14)),
     ("ell", (0.42, 0.085, 0.65), (0.06, 0.06, 0.045)),
-    ("ell", (0.45, 0, 0.59), (0.065, 0.1, 0.045)),
-    ("ell", (0.41, 0, 0.54), (0.09, 0.095, 0.06)),
-    ("ell", (0.455, 0, 0.5), (0.045, 0.06, 0.035)),
+    ("ell", (0.485, 0, 0.58), (0.07, 0.1, 0.045)),
+    ("ell", (0.425, 0, 0.54), (0.09, 0.095, 0.06)),
+    ("ell", (0.48, 0, 0.5), (0.045, 0.06, 0.035)),
     # nose base: a broad wedge
     ("ell", (0.5, 0, 0.62), (0.04, 0.05, 0.035)),
     # big hooked nose, drooping (right view: tip 0.6 fwd at 0.6 up)
     ("cap", (0.45, 0, 0.68), (0.6, 0, 0.598), 0.046, 0.015),
     # brow shelf jutting over sunken eyes (right view)
-    ("ell", (0.465, 0, 0.7), (0.045, 0.11, 0.03)),
+    ("ell", (0.505, 0, 0.71), (0.045, 0.11, 0.04)),
     # arms (front view): elbows out to +-0.38 at 0.45, fists +-0.44 at 0.27;
     # right view: elbow x 0.06, fist x 0.13. Wiry upper arms.
     ("ell", (0.2, 0.21, 0.56), (0.075, 0.075, 0.075)),
@@ -342,10 +342,10 @@ def goblin_sculpt(o):
     brush_flatten(o, (0.42, 0, 0.47), 0.13, (0, 0, 1), 0.4, mask=jaw_zone)
     brush_flatten(o, (0.4, 0.09, 0.55), 0.08, (0, 1, 0), 0.6,
                   mask=lambda co, side: jaw_zone(co, side) and co.y * side > 0.05, mirror=True)
-    brush_flatten(o, (0.5, 0, 0.51), 0.06, (1, 0, 0.1), 0.45,
+    brush_flatten(o, (0.525, 0, 0.51), 0.06, (1, 0, 0.1), 0.45,
                   mask=lambda co, side: co.z < 0.58 and co.x > 0.44)
     # broad flat forehead, cheekbones out under the eyes
-    brush_flatten(o, (0.5, 0, 0.74), 0.1, (1, 0, 0.25), 0.5,
+    brush_flatten(o, (0.535, 0, 0.74), 0.1, (1, 0, 0.25), 0.5,
                   mask=lambda co, side: co.z > 0.67 and co.x > 0.4)
     brush_move(o, (0.44, 0.1, 0.65), 0.045, (0.008, 0.006, 0.0), mirror=True)
     # hunched trapezius, pot belly
@@ -470,7 +470,7 @@ def goblin_dress(body, arm):
         else:
             line = 0.6 + 3.5 * (c.x - 0.26)
         return c.z > line
-    shell(body, arm, "hair", hair, GOBLIN_HAIR, push=0.012, thick=0.035, relax=10)
+    shell(body, arm, "hair", hair, GOBLIN_HAIR, push=0.01, thick=0.022, relax=10)
     # dark vest over the chest and back, off the arms
     shell(body, arm, "vest", lambda c, n: 0.4 < c.z < 0.62 and c.x < 0.36 and abs(c.y) < 0.165
           and not (c.x > 0.3 and c.z > 0.58), GOBLIN_DARK, push=0.012, thick=0.02)
@@ -549,9 +549,9 @@ def goblin_props(arm):
                                                (0.2, s * 0.1, 1), n=6))
     # topknot: two red rings on the crown, tilted back (front + right view)
     k = Vector((0.2, 0, 0.87))
-    on_bone(arm, "head", lambda: (rot_obj(prism(k.x, k.y, k.z, 0.042, 0.04, 0.03, GOBLIN_RED, n=14, smooth=True),
+    on_bone(arm, "head", lambda: (rot_obj(prism(k.x, k.y, k.z, 0.05, 0.047, 0.032, GOBLIN_RED, n=14, smooth=True),
                                           ry=-0.6),
-                                  rot_obj(prism(k.x - 0.016, k.y, k.z + 0.029, 0.039, 0.036, 0.026, "#86331f",
+                                  rot_obj(prism(k.x - 0.016, k.y, k.z + 0.029, 0.046, 0.043, 0.028, "#86331f",
                                                 n=14, smooth=True), ry=-0.6)))
     # ponytail: lofted clumps from the rings. Right view: up to 1.1, then
     # back and drooping to x -0.29 at about 0.97; front view: fans +-0.1 with
@@ -578,7 +578,9 @@ def goblin_props(arm):
     def rebase(p):
         d = Vector(p) - B0
         return (B.x + d.x * 0.55, d.y, B.z + d.z * 0.8)
-    clumps = [(dy, rebase(c1), rebase(c2), rebase(tp), r, key) for dy, c1, c2, tp, r, key in clumps]
+    # the back tips droop lower (v2 face close-up, right profile)
+    clumps = [(dy, rebase(c1), rebase(c2), Vector(rebase(tp)) + Vector((0, 0, -0.05 if tp[0] < 0.1 else 0.0)), r, key)
+              for dy, c1, c2, tp, r, key in clumps]
     for dy, c1, c2, tp, r, key in clumps:
         on_bone(arm, "head", lambda dy=dy, c1=c1, c2=c2, tp=tp, r=r, key=key:
                 strand((B + Vector((0, dy * 0.5, 0)), c1, c2, tp), r * 1.7, key, flat=0.8))
@@ -660,7 +662,15 @@ GOBLIN_PAINT = dict(
     views={"front": ("front.png", 236, "y", 1, 120.0, (1, 0, 0)),
            "right": ("right.png", 236, "x", 1, 77.4, (0, -1, 0)),
            "back": ("t180.png", 177, "y", -1, 84.0, (-1, 0, 0), _KT),
-           "left": ("t270.png", 175, "x", -1, 116.0, (0, 1, 0), _KT)},
+           "left": ("t270.png", 175, "x", -1, 116.0, (0, 1, 0), _KT),
+           # face close-ups (~1.7x the ortho scale), registered onto the
+           # ortho views and trimmed to the head by reference_mattes.py
+           # register; boosted so they win over the body views on the head.
+           # The side close-up is the left profile; mirrored, it also
+           # paints the right side of the head.
+           "face_front": ("face_front_reg.png", 400.0, "y", 1, 203.4, (1, 0, 0), 0.0027854, 8.0),
+           "face_right": ("face_right_reg.png", 386.9, "x", 1, 126.9, (0, -1, 0), 0.0028798, 8.0),
+           "face_left": ("face_left_reg.png", 386.9, "x", -1, 292.1, (0, 1, 0), 0.0028798, 8.0)},
     # the knife keeps its own blade colour
     skip=lambda o: o.parent_type == "BONE" and o.parent_bone == "hand.R",
     # modelled eyes, brows, mouth and teeth: the paint shows them

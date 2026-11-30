@@ -15,9 +15,11 @@ the rig and exports in the glb.
 spec["paint"] (SPECS in rigged_monster.py):
     dir      reference folder holding front/right/back/left .png mattes
     k        metres per reference pixel
-    views    {name: (file, ground_px, axis 'x'|'y', sign, offset_px, facing[, k])}
+    views    {name: (file, ground_px, axis 'x'|'y', sign, offset_px, facing[, k[, boost]])}
              u_px = offset + sign * coord / k, v_px = ground - z / k; a view's
-             own k overrides the shared one (a turnaround drawn smaller)
+             own k overrides the shared one (a turnaround drawn smaller);
+             boost multiplies the view's weight inside its silhouette (a
+             close-up that should win over the full-body view it overlaps)
     sharp    exponent on how squarely a surface faces a view (default 2;
              higher lets the best view win instead of averaging views that
              do not register exactly)
@@ -122,6 +124,7 @@ def projection_material(mid, paint, target):
     for name, view in paint["views"].items():
         fn, ground, axis, sign, off, facing = view[:6]
         k = view[6] if len(view) > 6 else paint["k"]
+        boost = view[7] if len(view) > 7 else 1.0
         img, W, H = _bled_image(paint["dir"] + fn, "%s_ref_%s" % (mid, name), erode=paint.get("erode", 6))
         h = sep.outputs["Y"] if axis == "y" else sep.outputs["X"]
         u = _math(nt, "MULTIPLY_ADD", h, sign / (k * W), off / W)
@@ -138,7 +141,7 @@ def projection_material(mid, paint, target):
         w = _math(nt, "ADD", w, paint.get("floor", 0.02))
         # inside the silhouette a view counts fully; its bled colour outside
         # still counts a little, so uncovered surfaces get nearby paint
-        w = _math(nt, "MULTIPLY", w, _math(nt, "MULTIPLY_ADD", tex.outputs["Alpha"], 0.97, 0.03))
+        w = _math(nt, "MULTIPLY", w, _math(nt, "MULTIPLY_ADD", tex.outputs["Alpha"], 0.97 * boost, 0.03))
         c = _vmath(nt, "SCALE", tex.outputs["Color"], scale=w)
         sum_c = c if sum_c is None else _vmath(nt, "ADD", sum_c, c)
         sum_w = w if sum_w is None else _math(nt, "ADD", sum_w, w)
@@ -167,6 +170,49 @@ def painted_material(mid, image):
     nt.links.new(tex.outputs["Color"], bg.inputs["Color"])
     nt.links.new(bg.outputs[0], out.inputs["Surface"])
     return m
+
+
+def _snap_unbaked(parts, img, passes=3):
+    """Faces the bake never wrote: sliver faces from the voxel remesh whose
+    UV island is under one texel get no pixel (and no margin seed), so they
+    render black. Each takes the UV centre of a painted neighbour (sharing a
+    vertex); repeated for clusters of slivers. Returns faces fixed."""
+    w, h = img.size
+    lum = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, :3].sum(2)
+
+    def black(u, v):
+        return lum[min(h - 1, max(0, int(v * h))), min(w - 1, max(0, int(u * w)))] < 0.02
+    fixed = 0
+    for o in parts:
+        me = o.data
+        uv = me.uv_layers.active.data
+        centre = []
+        for p in me.polygons:
+            us = [uv[i].uv for i in p.loop_indices]
+            centre.append((sum(x.x for x in us) / len(us), sum(x.y for x in us) / len(us)))
+        bad = {p.index for p in me.polygons if black(*centre[p.index])}
+        if not bad:
+            continue
+        by_vert = {}
+        for p in me.polygons:
+            for vi in p.vertices:
+                by_vert.setdefault(vi, []).append(p.index)
+        for _ in range(passes):
+            done = set()
+            for fi in bad:
+                for vi in me.polygons[fi].vertices:
+                    good = next((n for n in by_vert[vi] if n not in bad), None)
+                    if good is not None:
+                        for li in me.polygons[fi].loop_indices:
+                            uv[li].uv = centre[good]
+                        centre[fi] = centre[good]
+                        done.add(fi)
+                        break
+            bad -= done
+            fixed += len(done)
+            if not bad:
+                break
+    return fixed
 
 
 def paint_rigged(mid, collection="Rigged", save_dir=None):
@@ -238,6 +284,7 @@ def paint_rigged(mid, collection="Rigged", save_dir=None):
     sc.render.engine = prev
     bpy.data.objects.remove(tmp, do_unlink=True)
     bpy.data.meshes.remove(merged)
+    _snap_unbaked(parts, img)
     if save_dir:
         os.makedirs(save_dir, exist_ok=True)
         img.filepath_raw = save_dir + mid + "_paint.png"
