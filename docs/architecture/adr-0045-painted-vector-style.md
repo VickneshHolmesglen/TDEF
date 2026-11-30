@@ -51,6 +51,8 @@ The spec is `docs/superpowers/specs/2026-11-08-painted-vector-style-design.md`.
   - First creature: the goblin runner (`assets/source/reference/goblin_runner/`).
   - For export, every part is merged into one skinned mesh, so a creature costs one draw call per material.
   - Creatures will look more illustrated than the painted-vector scenery and towers. The user accepted that.
+  - **In game (2026-11-30):** `MonsterModel3D` (`src/presentation/unit3d/`) loads `assets/art/units3d/<monster_id>.glb`. When a mission has scenery, `MonsterManager.scenery` hands it to each `MonsterInstance`. A monster with a model then renders in 3D: it is placed at every visual sync, turns toward its travel, and its walk cycle is driven by distance moved, so the feet keep pace under slows and hastes. Its 2D sprite and contact shadow hide; badges, rings, pips and telegraphs stay 2D. Monsters without a model keep their sprites. Hit flash and heal glow are a fading material overlay, and stealth uses `GeometryInstance3D.transparency`.
+  - Gotcha: The Gap `reparent()`s every spawned entity into its monster container. That fires `_exit_tree`, so the model is freed on `NOTIFICATION_PREDELETE` instead.
 
 ## ADR Dependencies
 

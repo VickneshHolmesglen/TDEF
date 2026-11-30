@@ -1,0 +1,133 @@
+class_name MonsterModel3D
+extends Node3D
+
+## One rigged 3D creature (ADR-0045 "Creatures: illustrated look"). Lives under
+## Hd2dScenery's dynamic root; MonsterInstance owns it, places it every visual
+## sync and frees it with itself. Models are glb exports of
+## tools/asset-pipeline/blender/rigged_monster.py (one skinned mesh, unlit
+## reference-painted texture, one "<id>_walk" action), copied to MODEL_DIR.
+## A monster without a model keeps its 2D sprite.
+##
+## Example:
+##   if MonsterModel3D.has_model(&"goblin_runner"):
+##       var m := MonsterModel3D.new()
+##       scenery.get_dynamic_root().add_child(m)
+##       m.build(&"goblin_runner", 1.0)
+##       m.advance(scenery.to_world(p), moved_2d, delta, scenery.get_z_stretch())
+
+const MODEL_DIR: String = "res://assets/art/units3d/"
+## Blender metres -> scenery pixels (a 1.1 m goblin stands ~0.9 cell tall).
+const PX_PER_METRE: float = 52.0
+## The rig's walk action: frame 1 is the rest pose, frames 2-6 one loop
+## (phase 0, 90, 180, 270, back to 0) at 24 fps.
+const REST_TIME: float = 1.0 / 24.0
+const LOOP_START: float = 2.0 / 24.0
+const LOOP_LENGTH: float = 4.0 / 24.0
+## Ground travel (2D px) per walk loop: the cycle is driven by distance moved,
+## so the feet keep pace with any speed (slows, hastes, water).
+const STRIDE_PX: float = 34.0
+## Below this many px of travel per frame the creature stands still.
+const MOVE_EPSILON: float = 0.05
+## Turn rate toward the travel direction (radians per second).
+const TURN_SPEED: float = 12.0
+const HIT_FLASH_DURATION: float = 0.18
+
+var _player: AnimationPlayer = null
+var _walk: StringName = &""
+var _phase: float = 0.0
+var _yaw: float = 0.0
+var _has_yaw: bool = false
+var _overlay: StandardMaterial3D = null
+var _overlay_tween: Tween = null
+var _meshes: Array[GeometryInstance3D] = []
+
+
+## True when a model file exists for this monster id.
+static func has_model(monster_id: StringName) -> bool:
+	return ResourceLoader.exists(_path(monster_id))
+
+
+static func _path(monster_id: StringName) -> String:
+	return MODEL_DIR + String(monster_id) + ".glb"
+
+
+## Instances the model. size_scale: 1.0 for STANDARD/ELITE; bosses read larger.
+func build(monster_id: StringName, size_scale: float = 1.0) -> void:
+	var scene: PackedScene = load(_path(monster_id)) as PackedScene
+	var root: Node3D = scene.instantiate() as Node3D
+	add_child(root)
+	scale = Vector3.ONE * PX_PER_METRE * size_scale
+	for node: Node in root.find_children("*", "GeometryInstance3D", true, false):
+		var mesh := node as GeometryInstance3D
+		mesh.layers = Hd2dScenery.RENDER_LAYER
+		_meshes.append(mesh)
+	_player = root.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if _player != null:
+		for anim_name: StringName in _player.get_animation_list():
+			if String(anim_name).ends_with("walk"):
+				_walk = anim_name
+		if _walk != &"":
+			_player.assigned_animation = _walk
+			_player.seek(REST_TIME, true)
+	visible = false  # until the first advance() places it
+
+
+## Places the model at `world` (scenery space), turns it toward its 2D travel
+## `moved` and steps the walk by the distance covered; standing still shows the
+## rest pose. z_stretch: Hd2dScenery.get_z_stretch(), so the facing matches
+## what the player sees.
+func advance(world: Vector3, moved: Vector2, delta: float, z_stretch: float) -> void:
+	position = world
+	visible = true
+	var dist: float = moved.length()
+	if dist > MOVE_EPSILON:
+		# Models face +X; a 2D step (dx, dy) is (dx, 0, dy * z_stretch) in 3D.
+		var target: float = atan2(-moved.y * z_stretch, moved.x)
+		if not _has_yaw:
+			_yaw = target
+			_has_yaw = true
+		else:
+			_yaw = lerp_angle(_yaw, target, minf(1.0, TURN_SPEED * delta))
+		rotation.y = _yaw
+		_phase = fposmod(_phase + dist / STRIDE_PX, 1.0)
+		_pose(LOOP_START + _phase * LOOP_LENGTH)
+	else:
+		_pose(REST_TIME)
+
+
+func _pose(time: float) -> void:
+	if _player != null and _walk != &"":
+		_player.seek(time, true)
+
+
+## Brief white flash when the creature takes damage.
+func play_hit_flash() -> void:
+	play_tint(Color(1, 1, 1, 0.8), HIT_FLASH_DURATION)
+
+
+## Colour wash over the whole model that fades out over `seconds`.
+func play_tint(color: Color, seconds: float) -> void:
+	if _overlay == null:
+		_overlay = StandardMaterial3D.new()
+		_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Set per wash and removed after: an overlay left on at alpha 0 still
+	# costs a transparent pass for the rest of the mission.
+	_set_overlay(_overlay)
+	if _overlay_tween != null and _overlay_tween.is_valid():
+		_overlay_tween.kill()
+	_overlay.albedo_color = color
+	_overlay_tween = create_tween()
+	_overlay_tween.tween_property(_overlay, "albedo_color:a", 0.0, seconds)
+	_overlay_tween.tween_callback(_set_overlay.bind(null))
+
+
+func _set_overlay(overlay: Material) -> void:
+	for mesh: GeometryInstance3D in _meshes:
+		mesh.material_overlay = overlay
+
+
+## Fades the whole model (stealth): 1.0 opaque, 0.0 invisible.
+func set_alpha(alpha: float) -> void:
+	for mesh: GeometryInstance3D in _meshes:
+		mesh.transparency = 1.0 - alpha

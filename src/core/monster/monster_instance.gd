@@ -156,6 +156,14 @@ var _has_last_position: bool = false
 ## Below this many world units of travel per frame the monster counts as standing still.
 const WALK_MOVE_EPSILON: float = 0.05
 
+## 3D creature (ADR-0045 creatures amendment): with a mission scenery and a
+## model for this monster id, the monster renders as a rigged 3D model in the
+## scenery and the 2D sprite and contact shadow hide. Badges, rings, pips and
+## telegraphs stay 2D on this node.
+var _scenery: Hd2dScenery = null
+var _model: MonsterModel3D = null
+var _flying: bool = false
+
 @onready var _sprite: Sprite2D = $Sprite2D
 @onready var _nameplate: Label = $Nameplate
 
@@ -178,6 +186,8 @@ func _ready() -> void:
 ## tint) can't fight this over the same property, matching the reasoning
 ## TowerInstance.play_hit_flash() already established.
 func play_hit_flash() -> void:
+	if _model != null:
+		_model.play_hit_flash()
 	if _hit_flash_tween != null and _hit_flash_tween.is_valid():
 		_hit_flash_tween.kill()
 	_hit_flash_material.set_shader_parameter("flash_amount", 1.0)
@@ -204,6 +214,7 @@ var _heal_tween: Tween = null
 
 ## Lifts the sprite off its shadow so a flyer reads as airborne at a glance.
 func set_flying(flying: bool) -> void:
+	_flying = flying
 	_sprite.position.y = -FLY_HEIGHT_PX if flying else 0.0
 
 
@@ -220,6 +231,8 @@ func get_affix() -> StringName:
 
 func set_stealth_hidden(hidden: bool) -> void:
 	modulate.a = STEALTH_HIDDEN_ALPHA if hidden else 1.0
+	if _model != null:
+		_model.set_alpha(modulate.a)
 
 
 ## Brief green pulse when a healer's pulse restores this monster's HP.
@@ -227,6 +240,8 @@ func play_heal_glow() -> void:
 	if _heal_tween != null and _heal_tween.is_valid():
 		_heal_tween.kill()
 	_sprite.self_modulate = HEAL_GLOW_COLOR
+	if _model != null:
+		_model.play_tint(Color(HEAL_GLOW_COLOR, 0.6), HEAL_GLOW_SECONDS)
 	_heal_tween = create_tween()
 	_heal_tween.tween_property(_sprite, "self_modulate", Color.WHITE, HEAL_GLOW_SECONDS)
 
@@ -238,8 +253,10 @@ func play_heal_glow() -> void:
 ## sprite empty if no art exists for that id yet.
 func configure(monster_id: StringName, tier: int = 0, display_name: String = "") -> void:
 	_tier = tier
+	_configure_model(monster_id, tier)
 	if _configure_sheet(monster_id, tier):
 		_configure_nameplate(display_name)
+		_hide_2d_body()
 		return
 	var texture: Texture2D = MONSTER_TEXTURES.get(monster_id, null)
 	if texture == null:
@@ -255,9 +272,48 @@ func configure(monster_id: StringName, tier: int = 0, display_name: String = "")
 	_sprite.scale = Vector2(uniform_scale, uniform_scale)
 	_sprite_half_size = Vector2(texture.get_width(), texture.get_height()) * uniform_scale * 0.5
 	_update_ground_shadow()
+	_hide_2d_body()
 
 	_configure_nameplate(display_name)
 	queue_redraw()
+
+
+## Renders this monster in 3D (see _scenery). Call before configure(); null
+## (no mission scenery) keeps the 2D sprite.
+func set_scenery(scenery: Hd2dScenery) -> void:
+	_scenery = scenery
+
+
+## The 3D model, or null when this monster renders in 2D.
+func get_model_3d() -> MonsterModel3D:
+	return _model
+
+
+func _configure_model(monster_id: StringName, tier: int) -> void:
+	_free_model()
+	if _scenery == null or not MonsterModel3D.has_model(monster_id):
+		return
+	_model = MonsterModel3D.new()
+	_model.name = "MonsterModel3D_%d" % get_instance_id()
+	_scenery.get_dynamic_root().add_child(_model)
+	_model.build(monster_id, TARGET_LONG_EDGE_BY_TIER.get(tier, 64.0) / TARGET_LONG_EDGE_BY_TIER[0])
+
+
+## With a 3D model the sprite and its 2D contact shadow give way (the model
+## casts a real shadow); the sprite stays configured for its half-size.
+func _hide_2d_body() -> void:
+	if _model == null:
+		return
+	_sprite.visible = false
+	var shadow := get_node_or_null(^"GroundShadow") as CanvasItem
+	if shadow != null:
+		shadow.visible = false
+
+
+func _free_model() -> void:
+	if _model != null and is_instance_valid(_model):
+		_model.queue_free()
+	_model = null
 
 
 ## BOSS nameplate above the sprite (STANDARD/ELITE get none at MVP).
@@ -319,11 +375,17 @@ func is_sheet_animated() -> bool:
 ## moved since the last call; `preparing` (an attack wind-up) shows the
 ## sheet's attack_prepare clip when it has one.
 func advance_animation(delta: float, preparing: bool = false) -> void:
-	if _clips.is_empty():
+	if _clips.is_empty() and _model == null:
 		return
 	var moved: Vector2 = global_position - _last_position if _has_last_position else Vector2.ZERO
 	_last_position = global_position
 	_has_last_position = true
+	if _model != null:
+		var lift: float = FLY_HEIGHT_PX if _flying else 0.0
+		_model.advance(_scenery.to_world(global_position, _scenery.ground_height(global_position) + lift),
+				moved, delta, _scenery.get_z_stretch())
+	if _clips.is_empty():
+		return
 	if absf(moved.x) > WALK_MOVE_EPSILON:
 		_sprite.flip_h = moved.x < 0.0  # sheets face right
 	var clip_name: StringName = &"idle"
@@ -356,6 +418,14 @@ func get_current_clip() -> StringName:
 
 func _exit_tree() -> void:
 	_kill_resolve_tween()
+
+
+## The 3D model lives outside this node, so it goes when this node is freed;
+## not on _exit_tree, which also fires when a mission reparent()s the entity
+## into its monster container.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_free_model()
 
 
 ## 0 at the start of the wind-up, 1 when it fires. A zero-length wind-up reads as complete.

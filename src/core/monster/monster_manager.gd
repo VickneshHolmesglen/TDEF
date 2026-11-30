@@ -140,6 +140,11 @@ var _hero_alive: bool = false
 ## position (Vector2.INF when unknown). Injected by MissionScene; when unset,
 ## the Hero is measured from the centre of its cached cell.
 var hero_position_source: Callable = Callable()
+
+## Mission scenery (ADR-0045 creatures): monsters with a 3D model render in it.
+## null (no scenery, or the flat 2D grid view) keeps every monster 2D. Set by
+## MissionScene; applies to monsters spawned afterwards.
+var scenery: Hd2dScenery = null
 ## ADR-0036: F2's unclamped running multiplicative product across all
 ## equipped tarot_speed_scalar_mult cards -- reset to 1.0 on every mission's
 ## (and retry's) wave 1, since MonsterManager is a static MissionScene child,
@@ -1166,6 +1171,7 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	# visible sprite is still a fully correct simulation entity.
 	var instance := MONSTER_INSTANCE_SCENE.instantiate() as MonsterInstance
 	entity.add_child(instance)
+	instance.set_scenery(scenery)
 	instance.configure(res.monster_id, res.tier, res.display_name)
 	instance.set_affix(affix)
 	if res.is_flying():

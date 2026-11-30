@@ -358,6 +358,7 @@ func _build_scenery(config: GridConfig) -> void:
 	$PresentationRoot3D.add_child(_scenery)
 	_scenery.build(config.cols, config.rows, config.cell_size, config.cells)
 	_scenery.follow_camera(_camera)
+	_monster_manager.scenery = _scenery  # 3D creatures (ADR-0045)
 	_grid_visual.visible = false
 	Hd2dScenery.apply_unit_light(self, profile.unit_tint)
 
