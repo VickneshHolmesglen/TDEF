@@ -172,10 +172,12 @@ def surface_point(o, origin, direction):
 
 
 # ---------------------------------------------------------------- fitted clothes
-def shell(body, arm, name, keep_face, key, push=0.012, thick=0.018):
+def shell(body, arm, name, keep_face, key, push=0.012, thick=0.018, relax=4):
     """A garment cut from the body's own faces (keep_face(center, normal)),
     pushed out along the normals and given thickness. It copies the body's
-    weights, so it moves with the rig instead of clipping through it."""
+    weights, so it moves with the rig instead of clipping through it.
+    relax: passes that straighten the cut edge (it zigzags along the body's
+    triangles), each snapping the edge back onto the body."""
     import bmesh
     me = body.data.copy()
     me.name = name
@@ -188,6 +190,16 @@ def shell(body, arm, name, keep_face, key, push=0.012, thick=0.018):
     kill = [f for f in bm.faces if not keep_face(f.calc_center_median(), f.normal)]
     bmesh.ops.delete(bm, geom=kill, context="FACES")
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    edge = [v for v in bm.verts if v.is_boundary]
+    for _ in range(relax):
+        moved = {}
+        for v in edge:
+            nb = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
+            if len(nb) == 2:
+                moved[v] = v.co * 0.4 + (nb[0].co + nb[1].co) * 0.3
+        for v, co in moved.items():
+            v.co = body.closest_point_on_mesh(co)[1]
+    bm.normal_update()
     for v in bm.verts:
         v.co += v.normal * push
     bm.to_mesh(me)
@@ -357,6 +369,38 @@ def blade(root, tip, width, thick, face, key, n=10, bowl=0.0):
     return _attach(o)
 
 
+def strand(ctrl, r0, key, n=8, seg=14, flat=0.75):
+    """Tapered round clump along a cubic Bezier (4 control points): thickest
+    a little after the root, pointed tip. Hair clumps, tufts."""
+    P = [Vector(c) for c in ctrl]
+
+    def bez(t):
+        a = 1.0 - t
+        return P[0] * a ** 3 + P[1] * 3 * a * a * t + P[2] * 3 * a * t * t + P[3] * t ** 3
+    pts = [bez(i / seg) for i in range(seg + 1)]
+    verts, faces = [], []
+    for i in range(seg):
+        d = (pts[i + 1] - pts[max(i - 1, 0)]).normalized()
+        ref = Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))
+        s1 = d.cross(ref).normalized()
+        s2 = d.cross(s1)
+        u = i / seg
+        r = r0 * (1.0 - u) ** 0.8 * min(1.0, 0.65 + u * 4.0)
+        for j in range(n):
+            a = math.tau * j / n
+            verts.append(tuple(pts[i] + s1 * (r * math.cos(a)) + s2 * (r * flat * math.sin(a))))
+    verts.append(tuple(pts[seg]))
+    tip = len(verts) - 1
+    for i in range(seg - 1):
+        for j in range(n):
+            a0, a1 = i * n + j, i * n + (j + 1) % n
+            faces.append((a0, a1, a1 + n, a0 + n))
+    last = (seg - 1) * n
+    faces += [(last + j, last + (j + 1) % n, tip) for j in range(n)]
+    faces.append(tuple(range(n - 1, -1, -1)))
+    return _attach(_obj("strand", verts, faces, key, smooth=True))
+
+
 def _solid(o, thick):
     m = o.modifiers.new("solid", "SOLIDIFY")
     m.thickness = thick
@@ -376,17 +420,22 @@ def goblin_dress(body, arm):
         # to the nape, 0.59 at x 0.26; widow's peak at the centre (front view)
         line = 0.59 + 1.15 * (c.x - 0.26) - 0.035 * max(0.0, 1.0 - abs(c.y) / 0.07)
         return c.z > line
-    shell(body, arm, "hair", hair, GOBLIN_HAIR, push=0.012, thick=0.035)
+    shell(body, arm, "hair", hair, GOBLIN_HAIR, push=0.012, thick=0.035, relax=10)
     # dark vest over the chest and back, off the arms
     shell(body, arm, "vest", lambda c, n: 0.4 < c.z < 0.62 and c.x < 0.36 and abs(c.y) < 0.165
           and not (c.x > 0.3 and c.z > 0.58), GOBLIN_DARK, push=0.012, thick=0.02)
     shell(body, arm, "belt", lambda c, n: 0.372 < c.z < 0.41 and abs(c.y) < 0.19 and c.x < 0.3,
           "#5e3a22", push=0.03, thick=0.014)
-    # red wrist wraps over the forearms, brown wraps over the calves
-    shell(body, arm, "wraps", lambda c, n: abs(c.y) > 0.33 and 0.345 < c.z < 0.405 and c.x < 0.26,
-          GOBLIN_RED, push=0.012, thick=0.018)
-    shell(body, arm, "boots", lambda c, n: abs(c.y) > 0.13 and 0.06 < c.z < 0.2 and c.x < 0.2,
-          GOBLIN_LEATHER, push=0.012, thick=0.02)
+    # red wrist wraps and brown boot wraps as overlapping bands of
+    # alternating height and shade, so they read as wound strips (front view);
+    # the top boot band is a thicker turned cuff
+    for i, (z0, z1) in enumerate(((0.345, 0.367), (0.362, 0.385), (0.38, 0.403), (0.398, 0.42))):
+        shell(body, arm, "wrap%d" % i, lambda c, n, z0=z0, z1=z1: abs(c.y) > 0.33 and z0 < c.z < z1 and c.x < 0.26,
+              GOBLIN_RED if i % 2 == 0 else "#86331f", push=0.017 if i % 2 == 0 else 0.011, thick=0.014)
+    for i, (z0, z1) in enumerate(((0.055, 0.097), (0.092, 0.132), (0.127, 0.167), (0.162, 0.207))):
+        shell(body, arm, "boot%d" % i, lambda c, n, z0=z0, z1=z1: abs(c.y) > 0.13 and z0 < c.z < z1 and c.x < 0.2,
+              ("#8a5530" if i == 3 else GOBLIN_LEATHER if i % 2 == 0 else "#65391c"),
+              push=(0.028 if i == 3 else 0.014 if i % 2 == 0 else 0.02), thick=0.016)
 
 
 def _on_surface(body, p, push):
@@ -448,22 +497,35 @@ def goblin_props(arm):
         q, _ = _ray_out(body, (1.0, s * 0.055, 0.548), (0.3, s * 0.03, 0.548))
         on_bone(arm, "head", lambda q=q: cone_at(q + Vector((0.0, 0, -0.006)), 0.011, 0.034, "#f2ead6",
                                                (0.2, s * 0.1, 1), n=6))
-    # topknot: red band on the crown, tuft fanning up and back (front + right view)
+    # topknot: two red rings on the crown, tilted back (front + right view)
     k = Vector((0.33, 0, 0.86))
-    on_bone(arm, "head", lambda: rot_obj(prism(k.x, k.y, k.z, 0.04, 0.036, 0.05, GOBLIN_RED, n=14, smooth=True),
-                                         ry=-0.35))
-    # right view: the tuft sweeps back to x -0.29 at 1.0 and up to 1.1;
-    # front view: it fans about +-0.1 across
-    tuft = [((-0.6, 0.0, 0.8), 0.27), ((-0.8, 0.1, 0.55), 0.27), ((-0.8, -0.1, 0.55), 0.27),
-            ((-0.3, 0.25, 0.92), 0.18), ((-0.3, -0.25, 0.92), 0.18), ((-0.95, 0.0, 0.3), 0.26),
-            ((-0.15, 0.08, 1.0), 0.17), ((-0.15, -0.08, 1.0), 0.17), ((-0.5, 0.3, 0.75), 0.19),
-            ((-0.5, -0.3, 0.75), 0.19), ((-0.7, 0.0, 0.7), 0.3), ((-0.85, 0.18, 0.5), 0.24),
-            ((-0.85, -0.18, 0.5), 0.24), ((-0.4, 0.0, 0.9), 0.24), ((-0.65, 0.2, 0.7), 0.25),
-            ((-0.65, -0.2, 0.7), 0.25)]
-    base = k + Vector((-0.02, 0, 0.045))
-    on_bone(arm, "head", lambda: ellipsoid(base.x - 0.05, 0, base.z + 0.04, 0.09, 0.07, 0.06, GOBLIN_HAIR))
-    for dvec, ln in tuft:
-        on_bone(arm, "head", lambda dvec=dvec, ln=ln: cone_at(base, 0.085, ln, GOBLIN_HAIR, dvec, n=7))
+    on_bone(arm, "head", lambda: (rot_obj(prism(k.x, k.y, k.z, 0.042, 0.04, 0.03, GOBLIN_RED, n=14, smooth=True),
+                                          ry=-0.35),
+                                  rot_obj(prism(k.x - 0.011, k.y, k.z + 0.029, 0.039, 0.036, 0.026, "#86331f",
+                                                n=14, smooth=True), ry=-0.35)))
+    # ponytail: lofted clumps from the rings. Right view: up to 1.1, then
+    # back and drooping to x -0.29 at about 0.97; front view: fans +-0.1 with
+    # spiky tips on top. (dy, ctrl1, ctrl2, tip, radius, shade)
+    B = Vector((0.31, 0, 0.9))
+    dark, lite = "#46301c", "#6e4a2c"
+    clumps = [
+        (0.0, (0.3, 0.0, 1.0), (0.12, 0.0, 1.1), (-0.29, 0.0, 0.97), 0.06, GOBLIN_HAIR),
+        (0.03, (0.29, 0.03, 0.99), (0.1, 0.06, 1.08), (-0.26, 0.09, 0.93), 0.052, dark),
+        (-0.03, (0.29, -0.03, 0.99), (0.1, -0.06, 1.08), (-0.26, -0.09, 0.93), 0.052, lite),
+        (0.0, (0.28, 0.0, 0.96), (0.08, 0.0, 1.0), (-0.24, 0.0, 0.88), 0.05, dark),
+        (0.04, (0.32, 0.04, 1.02), (0.24, 0.07, 1.1), (0.08, 0.11, 1.11), 0.04, lite),
+        (-0.04, (0.32, -0.04, 1.02), (0.24, -0.07, 1.1), (0.08, -0.11, 1.11), 0.04, GOBLIN_HAIR),
+        (0.0, (0.33, 0.0, 1.03), (0.27, 0.0, 1.12), (0.16, 0.0, 1.12), 0.038, lite),
+        (0.05, (0.3, 0.06, 0.98), (0.12, 0.13, 1.03), (-0.14, 0.15, 0.95), 0.045, GOBLIN_HAIR),
+        (-0.05, (0.3, -0.06, 0.98), (0.12, -0.13, 1.03), (-0.14, -0.15, 0.95), 0.045, dark),
+        (0.02, (0.3, 0.02, 1.01), (0.16, 0.04, 1.1), (-0.12, 0.06, 1.04), 0.05, lite),
+        (-0.02, (0.3, -0.02, 1.01), (0.16, -0.04, 1.1), (-0.12, -0.06, 1.04), 0.05, GOBLIN_HAIR),
+        (0.03, (0.29, 0.05, 0.97), (0.06, 0.1, 1.0), (-0.2, 0.12, 0.9), 0.045, GOBLIN_HAIR),
+        (-0.03, (0.29, -0.05, 0.97), (0.06, -0.1, 1.0), (-0.2, -0.12, 0.9), 0.045, lite),
+    ]
+    for dy, c1, c2, tp, r, key in clumps:
+        on_bone(arm, "head", lambda dy=dy, c1=c1, c2=c2, tp=tp, r=r, key=key:
+                strand((B + Vector((0, dy * 0.5, 0)), c1, c2, tp), r * 1.7, key, flat=0.8))
     # pauldron on the right shoulder (right and back views)
     on_bone(arm, "upper_arm.R", lambda: rot_obj(ellipsoid(0.24, -0.24, 0.6, 0.09, 0.07, 0.058, GOBLIN_METAL),
                                                 rx=0.5))
