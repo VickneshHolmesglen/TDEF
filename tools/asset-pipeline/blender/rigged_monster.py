@@ -74,6 +74,47 @@ def skin_body(nodes, edges, key, root, levels=2):
     return o
 
 
+def union_body(parts, key, voxel=0.009, smooth=4, keep=0.45):
+    """Exact primitives fused into one closed mesh named "body": voxel
+    remesh, light smooth, decimate. ".L" parts (y > 0) are mirrored."""
+    made = []
+    for part in parts:
+        pos = [part[1]] if part[0] == "ell" else [part[1], part[2]]
+        for s in ((1, -1) if any(abs(v[1]) > 1e-6 for v in pos) else (1,)):
+            f = lambda v: (v[0], v[1] * s, v[2])
+            before = set(_COLL.objects)
+            if part[0] == "ell":
+                ellipsoid(*f(part[1]), *part[2], key, seg=24, rings=14)
+            else:
+                limb(f(part[1]), f(part[2]), part[3], part[4], key, n=16)
+            made += list(set(_COLL.objects) - before)
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    for o in made:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = made[0]
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    o.name = o.data.name = "body"
+    rm = o.modifiers.new("remesh", "REMESH")
+    rm.mode = "VOXEL"
+    rm.voxel_size = voxel
+    sm = o.modifiers.new("smooth", "SMOOTH")
+    sm.factor = 0.5
+    sm.iterations = smooth
+    dc = o.modifiers.new("dec", "DECIMATE")
+    dc.ratio = keep
+    with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
+        for m in ("remesh", "smooth", "dec"):
+            bpy.ops.object.modifier_apply(modifier=m)
+    for p in o.data.polygons:
+        p.use_smooth = True
+    o.data.materials.clear()
+    o.data.materials.append(mat(key))
+    return o
+
+
 # ---------------------------------------------------------------- sculpt brushes
 # Scripted stand-ins for sculpt mode: each moves the body's vertices within
 # `radius` of `center` with a smooth falloff. mask(co, side) limits which
@@ -180,161 +221,303 @@ def on_bone(arm, bone, make):
 
 
 # ---------------------------------------------------------------- goblin runner
-GOBLIN_SKIN = "#9fb84a"
+# Modelled against assets/source/reference/goblin_runner/ (the "Goblin Rogue"
+# turnaround; asset-brief.md there lists every measurement). Scale: topknot
+# tip 1.10 m, so 1 reference px = 2.9 mm. Front view gives Y/Z, right view
+# X/Z (the goblin faces +X, Y is its left). Values marked "inferred" are not
+# shown by the sheet's front/right views.
+GOBLIN_SKIN = "#929c3a"       # front view, mid cheek (the painted ramp lifts it)
+GOBLIN_INNER = "#b8935e"      # inner ear
+GOBLIN_LEATHER = "#7a4a26"    # boot wraps, straps
+GOBLIN_DARK = "#4a3020"       # vest
+GOBLIN_HIDE = "#8e5228"       # leaf skirt
+GOBLIN_RED = "#a5432c"        # wrist wraps, topknot band
+GOBLIN_HAIR = "#5a3a22"
+GOBLIN_METAL = "#8c8780"      # pauldron, buckle
+GOBLIN_BLADE = "#d9d2c2"
+GOBLIN_NAIL = "#d8c8a0"
 
-GOBLIN_NODES = {
-    "pelvis": ((0.0, 0, 0.5), 0.15),
-    "belly": ((0.15, 0, 0.6), 0.19),
-    "chest": ((0.3, 0, 0.76), 0.16),
-    "yoke": ((0.42, 0, 0.85), 0.12),
-    "neck": ((0.53, 0, 0.89), 0.065),
-    # head (2026-11-30 rework, creature-design + sculpting skills): one
-    # exaggeration, a long low pointed face on a small skull. Heavy brow shelf,
-    # hooked nose, block jaw whose chin juts past the upper lip (underbite),
-    # ears out sideways and drooping, never up (upright leaves read as a rabbit).
-    "skull": ((0.63, 0, 0.98), 0.14),
-    "brow": ((0.76, 0, 0.995), 0.075),
-    "brow.L": ((0.75, 0.07, 1.012), 0.05),
-    "snout": ((0.83, 0, 0.925), 0.06),
-    "nose": ((0.92, 0, 0.9), 0.038),
-    "nosetip": ((0.98, 0, 0.865), 0.016),
-    "jaw": ((0.72, 0, 0.84), 0.09),
-    "jaw.L": ((0.7, 0.085, 0.835), 0.058),
-    "chin": ((0.88, 0, 0.8), 0.066),
-    "ear_root.L": ((0.62, 0.12, 0.995), 0.05),
-    "ear_mid.L": ((0.55, 0.25, 0.995), 0.06),
-    "ear_tip.L": ((0.4, 0.5, 0.96), 0.012),
-    "shoulder.L": ((0.42, 0.17, 0.84), 0.075),
-    "bicep.L": ((0.46, 0.22, 0.72), 0.055),
-    "elbow.L": ((0.5, 0.25, 0.61), 0.042),
-    "forearm.L": ((0.6, 0.25, 0.53), 0.052),
-    "wrist.L": ((0.69, 0.24, 0.47), 0.032),
-    "palm.L": ((0.75, 0.24, 0.44), 0.048),
-    "finger1.L": ((0.83, 0.205, 0.41), 0.02), "tip1.L": ((0.88, 0.2, 0.38), 0.012),
-    "finger2.L": ((0.84, 0.24, 0.4), 0.021), "tip2.L": ((0.9, 0.24, 0.37), 0.012),
-    "finger3.L": ((0.83, 0.275, 0.41), 0.02), "tip3.L": ((0.88, 0.28, 0.38), 0.012),
-    "thumb.L": ((0.77, 0.195, 0.48), 0.02), "thumbtip.L": ((0.82, 0.185, 0.49), 0.012),
-    "hip.L": ((0.02, 0.11, 0.46), 0.09),
-    "thigh.L": ((0.1, 0.14, 0.37), 0.085),
-    "knee.L": ((0.17, 0.15, 0.28), 0.05),
-    "calf.L": ((0.12, 0.15, 0.19), 0.062),
-    "ankle.L": ((0.05, 0.15, 0.09), 0.034),
-    "heel.L": ((0.01, 0.15, 0.045), 0.04),
-    "ball.L": ((0.14, 0.15, 0.035), 0.045),
-    "toe1.L": ((0.22, 0.115, 0.03), 0.022),
-    "toe2.L": ((0.24, 0.15, 0.03), 0.024),
-    "toe3.L": ((0.22, 0.185, 0.03), 0.022),
-}
-GOBLIN_EDGES = [
-    ("pelvis", "belly"), ("belly", "chest"), ("chest", "yoke"), ("yoke", "neck"),
-    ("neck", "skull"), ("skull", "brow"), ("skull", "brow.L"), ("brow", "snout"),
-    ("snout", "nose"), ("nose", "nosetip"),
-    ("neck", "jaw"), ("jaw", "chin"), ("jaw", "jaw.L"),
-    ("skull", "ear_root.L"), ("ear_root.L", "ear_mid.L"), ("ear_mid.L", "ear_tip.L"),
-    ("yoke", "shoulder.L"), ("shoulder.L", "bicep.L"), ("bicep.L", "elbow.L"),
-    ("elbow.L", "forearm.L"), ("forearm.L", "wrist.L"), ("wrist.L", "palm.L"),
-    ("palm.L", "finger1.L"), ("finger1.L", "tip1.L"), ("palm.L", "finger2.L"), ("finger2.L", "tip2.L"),
-    ("palm.L", "finger3.L"), ("finger3.L", "tip3.L"), ("palm.L", "thumb.L"), ("thumb.L", "thumbtip.L"),
-    ("pelvis", "hip.L"), ("hip.L", "thigh.L"), ("thigh.L", "knee.L"), ("knee.L", "calf.L"),
-    ("calf.L", "ankle.L"), ("ankle.L", "heel.L"), ("heel.L", "ball.L"),
-    ("ball.L", "toe1.L"), ("ball.L", "toe2.L"), ("ball.L", "toe3.L"),
+# body as exact primitives (fused by union_body): ("ell", centre, radii) or
+# ("cap", p0, p1, r0, r1). ".L" parts are mirrored. Sizes are the measured
+# sizes; voxel fusing keeps them (the Skin hull shrank forms to 50-65 %).
+GOBLIN_PARTS = [
+    # torso: short, leaning forward over splayed legs (right view)
+    ("ell", (-0.02, 0, 0.37), (0.13, 0.15, 0.11)),
+    ("ell", (0.08, 0, 0.45), (0.15, 0.165, 0.13)),
+    ("ell", (0.2, 0, 0.52), (0.14, 0.18, 0.12)),
+    ("ell", (0.23, 0, 0.6), (0.1, 0.16, 0.07)),
+    ("cap", (0.24, 0, 0.58), (0.32, 0, 0.64), 0.08, 0.08),
+    # head: a third of the height. Scalp 0.865, eye line 0.67, chin 0.53,
+    # cheeks 0.38 wide (front view); face front 0.49 forward (right view)
+    ("ell", (0.35, 0, 0.72), (0.15, 0.16, 0.145)),
+    ("ell", (0.41, 0.12, 0.635), (0.08, 0.08, 0.075)),
+    ("ell", (0.44, 0, 0.6), (0.07, 0.1, 0.05)),
+    ("ell", (0.4, 0, 0.56), (0.09, 0.12, 0.055)),
+    ("ell", (0.465, 0, 0.545), (0.045, 0.06, 0.04)),
+    # long pointed nose, drooping (right view tip 0.565 fwd, 0.61 up)
+    ("cap", (0.45, 0, 0.678), (0.567, 0, 0.607), 0.036, 0.009),
+    # arms bowed out to the fists at +-0.43, 0.31 (front view)
+    ("ell", (0.24, 0.2, 0.57), (0.085, 0.085, 0.085)),
+    ("cap", (0.24, 0.2, 0.57), (0.14, 0.32, 0.44), 0.075, 0.06),
+    ("cap", (0.14, 0.32, 0.44), (0.16, 0.4, 0.35), 0.063, 0.068),
+    ("ell", (0.18, 0.425, 0.305), (0.07, 0.06, 0.065)),
+    ("cap", (0.2, 0.39, 0.335), (0.245, 0.4, 0.33), 0.022, 0.02),
+    # legs: knees splayed to +-0.22 at 0.22, feet turned out (front view)
+    ("cap", (0.0, 0.09, 0.33), (0.12, 0.22, 0.22), 0.105, 0.078),
+    ("cap", (0.12, 0.22, 0.22), (0.05, 0.225, 0.075), 0.078, 0.058),
+    ("cap", (0.01, 0.225, 0.045), (0.19, 0.25, 0.035), 0.05, 0.045),
+    ("cap", (0.18, 0.21, 0.03), (0.235, 0.2, 0.025), 0.022, 0.018),
+    ("cap", (0.19, 0.25, 0.03), (0.25, 0.255, 0.025), 0.024, 0.019),
+    ("cap", (0.18, 0.29, 0.03), (0.23, 0.31, 0.025), 0.022, 0.018),
 ]
-# rig: (name, parent, head, tail); the pose functions below use these names
+# ears: root at the head side, tip out, back and a little up. The right view
+# puts the tip 0.54 back, the top view barely behind the head; this splits it
+# (inferred: the right view puts the tip 0.54 back, the top and iso views
+# nearly lateral; the front view, which matches, is kept). Root -> tip.
+GOBLIN_EAR = ((0.34, 0.17, 0.72), (0.06, 0.4, 0.8))
 GOBLIN_BONES = [
-    ("hips", None, (0.0, 0, 0.5), (0.15, 0, 0.6)),
-    ("spine", "hips", (0.15, 0, 0.6), (0.3, 0, 0.76)),
-    ("chest", "spine", (0.3, 0, 0.76), (0.42, 0, 0.85)),
-    ("neck", "chest", (0.42, 0, 0.85), (0.53, 0, 0.89)),
-    ("head", "neck", (0.53, 0, 0.89), (0.82, 0, 0.95)),
-    ("ear.L", "head", (0.62, 0.12, 0.995), (0.4, 0.5, 0.96)),
-    ("ear.R", "head", (0.62, -0.12, 0.995), (0.4, -0.5, 0.96)),
-    ("thigh.L", "hips", (0.02, 0.11, 0.46), (0.17, 0.15, 0.28)),
-    ("shin.L", "thigh.L", (0.17, 0.15, 0.28), (0.05, 0.15, 0.09)),
-    ("foot.L", "shin.L", (0.05, 0.15, 0.09), (0.24, 0.15, 0.03)),
-    ("thigh.R", "hips", (0.02, -0.11, 0.46), (0.17, -0.15, 0.28)),
-    ("shin.R", "thigh.R", (0.17, -0.15, 0.28), (0.05, -0.15, 0.09)),
-    ("foot.R", "shin.R", (0.05, -0.15, 0.09), (0.24, -0.15, 0.03)),
-    ("upper_arm.L", "chest", (0.42, 0.17, 0.84), (0.5, 0.25, 0.61)),
-    ("forearm.L", "upper_arm.L", (0.5, 0.25, 0.61), (0.69, 0.24, 0.47)),
-    ("hand.L", "forearm.L", (0.69, 0.24, 0.47), (0.9, 0.24, 0.37)),
-    ("upper_arm.R", "chest", (0.42, -0.17, 0.84), (0.5, -0.25, 0.61)),
-    ("forearm.R", "upper_arm.R", (0.5, -0.25, 0.61), (0.69, -0.24, 0.47)),
-    ("hand.R", "forearm.R", (0.69, -0.24, 0.47), (0.9, -0.24, 0.37)),
+    ("hips", None, (-0.02, 0, 0.37), (0.08, 0, 0.45)),
+    ("spine", "hips", (0.08, 0, 0.45), (0.2, 0, 0.52)),
+    ("chest", "spine", (0.2, 0, 0.52), (0.24, 0, 0.58)),
+    ("neck", "chest", (0.24, 0, 0.58), (0.3, 0, 0.62)),
+    ("head", "neck", (0.3, 0, 0.62), (0.5, 0, 0.7)),
+    ("ear.L", "head", GOBLIN_EAR[0], GOBLIN_EAR[1]),
+    ("ear.R", "head", (GOBLIN_EAR[0][0], -GOBLIN_EAR[0][1], GOBLIN_EAR[0][2]),
+     (GOBLIN_EAR[1][0], -GOBLIN_EAR[1][1], GOBLIN_EAR[1][2])),
+    ("thigh.L", "hips", (0.0, 0.09, 0.33), (0.12, 0.22, 0.22)),
+    ("shin.L", "thigh.L", (0.12, 0.22, 0.22), (0.05, 0.225, 0.075)),
+    ("foot.L", "shin.L", (0.05, 0.225, 0.075), (0.22, 0.25, 0.025)),
+    ("thigh.R", "hips", (0.0, -0.09, 0.33), (0.12, -0.22, 0.22)),
+    ("shin.R", "thigh.R", (0.12, -0.22, 0.22), (0.05, -0.225, 0.075)),
+    ("foot.R", "shin.R", (0.05, -0.225, 0.075), (0.22, -0.25, 0.025)),
+    ("upper_arm.L", "chest", (0.24, 0.2, 0.57), (0.14, 0.32, 0.44)),
+    ("forearm.L", "upper_arm.L", (0.14, 0.32, 0.44), (0.16, 0.4, 0.345)),
+    ("hand.L", "forearm.L", (0.16, 0.4, 0.345), (0.2, 0.43, 0.29)),
+    ("upper_arm.R", "chest", (0.24, -0.2, 0.57), (0.14, -0.32, 0.44)),
+    ("forearm.R", "upper_arm.R", (0.14, -0.32, 0.44), (0.16, -0.4, 0.345)),
+    ("hand.R", "forearm.R", (0.16, -0.4, 0.345), (0.2, -0.43, 0.29)),
 ]
 
 
 def goblin_sculpt(o):
-    lateral = lambda co, side: co.y * side > 0.12
-    # blade ears, flattened in a near-level plane tipped slightly forward:
-    # broad from the game's high camera, a thin swept line from the side
-    brush_flatten(o, (0.53, 0.28, 0.99), 0.28, (0.15, 0.25, -0.95), 0.3, mask=lateral, mirror=True)
-    # hooked nose: tip pulled down
-    brush_move(o, (0.98, 0, 0.865), 0.06, (0.0, 0.0, -0.02))
-    # wide, low skull; brow shelf pushed forward over the eyes
-    brush_scale(o, (0.64, 0, 0.97), 0.2, (1.0, 1.12, 0.9))
-    brush_move(o, (0.78, 0, 1.0), 0.09, (0.018, 0.0, -0.008),
-               mask=lambda co, side: co.z > 0.97)
-    # nose bridge notch under the brow, so the nose hangs off the brow as a
-    # separate hook instead of one wedge from skull to tip
-    brush_move(o, (0.85, 0, 0.97), 0.065, (-0.012, 0.0, -0.035),
-               mask=lambda co, side: co.z > 0.925 and co.x > 0.8)
-    # jaw as a block, not a ball: stated underside and side planes
-    jaw_zone = lambda co, side: co.x > 0.62 and co.z < 0.86 and abs(co.y) < 0.16
-    brush_flatten(o, (0.77, 0, 0.775), 0.14, (0, 0, 1), 0.35, mask=jaw_zone)
-    brush_flatten(o, (0.73, 0.1, 0.83), 0.1, (0, 1, 0), 0.4,
-                  mask=lambda co, side: jaw_zone(co, side) and co.y * side > 0.04, mirror=True)
-    # chin front plane: the underbite reads as a flat jutting face
-    brush_flatten(o, (0.94, 0, 0.8), 0.07, (1, 0, 0.15), 0.45,
-                  mask=lambda co, side: co.z < 0.845 and co.x > 0.82)
-    # pot belly, hunched back
-    brush_move(o, (0.17, 0, 0.56), 0.2, (0.035, 0.0, -0.02))
-    brush_move(o, (0.3, 0, 0.86), 0.16, (-0.02, 0.0, 0.03))
-    # flat feet and palms
-    brush_flatten(o, (0.13, 0.15, 0.035), 0.14, (0, 0, 1), 0.55,
-                  mask=lambda co, side: co.z < 0.08 and co.y * side > 0.05, mirror=True)
-    brush_flatten(o, (0.8, 0.24, 0.42), 0.09, (0, 1, 0), 0.6,
-                  mask=lambda co, side: co.x > 0.72 and co.y * side > 0.15, mirror=True)
+    # flat soles
+    brush_flatten(o, (0.11, 0.225, 0.03), 0.16, (0, 0, 1), 0.5,
+                  mask=lambda co, side: co.z < 0.07 and co.y * side > 0.1, mirror=True)
+    # jaw as a block: stated underside and side planes, chin front plane
+    jaw_zone = lambda co, side: co.x > 0.28 and co.z < 0.6 and abs(co.y) < 0.18
+    brush_flatten(o, (0.42, 0, 0.5), 0.13, (0, 0, 1), 0.4, mask=jaw_zone)
+    brush_flatten(o, (0.4, 0.15, 0.58), 0.1, (0, 1, 0), 0.45,
+                  mask=lambda co, side: jaw_zone(co, side) and co.y * side > 0.05, mirror=True)
+    brush_flatten(o, (0.51, 0, 0.55), 0.06, (1, 0, 0.1), 0.45,
+                  mask=lambda co, side: co.z < 0.6 and co.x > 0.44)
+    # broad flat forehead, cheekbones out under the eyes
+    brush_flatten(o, (0.5, 0, 0.75), 0.1, (1, 0, 0.25), 0.5,
+                  mask=lambda co, side: co.z > 0.68 and co.x > 0.4)
+    brush_move(o, (0.43, 0.13, 0.63), 0.06, (0.012, 0.012, 0.0), mirror=True)
+    # hunched trapezius, pot belly
+    brush_move(o, (0.17, 0, 0.6), 0.1, (-0.01, 0.0, 0.025))
+    brush_move(o, (0.12, 0, 0.44), 0.1, (0.025, 0.0, -0.01))
+
+
+def blade(root, tip, width, thick, face, key, n=10, bowl=0.0):
+    """Lofted leaf from root to tip: widest near the root, pointed tip.
+    face: rough direction the flat side faces (made perpendicular to the
+    blade). bowl > 0 dishes the face side (an ear's cup)."""
+    r, t = Vector(root), Vector(tip)
+    d = t - r
+    ln = d.length
+    d.normalize()
+    nrm = Vector(face) - d * Vector(face).dot(d)
+    nrm.normalize()
+    side = d.cross(nrm)
+    seg = 8
+    verts = []
+    for i in range(n):
+        u = i / (n - 1)
+        w = width * (1.0 - u) ** 0.9 * min(1.0, 0.55 + u * 3.0)
+        th = thick * (1.0 - 0.7 * u)
+        c = r + d * (ln * u)
+        for j in range(seg):
+            a = math.tau * j / seg
+            ca, sa = math.cos(a), math.sin(a)
+            dish = -bowl * w * (1.0 - ca * ca) if sa > 0 else 0.0
+            verts.append(tuple(c + side * (w * ca) + nrm * (th * sa + dish)))
+    verts.append(tuple(t + d * 0.004))
+    verts.append(tuple(r - d * 0.01))
+    tip_i, root_i = len(verts) - 2, len(verts) - 1
+    faces = []
+    for i in range(n - 1):
+        for j in range(seg):
+            a0, a1 = i * seg + j, i * seg + (j + 1) % seg
+            faces.append((a0, a1, a1 + seg, a0 + seg))
+    last = (n - 1) * seg
+    faces += [(last + j, last + (j + 1) % seg, tip_i) for j in range(seg)]
+    faces += [((j + 1) % seg, j, root_i) for j in range(seg)]
+    o = _obj("blade", verts, faces, key, smooth=True)
+    return _attach(o)
+
+
+def _solid(o, thick):
+    m = o.modifiers.new("solid", "SOLIDIFY")
+    m.thickness = thick
+    m.offset = 0.0
+    with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
+        bpy.ops.object.modifier_apply(modifier="solid")
+    return o
 
 
 def goblin_dress(body, arm):
-    # ragged leather vest over the back and shoulders, open at the front
-    shell(body, arm, "vest", lambda c, n: c.z > 0.74 and c.x < 0.47 and abs(c.y) < 0.2
-          and not (c.x > 0.2 and n.x > 0.3), "#7a4a26", push=0.012, thick=0.02)
-    # shorts over the pelvis and the tops of the thighs, and a belt
-    shell(body, arm, "shorts", lambda c, n: 0.36 < c.z < 0.57 and c.x < 0.3, "#5a3a26", push=0.01, thick=0.016)
-    shell(body, arm, "belt", lambda c, n: 0.53 < c.z < 0.585 and c.x < 0.34, "#3b3245", push=0.026, thick=0.012)
+    head_c = Vector((0.35, 0, 0.72))
+
+    def hair(c, n):
+        if (c - head_c).length > 0.26 or c.x < 0.12:
+            return False
+        # hairline (right view): brow top 0.82 at x 0.46, down behind the ear
+        # to the nape, 0.59 at x 0.26; widow's peak at the centre (front view)
+        line = 0.59 + 1.15 * (c.x - 0.26) - 0.035 * max(0.0, 1.0 - abs(c.y) / 0.07)
+        return c.z > line
+    shell(body, arm, "hair", hair, GOBLIN_HAIR, push=0.012, thick=0.035)
+    # dark vest over the chest and back, off the arms
+    shell(body, arm, "vest", lambda c, n: 0.4 < c.z < 0.62 and c.x < 0.36 and abs(c.y) < 0.165
+          and not (c.x > 0.3 and c.z > 0.58), GOBLIN_DARK, push=0.012, thick=0.02)
+    shell(body, arm, "belt", lambda c, n: 0.372 < c.z < 0.41 and abs(c.y) < 0.19 and c.x < 0.3,
+          "#5e3a22", push=0.03, thick=0.014)
+    # red wrist wraps over the forearms, brown wraps over the calves
+    shell(body, arm, "wraps", lambda c, n: abs(c.y) > 0.33 and 0.345 < c.z < 0.405 and c.x < 0.26,
+          GOBLIN_RED, push=0.012, thick=0.018)
+    shell(body, arm, "boots", lambda c, n: abs(c.y) > 0.13 and 0.06 < c.z < 0.2 and c.x < 0.2,
+          GOBLIN_LEATHER, push=0.012, thick=0.02)
+
+
+def _on_surface(body, p, push):
+    """Nearest point on the body to p, pushed out along the normal."""
+    ok, loc, nrm, _ = body.closest_point_on_mesh(Vector(p))
+    return loc + nrm * push
+
+
+def _ray_out(body, origin, toward):
+    """Surface point hit from `origin` aimed at `toward` (both world)."""
+    o, t = Vector(origin), Vector(toward)
+    return surface_point(body, o, t - o)
 
 
 def goblin_props(arm):
-    """Face, buckle and dagger, each rigid on one bone. Placed by casting rays
-    at the finished body so they sit on its surface."""
+    """Face, hair, gear and knife, each rigid on one bone."""
     body = bpy.data.objects["body"]
     for s in (-1, 1):
-        # small narrow eyes, set in under the brow shelf
-        p, _ = surface_point(body, (1.4, s * 0.068, 0.952), (-1, 0, 0))
-        on_bone(arm, "head", lambda p=p: ellipsoid(p.x + 0.012, p.y, p.z, 0.032, 0.036, 0.022, "#ffe36a", glow=True))
-        on_bone(arm, "head", lambda p=p: ellipsoid(p.x + 0.036, p.y, p.z, 0.009, 0.011, 0.017, "eye"))
-        # tusks up out of the jutting lower jaw, past the upper lip
-        t, _ = surface_point(body, (1.4, s * 0.05, 0.83), (-1, 0, 0))
-        on_bone(arm, "head", lambda t=t: cone_at(t + Vector((-0.012, 0, -0.004)), 0.02, 0.075, "white", (0.25, s * 0.15, 1), n=8))
-    m, _ = surface_point(body, (1.4, 0.0, 0.858), (-1, 0, 0))
-    on_bone(arm, "head", lambda: ellipsoid(m.x - 0.004, 0, m.z, 0.01, 0.055, 0.007, "eye"))
-    b, _ = surface_point(body, (1.4, 0.0, 0.557), (-1, 0, 0))
-    on_bone(arm, "hips", lambda: box(b.x + 0.02, 0, b.z - 0.03, 0.02, 0.07, 0.06, "gold"))
-    # loincloth flap hanging from the belt front
-    on_bone(arm, "hips", lambda: poly([(b.x + 0.022, -0.06, b.z - 0.01), (b.x + 0.022, 0.06, b.z - 0.01),
-                                       (b.x + 0.05, 0.045, b.z - 0.2), (b.x + 0.05, -0.045, b.z - 0.2)], "#5a3a26"))
-    # dagger in the far hand, held low
-    h1 = arm.data.bones["hand.L"].tail_local.copy()
-    on_bone(arm, "hand.L", lambda: limb(h1 + Vector((-0.04, 0, 0.0)), h1 + Vector((0.22, 0, 0.0)), 0.026, 0.006, "steel"))
-    on_bone(arm, "hand.L", lambda: box(h1.x - 0.07, h1.y, h1.z - 0.03, 0.04, 0.03, 0.06, "#5a3a26"))
+        # ears: lofted blades with a lighter dished inner ear
+        er, et = Vector(GOBLIN_EAR[0]), Vector(GOBLIN_EAR[1])
+        er.y *= s
+        et.y *= s
+        face = (0.45, 0.7 * s, 0.45)
+        on_bone(arm, "ear.L" if s > 0 else "ear.R",
+                lambda er=er, et=et, face=face: (blade(er, et, 0.115, 0.022, face, GOBLIN_SKIN, bowl=0.25),
+                                                 blade(er + Vector(face).normalized() * 0.012 + (et - er) * 0.08,
+                                                       et - (et - er) * 0.12 + Vector(face).normalized() * 0.006,
+                                                       0.068, 0.008, face, GOBLIN_INNER)))
+        # eyes (front view): amber sclera, big dark-brown iris, black pupil
+        p, _ = _ray_out(body, (1.0, s * 0.085, 0.672), (0.3, s * 0.085, 0.672))
+        on_bone(arm, "head", lambda p=p: (ellipsoid(p.x - 0.008, p.y, p.z, 0.026, 0.031, 0.022, "#ecd9a6"),
+                                         ellipsoid(p.x + 0.012, p.y - s * 0.003, p.z - 0.003, 0.009, 0.016, 0.016, "#5a2e16"),
+                                         ellipsoid(p.x + 0.019, p.y - s * 0.003, p.z - 0.003, 0.005, 0.008, 0.008, "eye")))
+        # heavy angry brow: a ridge over each eye, low at the nose, that also
+        # lids the top of the eye (front view V)
+        b, _ = _ray_out(body, (1.0, s * 0.082, 0.7), (0.3, s * 0.082, 0.7))
+        on_bone(arm, "head", lambda b=b: rot_obj(ellipsoid(b.x + 0.004, b.y, b.z - 0.004, 0.036, 0.062, 0.026,
+                                                           GOBLIN_SKIN), rx=s * 0.5))
+        # boots: toenails
+        for ty in (0.2, 0.25, 0.3):
+            on_bone(arm, "foot.L" if s > 0 else "foot.R",
+                    lambda ty=ty: cone_at((0.235 if ty == 0.25 else 0.215, s * ty, 0.03), 0.013, 0.025,
+                                          GOBLIN_NAIL, (1, 0, -0.3), n=6))
+    # wide grimace (front view: corners at +-0.09, rising): a dark band that
+    # follows the face, a row of upper teeth and two lower fangs
+    for i in range(11):
+        u = (i - 5) / 5.0
+        ty, tz = u * 0.09, 0.566 + 0.014 * u * u
+        q, _ = _ray_out(body, (1.0, ty, tz), (0.3, ty * 0.6, tz))
+        on_bone(arm, "head", lambda q=q, u=u: ellipsoid(q.x - 0.006, q.y, q.z, 0.012, 0.014,
+                                                       0.016 - 0.006 * abs(u), "#3a1e1e"))
+    for i in range(8):
+        u = (i - 3.5) / 3.5
+        ty, tz = u * 0.07, 0.578 + 0.012 * u * u
+        q, _ = _ray_out(body, (1.0, ty, tz), (0.3, ty * 0.6, tz))
+        on_bone(arm, "head", lambda q=q: cone_at(q + Vector((0.002, 0, 0.004)), 0.007, 0.018, "#f2ead6",
+                                               (0.2, 0, -1), n=6))
+    for s in (-1, 1):
+        q, _ = _ray_out(body, (1.0, s * 0.055, 0.548), (0.3, s * 0.03, 0.548))
+        on_bone(arm, "head", lambda q=q: cone_at(q + Vector((0.0, 0, -0.006)), 0.011, 0.034, "#f2ead6",
+                                               (0.2, s * 0.1, 1), n=6))
+    # topknot: red band on the crown, tuft fanning up and back (front + right view)
+    k = Vector((0.33, 0, 0.86))
+    on_bone(arm, "head", lambda: rot_obj(prism(k.x, k.y, k.z, 0.04, 0.036, 0.05, GOBLIN_RED, n=14, smooth=True),
+                                         ry=-0.35))
+    # right view: the tuft sweeps back to x -0.29 at 1.0 and up to 1.1;
+    # front view: it fans about +-0.1 across
+    tuft = [((-0.6, 0.0, 0.8), 0.27), ((-0.8, 0.1, 0.55), 0.27), ((-0.8, -0.1, 0.55), 0.27),
+            ((-0.3, 0.25, 0.92), 0.18), ((-0.3, -0.25, 0.92), 0.18), ((-0.95, 0.0, 0.3), 0.26),
+            ((-0.15, 0.08, 1.0), 0.17), ((-0.15, -0.08, 1.0), 0.17), ((-0.5, 0.3, 0.75), 0.19),
+            ((-0.5, -0.3, 0.75), 0.19), ((-0.7, 0.0, 0.7), 0.3), ((-0.85, 0.18, 0.5), 0.24),
+            ((-0.85, -0.18, 0.5), 0.24), ((-0.4, 0.0, 0.9), 0.24), ((-0.65, 0.2, 0.7), 0.25),
+            ((-0.65, -0.2, 0.7), 0.25)]
+    base = k + Vector((-0.02, 0, 0.045))
+    on_bone(arm, "head", lambda: ellipsoid(base.x - 0.05, 0, base.z + 0.04, 0.09, 0.07, 0.06, GOBLIN_HAIR))
+    for dvec, ln in tuft:
+        on_bone(arm, "head", lambda dvec=dvec, ln=ln: cone_at(base, 0.085, ln, GOBLIN_HAIR, dvec, n=7))
+    # pauldron on the right shoulder (right and back views)
+    on_bone(arm, "upper_arm.R", lambda: rot_obj(ellipsoid(0.24, -0.24, 0.6, 0.09, 0.07, 0.058, GOBLIN_METAL),
+                                                rx=0.5))
+    for rx, rz in ((0.19, 0.615), (0.28, 0.615), (0.24, 0.65)):
+        on_bone(arm, "upper_arm.R", lambda rx=rx, rz=rz: ellipsoid(rx, -0.3, rz, 0.009, 0.009, 0.009, "#d8d0c0"))
+    # crossed chest straps (front view): shoulder to opposite hip
+    for s in (-1, 1):
+        p0, p1 = Vector((0.31, s * 0.13, 0.6)), Vector((0.2, -s * 0.15, 0.4))
+        pts = [_on_surface(body, p0 + (p1 - p0) * (i / 6), 0.03) for i in range(7)]
+        on_bone(arm, "chest", lambda pts=pts: [limb(pts[i], pts[i + 1], 0.013, 0.013, GOBLIN_LEATHER, n=6)
+                                               for i in range(6)])
+    # buckle
+    bk, _ = _ray_out(body, (0.6, 0.0, 0.39), (0.0, 0.0, 0.39))
+    on_bone(arm, "hips", lambda: box(bk.x + 0.03, 0, bk.z - 0.022, 0.016, 0.07, 0.044, GOBLIN_METAL))
+    # leaf skirt: jagged flaps from the belt, longest and flared at the back
+    for i in range(24):
+        a = math.tau * i / 24
+        ca, sa = math.cos(a), math.sin(a)
+        top, _ = _ray_out(body, (0.06 + ca * 0.6, sa * 0.6, 0.375), (0.06, 0.0, 0.375))
+        back = max(0.0, -ca)
+        ln = 0.11 + 0.08 * back + 0.035 * ((i * 7) % 3) / 2
+        out = Vector((ca, sa, 0.0)) * (0.06 + 0.12 * back)
+        tip = top + out + Vector((0, 0, -ln))
+        tang = Vector((-sa, ca, 0.0)) * 0.042
+        jag = Vector((0, 0, 0.035))
+        pts = [top - tang + Vector((ca, sa, 0)) * 0.012, top + tang + Vector((ca, sa, 0)) * 0.012,
+               tip + tang * 0.9 + jag, tip + tang * 0.35, tip, tip - tang * 0.35 + jag * 0.6,
+               tip - tang * 0.9 + jag]
+        key = GOBLIN_HIDE if i % 3 else "#8e4a22"
+        on_bone(arm, "hips", lambda pts=pts, key=key: _solid(poly(pts, key), 0.008))
+    # curved knife in the right fist: handle through the fist, blade forward and down
+    h0, h1 = Vector((0.13, -0.432, 0.3)), Vector((0.235, -0.44, 0.285))
+    on_bone(arm, "hand.R", lambda: limb(h0, h1, 0.017, 0.017, "#5e3a22", n=8))
+
+    def knife():
+        b0, b1 = h1 + Vector((0.005, 0, 0.0)), Vector((0.48, -0.47, 0.19))
+        dv = b1 - b0
+        up = Vector((-dv.z, 0.0, dv.x)).normalized()
+        outer, inner = [], []
+        for i in range(11):
+            u = i / 10
+            c = b0 + dv * u + up * (0.075 * math.sin(math.pi * u ** 0.8))
+            w = 0.034 * (1.0 - u) ** 0.6
+            outer.append(c + up * w * 0.5)
+            inner.append(c - up * w * 0.5)
+        return _solid(poly(outer + list(reversed(inner)), GOBLIN_BLADE), 0.008)
+    on_bone(arm, "hand.R", knife)
 
 
 SPECS = {
-    "goblin_runner": dict(nodes=GOBLIN_NODES, edges=GOBLIN_EDGES, root="pelvis", bones=GOBLIN_BONES,
-                          skin=GOBLIN_SKIN, sculpt=goblin_sculpt, dress=goblin_dress, props=goblin_props, size=2.0),
+    "goblin_runner": dict(parts=GOBLIN_PARTS, bones=GOBLIN_BONES,
+                          skin=GOBLIN_SKIN, sculpt=goblin_sculpt, dress=goblin_dress, props=goblin_props,
+                          size=1.5, target=(0.08, 0.0, 0.55)),
 }
-
 
 # ---------------------------------------------------------------- build
 def _armature(bones):
@@ -366,7 +549,10 @@ def build_rigged(mid):
     for a in list(bpy.data.armatures):
         if a.users == 0:
             bpy.data.armatures.remove(a)
-    body = skin_body(spec["nodes"], spec["edges"], spec["skin"], spec["root"])
+    if "parts" in spec:
+        body = union_body(spec["parts"], spec["skin"])
+    else:
+        body = skin_body(spec["nodes"], spec["edges"], spec["skin"], spec["root"])
     spec["sculpt"](body)
     body.data.update()
     arm = _armature(spec["bones"])
@@ -433,7 +619,7 @@ def render_rigged(mid, frame_px=360, still_px=900):
     out = []
     for i, ph in enumerate([None] + WALK):
         setup_render(frame_px, frame_px, line_px=2.0, sun_rot=(48, -10, -40))
-        ortho_camera(16.0, 18.0, (0.12, 0.0, size * 0.36), size)
+        ortho_camera(16.0, 18.0, SPECS[mid]["target"], size)
         pose(arm, POSES[mid](ph))
         _bob(arm, ph)
         out.append(render_to(RAW + "monsters/%s_f%02d.png" % (mid, i)))
