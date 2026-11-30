@@ -281,6 +281,19 @@ GOBLIN_PARTS = [
     ("cap", (0.18, 0.21, 0.03), (0.235, 0.2, 0.025), 0.022, 0.018),
     ("cap", (0.19, 0.25, 0.03), (0.25, 0.255, 0.025), 0.024, 0.019),
     ("cap", (0.18, 0.29, 0.03), (0.23, 0.31, 0.025), 0.022, 0.018),
+    # muscle forms (front + right views: wiry, knotted arms and legs), set
+    # off the limb axis so each bulges ~2 cm out of the limb; they fuse into
+    # the body so the painted light ramp bands across them
+    ("ell", (0.25, 0.25, 0.6), (0.07, 0.06, 0.06)),         # deltoid
+    ("ell", (0.24, 0.1, 0.63), (0.07, 0.07, 0.04)),         # trapezius
+    ("ell", (0.235, 0.265, 0.5), (0.04, 0.05, 0.06)),       # biceps
+    ("ell", (0.145, 0.255, 0.52), (0.04, 0.05, 0.06)),      # triceps
+    ("ell", (0.15, 0.37, 0.42), (0.05, 0.05, 0.05)),        # forearm bulge
+    ("ell", (0.235, 0.425, 0.31), (0.03, 0.052, 0.035)),    # knuckle ridge
+    ("ell", (0.3, 0.08, 0.53), (0.06, 0.08, 0.06)),         # pectoral
+    ("ell", (0.11, 0.16, 0.3), (0.06, 0.065, 0.06)),        # quadriceps
+    ("ell", (0.18, 0.225, 0.235), (0.04, 0.04, 0.04)),      # kneecap
+    ("ell", (0.04, 0.225, 0.16), (0.05, 0.055, 0.06)),      # calf
 ]
 # ears: root at the head side, tip out, back and a little up. The right view
 # puts the tip 0.54 back, the top view barely behind the head; this splits it
@@ -329,6 +342,30 @@ def goblin_sculpt(o):
     # hunched trapezius, pot belly
     brush_move(o, (0.17, 0, 0.6), 0.1, (-0.01, 0.0, 0.025))
     brush_move(o, (0.12, 0, 0.44), 0.1, (0.025, 0.0, -0.01))
+    # face wrinkles (front view): frown furrows between the brows, two
+    # forehead lines, nose-to-mouth folds with a cheek roll, bags under the eyes
+    o.data.update()
+    for s in (-1, 1):
+        crease(o, [(s * 0.016, 0.688), (s * 0.02, 0.735)], 0.006, 0.011)
+        crease(o, [(s * 0.042, 0.634), (s * 0.075, 0.6), (s * 0.098, 0.572)], 0.007, 0.013)
+        brush_move(o, (0.45, s * 0.095, 0.61), 0.03, (0.006, s * 0.004, 0.0))
+        crease(o, [(s * 0.055, 0.648), (s * 0.085, 0.64), (s * 0.115, 0.648)], 0.004, 0.01)
+    for z in (0.762, 0.787):
+        crease(o, [(-0.07, z - 0.008), (-0.03, z), (0.03, z), (0.07, z - 0.008)], 0.004, 0.01)
+
+
+def crease(o, yz, depth, radius, step=0.006):
+    """Presses a line into the face: yz points are projected onto the
+    surface from the front (+X), each sample pushed in along the normal."""
+    pts = []
+    for (y0, z0), (y1, z1) in zip(yz[:-1], yz[1:]):
+        n = max(1, int(math.hypot(y1 - y0, z1 - z0) / step))
+        pts += [(y0 + (y1 - y0) * i / n, z0 + (z1 - z0) * i / n) for i in range(n)]
+    pts.append(yz[-1])
+    for y, z in pts:
+        hit, loc, nrm, _ = o.ray_cast(Vector((1.0, y, z)), Vector((-1.0, 0.0, 0.0)))
+        if hit:
+            brush_move(o, loc, radius, tuple(-nrm * depth))
 
 
 def blade(root, tip, width, thick, face, key, n=10, bowl=0.0):
@@ -540,22 +577,38 @@ def goblin_props(arm):
     # buckle
     bk, _ = _ray_out(body, (0.6, 0.0, 0.39), (0.0, 0.0, 0.39))
     on_bone(arm, "hips", lambda: box(bk.x + 0.03, 0, bk.z - 0.022, 0.016, 0.07, 0.044, GOBLIN_METAL))
-    # leaf skirt: jagged flaps from the belt, longest and flared at the back
-    for i in range(24):
-        a = math.tau * i / 24
-        ca, sa = math.cos(a), math.sin(a)
-        top, _ = _ray_out(body, (0.06 + ca * 0.6, sa * 0.6, 0.375), (0.06, 0.0, 0.375))
-        back = max(0.0, -ca)
-        ln = 0.11 + 0.08 * back + 0.035 * ((i * 7) % 3) / 2
-        out = Vector((ca, sa, 0.0)) * (0.06 + 0.12 * back)
-        tip = top + out + Vector((0, 0, -ln))
-        tang = Vector((-sa, ca, 0.0)) * 0.042
-        jag = Vector((0, 0, 0.035))
-        pts = [top - tang + Vector((ca, sa, 0)) * 0.012, top + tang + Vector((ca, sa, 0)) * 0.012,
-               tip + tang * 0.9 + jag, tip + tang * 0.35, tip, tip - tang * 0.35 + jag * 0.6,
-               tip - tang * 0.9 + jag]
-        key = GOBLIN_HIDE if i % 3 else "#8e4a22"
-        on_bone(arm, "hips", lambda pts=pts, key=key: _solid(poly(pts, key), 0.008))
+    # leaf skirt (front, right, back views): two layers of ragged hide
+    # flaps, widest mid-length, 3-4 jagged teeth, longest and flared at the
+    # back. Seeded, so rebuilds match.
+    import random
+    rng = random.Random(11)
+    layers = ((15, 0.375, 1.0, (GOBLIN_HIDE, "#7e4620", "#9a5c2e"), 0.012),
+              (13, 0.39, 0.72, ("#6e3c1c", "#7e4620"), 0.022))
+    for layer, (n, z, lscale, keys, push) in enumerate(layers):
+        for i in range(n):
+            a = math.tau * (i + 0.5 * layer + rng.uniform(-0.2, 0.2)) / n
+            ca, sa = math.cos(a), math.sin(a)
+            top, _ = _ray_out(body, (0.06 + ca * 0.6, sa * 0.6, z), (0.06, 0.0, z))
+            rad = Vector((ca, sa, 0.0))
+            top = top + rad * push
+            back = max(0.0, -ca)
+            ln = (0.12 + 0.08 * back) * lscale * rng.uniform(0.85, 1.15)
+            w = 0.05 * rng.uniform(0.85, 1.2)
+            tang = Vector((-sa, ca, 0.0))
+            flare = 0.05 + 0.12 * back
+
+            def at(t, side, top=top, rad=rad, ln=ln, w=w, tang=tang, flare=flare):
+                width = w * (0.55 + 0.45 * math.sin(math.pi * min(1.0, t * 1.4)))
+                return top + rad * (flare * t ** 1.3) + Vector((0, 0, -ln * t)) + tang * (side * width)
+            pts = [at(0.0, -1), at(0.0, 1), at(0.45, 1.05)]
+            teeth = rng.choice((3, 4))
+            for k in range(teeth * 2 + 1):
+                side = 1 - 2 * k / (teeth * 2)
+                t = rng.uniform(0.9, 1.05) if k % 2 == 0 else rng.uniform(0.7, 0.82)
+                pts.append(at(t, side * 0.9))
+            pts.append(at(0.45, -1.05))
+            key = keys[i % len(keys)]
+            on_bone(arm, "hips", lambda pts=pts, key=key: _solid(poly(pts, key), 0.008))
     # curved knife in the right fist: handle through the fist, blade forward and down
     h0, h1 = Vector((0.13, -0.432, 0.3)), Vector((0.235, -0.44, 0.285))
     on_bone(arm, "hand.R", lambda: limb(h0, h1, 0.017, 0.017, "#5e3a22", n=8))

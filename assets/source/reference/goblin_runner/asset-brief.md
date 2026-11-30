@@ -35,3 +35,4 @@ TARGET     Godot 4.6 glb (assets/source/3d/units/rigged/), tilted ortho game cam
 | b3 | 0.74 | 0.59 | fused exact primitives (voxel union) |
 | b6 | 0.75 | 0.55 | face, posture lean, colours; right view held back by the ear-depth conflict, skirt flare and tuft spread |
 | c2 | 0.76 | 0.59 | lofted ponytail clumps (strand), shell edge relax (clean hairline), banded wrist/boot wraps with a cuff |
+| d2 | 0.76 | 0.57 | muscle forms set off the limb axes, face creases (frown, forehead, nose-mouth folds, eye bags), two-layer ragged skirt. Interior muscle shading stays faint: the painted-vector material (ADR-0045) is nearly flat-lit |
