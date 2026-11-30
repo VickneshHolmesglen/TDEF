@@ -3,7 +3,14 @@
 ```text
 ASSET      goblin_runner (CR_GoblinRunner)
 CATEGORY   creature, biped (squat, splay-legged)
-VIEWS      sheet.png = "Goblin Rogue Turnaround Sprite Sheet" (Art Sample/). Panels cropped and
+VIEWS      v2 (2026-11-30, primary): "Goblin Runner Character Reference Sheet" (Art Sample/),
+           matted by tools/asset-pipeline/reference_mattes.py into v2/: front + right =
+           true-scale orthographic pair (topknot 1.10 m = 233 px, ground row 236, centre
+           columns 120 / 77.4), face_front/face_right close-ups, t000..t315 8-angle
+           turnaround (1.34x smaller; back t180 col 84, left t270 col 116). No black
+           outline (paint erode 2). Less chibi than v1: smaller head, longer jaw (chin
+           0.47), deeper hunch (hips back to x -0.06), topknot band back on the crown.
+           v1: sheet.png = "Goblin Rogue Turnaround Sprite Sheet" (Art Sample/). Panels cropped and
            matted (GrabCut) into front.png, right.png, back.png, left.png, iso.png, top.png.
            front/right/back/left: near-orthographic, ~8 deg elevation, subject 380 px tall,
            ground line at the panel bottom. iso: game-angle concept (silhouette/detail only).
@@ -44,3 +51,5 @@ TARGET     Godot 4.6 glb (assets/source/3d/units/rigged/), tilted ortho game cam
 | p (bake) | 0.76 | 0.55 | reference paint baked (user approved the illustrated look). Gotcha: Cycles stores straight-alpha images premultiplied, so bled colour under alpha 0 baked as black; bled images are CHANNEL_PACKED. Export: one skinned mesh, 3 material slots, unlit paint, 4.9 MB glb |
 | e3 | 0.76 | 0.55 | face pass (user: "the face is too fat"): heart-shaped face from the measured outline, high hairline, bigger hooked nose, brow shelf. Face checked 1:1 against crops of the front/right panels (same world window). Note: right-view x readings carried a constant +67 px offset; relative X distances unaffected |
 | d2 | 0.76 | 0.57 | muscle forms set off the limb axes, face creases (frown, forehead, nose-mouth folds, eye bags), two-layer ragged skirt. Interior muscle shading stays faint: the painted-vector material (ADR-0045) is nearly flat-lit |
+| v2-n4 | 0.79 | 0.72 | re-proportioned to the v2 sheet (gated against v2/front, v2/right; back t180 0.68, left t270 0.70 after column fit). Hunched torso, longer jaw, nose to 0.60, ears swept back to x -0.07, thinner arms with fists at 0.25, feet turned out, big pauldron, lower belt/skirt, topknot on the crown |
+| v2-p2 | 0.79 | 0.72 | paint from v2 (front/right ortho + turnaround back/left), view blend sharpened (exponent 5, floor 0.004) so one view wins instead of averaging misregistered views |

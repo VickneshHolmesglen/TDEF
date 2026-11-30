@@ -15,8 +15,15 @@ the rig and exports in the glb.
 spec["paint"] (SPECS in rigged_monster.py):
     dir      reference folder holding front/right/back/left .png mattes
     k        metres per reference pixel
-    views    {name: (file, ground_px, axis 'x'|'y', sign, offset_px, facing)}
-             u_px = offset + sign * coord / k, v_px = ground - z / k
+    views    {name: (file, ground_px, axis 'x'|'y', sign, offset_px, facing[, k])}
+             u_px = offset + sign * coord / k, v_px = ground - z / k; a view's
+             own k overrides the shared one (a turnaround drawn smaller)
+    sharp    exponent on how squarely a surface faces a view (default 2;
+             higher lets the best view win instead of averaging views that
+             do not register exactly)
+    floor    weight every view keeps on surfaces facing none (default 0.02)
+    erode    px the silhouette shrinks before bleeding (default 6, for a
+             reference with a thick black outline; 2 for one without)
     skip     predicate(obj) -> keep the object's own material (e.g. a blade)
     drop     predicate(obj) -> delete before painting (parts the paint shows)
     size     texture size (default 1024: units are ~90 px on screen)
@@ -55,7 +62,11 @@ def _bled_image(path, name, passes=400, erode=6):
         grow = (~filled) & (cnt > 0)
         rgb[grow] = acc[grow] / cnt[grow][:, None]
         filled = filled | grow
-    out = bpy.data.images.get(name) or bpy.data.images.new(name, w, h, alpha=True)
+    out = bpy.data.images.get(name)
+    if out is not None and tuple(out.size) != (w, h):  # a reference swapped for another
+        bpy.data.images.remove(out)
+        out = None
+    out = out or bpy.data.images.new(name, w, h, alpha=True)
     out.pixels[:] = np.dstack([rgb, alpha]).ravel()
     # colour and mask are independent: Cycles stores straight-alpha images
     # premultiplied, which zeroes the bled colour wherever alpha is 0 (the
@@ -107,10 +118,11 @@ def projection_material(mid, paint, target):
     geo = nt.nodes.new("ShaderNodeNewGeometry")
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(geo.outputs["Position"], sep.inputs[0])
-    k = paint["k"]
     sum_c = sum_w = None
-    for name, (fn, ground, axis, sign, off, facing) in paint["views"].items():
-        img, W, H = _bled_image(paint["dir"] + fn, "%s_ref_%s" % (mid, name))
+    for name, view in paint["views"].items():
+        fn, ground, axis, sign, off, facing = view[:6]
+        k = view[6] if len(view) > 6 else paint["k"]
+        img, W, H = _bled_image(paint["dir"] + fn, "%s_ref_%s" % (mid, name), erode=paint.get("erode", 6))
         h = sep.outputs["Y"] if axis == "y" else sep.outputs["X"]
         u = _math(nt, "MULTIPLY_ADD", h, sign / (k * W), off / W)
         v = _math(nt, "MULTIPLY_ADD", sep.outputs["Z"], 1.0 / (k * H), (H - ground) / H)
@@ -122,8 +134,8 @@ def projection_material(mid, paint, target):
         tex.extension = "EXTEND"
         nt.links.new(uv.outputs[0], tex.inputs["Vector"])
         d = _vmath(nt, "DOT_PRODUCT", geo.outputs["Normal"], facing)
-        w = _math(nt, "POWER", _math(nt, "MAXIMUM", d, 0.0), 2.0)
-        w = _math(nt, "ADD", w, 0.02)
+        w = _math(nt, "POWER", _math(nt, "MAXIMUM", d, 0.0), paint.get("sharp", 2.0))
+        w = _math(nt, "ADD", w, paint.get("floor", 0.02))
         # inside the silhouette a view counts fully; its bled colour outside
         # still counts a little, so uncovered surfaces get nearby paint
         w = _math(nt, "MULTIPLY", w, _math(nt, "MULTIPLY_ADD", tex.outputs["Alpha"], 0.97, 0.03))
