@@ -29,6 +29,12 @@ func test_goblin_runner_has_a_model() -> void:
 	assert_bool(MonsterModel3D.has_model(&"no_such_monster")).is_false()
 
 
+func test_every_monster_has_a_model() -> void:
+	for monster_id: StringName in MonsterInstance.MONSTER_TEXTURES:
+		assert_bool(MonsterModel3D.has_model(monster_id)).override_failure_message(
+				"no 3D model for %s" % monster_id).is_true()
+
+
 func test_with_scenery_builds_model_and_hides_sprite() -> void:
 	_instance.set_scenery(_scenery)
 	_instance.configure(&"goblin_runner")
@@ -46,7 +52,7 @@ func test_without_scenery_stays_2d() -> void:
 
 func test_monster_without_model_stays_2d_in_scenery() -> void:
 	_instance.set_scenery(_scenery)
-	_instance.configure(&"rift_hound")
+	_instance.configure(&"no_such_monster")
 	assert_object(_instance.get_model_3d()).is_null()
 
 

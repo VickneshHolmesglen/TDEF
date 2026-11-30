@@ -18,6 +18,17 @@ extends Node3D
 const MODEL_DIR: String = "res://assets/art/units3d/"
 ## Blender metres -> scenery pixels (a 1.1 m goblin stands ~0.9 cell tall).
 const PX_PER_METRE: float = 52.0
+## Per-model size on top of PX_PER_METRE (and the tier scale): small swarm
+## creatures are modelled at life size, which would draw them at a third of
+## the 2D sprite they replace; this keeps every monster readable at about the
+## footprint its sprite had.
+const MODEL_SCALE: Dictionary[StringName, float] = {
+	&"spore_skitterling": 1.7,
+	&"brood_sac": 1.4,
+	&"ashwing_moth": 1.3,
+	&"rift_hound": 1.1,
+	&"bog_lurker_elite": 1.15,
+}
 ## The rig's walk action: frame 1 is the rest pose, frames 2-6 one loop
 ## (phase 0, 90, 180, 270, back to 0) at 24 fps.
 const REST_TIME: float = 1.0 / 24.0
@@ -56,7 +67,7 @@ func build(monster_id: StringName, size_scale: float = 1.0) -> void:
 	var scene: PackedScene = load(_path(monster_id)) as PackedScene
 	var root: Node3D = scene.instantiate() as Node3D
 	add_child(root)
-	scale = Vector3.ONE * PX_PER_METRE * size_scale
+	scale = Vector3.ONE * PX_PER_METRE * size_scale * MODEL_SCALE.get(monster_id, 1.0)
 	for node: Node in root.find_children("*", "GeometryInstance3D", true, false):
 		var mesh := node as GeometryInstance3D
 		mesh.layers = Hd2dScenery.RENDER_LAYER

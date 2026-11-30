@@ -1,0 +1,823 @@
+"""The rest of the monster roster as rigged 3D models (ADR-0045 creatures).
+
+Built on rigged_monster.py: exact primitives fused into one body
+(union_body), an armature with heat weights, rigid props on bones, a walk
+keyed from a pose function. These creatures have no reference turnaround,
+so they are designed here from their role and the old 2D art's palette, and
+painted with bake_lit (ref_paint.py): flat colours under banded painted
+light, baked into one texture with an unlit material, like the goblin's
+reference paint. The goblin variants reuse the runner's body and paint.
+
+    exec(open(r"G:/TDef/tools/asset-pipeline/blender/bestiary.py").read())
+    make_monster("rift_hound")      # build, paint, sprite frames, glb, copy to assets/art/units3d
+
+Conventions as in rigged_monster.py: metres, the creature faces +X, Y is its
+left, Z up; ".L" parts and bones are mirrored to ".R".
+"""
+import shutil
+
+exec(open(r"G:/TDef/tools/asset-pipeline/blender/rigged_monster.py").read())
+
+ART = r"G:/TDef/assets/art/units3d/"
+
+
+def mirror_bones(bones):
+    """Adds the .R twin (y negated) of every .L bone; parents follow."""
+    out = list(bones)
+    for name, parent, h, t in bones:
+        if name.endswith(".L"):
+            flip = lambda v: (v[0], -v[1], v[2])
+            p = parent[:-2] + ".R" if parent and parent.endswith(".L") else parent
+            out.append((name[:-2] + ".R", p, flip(h), flip(t)))
+    return out
+
+
+def paint_faces(body, pred, key):
+    """Gives the body's faces where pred(centre, normal) holds the colour `key`
+    (a second material slot): bellies, stripes, plates without new geometry."""
+    me = body.data
+    me.materials.append(mat(key))
+    slot = len(me.materials) - 1
+    for p in me.polygons:
+        if pred(p.center, p.normal):
+            p.material_index = slot
+
+
+def no_sculpt(o):
+    pass
+
+
+def no_dress(body, arm):
+    pass
+
+
+def make_monster(mid, art=True):
+    """Build, paint, render the sprite frames, export the glb and copy it to
+    the game's model folder. Returns the glb path."""
+    spec = SPECS[mid]
+    build_rigged(mid)
+    if "paint" in spec:
+        paint_rigged(mid)
+        if spec.get("post_paint"):
+            spec["post_paint"]()
+    if spec.get("lit"):
+        coll = bpy.data.collections[COLL]
+        parts = [o for o in coll.objects if o.type == "MESH"
+                 and not o.data.materials[0].name.endswith("_paint")
+                 and not spec.get("lit_skip", lambda o: False)(o)]
+        bake_lit(mid, parts)
+    render_rigged(mid)
+    path = export_rigged(mid)
+    if art:
+        shutil.copyfile(path, ART + mid + ".glb")
+    return path
+
+
+# ---------------------------------------------------------------- rift hound
+# A lean, fast rift-touched hound (tier 0): long low body, head carried
+# forward, a ridge of glowing rift crystals down the spine, whip tail.
+# Palette from the old sprite: crimson hide, pale belly; violet rift glow.
+HOUND_HIDE = "#8e2f2f"
+HOUND_BELLY = "#c97a5e"
+HOUND_DARK = "#4a1a1e"
+RIFT_GLOW = "#b070ff"
+
+HOUND_PARTS = [
+    ("ell", (0.2, 0, 0.48), (0.22, 0.15, 0.17)),          # deep chest
+    ("ell", (-0.08, 0, 0.5), (0.18, 0.1, 0.11)),          # tucked waist
+    ("ell", (-0.3, 0, 0.51), (0.14, 0.11, 0.12)),         # haunch
+    ("cap", (0.3, 0, 0.56), (0.45, 0, 0.64), 0.09, 0.07),  # neck, carried forward
+    ("ell", (0.52, 0, 0.64), (0.12, 0.095, 0.09)),        # skull
+    ("cap", (0.56, 0, 0.62), (0.76, 0, 0.58), 0.065, 0.038),  # long snout
+    ("ell", (0.6, 0, 0.56), (0.09, 0.05, 0.03)),          # jaw
+    # front legs: straight, paws under the chest
+    ("ell", (0.24, 0.1, 0.45), (0.08, 0.05, 0.08)),       # shoulder
+    ("cap", (0.24, 0.1, 0.44), (0.26, 0.1, 0.24), 0.068, 0.045),
+    ("cap", (0.26, 0.1, 0.24), (0.24, 0.1, 0.05), 0.042, 0.034),
+    ("ell", (0.28, 0.1, 0.03), (0.055, 0.035, 0.03)),
+    # hind legs: muscled thigh, backward hock
+    ("cap", (-0.3, 0.1, 0.48), (-0.2, 0.11, 0.28), 0.09, 0.05),
+    ("cap", (-0.2, 0.11, 0.28), (-0.33, 0.11, 0.13), 0.046, 0.036),
+    ("cap", (-0.33, 0.11, 0.13), (-0.29, 0.11, 0.04), 0.036, 0.032),
+    ("ell", (-0.25, 0.11, 0.03), (0.055, 0.035, 0.03)),
+    ("cap", (-0.42, 0, 0.55), (-0.68, 0, 0.64), 0.045, 0.016),  # whip tail
+    ("ell", (0.05, 0, 0.6), (0.2, 0.1, 0.06)),            # back ridge under the crystals
+]
+HOUND_BONES = mirror_bones([
+    ("hips", None, (-0.3, 0, 0.51), (-0.05, 0, 0.5)),
+    ("spine", "hips", (-0.05, 0, 0.5), (0.22, 0, 0.52)),
+    ("neck", "spine", (0.22, 0, 0.52), (0.45, 0, 0.63)),
+    ("head", "neck", (0.45, 0, 0.63), (0.74, 0, 0.58)),
+    ("tail", "hips", (-0.42, 0, 0.55), (-0.68, 0, 0.64)),
+    ("upper_front.L", "spine", (0.24, 0.1, 0.45), (0.26, 0.1, 0.24)),
+    ("lower_front.L", "upper_front.L", (0.26, 0.1, 0.24), (0.24, 0.1, 0.05)),
+    ("paw_front.L", "lower_front.L", (0.24, 0.1, 0.05), (0.32, 0.1, 0.02)),
+    ("thigh.L", "hips", (-0.3, 0.1, 0.48), (-0.2, 0.11, 0.28)),
+    ("hock.L", "thigh.L", (-0.2, 0.11, 0.28), (-0.33, 0.11, 0.13)),
+    ("paw_hind.L", "hock.L", (-0.33, 0.11, 0.13), (-0.22, 0.11, 0.02)),
+])
+
+
+def hound_dress(body, arm):
+    paint_faces(body, lambda c, n: n.z < -0.45 and c.z > 0.2, HOUND_BELLY)   # pale underside
+    paint_faces(body, lambda c, n: n.z > 0.55 and c.z > 0.5, "#6a2024")     # dark saddle
+    paint_faces(body, lambda c, n: c.z < 0.08, HOUND_DARK)                   # dark paws
+
+
+def hound_props(arm):
+    body = bpy.data.objects["body"]
+    for s in (-1, 1):
+        # swept-back ears
+        on_bone(arm, "head", lambda s=s: cone_at((0.47, s * 0.06, 0.7), 0.035, 0.13, HOUND_DARK,
+                                                 axis=(-0.8, s * 0.35, 0.5), n=6))
+        # glowing slit eyes
+        p, _ = _ray_out(body, (1.0, s * 0.05, 0.655), (0.5, s * 0.05, 0.655))
+        on_bone(arm, "head", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.018, 0.012, 0.01, "#ffd060", glow=True))
+        # fangs
+        on_bone(arm, "head", lambda s=s: cone_at((0.7, s * 0.025, 0.565), 0.008, 0.03, "#efe6d0",
+                                                 axis=(0.1, 0, -1), n=5))
+        # claws
+        for bone, x in (("paw_front", 0.33), ("paw_hind", -0.2)):
+            for dy in (-0.02, 0.0, 0.02):
+                on_bone(arm, "%s.%s" % (bone, "L" if s > 0 else "R"),
+                        lambda x=x, dy=dy, s=s: cone_at((x, s * 0.1 + dy + (0.01 if bone == "paw_hind" else 0), 0.02),
+                                                        0.008, 0.03, "#2a1418", axis=(1, 0, -0.4), n=5))
+    # rift crystals down the spine, tallest over the shoulders
+    for i, (x, h) in enumerate(((0.3, 0.1), (0.2, 0.13), (0.1, 0.11), (0.0, 0.09), (-0.1, 0.08), (-0.2, 0.07),
+                                 (-0.3, 0.06))):
+        p, _ = _ray_out(body, (x, 0, 1.0), (x, 0, 0.3))
+        bone = "spine" if x > -0.05 else "hips"
+        on_bone(arm, bone, lambda p=p, h=h, i=i: cone_at((p.x, 0.0, p.z - 0.01), 0.03, h, RIFT_GLOW,
+                                                         axis=(-0.35, 0.15 * (1 if i % 2 else -1), 1), n=5, glow=True))
+    for x in (-0.5, -0.6):  # tail tip crystals
+        on_bone(arm, "tail", lambda x=x: cone_at((x, 0.0, 0.6 + (x + 0.5) * -0.3), 0.018, 0.05, RIFT_GLOW,
+                                                 axis=(-0.3, 0, 1), n=5, glow=True))
+
+
+def hound_pose(phase):
+    """A loping trot: diagonal pairs (front left with hind right)."""
+    if phase is None:
+        return {"neck": -0.05, "tail": 0.1}
+    s, c = math.sin(phase), math.cos(phase)
+    return {
+        "spine": 0.05 * c, "neck": -0.06 * c, "head": 0.05 * c, "tail": 0.25 * s,
+        "upper_front.L": 0.55 * s, "lower_front.L": -0.6 * max(0.0, -c), "paw_front.L": 0.3 * s,
+        "upper_front.R": -0.55 * s, "lower_front.R": -0.6 * max(0.0, c), "paw_front.R": -0.3 * s,
+        "thigh.R": 0.55 * s, "hock.R": 0.5 * max(0.0, -c), "paw_hind.R": -0.2 * s,
+        "thigh.L": -0.55 * s, "hock.L": 0.5 * max(0.0, c), "paw_hind.L": 0.2 * s,
+    }
+
+
+SPECS["rift_hound"] = dict(parts=HOUND_PARTS, bones=HOUND_BONES, skin=HOUND_HIDE, sculpt=no_sculpt,
+                           dress=hound_dress, props=hound_props, size=1.7, target=(0.0, 0.0, 0.38),
+                           lit=True)
+POSES["rift_hound"] = hound_pose
+
+
+# ---------------------------------------------------------------- shared gaits
+def biped_pose(phase, stride=0.6, knee=1.0, arm=0.6, sway=0.04, idle=None):
+    """Walk for the rigged_monster biped bone names (thigh/shin/foot,
+    upper_arm/forearm, spine, head). phase None = idle (optional overrides)."""
+    if phase is None:
+        return dict(idle or {})
+    s, c = math.sin(phase), math.cos(phase)
+    return {
+        "spine": sway * c, "head": -sway * c,
+        "thigh.R": stride * s, "thigh.L": -stride * s,
+        "shin.R": -(0.15 + knee * max(0.0, c)), "shin.L": -(0.15 + knee * max(0.0, -c)),
+        "foot.R": 0.3 * stride * s, "foot.L": -0.3 * stride * s,
+        "upper_arm.R": -arm * s, "upper_arm.L": arm * s,
+        "forearm.R": 0.25 + 0.2 * s, "forearm.L": 0.25 - 0.2 * s,
+    }
+
+
+def heavy_bob(arm, phase):
+    arm.location.z = 0.02 * abs(math.cos(phase)) if phase is not None else 0.0
+
+
+def biped_bones(pelvis, chest, neck_head, shoulder, elbow, wrist, fist, hip, knee, ankle, toe):
+    """Biped armature from joint positions (.L sides given, y > 0)."""
+    return mirror_bones([
+        ("hips", None, pelvis, chest[0]),
+        ("spine", "hips", chest[0], chest[1]),
+        ("chest", "spine", chest[1], chest[2]),
+        ("head", "chest", neck_head[0], neck_head[1]),
+        ("upper_arm.L", "chest", shoulder, elbow),
+        ("forearm.L", "upper_arm.L", elbow, wrist),
+        ("hand.L", "forearm.L", wrist, fist),
+        ("thigh.L", "hips", hip, knee),
+        ("shin.L", "thigh.L", knee, ankle),
+        ("foot.L", "shin.L", ankle, toe),
+    ])
+
+
+# ---------------------------------------------------------------- armored brute
+# Squat, wide brute (~1.05 m) in rusted iron plates: tiny head sunk forward
+# between the shoulders, huge forearms and fists, short legs. Old sprite:
+# earthy brown body, rust-orange cracks.
+BRUTE_SKIN = "#7a6650"
+BRUTE_IRON = "#5c5a5e"
+BRUTE_RUST = "#9a5a30"
+BRUTE_PARTS = [
+    ("ell", (0.0, 0, 0.45), (0.18, 0.22, 0.14)),
+    ("ell", (0.05, 0, 0.6), (0.24, 0.28, 0.2)),
+    ("ell", (0.08, 0, 0.8), (0.25, 0.34, 0.2)),
+    ("ell", (-0.04, 0, 0.92), (0.2, 0.28, 0.12)),          # shoulder hump
+    ("ell", (0.33, 0, 0.99), (0.11, 0.1, 0.11)),           # small head, thrust forward
+    ("ell", (0.39, 0, 0.92), (0.08, 0.1, 0.06)),           # underbite jaw
+    ("cap", (0.18, 0, 0.92), (0.3, 0, 0.98), 0.09, 0.08),  # bull neck
+    ("ell", (0.08, 0.36, 0.88), (0.13, 0.13, 0.13)),
+    ("cap", (0.08, 0.38, 0.85), (0.12, 0.45, 0.6), 0.1, 0.09),
+    ("cap", (0.12, 0.45, 0.6), (0.2, 0.46, 0.33), 0.1, 0.12),
+    ("ell", (0.23, 0.46, 0.25), (0.11, 0.1, 0.1)),
+    ("cap", (0.0, 0.13, 0.42), (0.06, 0.17, 0.22), 0.11, 0.09),
+    ("cap", (0.06, 0.17, 0.22), (0.02, 0.18, 0.06), 0.085, 0.08),
+    ("cap", (0.0, 0.18, 0.04), (0.14, 0.19, 0.04), 0.07, 0.06),
+]
+BRUTE_BONES = biped_bones((0.0, 0, 0.45), ((0.05, 0, 0.62), (0.08, 0, 0.82), (0.1, 0, 0.92)),
+                          ((0.22, 0, 0.96), (0.45, 0, 0.97)),
+                          (0.08, 0.38, 0.85), (0.12, 0.45, 0.6), (0.2, 0.46, 0.33), (0.26, 0.46, 0.18),
+                          (0.0, 0.13, 0.42), (0.06, 0.17, 0.22), (0.02, 0.18, 0.06), (0.16, 0.19, 0.03))
+
+
+def brute_dress(body, arm):
+    paint_faces(body, lambda c, n: c.z < 0.1, "#4a3a2c")                       # wrapped feet
+    shell(body, arm, "plate", lambda c, n: 0.62 < c.z < 0.98 and abs(c.y) < 0.3 and n.x > 0.3,
+          BRUTE_IRON, push=0.015, thick=0.03)                                  # breastplate
+    shell(body, arm, "belt", lambda c, n: 0.47 < c.z < 0.56 and abs(c.y) < 0.3, "#3e2e22", push=0.02, thick=0.02)
+
+
+def brute_props(arm):
+    body = bpy.data.objects["body"]
+    for s in (-1, 1):
+        side = "L" if s > 0 else "R"
+        on_bone(arm, "upper_arm." + side, lambda s=s: (
+            rot_obj(ellipsoid(0.06, s * 0.4, 0.93, 0.13, 0.12, 0.08, BRUTE_IRON), rx=s * 0.4),
+            ellipsoid(0.06, s * 0.43, 0.97, 0.09, 0.08, 0.04, BRUTE_RUST)))
+        on_bone(arm, "forearm." + side, lambda s=s: limb((0.13, s * 0.45, 0.55), (0.19, s * 0.46, 0.38),
+                                                        0.125, 0.135, BRUTE_IRON))
+        p, _ = _ray_out(body, (1.0, s * 0.045, 1.0), (0.3, s * 0.045, 1.0))
+        on_bone(arm, "head", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.016, 0.014, 0.012, "#ffb040", glow=True))
+        on_bone(arm, "head", lambda s=s: cone_at((0.45, s * 0.05, 0.94), 0.014, 0.05, "#e8dcc0", axis=(0.2, 0, 1), n=5))
+        for i, x in enumerate((0.27, 0.2, 0.13)):  # knuckle spikes
+            on_bone(arm, "hand." + side, lambda x=x, s=s, i=i: cone_at((x + 0.05, s * (0.44 + 0.02 * i), 0.3),
+                                                                       0.02, 0.06, "#8a8890", axis=(1, 0, 0.3), n=5))
+    # iron helmet over the head, rust trim
+    on_bone(arm, "head", lambda: (ellipsoid(0.32, 0, 1.04, 0.115, 0.11, 0.07, BRUTE_RUST),
+                                  ellipsoid(0.33, 0, 1.02, 0.12, 0.115, 0.02, "#3e3a3a"),
+                                  cone_at((0.3, 0, 1.08), 0.025, 0.09, BRUTE_IRON, n=6)))
+    for x, y, z in ((0.25, 0.0, 0.82), (0.25, 0.15, 0.78), (0.25, -0.15, 0.78), (0.28, 0.0, 0.68)):
+        on_bone(arm, "chest", lambda x=x, y=y, z=z: ellipsoid(x + 0.06, y, z, 0.015, 0.015, 0.015, "#c8c0b0"))
+
+
+SPECS["armored_brute"] = dict(parts=BRUTE_PARTS, bones=BRUTE_BONES, skin=BRUTE_SKIN, sculpt=no_sculpt,
+                              dress=brute_dress, props=brute_props, size=1.6, target=(0.08, 0, 0.55), lit=True)
+POSES["armored_brute"] = lambda ph: biped_pose(ph, stride=0.45, knee=0.7, arm=0.35, sway=0.06,
+                                               idle={"upper_arm.L": 0.1, "upper_arm.R": 0.1})
+BOBS["armored_brute"] = heavy_bob
+
+
+# ---------------------------------------------------------------- forest troll
+# Tall, stooped troll (~1.6 m, elite): long arms hanging to the knees, a long
+# drooping nose, tusks, moss on the shoulders, a log club. Old sprite:
+# yellow-olive skin.
+TROLL_SKIN = "#86883c"
+TROLL_MOSS = "#5a7a2e"
+TROLL_BARK = "#5e4128"
+TROLL_PARTS = [
+    ("ell", (0.0, 0, 0.8), (0.16, 0.2, 0.14)),
+    ("ell", (0.06, 0, 0.98), (0.22, 0.24, 0.2)),            # pot belly
+    ("ell", (0.12, 0, 1.2), (0.2, 0.3, 0.2)),
+    ("ell", (0.02, 0, 1.32), (0.18, 0.26, 0.12)),           # stooped back
+    ("cap", (0.2, 0, 1.3), (0.34, 0, 1.36), 0.09, 0.085),
+    ("ell", (0.42, 0, 1.39), (0.13, 0.11, 0.12)),
+    ("cap", (0.5, 0, 1.41), (0.64, 0, 1.3), 0.05, 0.028),   # long drooping nose
+    ("ell", (0.47, 0, 1.28), (0.1, 0.1, 0.07)),             # heavy jaw
+    ("ell", (0.14, 0.32, 1.27), (0.11, 0.11, 0.11)),
+    ("cap", (0.14, 0.34, 1.25), (0.16, 0.42, 0.95), 0.08, 0.07),
+    ("cap", (0.16, 0.42, 0.95), (0.24, 0.44, 0.62), 0.07, 0.08),
+    ("ell", (0.27, 0.44, 0.52), (0.09, 0.07, 0.1)),         # big hands
+    ("cap", (0.0, 0.12, 0.78), (0.1, 0.18, 0.45), 0.1, 0.08),
+    ("cap", (0.1, 0.18, 0.45), (0.0, 0.19, 0.1), 0.075, 0.065),
+    ("cap", (-0.02, 0.19, 0.05), (0.18, 0.21, 0.04), 0.07, 0.055),
+]
+TROLL_BONES = biped_bones((0.0, 0, 0.8), ((0.06, 0, 1.0), (0.12, 0, 1.22), (0.2, 0, 1.3)),
+                          ((0.3, 0, 1.34), (0.62, 0, 1.36)),
+                          (0.14, 0.34, 1.25), (0.16, 0.42, 0.95), (0.24, 0.44, 0.62), (0.3, 0.44, 0.44),
+                          (0.0, 0.12, 0.78), (0.1, 0.18, 0.45), (0.0, 0.19, 0.1), (0.2, 0.21, 0.03))
+
+
+def troll_dress(body, arm):
+    paint_faces(body, lambda c, n: n.z < -0.5 and c.z > 0.85, "#c2b46a")     # pale belly
+    shell(body, arm, "loin", lambda c, n: 0.66 < c.z < 0.86 and abs(c.y) < 0.24, TROLL_BARK, push=0.02, thick=0.025)
+
+
+def troll_props(arm):
+    body = bpy.data.objects["body"]
+    for s in (-1, 1):
+        on_bone(arm, "head", lambda s=s: cone_at((0.52, s * 0.06, 1.27), 0.018, 0.08, "#efe3c2", axis=(0.3, s * 0.2, 1), n=6))
+        on_bone(arm, "head", lambda s=s: cone_at((0.36, s * 0.1, 1.42), 0.04, 0.12, TROLL_SKIN, axis=(-0.4, s * 1, 0.4), n=6))
+        p, _ = _ray_out(body, (1.0, s * 0.05, 1.42), (0.4, s * 0.05, 1.42))
+        on_bone(arm, "head", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.018, 0.016, 0.014, "#ffcc40", glow=True))
+        # moss mats on the shoulders and back
+        for dx, dz, r in ((0.12, 1.36, 0.11), (0.0, 1.4, 0.1), (0.18, 1.33, 0.08)):
+            on_bone(arm, "chest", lambda dx=dx, dz=dz, r=r, s=s: ellipsoid(dx, s * 0.2, dz, r, r * 0.9, r * 0.45, TROLL_MOSS))
+        for dz in (0.75, 0.68):
+            on_bone(arm, "hips", lambda dz=dz, s=s: _solid(poly([(0.18, s * 0.05, 0.82), (0.18, s * 0.2, 0.82),
+                                                                  (0.2, s * 0.17, dz - 0.12), (0.2, s * 0.07, dz - 0.15)],
+                                                                 TROLL_BARK), 0.01))
+    # log club in the right hand, hanging forward
+    on_bone(arm, "hand.R", lambda: (limb((0.24, -0.44, 0.6), (0.48, -0.46, 0.12), 0.04, 0.085, TROLL_BARK),
+                                    ellipsoid(0.47, -0.46, 0.14, 0.08, 0.08, 0.06, "#7a5634")))
+
+
+SPECS["forest_troll_elite"] = dict(parts=TROLL_PARTS, bones=TROLL_BONES, skin=TROLL_SKIN, sculpt=no_sculpt,
+                                   dress=troll_dress, props=troll_props, size=2.1, target=(0.12, 0, 0.82), lit=True)
+POSES["forest_troll_elite"] = lambda ph: biped_pose(ph, stride=0.5, knee=0.9, arm=0.4, sway=0.05)
+BOBS["forest_troll_elite"] = heavy_bob
+
+
+# ---------------------------------------------------------------- iron colossus
+# Walking furnace (~1.5 m, elite, armored): dark iron body in riveted plates,
+# a glowing core in the chest, a small helm with an eye slit, huge fists.
+IRON = "#45464e"
+IRON_PLATE = "#6b6c74"
+FURNACE = "#ff9a30"
+COLOSSUS_PARTS = [
+    ("ell", (0.0, 0, 0.72), (0.18, 0.22, 0.12)),
+    ("ell", (0.04, 0, 1.0), (0.26, 0.32, 0.26)),
+    ("ell", (0.2, 0, 1.36), (0.1, 0.1, 0.09)),
+    ("ell", (0.04, 0.4, 1.16), (0.14, 0.14, 0.14)),
+    ("cap", (0.04, 0.42, 1.12), (0.08, 0.5, 0.82), 0.1, 0.1),
+    ("cap", (0.08, 0.5, 0.82), (0.16, 0.52, 0.5), 0.11, 0.13),
+    ("ell", (0.18, 0.52, 0.42), (0.12, 0.11, 0.11)),
+    ("cap", (0.0, 0.14, 0.66), (0.06, 0.18, 0.38), 0.12, 0.1),
+    ("cap", (0.06, 0.18, 0.38), (0.02, 0.19, 0.08), 0.1, 0.11),
+    ("cap", (0.02, 0.19, 0.05), (0.18, 0.2, 0.05), 0.08, 0.08),
+]
+COLOSSUS_BONES = biped_bones((0.0, 0, 0.72), ((0.03, 0, 0.9), (0.05, 0, 1.12), (0.1, 0, 1.22)),
+                             ((0.14, 0, 1.24), (0.3, 0, 1.38)),
+                             (0.04, 0.42, 1.12), (0.08, 0.5, 0.82), (0.16, 0.52, 0.5), (0.2, 0.52, 0.32),
+                             (0.0, 0.14, 0.66), (0.06, 0.18, 0.38), (0.02, 0.19, 0.08), (0.2, 0.2, 0.03))
+
+
+def colossus_props(arm):
+    on_bone(arm, "chest", lambda: (box(0.2, 0, 0.82, 0.16, 0.5, 0.38, IRON_PLATE),          # breastplate
+                                   ellipsoid(0.29, 0, 1.0, 0.04, 0.09, 0.09, FURNACE, glow=True),
+                                   box(-0.02, 0, 1.17, 0.34, 0.5, 0.08, IRON_PLATE)))        # shoulder yoke
+    on_bone(arm, "head", lambda: (box(0.2, 0, 1.27, 0.24, 0.22, 0.2, IRON_PLATE),
+                                  box(0.325, 0, 1.36, 0.01, 0.15, 0.03, FURNACE)))          # eye slit
+    on_bone(arm, "hips", lambda: box(0.04, 0, 0.6, 0.34, 0.42, 0.16, IRON_PLATE))
+    for s in (-1, 1):
+        side = "L" if s > 0 else "R"
+        on_bone(arm, "upper_arm." + side, lambda s=s: box(0.04, s * 0.42, 1.1, 0.34, 0.32, 0.24, IRON_PLATE))
+        on_bone(arm, "forearm." + side, lambda s=s: box(0.12, s * 0.51, 0.52, 0.26, 0.26, 0.24, IRON_PLATE))
+        on_bone(arm, "shin." + side, lambda s=s: box(0.05, s * 0.185, 0.12, 0.24, 0.22, 0.24, IRON_PLATE))
+        # furnace seams glowing between the plates
+        on_bone(arm, "forearm." + side, lambda s=s: box(0.12, s * 0.51, 0.76, 0.2, 0.2, 0.02, FURNACE))
+        for z in (0.9, 1.08):
+            on_bone(arm, "chest", lambda z=z, s=s: ellipsoid(0.29, s * 0.2, z, 0.012, 0.012, 0.012, "#c8c4bc"))
+
+
+SPECS["iron_colossus_elite"] = dict(parts=COLOSSUS_PARTS, bones=COLOSSUS_BONES, skin=IRON, sculpt=no_sculpt,
+                                    dress=no_dress, props=colossus_props, size=1.9, target=(0.06, 0, 0.75), lit=True)
+POSES["iron_colossus_elite"] = lambda ph: biped_pose(ph, stride=0.38, knee=0.6, arm=0.3, sway=0.05)
+BOBS["iron_colossus_elite"] = heavy_bob
+
+
+# ---------------------------------------------------------------- rift sentinel (boss)
+# A stone guardian woken by the rift: a hulking biped of carved sandstone with
+# a beast head, gold trim, and rift crystals bursting from its back and
+# shoulders. Old sprite: gold-brown stone with blue-violet. The game draws a
+# boss 1.75x a standard monster.
+SENT_STONE = "#8a7650"
+SENT_GOLD = "#d4a640"
+SENT_CRYSTAL = "#7a8cff"
+SENTINEL_PARTS = [
+    ("ell", (0.0, 0, 0.7), (0.18, 0.22, 0.13)),
+    ("ell", (0.05, 0, 0.98), (0.26, 0.32, 0.27)),
+    ("ell", (-0.04, 0, 1.18), (0.2, 0.3, 0.14)),
+    ("cap", (0.16, 0, 1.16), (0.3, 0, 1.2), 0.1, 0.09),
+    ("ell", (0.36, 0, 1.24), (0.13, 0.11, 0.11)),            # beast skull
+    ("cap", (0.4, 0, 1.22), (0.58, 0, 1.18), 0.08, 0.05),     # muzzle
+    ("ell", (0.46, 0, 1.12), (0.1, 0.07, 0.04)),              # jaw
+    ("ell", (0.04, 0.4, 1.12), (0.15, 0.15, 0.15)),
+    ("cap", (0.04, 0.42, 1.08), (0.1, 0.5, 0.8), 0.1, 0.09),
+    ("cap", (0.1, 0.5, 0.8), (0.2, 0.52, 0.52), 0.09, 0.11),
+    ("ell", (0.23, 0.52, 0.44), (0.11, 0.1, 0.11)),
+    ("cap", (0.0, 0.14, 0.66), (0.08, 0.18, 0.38), 0.12, 0.1),
+    ("cap", (0.08, 0.18, 0.38), (0.02, 0.19, 0.08), 0.09, 0.1),
+    ("cap", (0.02, 0.19, 0.05), (0.2, 0.2, 0.05), 0.08, 0.07),
+]
+SENTINEL_BONES = biped_bones((0.0, 0, 0.7), ((0.03, 0, 0.9), (0.05, 0, 1.1), (0.14, 0, 1.16)),
+                             ((0.26, 0, 1.2), (0.58, 0, 1.18)),
+                             (0.04, 0.42, 1.08), (0.1, 0.5, 0.8), (0.2, 0.52, 0.52), (0.25, 0.52, 0.34),
+                             (0.0, 0.14, 0.66), (0.08, 0.18, 0.38), (0.02, 0.19, 0.08), (0.22, 0.2, 0.03))
+
+
+def sentinel_dress(body, arm):
+    paint_faces(body, lambda c, n: abs(c.y) < 0.28 and (abs(c.z - 0.86) < 0.025 or abs(c.z - 1.02) < 0.02), SENT_GOLD)   # carved bands
+    paint_faces(body, lambda c, n: c.z < 0.09, "#6e5c3c")
+
+
+def sentinel_props(arm):
+    body = bpy.data.objects["body"]
+    for s in (-1, 1):
+        side = "L" if s > 0 else "R"
+        p, _ = _ray_out(body, (1.0, s * 0.06, 1.28), (0.3, s * 0.06, 1.28))
+        on_bone(arm, "head", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.022, 0.018, 0.015, SENT_CRYSTAL, glow=True))
+        on_bone(arm, "head", lambda s=s: cone_at((0.3, s * 0.08, 1.32), 0.035, 0.2, SENT_GOLD, axis=(-0.7, s * 0.4, 0.6), n=6))
+        on_bone(arm, "upper_arm." + side, lambda s=s: (ellipsoid(0.04, s * 0.42, 1.2, 0.16, 0.14, 0.07, SENT_GOLD),
+                                                     cone_at((0.0, s * 0.46, 1.22), 0.05, 0.22, SENT_CRYSTAL,
+                                                             axis=(-0.2, s * 0.5, 1), n=5, glow=True)))
+        on_bone(arm, "forearm." + side, lambda s=s: limb((0.12, s * 0.51, 0.72), (0.18, s * 0.52, 0.6), 0.105, 0.115, SENT_GOLD))
+    # crystal spires bursting from the back
+    for (x, y, z, h, ax, ay) in ((-0.1, 0.0, 1.25, 0.45, -0.3, 0.0), (-0.12, 0.14, 1.18, 0.34, -0.4, 0.5),
+                                 (-0.12, -0.14, 1.18, 0.34, -0.4, -0.5), (-0.18, 0.06, 1.0, 0.26, -1, 0.3),
+                                 (-0.18, -0.07, 1.02, 0.24, -1, -0.3)):
+        on_bone(arm, "chest", lambda x=x, y=y, z=z, h=h, ax=ax, ay=ay:
+                cone_at((x, y, z), 0.06, h, SENT_CRYSTAL, axis=(ax, ay, 1), n=6, glow=True))
+    on_bone(arm, "hips", lambda: _solid(poly([(0.2, -0.18, 0.74), (0.2, 0.18, 0.74), (0.24, 0.12, 0.44), (0.24, -0.12, 0.44)],
+                                             SENT_GOLD), 0.012))
+
+
+SPECS["rift_sentinel_boss"] = dict(parts=SENTINEL_PARTS, bones=SENTINEL_BONES, skin=SENT_STONE, sculpt=no_sculpt,
+                                   dress=sentinel_dress, props=sentinel_props, size=2.0, target=(0.08, 0, 0.8), lit=True)
+POSES["rift_sentinel_boss"] = lambda ph: biped_pose(ph, stride=0.4, knee=0.6, arm=0.3, sway=0.05)
+BOBS["rift_sentinel_boss"] = heavy_bob
+
+
+# ---------------------------------------------------------------- bog lurker (elite)
+# Amphibian ambusher (~0.6 m high, 1.1 m long): a broad frog head with a wide
+# mouth and bulging eyes on top, long webbed front arms, folded hind legs,
+# a crest of fins down the back. Old sprite: murky olive green.
+LURK_SKIN = "#4a6630"
+LURK_BELLY = "#b8b070"
+LURK_DARK = "#3a4f26"
+LURKER_PARTS = [
+    ("ell", (0.0, 0, 0.38), (0.3, 0.2, 0.16)),
+    ("ell", (0.22, 0, 0.45), (0.2, 0.2, 0.17)),
+    ("ell", (-0.05, 0, 0.5), (0.22, 0.15, 0.08)),            # humped back
+    ("ell", (0.48, 0, 0.5), (0.16, 0.17, 0.1)),              # flat broad head
+    ("ell", (0.52, 0, 0.42), (0.15, 0.16, 0.06)),            # wide jaw
+    ("ell", (0.26, 0.18, 0.45), (0.08, 0.08, 0.08)),
+    ("cap", (0.26, 0.2, 0.44), (0.36, 0.3, 0.25), 0.07, 0.055),
+    ("cap", (0.36, 0.3, 0.25), (0.42, 0.3, 0.05), 0.05, 0.045),
+    ("ell", (0.47, 0.3, 0.03), (0.08, 0.065, 0.025)),         # webbed hand
+    ("cap", (-0.2, 0.18, 0.38), (0.0, 0.3, 0.25), 0.11, 0.07),
+    ("cap", (0.0, 0.3, 0.25), (-0.2, 0.3, 0.12), 0.06, 0.045),
+    ("cap", (-0.2, 0.3, 0.06), (0.02, 0.32, 0.03), 0.045, 0.04),
+    ("ell", (0.02, 0.32, 0.02), (0.1, 0.075, 0.02)),          # webbed foot
+    ("cap", (-0.28, 0, 0.36), (-0.5, 0, 0.3), 0.08, 0.02),    # stub tail
+]
+LURKER_BONES = mirror_bones([
+    ("hips", None, (-0.2, 0, 0.38), (0.05, 0, 0.42)),
+    ("spine", "hips", (0.05, 0, 0.42), (0.3, 0, 0.46)),
+    ("head", "spine", (0.3, 0, 0.46), (0.62, 0, 0.48)),
+    ("tail", "hips", (-0.28, 0, 0.36), (-0.5, 0, 0.3)),
+    ("upper_front.L", "spine", (0.26, 0.2, 0.44), (0.36, 0.3, 0.25)),
+    ("lower_front.L", "upper_front.L", (0.36, 0.3, 0.25), (0.42, 0.3, 0.05)),
+    ("paw_front.L", "lower_front.L", (0.42, 0.3, 0.05), (0.54, 0.3, 0.02)),
+    ("thigh.L", "hips", (-0.2, 0.18, 0.38), (0.0, 0.3, 0.25)),
+    ("hock.L", "thigh.L", (0.0, 0.3, 0.25), (-0.2, 0.3, 0.1)),
+    ("paw_hind.L", "hock.L", (-0.2, 0.3, 0.1), (0.08, 0.32, 0.02)),
+])
+
+
+def lurker_dress(body, arm):
+    paint_faces(body, lambda c, n: n.z < -0.4 and c.z > 0.15, LURK_BELLY)
+    paint_faces(body, lambda c, n: n.z > 0.6 and ((c.x * 13.0) % 2.0 < 0.55) and abs(c.y) > 0.04, LURK_DARK)  # back mottling
+
+
+def lurker_props(arm):
+    for s in (-1, 1):
+        # bulging eyes on top of the head
+        on_bone(arm, "head", lambda s=s: (ellipsoid(0.5, s * 0.1, 0.59, 0.05, 0.05, 0.045, LURK_SKIN),
+                                          ellipsoid(0.535, s * 0.105, 0.6, 0.025, 0.03, 0.028, "#f0d040", glow=True),
+                                          ellipsoid(0.555, s * 0.105, 0.6, 0.008, 0.012, 0.022, "#141008")))
+        for bone, x in (("paw_front", 0.53), ("paw_hind", 0.1)):
+            for dy in (-0.04, 0.0, 0.04):
+                on_bone(arm, "%s.%s" % (bone, "L" if s > 0 else "R"),
+                        lambda x=x, dy=dy, s=s: cone_at((x, s * 0.31 + dy, 0.02), 0.01, 0.04, "#d8d0a8", axis=(1, 0, -0.2), n=5))
+    on_bone(arm, "head", lambda: [cone_at((0.62, dy, 0.43), 0.008, 0.025, "#e8e0c8", axis=(0.2, 0, -1), n=5)
+                                  for dy in (-0.1, -0.05, 0.05, 0.1)])
+    # dorsal fin crest
+    for i, x in enumerate((0.3, 0.18, 0.06, -0.06, -0.18)):
+        on_bone(arm, "spine" if x > 0.05 else "hips",
+                lambda x=x, i=i: _solid(poly([(x + 0.05, 0, 0.56 - 0.01 * i), (x - 0.06, 0, 0.56 - 0.01 * i),
+                                              (x - 0.04, 0, 0.66 - 0.012 * i)], "#7e5a8a"), 0.008))
+
+
+def lurker_pose(phase):
+    if phase is None:
+        return {"head": -0.05}
+    s, c = math.sin(phase), math.cos(phase)
+    return {
+        "spine": 0.04 * c, "head": -0.05 * c, "tail": 0.2 * s,
+        "upper_front.L": 0.4 * s, "lower_front.L": -0.4 * max(0.0, -c),
+        "upper_front.R": -0.4 * s, "lower_front.R": -0.4 * max(0.0, c),
+        "thigh.R": 0.35 * s, "hock.R": 0.3 * max(0.0, -c), "thigh.L": -0.35 * s, "hock.L": 0.3 * max(0.0, c),
+    }
+
+
+SPECS["bog_lurker_elite"] = dict(parts=LURKER_PARTS, bones=LURKER_BONES, skin=LURK_SKIN, sculpt=no_sculpt,
+                                 dress=lurker_dress, props=lurker_props, size=1.5, target=(0.05, 0, 0.32), lit=True)
+POSES["bog_lurker_elite"] = lurker_pose
+BOBS["bog_lurker_elite"] = heavy_bob
+
+
+# ---------------------------------------------------------------- many-legged bugs
+def bug_legs(hips, length, height, reach):
+    """Leg parts + bones for a bug: hips = [(x, y)] root points on the .L side,
+    each leg rising to a knee then out and down to the foot."""
+    parts, bones = [], []
+    for i, (x, y) in enumerate(hips):
+        root = (x, y, height * 0.7)
+        knee = (x + 0.3 * reach[i], y + length * 0.55, height)
+        foot = (x + reach[i], y + length, 0.0)
+        parts += [("cap", root, knee, 0.025, 0.02), ("cap", knee, foot, 0.02, 0.012)]
+        bones += [("leg%da.L" % i, "body", root, knee), ("leg%db.L" % i, "leg%da.L" % i, knee, foot)]
+    return parts, bones
+
+
+def bug_pose(n, swing=0.35, lift=0.35):
+    """Alternating gait for n legs per side: even legs on the left step with
+    odd legs on the right."""
+    def f(phase):
+        if phase is None:
+            return {}
+        out = {"body": 0.03 * math.cos(2 * phase)}
+        for i in range(n):
+            for side, sg in (("L", 1), ("R", -1)):
+                g = 1 if (i + (0 if side == "L" else 1)) % 2 == 0 else -1
+                s = math.sin(phase) * g
+                up = max(0.0, math.cos(phase) * g)
+                out["leg%da.%s" % (i, side)] = (0.0, sg * lift * up, -sg * swing * s)
+                out["leg%db.%s" % (i, side)] = (0.0, -sg * 0.3 * up, 0.0)
+        return out
+    return f
+
+
+def tiny_bob(arm, phase):
+    arm.location.z = 0.012 * abs(math.cos(2 * phase)) if phase is not None else 0.0
+
+
+# spore skitterling: a scuttling bug under a mushroom cap (tier 0, swarms).
+SPORE_BODY = "#8a7458"
+SPORE_CAP = "#ddc89a"
+SPORE_GLOW = "#c8f070"
+_sl_parts, _sl_bones = bug_legs([(0.12, 0.06), (0.02, 0.07), (-0.08, 0.06)], 0.26, 0.24, (0.12, 0.0, -0.12))
+SKITTER_PARTS = [
+    ("ell", (-0.02, 0, 0.2), (0.17, 0.14, 0.09)),
+    ("ell", (0.13, 0, 0.17), (0.09, 0.08, 0.07)),
+    ("ell", (0.23, 0, 0.16), (0.06, 0.06, 0.05)),
+] + _sl_parts
+SKITTER_BONES = mirror_bones([("body", None, (-0.12, 0, 0.2), (0.16, 0, 0.17)),
+                              ("head", "body", (0.16, 0, 0.17), (0.3, 0, 0.15))] + _sl_bones)
+
+
+def skitter_props(arm):
+    on_bone(arm, "body", lambda: (ellipsoid(-0.02, 0, 0.3, 0.27, 0.25, 0.1, SPORE_CAP),
+                                  ellipsoid(-0.02, 0, 0.27, 0.25, 0.23, 0.04, "#a88a62")))      # cap + gills
+    for (x, y, r) in ((0.05, 0.1, 0.04), (-0.1, -0.08, 0.05), (-0.05, 0.14, 0.03), (0.1, -0.12, 0.03),
+                      (-0.16, 0.05, 0.035), (0.0, -0.01, 0.045)):
+        on_bone(arm, "body", lambda x=x, y=y, r=r: ellipsoid(x, y, 0.385 - 0.25 * (x * x + y * y), r, r, 0.015, "#f4ead0"))
+    for (x, y) in ((0.12, 0.18), (-0.18, -0.14), (-0.2, 0.12)):  # glowing spore puffs on the rim
+        on_bone(arm, "body", lambda x=x, y=y: ellipsoid(x, y, 0.3, 0.025, 0.025, 0.025, SPORE_GLOW, glow=True))
+    for s in (-1, 1):
+        on_bone(arm, "head", lambda s=s: (ellipsoid(0.27, s * 0.03, 0.18, 0.015, 0.015, 0.015, "#ff6040", glow=True),
+                                          cone_at((0.28, s * 0.025, 0.13), 0.01, 0.05, "#3a2a1a", axis=(1, -s * 0.4, -0.3), n=5)))
+
+
+SPECS["spore_skitterling"] = dict(parts=SKITTER_PARTS, bones=SKITTER_BONES, skin=SPORE_BODY, sculpt=no_sculpt,
+                                  dress=no_dress, props=skitter_props, size=0.9, target=(0.0, 0, 0.2), lit=True)
+POSES["spore_skitterling"] = bug_pose(3)
+BOBS["spore_skitterling"] = tiny_bob
+
+
+# brood sac: a swollen egg sac carried on eight short legs (tier 0; bursts into
+# young). Old sprite: fleshy pink.
+SAC_SKIN = "#c07090"
+SAC_LIGHT = "#e8a8c0"
+SAC_GLOW = "#ff7ab0"
+_bs_parts, _bs_bones = bug_legs([(0.16, 0.08), (0.06, 0.1), (-0.04, 0.1), (-0.14, 0.08)], 0.26, 0.22,
+                                (0.14, 0.05, -0.05, -0.14))
+SAC_PARTS = [
+    ("ell", (-0.04, 0, 0.36), (0.28, 0.25, 0.22)),            # the sac
+    ("ell", (0.2, 0, 0.24), (0.1, 0.1, 0.08)),                # front body
+    ("ell", (0.29, 0, 0.22), (0.05, 0.06, 0.045)),
+] + _bs_parts
+SAC_BONES = mirror_bones([("body", None, (-0.2, 0, 0.3), (0.2, 0, 0.24)),
+                          ("head", "body", (0.2, 0, 0.24), (0.34, 0, 0.21))] + _bs_bones)
+
+
+def sac_dress(body, arm):
+    paint_faces(body, lambda c, n: c.z > 0.4 and (c.x * 9 + c.y * 7) % 1.0 < 0.18, "#8a3a5a")   # veins
+
+
+def sac_props(arm):
+    import random
+    rng = random.Random(5)
+    body = bpy.data.objects["body"]
+    for i in range(16):  # eggs pressing through the skin, some glowing
+        a, b = rng.uniform(0, math.tau), rng.uniform(0.25, 1.2)
+        d = (math.cos(a) * math.sin(b), math.sin(a) * math.sin(b), math.cos(b))
+        p, _ = _ray_out(body, (-0.04 + d[0] * 0.8, d[1] * 0.8, 0.36 + d[2] * 0.8), (-0.04, 0, 0.36))
+        r = rng.uniform(0.03, 0.05)
+        glow = i % 4 == 0
+        on_bone(arm, "body", lambda p=p, r=r, glow=glow: ellipsoid(p.x, p.y, p.z, r, r, r * 0.8,
+                                                                   SAC_GLOW if glow else SAC_LIGHT, glow=glow))
+    for s in (-1, 1):
+        on_bone(arm, "head", lambda s=s: (cone_at((0.32, s * 0.03, 0.2), 0.012, 0.06, "#4a1a2a", axis=(1, -s * 0.5, -0.4), n=5),
+                                          ellipsoid(0.32, s * 0.025, 0.24, 0.012, 0.012, 0.012, "#ffe060", glow=True)))
+
+
+SPECS["brood_sac"] = dict(parts=SAC_PARTS, bones=SAC_BONES, skin=SAC_SKIN, sculpt=no_sculpt,
+                          dress=sac_dress, props=sac_props, size=1.0, target=(0.0, 0, 0.26), lit=True)
+POSES["brood_sac"] = bug_pose(4, swing=0.3, lift=0.3)
+BOBS["brood_sac"] = tiny_bob
+
+
+# ---------------------------------------------------------------- ashwing moth (flying)
+# A big ash-grey moth with ember eye-spots, a furry thorax and feathered
+# antennae (tier 0, flying). Modelled hovering: the body sits 0.5 m up and
+# the wings flap in the walk cycle.
+MOTH_FUR = "#8c7c6a"
+MOTH_WING = "#9a8a76"
+MOTH_EMBER = "#ff7a30"
+MOTH_PARTS = [
+    ("ell", (0.0, 0, 0.55), (0.1, 0.085, 0.085)),
+    ("cap", (-0.06, 0, 0.54), (-0.3, 0, 0.49), 0.075, 0.03),
+    ("ell", (0.12, 0, 0.56), (0.05, 0.055, 0.05)),
+]
+MOTH_BONES = mirror_bones([
+    ("body", None, (-0.08, 0, 0.55), (0.1, 0, 0.56)),
+    ("head", "body", (0.1, 0, 0.56), (0.18, 0, 0.56)),
+    ("abdomen", "body", (-0.06, 0, 0.54), (-0.3, 0, 0.49)),
+    ("wing_f.L", "body", (0.03, 0.06, 0.58), (0.06, 0.45, 0.6)),
+    ("wing_b.L", "body", (-0.05, 0.06, 0.56), (-0.15, 0.35, 0.54)),
+])
+
+
+def moth_props(arm):
+    for s in (-1, 1):
+        side = "L" if s > 0 else "R"
+        fw = [(0.06, 0.06, 0.58), (0.22, 0.25, 0.6), (0.14, 0.5, 0.62), (-0.04, 0.46, 0.6), (-0.07, 0.12, 0.57)]
+        hw = [(-0.04, 0.06, 0.56), (-0.05, 0.3, 0.55), (-0.2, 0.38, 0.54), (-0.27, 0.18, 0.53), (-0.12, 0.06, 0.55)]
+        f = lambda pts: [(x, s * y, z) for x, y, z in pts]
+        on_bone(arm, "wing_f." + side, lambda f=f, fw=fw: _solid(poly(f(fw), MOTH_WING), 0.008))
+        on_bone(arm, "wing_b." + side, lambda f=f, hw=hw: _solid(poly(f(hw), "#857563"), 0.008))
+        # eye-spots: dark ring, ember centre (fore and hind wing)
+        for bone, (x, y, z, r) in (("wing_f", (0.06, 0.32, 0.611, 0.07)), ("wing_b", (-0.15, 0.24, 0.552, 0.05))):
+            on_bone(arm, "%s.%s" % (bone, side), lambda x=x, y=y, z=z, r=r, s=s: (
+                ellipsoid(x, s * y, z, r, r, 0.006, "#3a2a22"),
+                ellipsoid(x, s * y, z + 0.003, r * 0.55, r * 0.55, 0.006, MOTH_EMBER, glow=True)))
+        on_bone(arm, "head", lambda s=s: (cone_at((0.15, s * 0.03, 0.59), 0.02, 0.2, "#5a4a3a", axis=(0.6, s * 0.5, 0.6), n=4),
+                                          ellipsoid(0.165, s * 0.035, 0.565, 0.022, 0.022, 0.022, "#1a1410")))
+        for x in (0.06, 0.0, -0.06):  # dangling legs
+            on_bone(arm, "body", lambda x=x, s=s: cone_at((x, s * 0.05, 0.5), 0.008, 0.12, "#4a3a2c", axis=(0.2, s * 0.3, -1), n=4))
+    on_bone(arm, "body", lambda: ellipsoid(0.04, 0, 0.6, 0.08, 0.09, 0.05, "#b8a88e"))       # pale fur collar
+
+
+def moth_pose(phase):
+    if phase is None:
+        return {"wing_f.L": (0.0, 0.3), "wing_f.R": (0.0, -0.3), "wing_b.L": (0.0, 0.2), "wing_b.R": (0.0, -0.2)}
+    f = 0.7 * math.sin(phase)
+    return {"wing_f.L": (0.0, f), "wing_f.R": (0.0, -f), "wing_b.L": (0.0, f * 0.8), "wing_b.R": (0.0, -f * 0.8),
+            "abdomen": 0.1 * math.cos(phase)}
+
+
+def moth_bob(arm, phase):
+    arm.location.z = 0.04 * math.sin(phase + 1.0) if phase is not None else 0.0
+
+
+SPECS["ashwing_moth"] = dict(parts=MOTH_PARTS, bones=MOTH_BONES, skin=MOTH_FUR, sculpt=no_sculpt,
+                             dress=no_dress, props=moth_props, size=1.3, target=(0.0, 0, 0.5), lit=True)
+POSES["ashwing_moth"] = moth_pose
+BOBS["ashwing_moth"] = moth_bob
+
+
+# ---------------------------------------------------------------- goblin variants
+# The runner body and its reference paint, re-tinted (skin hues only) with
+# their own gear. The old sprites were recolours of one goblin too.
+def _hsv_recolour(img, hue_deg, sat_k, val_k, band=(40.0, 135.0)):
+    """Skin-hued pixels (hue inside `band`, saturated) moved to `hue_deg`."""
+    import numpy as np
+    w, h = img.size
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    rgb = px[:, :, :3]
+    mx, mn = rgb.max(2), rgb.min(2)
+    d = mx - mn + 1e-6
+    r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+    hue = np.where(mx == r, (g - b) / d % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60.0
+    sat = np.where(mx > 0, d / (mx + 1e-6), 0)
+    sel = (hue > band[0]) & (hue < band[1]) & (sat > 0.1)
+    nh = np.full(hue.shape, hue_deg, np.float32)
+    ns = np.clip(sat * sat_k, 0, 1)
+    nv = np.clip(mx * val_k, 0, 1)
+    c = nv * ns
+    x = c * (1 - np.abs((nh / 60.0) % 2 - 1))
+    m = nv - c
+    k = (nh // 60).astype(int) % 6
+    lut = [(c, x, 0 * c), (x, c, 0 * c), (0 * c, c, x), (0 * c, x, c), (x, 0 * c, c), (c, 0 * c, x)]
+    out = rgb.copy()
+    for i, (a0, a1, a2) in enumerate(lut):
+        mk = sel & (k == i)
+        out[mk] = np.dstack([a0 + m, a1 + m, a2 + m])[mk]
+    px[:, :, :3] = out
+    img.pixels[:] = px.ravel()
+    img.pack()
+
+
+def goblin_variant(mid, hue, sat_k, val_k, extra, keep_knife=True, size=1.5):
+    base = SPECS["goblin_runner"]
+    paint = dict(base["paint"])
+    bskip, bdrop = paint["skip"], paint["drop"]
+    paint["skip"] = lambda o: bool(o.get("variant")) or bskip(o)
+    paint["drop"] = lambda o: not o.get("variant") and bdrop(o)
+
+    def props(arm):
+        base["props"](arm)
+        if not keep_knife:
+            for o in [o for o in _COLL.objects if o.parent_type == "BONE" and o.parent_bone == "hand.R"]:
+                bpy.data.objects.remove(o, do_unlink=True)
+        before = set(_COLL.objects)
+        extra(arm)
+        for o in set(_COLL.objects) - before:
+            o["variant"] = 1
+
+    spec = dict(base, props=props, paint=paint, size=size, lit=True,
+                post_paint=lambda: _hsv_recolour(bpy.data.images[mid + "_paint"], hue, sat_k, val_k))
+    SPECS[mid] = spec
+    POSES[mid] = goblin_pose
+
+
+def _knife_left(arm):
+    """A mirror of the runner's curved knife for the left fist."""
+    h0, h1 = Vector((0.04, 0.425, 0.26)), Vector((0.2, 0.43, 0.248))
+    on_bone(arm, "hand.L", lambda: limb(h0, h1, 0.017, 0.017, "#3a2a3a", n=8))
+
+    def knife():
+        b0, b1 = h1 + Vector((0.005, 0, 0.0)), Vector((0.5, 0.47, 0.12))
+        dv = b1 - b0
+        up = Vector((-dv.z, 0.0, dv.x)).normalized()
+        outer, inner = [], []
+        for i in range(11):
+            u = i / 10
+            c = b0 + dv * u + up * (0.06 * math.sin(math.pi * u ** 0.8))
+            w = 0.03 * (1.0 - u) ** 0.6
+            outer.append(c + up * w * 0.5)
+            inner.append(c - up * w * 0.5)
+        return _solid(poly(outer + list(reversed(inner)), "#b8b0d8"), 0.008)
+    on_bone(arm, "hand.L", knife)
+
+
+def drummer_extra(arm):
+    on_bone(arm, "hips", lambda: (prism(0.22, 0.04, 0.24, 0.11, 0.11, 0.15, "#8a4a22", n=18, smooth=True),
+                                  prism(0.22, 0.04, 0.39, 0.112, 0.112, 0.012, "#e8d8b0", n=18),
+                                  prism(0.22, 0.04, 0.24, 0.115, 0.115, 0.018, GOBLIN_RED, n=18),
+                                  prism(0.22, 0.04, 0.372, 0.115, 0.115, 0.018, GOBLIN_RED, n=18)))
+    on_bone(arm, "chest", lambda: limb((0.18, -0.15, 0.56), (0.24, 0.12, 0.38), 0.012, 0.012, GOBLIN_LEATHER))
+    for side, s in (("R", -1), ("L", 1)):
+        on_bone(arm, "hand." + side, lambda s=s: (limb((0.12, s * 0.425, 0.26), (0.32, s * 0.33, 0.4), 0.011, 0.011, "#c8a878"),
+                                                  ellipsoid(0.32, s * 0.33, 0.4, 0.022, 0.022, 0.022, "#f0e8d8")))
+
+
+def mender_extra(arm):
+    on_bone(arm, "hand.R", lambda: (limb((0.12, -0.43, 0.02), (0.16, -0.43, 0.92), 0.016, 0.014, "#6a4a2a"),
+                                    ellipsoid(0.16, -0.43, 0.96, 0.035, 0.035, 0.045, "#80ff90", glow=True),
+                                    prism(0.16, -0.43, 0.9, 0.03, 0.0, 0.03, "#c8b890", n=6)))
+    on_bone(arm, "hips", lambda: (box(-0.04, 0.2, 0.22, 0.1, 0.08, 0.12, "#7a5a3a"),
+                                  box(-0.04, 0.2, 0.34, 0.11, 0.09, 0.025, "#e8e0c8")))   # satchel + bandage roll
+    on_bone(arm, "chest", lambda: [ellipsoid(0.27 + 0.02 * math.cos(a), 0.1 * math.sin(a), 0.57 - 0.03 * abs(math.sin(a)),
+                                             0.012, 0.012, 0.016, "#eee6d0") for a in (-1.2, -0.6, 0.0, 0.6, 1.2)])
+
+
+def stalker_extra(arm):
+    _knife_left(arm)
+    on_bone(arm, "chest", lambda: (ellipsoid(0.2, 0, 0.6, 0.16, 0.2, 0.06, "#2a1f3a"),
+                                   _solid(poly([(0.1, -0.16, 0.6), (0.1, 0.16, 0.6), (-0.12, 0.2, 0.3), (-0.12, -0.2, 0.3)],
+                                               "#2a1f3a"), 0.01)))      # cowl and short cape
+    for s in (-1, 1):
+        on_bone(arm, "head", lambda s=s: ellipsoid(0.47, s * 0.07, 0.665, 0.02, 0.022, 0.012, "#c070ff", glow=True))
+
+
+def warlord_extra(arm):
+    on_bone(arm, "head", lambda: (ellipsoid(0.33, 0, 0.8, 0.18, 0.155, 0.09, "#5c5a5e"),
+                                  ellipsoid(0.34, 0, 0.775, 0.185, 0.16, 0.025, "#9a5a30")))
+    for s in (-1, 1):
+        on_bone(arm, "head", lambda s=s: cone_at((0.3, s * 0.12, 0.83), 0.035, 0.22, "#efe3c2", axis=(-0.2, s * 1, 0.9), n=7))
+    on_bone(arm, "upper_arm.L", lambda: ellipsoid(0.17, 0.25, 0.55, 0.125, 0.075, 0.078, GOBLIN_METAL))
+    on_bone(arm, "chest", lambda: (limb((-0.1, 0.0, 0.42), (-0.2, 0.0, 1.45), 0.018, 0.016, "#5e3a22"),
+                                   _solid(poly([(-0.2, 0, 1.42), (-0.55, 0, 1.4), (-0.5, 0, 1.25), (-0.56, 0, 1.08),
+                                                (-0.19, 0, 1.1)], "#8a2020"), 0.008),
+                                   ellipsoid(-0.37, 0.006, 1.26, 0.06, 0.004, 0.06, "#e8dcc0")))   # war banner
+    on_bone(arm, "hand.R", lambda: (limb((0.04, -0.43, 0.25), (0.24, -0.44, 0.26), 0.02, 0.02, "#3e2a1a"),
+                                    _solid(poly([(0.24, -0.44, 0.34), (0.56, -0.45, 0.37), (0.6, -0.45, 0.19), (0.24, -0.44, 0.2)],
+                                                "#a8a49c"), 0.012)))      # cleaver
+
+
+goblin_variant("goblin_drummer", 33.0, 1.25, 0.95, drummer_extra, keep_knife=False)
+goblin_variant("goblin_mender", 105.0, 0.55, 0.95, mender_extra, keep_knife=False)
+goblin_variant("shade_stalker", 268.0, 0.9, 0.72, stalker_extra)
+goblin_variant("goblin_warlord_boss", 82.0, 0.8, 0.72, warlord_extra, keep_knife=False, size=1.9)

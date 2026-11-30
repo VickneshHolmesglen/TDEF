@@ -297,3 +297,165 @@ def paint_rigged(mid, collection="Rigged", save_dir=None):
         o.data.materials.append(mat_paint)
     bpy.data.materials.remove(proj)
     return len(parts), img
+
+
+# ---------------------------------------------------------------- lit bake
+# Creatures with no reference turnaround (built from primitives with painted_kit
+# colours) get the same delivery as a reference-painted one: one texture, one
+# unlit material. Their colours are baked with painted light: flat albedo
+# times a sun + sky irradiance bake, banded into soft steps (the painted-vector
+# look of ADR-0045), so they sit beside the goblin's baked illustration.
+
+LIT_BANDS = ((0.0, 0.34), (0.33, 0.56), (0.62, 0.88), (0.92, 1.04))  # irradiance / its 95th pct -> light (linear)
+
+
+def _band(irr, bands=LIT_BANDS, soft=0.08):
+    """Piecewise-flat light levels with soft steps between them."""
+    out = np.full(irr.shape, bands[0][1], np.float32)
+    for (t0, v0), (t1, v1) in zip(bands, bands[1:]):
+        k = np.clip((irr - t1) / soft + 0.5, 0.0, 1.0)
+        out = out + (v1 - v0) * k
+    return out
+
+
+def _source_colour(m):
+    """(rgb, glowing) of a painted_kit material: its RGB node, emission or not."""
+    nodes = m.node_tree.nodes if m and m.use_nodes else []
+    rgb = next((n.outputs[0].default_value[:3] for n in nodes if n.type == "RGB"), (0.6, 0.6, 0.6))
+    return tuple(rgb), any(n.type == "EMISSION" for n in nodes)
+
+
+def bake_lit(mid, parts=None, collection="Rigged", size=1024, sun=(48, -10, -40)):
+    """Bakes painted light over the parts' flat colours into one texture and
+    gives them the unlit paint material. parts: default every mesh in the
+    collection. Returns the image."""
+    coll = bpy.data.collections[collection]
+    arm = next(o for o in coll.objects if o.type == "ARMATURE")
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = (1, 0, 0, 0)
+    arm.location = (0, 0, 0)
+    bpy.context.view_layer.update()
+    parts = parts or [o for o in coll.objects if o.type == "MESH"]
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    for o in parts:
+        o.data = o.data.copy() if o.data.users > 1 else o.data
+        if not o.data.uv_layers:
+            o.data.uv_layers.new(name="UVMap")
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.003)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    name = mid + "_lit"
+    for n in (name, name + "_alb", name + "_irr", name + "_glow"):
+        if bpy.data.images.get(n):
+            bpy.data.images.remove(bpy.data.images[n])
+    imgs = {k: bpy.data.images.new(name + k, size, size, alpha=False, float_buffer=True)
+            for k in ("_alb", "_irr", "_glow")}
+    # one joined, evaluated copy of every part (rest pose, world space), with
+    # a plain diffuse (or emission) stand-in per painted_kit material
+    dg = bpy.context.evaluated_depsgraph_get()
+    temps = []
+    for o in parts:
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+        me.transform(o.matrix_world)
+        t = bpy.data.objects.new("_lit_" + o.name, me)
+        coll.objects.link(t)
+        temps.append(t)
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    for t in temps:
+        t.select_set(True)
+    bpy.context.view_layer.objects.active = temps[0]
+    bpy.ops.object.join()
+    tmp = bpy.context.view_layer.objects.active
+    stand = []
+    for i, m in enumerate(tmp.data.materials):
+        rgb, glow = _source_colour(m)
+        s = bpy.data.materials.new("_lit_%d" % i)
+        s.use_nodes = True
+        nt = s.node_tree
+        nt.nodes.clear()
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        dif = nt.nodes.new("ShaderNodeBsdfDiffuse")
+        dif.inputs["Color"].default_value = (*rgb, 1)
+        em = nt.nodes.new("ShaderNodeEmission")
+        em.inputs["Color"].default_value = (*rgb, 1) if glow else (0, 0, 0, 1)
+        add = nt.nodes.new("ShaderNodeAddShader")
+        nt.links.new(dif.outputs[0], add.inputs[0])
+        nt.links.new(em.outputs[0], add.inputs[1])
+        nt.links.new(add.outputs[0], out.inputs["Surface"])
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        nt.nodes.active = tex
+        tmp.data.materials[i] = s
+        stand.append((s, tex))
+    # light: a sun from the painted renders' direction plus a pale sky
+    sc = bpy.context.scene
+    sun_d = bpy.data.lights.new("_lit_sun", "SUN")
+    sun_d.energy = 4.5
+    sun_d.angle = math.radians(8)
+    sun_o = bpy.data.objects.new("_lit_sun", sun_d)
+    coll.objects.link(sun_o)
+    sun_o.rotation_euler = tuple(math.radians(a) for a in sun)
+    world_prev = sc.world
+    w = bpy.data.worlds.new("_lit_world")
+    w.use_nodes = True
+    bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND")
+    bg.inputs["Color"].default_value = (0.75, 0.8, 0.9, 1)
+    bg.inputs["Strength"].default_value = 0.3
+    sc.world = w
+    prev = sc.render.engine
+    sc.render.engine = "CYCLES"
+    sc.cycles.samples = 12
+    sc.render.bake.margin = 6
+    sc.render.bake.use_clear = True
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    tmp.select_set(True)
+    bpy.context.view_layer.objects.active = tmp
+    hidden = [o for o in coll.objects if o is not tmp and o is not sun_o and o.type == "MESH" and not o.hide_render]
+    for o in hidden:
+        o.hide_render = True  # the joined copy shades itself
+    try:
+        for key, kind, passes in (("_alb", "DIFFUSE", {"COLOR"}), ("_irr", "DIFFUSE", {"DIRECT", "INDIRECT"}),
+                                  ("_glow", "EMIT", set())):
+            for s, tex in stand:
+                tex.image = imgs[key]
+            if passes:
+                bpy.ops.object.bake(type=kind, pass_filter=passes)
+            else:
+                bpy.ops.object.bake(type=kind)
+    finally:
+        for o in hidden:
+            o.hide_render = False
+        sc.render.engine = prev
+        sc.world = world_prev
+        bpy.data.objects.remove(sun_o, do_unlink=True)
+        bpy.data.lights.remove(sun_d)
+        bpy.data.worlds.remove(w)
+        bpy.data.objects.remove(tmp, do_unlink=True)
+        for s, _ in stand:
+            bpy.data.materials.remove(s)
+    px = {k: np.array(im.pixels[:], dtype=np.float32).reshape(size, size, 4) for k, im in imgs.items()}
+    irr = px["_irr"][:, :, :3].mean(2)
+    written = px["_alb"][:, :, :3].sum(2) > 0
+    irr = irr / max(float(np.percentile(irr[written], 95)), 1e-4)
+    # linear passes (painted_kit's RGB nodes hold linear colours): light in
+    # linear, then encode for the sRGB paint image
+    lit = px["_alb"][:, :, :3] * _band(irr)[:, :, None] + px["_glow"][:, :, :3]
+    img = bpy.data.images.new(name, size, size, alpha=False)
+    lit = np.clip(lit, 0, 1)
+    srgb = np.where(lit <= 0.0031308, lit * 12.92, 1.055 * np.power(lit, 1 / 2.4) - 0.055)
+    img.pixels[:] = np.dstack([srgb, np.ones((size, size), np.float32)]).ravel()
+    for im in imgs.values():
+        bpy.data.images.remove(im)
+    _snap_unbaked(parts, img)
+    img.pack()
+    m = painted_material(mid + "_litmat", img)
+    for o in parts:
+        o.data.materials.clear()
+        o.data.materials.append(m)
+    return img

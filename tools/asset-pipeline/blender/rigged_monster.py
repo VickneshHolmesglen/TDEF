@@ -740,12 +740,17 @@ def _rest(arm, name):
 
 def pose(arm, angles):
     """angles: {bone: radians about world Y; + swings the bone's tip toward +X
-    when it points down}. Child angles are relative to the posed parent."""
+    when it points down}, or (about Y, about X[, about Z]): X swings about
+    the body's long axis (wing flaps, legs lifting sideways), Z turns about
+    the vertical (sideways legs stepping fore and aft). Child angles are
+    relative to the posed parent."""
     for pb in arm.pose.bones:
         pb.rotation_mode = "QUATERNION"
         a = angles.get(pb.name, 0.0)
+        ay, ax, az = (tuple(a) + (0.0, 0.0))[:3] if isinstance(a, tuple) else (a, 0.0, 0.0)
         r = _rest(arm, pb.name)
-        basis = r.inverted() @ Matrix.Rotation(-a, 3, "Y") @ r
+        basis = (r.inverted() @ Matrix.Rotation(az, 3, "Z") @ Matrix.Rotation(ax, 3, "X")
+                 @ Matrix.Rotation(-ay, 3, "Y") @ r)
         pb.rotation_quaternion = basis.to_quaternion()
     bpy.context.view_layer.update()
 
@@ -772,6 +777,9 @@ POSES = {"goblin_runner": goblin_pose}
 WALK = [0.0, math.pi / 2, math.pi, 3 * math.pi / 2]
 
 
+BOBS = {}  # mid -> bob(arm, phase); default _bob (a runner's bounce)
+
+
 def _bob(arm, phase):
     arm.location.z = 0.035 * abs(math.cos(phase)) if phase is not None else 0.0
 
@@ -782,17 +790,17 @@ def render_rigged(mid, frame_px=360, still_px=900):
     os.makedirs(RAW + "monsters", exist_ok=True)
     arm = bpy.data.objects["rig"]
     size = SPECS[mid]["size"]
-    contour = "paint" in SPECS[mid]
+    contour = "paint" in SPECS[mid] or SPECS[mid].get("lit", False)
     out = []
     for i, ph in enumerate([None] + WALK):
         setup_render(frame_px, frame_px, line_px=2.0, sun_rot=(48, -10, -40), contour_only=contour)
         ortho_camera(16.0, 18.0, SPECS[mid]["target"], size)
         pose(arm, POSES[mid](ph))
-        _bob(arm, ph)
+        BOBS.get(mid, _bob)(arm, ph)
         out.append(render_to(RAW + "monsters/%s_f%02d.png" % (mid, i)))
     setup_render(still_px, still_px, line_px=4.0, sun_rot=(48, -10, -40), contour_only=contour)
     pose(arm, POSES[mid](None))
-    _bob(arm, None)
+    BOBS.get(mid, _bob)(arm, None)
     out.append(render_to(RAW + "monsters/%s_still.png" % mid))
     return out
 
@@ -847,7 +855,7 @@ def export_rigged(mid):
     arm.animation_data.action = act
     for f, ph in zip(range(1, 7), [None] + WALK + [0.0]):
         pose(arm, POSES[mid](ph))
-        _bob(arm, ph)
+        BOBS.get(mid, _bob)(arm, ph)
         for pb in arm.pose.bones:
             pb.keyframe_insert("rotation_quaternion", frame=f)
         arm.keyframe_insert("location", frame=f)
