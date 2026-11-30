@@ -188,15 +188,22 @@ GOBLIN_NODES = {
     "chest": ((0.3, 0, 0.76), 0.16),
     "yoke": ((0.42, 0, 0.85), 0.12),
     "neck": ((0.53, 0, 0.89), 0.065),
-    "skull": ((0.65, 0, 0.98), 0.17),
-    "brow": ((0.77, 0, 0.99), 0.105),
-    "snout": ((0.83, 0, 0.91), 0.07),
-    "nose": ((0.92, 0, 0.86), 0.048),
-    "jaw": ((0.71, 0, 0.85), 0.095),
-    "chin": ((0.81, 0, 0.8), 0.06),
-    "ear_root.L": ((0.64, 0.14, 1.0), 0.05),
-    "ear_mid.L": ((0.52, 0.3, 1.05), 0.075),
-    "ear_tip.L": ((0.36, 0.48, 1.1), 0.02),
+    # head (2026-11-30 rework, creature-design + sculpting skills): one
+    # exaggeration, a long low pointed face on a small skull. Heavy brow shelf,
+    # hooked nose, block jaw whose chin juts past the upper lip (underbite),
+    # ears out sideways and drooping, never up (upright leaves read as a rabbit).
+    "skull": ((0.63, 0, 0.98), 0.14),
+    "brow": ((0.76, 0, 0.995), 0.075),
+    "brow.L": ((0.75, 0.07, 1.012), 0.05),
+    "snout": ((0.83, 0, 0.925), 0.06),
+    "nose": ((0.92, 0, 0.9), 0.038),
+    "nosetip": ((0.98, 0, 0.865), 0.016),
+    "jaw": ((0.72, 0, 0.84), 0.09),
+    "jaw.L": ((0.7, 0.085, 0.835), 0.058),
+    "chin": ((0.88, 0, 0.8), 0.066),
+    "ear_root.L": ((0.62, 0.12, 0.995), 0.05),
+    "ear_mid.L": ((0.55, 0.25, 0.995), 0.06),
+    "ear_tip.L": ((0.4, 0.5, 0.96), 0.012),
     "shoulder.L": ((0.42, 0.17, 0.84), 0.075),
     "bicep.L": ((0.46, 0.22, 0.72), 0.055),
     "elbow.L": ((0.5, 0.25, 0.61), 0.042),
@@ -220,8 +227,9 @@ GOBLIN_NODES = {
 }
 GOBLIN_EDGES = [
     ("pelvis", "belly"), ("belly", "chest"), ("chest", "yoke"), ("yoke", "neck"),
-    ("neck", "skull"), ("skull", "brow"), ("brow", "snout"), ("snout", "nose"),
-    ("neck", "jaw"), ("jaw", "chin"),
+    ("neck", "skull"), ("skull", "brow"), ("skull", "brow.L"), ("brow", "snout"),
+    ("snout", "nose"), ("nose", "nosetip"),
+    ("neck", "jaw"), ("jaw", "chin"), ("jaw", "jaw.L"),
     ("skull", "ear_root.L"), ("ear_root.L", "ear_mid.L"), ("ear_mid.L", "ear_tip.L"),
     ("yoke", "shoulder.L"), ("shoulder.L", "bicep.L"), ("bicep.L", "elbow.L"),
     ("elbow.L", "forearm.L"), ("forearm.L", "wrist.L"), ("wrist.L", "palm.L"),
@@ -238,8 +246,8 @@ GOBLIN_BONES = [
     ("chest", "spine", (0.3, 0, 0.76), (0.42, 0, 0.85)),
     ("neck", "chest", (0.42, 0, 0.85), (0.53, 0, 0.89)),
     ("head", "neck", (0.53, 0, 0.89), (0.82, 0, 0.95)),
-    ("ear.L", "head", (0.64, 0.14, 1.0), (0.36, 0.48, 1.1)),
-    ("ear.R", "head", (0.64, -0.14, 1.0), (0.36, -0.48, 1.1)),
+    ("ear.L", "head", (0.62, 0.12, 0.995), (0.4, 0.5, 0.96)),
+    ("ear.R", "head", (0.62, -0.12, 0.995), (0.4, -0.5, 0.96)),
     ("thigh.L", "hips", (0.02, 0.11, 0.46), (0.17, 0.15, 0.28)),
     ("shin.L", "thigh.L", (0.17, 0.15, 0.28), (0.05, 0.15, 0.09)),
     ("foot.L", "shin.L", (0.05, 0.15, 0.09), (0.24, 0.15, 0.03)),
@@ -257,13 +265,27 @@ GOBLIN_BONES = [
 
 def goblin_sculpt(o):
     lateral = lambda co, side: co.y * side > 0.12
-    # leaf ears, flattened in a plane tilted between level and upright so
-    # they read broad from the game's high camera and from the side
-    brush_flatten(o, (0.52, 0.3, 1.05), 0.26, (0.35, 0.2, -0.9), 0.3, mask=lateral, mirror=True)
+    # blade ears, flattened in a near-level plane tipped slightly forward:
+    # broad from the game's high camera, a thin swept line from the side
+    brush_flatten(o, (0.53, 0.28, 0.99), 0.28, (0.15, 0.25, -0.95), 0.3, mask=lateral, mirror=True)
     # hooked nose: tip pulled down
-    brush_move(o, (0.95, 0, 0.86), 0.06, (0.0, 0.0, -0.02))
-    # wide skull, slightly low brow
-    brush_scale(o, (0.66, 0, 0.97), 0.22, (1.0, 1.15, 0.95))
+    brush_move(o, (0.98, 0, 0.865), 0.06, (0.0, 0.0, -0.02))
+    # wide, low skull; brow shelf pushed forward over the eyes
+    brush_scale(o, (0.64, 0, 0.97), 0.2, (1.0, 1.12, 0.9))
+    brush_move(o, (0.78, 0, 1.0), 0.09, (0.018, 0.0, -0.008),
+               mask=lambda co, side: co.z > 0.97)
+    # nose bridge notch under the brow, so the nose hangs off the brow as a
+    # separate hook instead of one wedge from skull to tip
+    brush_move(o, (0.85, 0, 0.97), 0.065, (-0.012, 0.0, -0.035),
+               mask=lambda co, side: co.z > 0.925 and co.x > 0.8)
+    # jaw as a block, not a ball: stated underside and side planes
+    jaw_zone = lambda co, side: co.x > 0.62 and co.z < 0.86 and abs(co.y) < 0.16
+    brush_flatten(o, (0.77, 0, 0.775), 0.14, (0, 0, 1), 0.35, mask=jaw_zone)
+    brush_flatten(o, (0.73, 0.1, 0.83), 0.1, (0, 1, 0), 0.4,
+                  mask=lambda co, side: jaw_zone(co, side) and co.y * side > 0.04, mirror=True)
+    # chin front plane: the underbite reads as a flat jutting face
+    brush_flatten(o, (0.94, 0, 0.8), 0.07, (1, 0, 0.15), 0.45,
+                  mask=lambda co, side: co.z < 0.845 and co.x > 0.82)
     # pot belly, hunched back
     brush_move(o, (0.17, 0, 0.56), 0.2, (0.035, 0.0, -0.02))
     brush_move(o, (0.3, 0, 0.86), 0.16, (-0.02, 0.0, 0.03))
@@ -288,13 +310,15 @@ def goblin_props(arm):
     at the finished body so they sit on its surface."""
     body = bpy.data.objects["body"]
     for s in (-1, 1):
-        p, _ = surface_point(body, (1.4, s * 0.08, 0.955), (-1, 0, 0))
-        on_bone(arm, "head", lambda p=p: ellipsoid(p.x - 0.02, p.y, p.z, 0.046, 0.048, 0.044, "#ffe36a", glow=True))
-        on_bone(arm, "head", lambda p=p: ellipsoid(p.x + 0.02, p.y, p.z, 0.012, 0.018, 0.024, "eye"))
-        t, _ = surface_point(body, (1.4, s * 0.04, 0.83), (-1, 0, 0))
-        on_bone(arm, "head", lambda t=t: cone_at(t + Vector((-0.012, 0, -0.005)), 0.014, 0.05, "white", (0.35, 0, 1), n=8))
-    m, _ = surface_point(body, (1.4, 0.0, 0.865), (-1, 0, 0))
-    on_bone(arm, "head", lambda: ellipsoid(m.x - 0.004, 0, m.z, 0.012, 0.06, 0.008, "eye"))
+        # small narrow eyes, set in under the brow shelf
+        p, _ = surface_point(body, (1.4, s * 0.068, 0.952), (-1, 0, 0))
+        on_bone(arm, "head", lambda p=p: ellipsoid(p.x + 0.012, p.y, p.z, 0.032, 0.036, 0.022, "#ffe36a", glow=True))
+        on_bone(arm, "head", lambda p=p: ellipsoid(p.x + 0.036, p.y, p.z, 0.009, 0.011, 0.017, "eye"))
+        # tusks up out of the jutting lower jaw, past the upper lip
+        t, _ = surface_point(body, (1.4, s * 0.05, 0.83), (-1, 0, 0))
+        on_bone(arm, "head", lambda t=t: cone_at(t + Vector((-0.012, 0, -0.004)), 0.02, 0.075, "white", (0.25, s * 0.15, 1), n=8))
+    m, _ = surface_point(body, (1.4, 0.0, 0.858), (-1, 0, 0))
+    on_bone(arm, "head", lambda: ellipsoid(m.x - 0.004, 0, m.z, 0.01, 0.055, 0.007, "eye"))
     b, _ = surface_point(body, (1.4, 0.0, 0.557), (-1, 0, 0))
     on_bone(arm, "hips", lambda: box(b.x + 0.02, 0, b.z - 0.03, 0.02, 0.07, 0.06, "gold"))
     # loincloth flap hanging from the belt front
