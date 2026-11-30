@@ -259,15 +259,21 @@ GOBLIN_PARTS = [
     ("ell", (0.2, 0, 0.52), (0.14, 0.18, 0.12)),
     ("ell", (0.23, 0, 0.6), (0.1, 0.16, 0.07)),
     ("cap", (0.24, 0, 0.58), (0.32, 0, 0.64), 0.08, 0.08),
-    # head: a third of the height. Scalp 0.865, eye line 0.67, chin 0.53,
-    # cheeks 0.38 wide (front view); face front 0.49 forward (right view)
-    ("ell", (0.35, 0, 0.72), (0.15, 0.16, 0.145)),
-    ("ell", (0.41, 0.12, 0.635), (0.08, 0.08, 0.075)),
-    ("ell", (0.44, 0, 0.6), (0.07, 0.1, 0.05)),
-    ("ell", (0.4, 0, 0.56), (0.09, 0.12, 0.055)),
-    ("ell", (0.465, 0, 0.545), (0.045, 0.06, 0.04)),
-    # long pointed nose, drooping (right view tip 0.565 fwd, 0.61 up)
-    ("cap", (0.45, 0, 0.678), (0.567, 0, 0.607), 0.036, 0.009),
+    # head: a third of the height, a heart-shaped face. Front view outline
+    # half-widths: 0.146 temples, 0.138 cheekbones (eye line 0.68), 0.13 at
+    # 0.63, 0.11 mouth corners (0.585), 0.065 chin (0.535). Scalp 0.865.
+    ("ell", (0.35, 0, 0.72), (0.15, 0.13, 0.145)),
+    ("ell", (0.42, 0.085, 0.665), (0.06, 0.06, 0.045)),
+    ("ell", (0.45, 0, 0.605), (0.065, 0.1, 0.045)),
+    ("ell", (0.41, 0, 0.565), (0.085, 0.095, 0.05)),
+    ("ell", (0.465, 0, 0.54), (0.045, 0.06, 0.035)),
+    # nose base: a broad wedge (front view +-0.046 at 0.62-0.65)
+    ("ell", (0.49, 0, 0.625), (0.04, 0.05, 0.035)),
+    # big hooked nose, drooping (right view tip 0.545 fwd, 0.6 up; front view
+    # a broad wedge reaching the mouth)
+    ("cap", (0.44, 0, 0.69), (0.545, 0, 0.602), 0.045, 0.013),
+    # brow shelf jutting over sunken eyes (right view)
+    ("ell", (0.455, 0, 0.715), (0.045, 0.11, 0.03)),
     # arms bowed out to the fists at +-0.43, 0.31 (front view)
     ("ell", (0.24, 0.2, 0.57), (0.085, 0.085, 0.085)),
     ("cap", (0.24, 0.2, 0.57), (0.14, 0.32, 0.44), 0.075, 0.06),
@@ -299,7 +305,7 @@ GOBLIN_PARTS = [
 # puts the tip 0.54 back, the top view barely behind the head; this splits it
 # (inferred: the right view puts the tip 0.54 back, the top and iso views
 # nearly lateral; the front view, which matches, is kept). Root -> tip.
-GOBLIN_EAR = ((0.34, 0.17, 0.72), (0.06, 0.4, 0.8))
+GOBLIN_EAR = ((0.34, 0.14, 0.72), (0.06, 0.4, 0.8))
 GOBLIN_BONES = [
     ("hips", None, (-0.02, 0, 0.37), (0.08, 0, 0.45)),
     ("spine", "hips", (0.08, 0, 0.45), (0.2, 0, 0.52)),
@@ -331,14 +337,14 @@ def goblin_sculpt(o):
     # jaw as a block: stated underside and side planes, chin front plane
     jaw_zone = lambda co, side: co.x > 0.28 and co.z < 0.6 and abs(co.y) < 0.18
     brush_flatten(o, (0.42, 0, 0.5), 0.13, (0, 0, 1), 0.4, mask=jaw_zone)
-    brush_flatten(o, (0.4, 0.15, 0.58), 0.1, (0, 1, 0), 0.45,
+    brush_flatten(o, (0.4, 0.085, 0.575), 0.08, (0, 1, 0), 0.6,
                   mask=lambda co, side: jaw_zone(co, side) and co.y * side > 0.05, mirror=True)
     brush_flatten(o, (0.51, 0, 0.55), 0.06, (1, 0, 0.1), 0.45,
                   mask=lambda co, side: co.z < 0.6 and co.x > 0.44)
     # broad flat forehead, cheekbones out under the eyes
     brush_flatten(o, (0.5, 0, 0.75), 0.1, (1, 0, 0.25), 0.5,
                   mask=lambda co, side: co.z > 0.68 and co.x > 0.4)
-    brush_move(o, (0.43, 0.13, 0.63), 0.06, (0.012, 0.012, 0.0), mirror=True)
+    brush_move(o, (0.44, 0.1, 0.665), 0.045, (0.008, 0.006, 0.0), mirror=True)
     # hunched trapezius, pot belly
     brush_move(o, (0.17, 0, 0.6), 0.1, (-0.01, 0.0, 0.025))
     brush_move(o, (0.12, 0, 0.44), 0.1, (0.025, 0.0, -0.01))
@@ -453,9 +459,13 @@ def goblin_dress(body, arm):
     def hair(c, n):
         if (c - head_c).length > 0.26 or c.x < 0.12:
             return False
-        # hairline (right view): brow top 0.82 at x 0.46, down behind the ear
-        # to the nape, 0.59 at x 0.26; widow's peak at the centre (front view)
-        line = 0.59 + 1.15 * (c.x - 0.26) - 0.035 * max(0.0, 1.0 - abs(c.y) / 0.07)
+        # hairline: in front of the ears it stays high, a widow's peak at
+        # 0.745 rising to 0.79 at the temples (front view); behind the ears it
+        # drops to the nape, 0.59 at x 0.26 (right view)
+        if c.x >= 0.3:
+            line = 0.745 + 0.045 * min(1.0, abs(c.y) / 0.06)
+        else:
+            line = 0.59 + 3.9 * (c.x - 0.26)
         return c.z > line
     shell(body, arm, "hair", hair, GOBLIN_HAIR, push=0.012, thick=0.035, relax=10)
     # dark vest over the chest and back, off the arms
@@ -502,13 +512,13 @@ def goblin_props(arm):
                                                        et - (et - er) * 0.12 + Vector(face).normalized() * 0.006,
                                                        0.068, 0.008, face, GOBLIN_INNER)))
         # eyes (front view): amber sclera, big dark-brown iris, black pupil
-        p, _ = _ray_out(body, (1.0, s * 0.085, 0.672), (0.3, s * 0.085, 0.672))
+        p, _ = _ray_out(body, (1.0, s * 0.078, 0.68), (0.3, s * 0.078, 0.68))
         on_bone(arm, "head", lambda p=p: (ellipsoid(p.x - 0.008, p.y, p.z, 0.026, 0.031, 0.022, "#ecd9a6"),
                                          ellipsoid(p.x + 0.012, p.y - s * 0.003, p.z - 0.003, 0.009, 0.016, 0.016, "#5a2e16"),
                                          ellipsoid(p.x + 0.019, p.y - s * 0.003, p.z - 0.003, 0.005, 0.008, 0.008, "eye")))
         # heavy angry brow: a ridge over each eye, low at the nose, that also
         # lids the top of the eye (front view V)
-        b, _ = _ray_out(body, (1.0, s * 0.082, 0.7), (0.3, s * 0.082, 0.7))
+        b, _ = _ray_out(body, (1.0, s * 0.075, 0.708), (0.3, s * 0.075, 0.708))
         on_bone(arm, "head", lambda b=b: rot_obj(ellipsoid(b.x + 0.004, b.y, b.z - 0.004, 0.036, 0.062, 0.026,
                                                            GOBLIN_SKIN), rx=s * 0.5))
         # boots: toenails

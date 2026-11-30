@@ -9,8 +9,11 @@ VIEWS      sheet.png = "Goblin Rogue Turnaround Sprite Sheet" (Art Sample/). Pan
            ground line at the panel bottom. iso: game-angle concept (silhouette/detail only).
            top: unreliable (ear direction contradicts the right view).
 SCALE      topknot tip 1.10 m (goblin as tall as a short tower base); 1 px = 2.9 mm.
-PROPORTIONS scalp 0.86, topknot 1.10, eye line 0.67, nose tip 0.61 (0.565 fwd), chin 0.53,
-           cheeks 0.38 wide, shoulders 0.54, belt 0.39, skirt hem 0.18, fists +-0.43 @ 0.31,
+PROPORTIONS scalp 0.86, topknot 1.10, eye line 0.68, nose tip 0.60 (0.545 fwd), chin 0.53,
+           face half-widths (outline, front view): 0.146 temples, 0.138 cheekbones,
+           0.13 at 0.63, 0.11 mouth corners, 0.065 chin (the earlier "cheeks 0.38"
+           included the ear roots: the face was ~50 % too wide below the eyes),
+           eyes +-0.078 @ 0.68, hairline 0.745 peak / 0.79 temples, shoulders 0.54, belt 0.39, skirt hem 0.18, fists +-0.43 @ 0.31,
            knees +-0.22 @ 0.22, feet +-0.22 turned out, ear tips +-0.39 @ 0.80.
 PARTS      body (fused primitives, deforming); hair cap, vest, belt, wrist wraps, boot wraps
            (shells cut from the body, deforming); ears (ear.L/.R), eyes, brows, mouth, teeth,
@@ -35,4 +38,5 @@ TARGET     Godot 4.6 glb (assets/source/3d/units/rigged/), tilted ortho game cam
 | b3 | 0.74 | 0.59 | fused exact primitives (voxel union) |
 | b6 | 0.75 | 0.55 | face, posture lean, colours; right view held back by the ear-depth conflict, skirt flare and tuft spread |
 | c2 | 0.76 | 0.59 | lofted ponytail clumps (strand), shell edge relax (clean hairline), banded wrist/boot wraps with a cuff |
+| e3 | 0.76 | 0.55 | face pass (user: "the face is too fat"): heart-shaped face from the measured outline, high hairline, bigger hooked nose, brow shelf. Face checked 1:1 against crops of the front/right panels (same world window). Note: right-view x readings carried a constant +67 px offset; relative X distances unaffected |
 | d2 | 0.76 | 0.57 | muscle forms set off the limb axes, face creases (frown, forehead, nose-mouth folds, eye bags), two-layer ragged skirt. Interior muscle shading stays faint: the painted-vector material (ADR-0045) is nearly flat-lit |
