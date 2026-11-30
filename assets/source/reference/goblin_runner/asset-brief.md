@@ -20,7 +20,10 @@ PARTS      body (fused primitives, deforming); hair cap, vest, belt, wrist wraps
            topknot band + tuft (head); pauldron (upper_arm.R); straps (chest); buckle, skirt
            flaps (hips); toenails (foot.*); knife + handle (hand.R).
 SILHOUETTE big head with sideways ears, topknot tuft, splayed crouch, curved knife.
-MATERIALS  painted_kit flat-painted: skin #929c3a, inner ear #b8935e, vest #4a3020,
+MATERIALS  2026-11-30: reference-projected paint (ref_paint.py): panels projected along their
+           axes, bled past an eroded silhouette, baked to one 1024 unlit texture; the
+           knife keeps its own colours; modelled eyes/brows/mouth/teeth are dropped.
+           Before that, painted_kit flat-painted: skin #929c3a, inner ear #b8935e, vest #4a3020,
            leather #7a4a26, hide skirt #8e5228, red wraps #a5432c, hair #5a3a22,
            metal #8c8780, blade #d9d2c2.
 ARTICULATION rigged_monster.py armature (hips/spine/chest/neck/head, ears, arms, legs);
@@ -38,5 +41,6 @@ TARGET     Godot 4.6 glb (assets/source/3d/units/rigged/), tilted ortho game cam
 | b3 | 0.74 | 0.59 | fused exact primitives (voxel union) |
 | b6 | 0.75 | 0.55 | face, posture lean, colours; right view held back by the ear-depth conflict, skirt flare and tuft spread |
 | c2 | 0.76 | 0.59 | lofted ponytail clumps (strand), shell edge relax (clean hairline), banded wrist/boot wraps with a cuff |
+| p (bake) | 0.76 | 0.55 | reference paint baked (user approved the illustrated look). Gotcha: Cycles stores straight-alpha images premultiplied, so bled colour under alpha 0 baked as black; bled images are CHANNEL_PACKED. Export: one skinned mesh, 3 material slots, unlit paint, 4.9 MB glb |
 | e3 | 0.76 | 0.55 | face pass (user: "the face is too fat"): heart-shaped face from the measured outline, high hairline, bigger hooked nose, brow shelf. Face checked 1:1 against crops of the front/right panels (same world window). Note: right-view x readings carried a constant +67 px offset; relative X distances unaffected |
 | d2 | 0.76 | 0.57 | muscle forms set off the limb axes, face creases (frown, forehead, nose-mouth folds, eye bags), two-layer ragged skirt. Interior muscle shading stays faint: the painted-vector material (ADR-0045) is nearly flat-lit |

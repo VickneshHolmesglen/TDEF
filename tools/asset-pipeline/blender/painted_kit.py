@@ -271,9 +271,11 @@ def cone_at(p, r, h, key, axis=(0, 0, 1), n=8, glow=False):
 
 
 # ---------------------------------------------------------------- render
-def setup_render(res_x, res_y, line_px=2.4, collection=None, sun_rot=(42, -14, -28)):
+def setup_render(res_x, res_y, line_px=2.4, collection=None, sun_rot=(42, -14, -28), contour_only=False):
     """Eevee, transparent film, banded-look world, sun and Freestyle outline.
-    `collection` limits outlines to one collection (holdout bodies stay unlined)."""
+    `collection` limits outlines to one collection (holdout bodies stay unlined).
+    contour_only: outline the figure's outer edge only (reference-painted
+    creatures carry their own inner lines in the paint)."""
     sc = bpy.context.scene
     for eng in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"):
         try:
@@ -298,9 +300,10 @@ def setup_render(res_x, res_y, line_px=2.4, collection=None, sun_rot=(42, -14, -
     ls = fs.linesets[0]
     ls.select_by_visibility = True
     ls.select_by_edge_types = True
-    ls.select_silhouette = True
-    ls.select_border = True
-    ls.select_crease = True
+    ls.select_silhouette = not contour_only
+    ls.select_border = not contour_only
+    ls.select_crease = not contour_only
+    ls.select_external_contour = contour_only
     ls.select_by_collection = collection is not None
     if collection is not None:
         ls.collection = bpy.data.collections.get(collection)

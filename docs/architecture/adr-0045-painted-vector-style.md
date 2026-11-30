@@ -45,6 +45,12 @@ The spec is `docs/superpowers/specs/2026-11-08-painted-vector-style-design.md`.
   - The contact shadow is lighter (1.9 → 0.8), because each render brings its own pad.
   - Decision: the buildings are pre-rendered 3D rather than live meshes. The Overview is a 2D Control diorama with buttons, focus and gamepad navigation, and a fixed view gains nothing from live meshes.
 - MultiMesh instance transforms can't be read back headless, so tuft placement is checked live, not in unit tests.
+- **Creatures: illustrated look (amendment 2026-11-30, user: "illustrated look is fine").** Creatures modelled from a reference turnaround are no longer flat painted. They take their colour from the turnaround itself:
+  - `tools/asset-pipeline/blender/ref_paint.py` projects the front, right, back and left panels onto the model, bakes the result into one 1024 texture, and gives the parts an unlit material (glTF `KHR_materials_unlit`). The reference's painted lighting is baked in.
+  - Sprite renders outline only the outer contour; the inner lines come from the paint.
+  - First creature: the goblin runner (`assets/source/reference/goblin_runner/`).
+  - For export, every part is merged into one skinned mesh, so a creature costs one draw call per material.
+  - Creatures will look more illustrated than the painted-vector scenery and towers. The user accepted that.
 
 ## ADR Dependencies
 

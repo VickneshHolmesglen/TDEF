@@ -14,6 +14,7 @@ for a later 3D unit pass (ADR-0043 roadmap: towers -> terrain -> units).
 
     exec(open(r"G:/TDef/tools/asset-pipeline/blender/rigged_monster.py").read())
     build_rigged("goblin_runner")
+    paint_rigged("goblin_runner")          # reference paint baked in (ref_paint.py)
     render_rigged("goblin_runner")        # frames to assets/source/3d/units/monsters
     export_rigged("goblin_runner")        # assets/source/3d/units/rigged/goblin_runner.glb
 """
@@ -21,6 +22,7 @@ import bpy, math
 from mathutils import Vector, Matrix
 
 exec(open(r"G:/TDef/tools/asset-pipeline/blender/painted_kit.py").read())
+exec(open(r"G:/TDef/tools/asset-pipeline/blender/ref_paint.py").read())
 
 RAW = r"G:/TDef/assets/source/3d/units/"
 COLL = "Rigged"
@@ -638,10 +640,30 @@ def goblin_props(arm):
     on_bone(arm, "hand.R", knife)
 
 
+# reference paint (ref_paint.py, user-approved illustrated look 2026-11-30):
+# the turnaround panels projected onto the model and baked. Calibration from
+# the mattes: ground rows 403-405, front/back centre columns 202/165, and the
+# nose tip (0.545 fwd) is the right panel's right edge (284) and the left
+# panel's left edge (50).
+_K = 1.1 / 380.0
+GOBLIN_PAINT = dict(
+    dir=r"G:/TDef/assets/source/reference/goblin_runner/", k=_K,
+    views={"front": ("front.png", 404, "y", 1, 202.0, (1, 0, 0)),
+           "right": ("right.png", 405, "x", 1, 284.0 - 0.545 / _K, (0, -1, 0)),
+           "back": ("back.png", 403, "y", -1, 165.0, (-1, 0, 0)),
+           "left": ("left.png", 405, "x", -1, 50.0 + 0.545 / _K, (0, 1, 0))},
+    # the knife keeps its own blade colour
+    skip=lambda o: o.parent_type == "BONE" and o.parent_bone == "hand.R",
+    # modelled eyes, brows, mouth and teeth: the paint shows them
+    drop=lambda o: (o.parent_type == "BONE" and o.parent_bone == "head"
+                    and (o.name.startswith("ell") or (o.name.startswith("prism") and o.dimensions.x < 0.05))),
+)
+
+
 SPECS = {
     "goblin_runner": dict(parts=GOBLIN_PARTS, bones=GOBLIN_BONES,
                           skin=GOBLIN_SKIN, sculpt=goblin_sculpt, dress=goblin_dress, props=goblin_props,
-                          size=1.5, target=(0.08, 0.0, 0.55)),
+                          size=1.5, target=(0.08, 0.0, 0.55), paint=GOBLIN_PAINT),
 }
 
 # ---------------------------------------------------------------- build
@@ -741,18 +763,52 @@ def render_rigged(mid, frame_px=360, still_px=900):
     os.makedirs(RAW + "monsters", exist_ok=True)
     arm = bpy.data.objects["rig"]
     size = SPECS[mid]["size"]
+    contour = "paint" in SPECS[mid]
     out = []
     for i, ph in enumerate([None] + WALK):
-        setup_render(frame_px, frame_px, line_px=2.0, sun_rot=(48, -10, -40))
+        setup_render(frame_px, frame_px, line_px=2.0, sun_rot=(48, -10, -40), contour_only=contour)
         ortho_camera(16.0, 18.0, SPECS[mid]["target"], size)
         pose(arm, POSES[mid](ph))
         _bob(arm, ph)
         out.append(render_to(RAW + "monsters/%s_f%02d.png" % (mid, i)))
-    setup_render(still_px, still_px, line_px=4.0, sun_rot=(48, -10, -40))
+    setup_render(still_px, still_px, line_px=4.0, sun_rot=(48, -10, -40), contour_only=contour)
     pose(arm, POSES[mid](None))
     _bob(arm, None)
     out.append(render_to(RAW + "monsters/%s_still.png" % mid))
     return out
+
+
+def merge_for_export(arm):
+    """One skinned mesh per creature (a draw call per material, not per part):
+    every bone-parented prop becomes a part weighted fully to its bone, then
+    all meshes join into the body. Done at rest pose; separate parts are gone
+    afterwards (rebuild to render again)."""
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = (1, 0, 0, 0)
+    arm.location = (0, 0, 0)
+    bpy.context.view_layer.update()
+    meshes = [o for o in _COLL.objects if o.type == "MESH"]
+    for o in meshes:
+        if o.data.users > 1:
+            o.data = o.data.copy()
+        if o.parent_type == "BONE":
+            bone, mw = o.parent_bone, o.matrix_world.copy()
+            o.parent_type = "OBJECT"
+            o.parent = arm
+            o.matrix_parent_inverse = arm.matrix_world.inverted()
+            o.matrix_world = mw
+            vg = o.vertex_groups.new(name=bone)
+            vg.add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
+            o.modifiers.new("rig", "ARMATURE").object = arm
+    body = bpy.data.objects["body"]
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.join()
+    return body
 
 
 def export_rigged(mid):
@@ -763,7 +819,10 @@ def export_rigged(mid):
     use_collection(COLL)
     bpy.data.objects["body"].data.validate()  # the skin hull can carry degenerate faces
     arm = bpy.data.objects["rig"]
+    merge_for_export(arm)
     arm.animation_data_clear()
+    for a in [a for a in bpy.data.actions if a.name.startswith(mid + "_walk")]:
+        bpy.data.actions.remove(a)
     arm.animation_data_create()
     act = bpy.data.actions.new(mid + "_walk")
     arm.animation_data.action = act
