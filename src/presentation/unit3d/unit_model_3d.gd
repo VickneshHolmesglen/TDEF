@@ -1,16 +1,17 @@
-class_name MonsterModel3D
+class_name UnitModel3D
 extends Node3D
 
-## One rigged 3D creature (ADR-0045 "Creatures: illustrated look"). Lives under
-## Hd2dScenery's dynamic root; MonsterInstance owns it, places it every visual
-## sync and frees it with itself. Models are glb exports of
-## tools/asset-pipeline/blender/rigged_monster.py (one skinned mesh, unlit
-## reference-painted texture, one "<id>_walk" action), copied to MODEL_DIR.
-## A monster without a model keeps its 2D sprite.
+## One rigged 3D unit, a monster or the hero (ADR-0045 "Creatures:
+## illustrated look"). Lives under Hd2dScenery's dynamic root; its owner
+## (MonsterInstance or Hero) places it every frame and frees it with itself.
+## Models are glb exports of tools/asset-pipeline/blender/rigged_monster.py
+## (and bestiary.py / hero_model.py on top of it): one skinned mesh, an unlit
+## painted texture, one "<id>_walk" action, copied to MODEL_DIR. A unit
+## without a model keeps its 2D sprite.
 ##
 ## Example:
-##   if MonsterModel3D.has_model(&"goblin_runner"):
-##       var m := MonsterModel3D.new()
+##   if UnitModel3D.has_model(&"goblin_runner"):
+##       var m := UnitModel3D.new()
 ##       scenery.get_dynamic_root().add_child(m)
 ##       m.build(&"goblin_runner", 1.0)
 ##       m.advance(scenery.to_world(p), moved_2d, delta, scenery.get_z_stretch())

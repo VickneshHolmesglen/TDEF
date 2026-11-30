@@ -359,6 +359,7 @@ func _build_scenery(config: GridConfig) -> void:
 	_scenery.build(config.cols, config.rows, config.cell_size, config.cells)
 	_scenery.follow_camera(_camera)
 	_monster_manager.scenery = _scenery  # 3D creatures (ADR-0045)
+	_hero.set_scenery(_scenery)
 	_grid_visual.visible = false
 	Hd2dScenery.apply_unit_light(self, profile.unit_tint)
 

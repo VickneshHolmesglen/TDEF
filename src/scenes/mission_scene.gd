@@ -237,6 +237,7 @@ func _build_scenery(cols: int, rows: int, cell_size: float) -> void:
 			_scenery.set_active(false)
 		_grid_visual.visible = true
 		_monster_manager.scenery = null
+		_hero.set_scenery(null)
 		Hd2dScenery.apply_unit_light(_gameplay_root, Color.WHITE)
 		return
 	if _scenery == null:
@@ -266,6 +267,7 @@ func _build_scenery(cols: int, rows: int, cell_size: float) -> void:
 	_scenery.set_active(_gameplay_root.visible)
 	_grid_visual.visible = false
 	_monster_manager.scenery = _scenery  # 3D creatures (ADR-0045)
+	_hero.set_scenery(_scenery)
 	Hd2dScenery.apply_unit_light(_gameplay_root, profile.unit_tint)
 
 

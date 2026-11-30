@@ -357,6 +357,13 @@ var _water_immune: bool = false
 ## Authored y of each visual child lifted by set_visual_lift() (node name -> y).
 var _visual_base_y: Dictionary = {}
 
+## 3D look (ADR-0045): assets/art/units3d/<MODEL_ID>.glb, from
+## tools/asset-pipeline/blender/hero_model.py. See set_scenery().
+const MODEL_ID: StringName = &"hero_warden"
+var _scenery: Hd2dScenery = null
+var _model: UnitModel3D = null
+var _model_last_position: Vector2 = Vector2.ZERO
+
 ## Cached per-stat sum of _effect_modifiers, refolded only on set/clear.
 var _effect_additive: Dictionary[StringName, float] = {}
 
@@ -534,6 +541,56 @@ func set_visual_lift(px: float) -> void:
 		if not _visual_base_y.has(node_name):
 			_visual_base_y[node_name] = node.position.y
 		node.position.y = (_visual_base_y[node_name] as float) - px
+
+
+## Shows the hero as its rigged 3D model (MODEL_ID, ADR-0045) in `scenery`'s
+## dynamic root and hides the 2D sprite and contact shadow. Null, or no model
+## file, keeps the 2D sprite. Call again when the scenery changes.
+## Example: hero.set_scenery(scenery)  # after scenery.build()
+func set_scenery(scenery: Hd2dScenery) -> void:
+	_free_model()
+	_scenery = scenery
+	var show_3d: bool = scenery != null and UnitModel3D.has_model(MODEL_ID)
+	for node_name: String in ["Sprite2D", "GroundShadow"]:
+		var node := get_node_or_null(NodePath(node_name)) as CanvasItem
+		if node != null:
+			node.visible = not show_3d
+	if not show_3d:
+		return
+	_model = UnitModel3D.new()
+	_model.name = "HeroModel3D"
+	scenery.get_dynamic_root().add_child(_model)
+	_model.build(MODEL_ID)
+	_model_last_position = global_position
+
+
+## The hero's 3D model, or null while the hero is drawn as a 2D sprite.
+func get_model_3d() -> UnitModel3D:
+	return _model
+
+
+## Places the model on the terrain under the hero, facing and stepping with
+## the hero's travel this frame.
+func _advance_model(delta: float) -> void:
+	if _model == null or not is_instance_valid(_scenery):
+		return
+	var moved: Vector2 = global_position - _model_last_position
+	_model_last_position = global_position
+	_model.advance(_scenery.to_world(global_position, _scenery.ground_height(global_position)),
+			moved, delta, _scenery.get_z_stretch())
+
+
+func _free_model() -> void:
+	if _model != null and is_instance_valid(_model):
+		_model.queue_free()
+	_model = null
+
+
+# The model lives in the scenery, outside this subtree: free it with the hero
+# (not on _exit_tree, which a reparent also fires).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_free_model()
 
 
 ## True while the water slow is active (in water, or within the linger after).
@@ -934,8 +991,9 @@ static func _fold_stat_entry(stat: StringName, value: float, new_flat: Dictionar
 
 ## Rule 26: input polling happens in _process() per the control manifest (Core Layer
 ## Rules, ADR-0002) — not inside _physics_process(), which owns movement only.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_input_direction = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	_advance_model(delta)
 
 
 ## Rule 26 + Rule 28 + Story-006: movement (physics-integrated, via

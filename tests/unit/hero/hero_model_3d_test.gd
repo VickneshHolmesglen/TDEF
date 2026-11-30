@@ -1,0 +1,64 @@
+## Hero's 3D look (ADR-0045 creatures amendment): with a scenery the hero
+## renders as its rigged UnitModel3D in the scenery's dynamic root, the 2D
+## sprite hides, and the model follows the hero and lives as long as it.
+extends GdUnitTestSuite
+
+const HERO_SCENE: PackedScene = preload("res://src/core/hero/Hero.tscn")
+
+var _scenery: Hd2dScenery
+var _hero: Hero
+
+
+func before_test() -> void:
+	GInventory.reset_to_defaults()
+	_scenery = Hd2dScenery.new()
+	add_child(_scenery)
+	_hero = HERO_SCENE.instantiate() as Hero
+	add_child(_hero)
+
+
+func after_test() -> void:
+	if is_instance_valid(_hero):
+		_hero.free()
+	_scenery.free()
+	GInventory.reset_to_defaults()
+
+
+func test_hero_model_file_exists() -> void:
+	assert_bool(UnitModel3D.has_model(Hero.MODEL_ID)).is_true()
+
+
+func test_hero_set_scenery_builds_model_and_hides_sprite() -> void:
+	_hero.set_scenery(_scenery)
+	var model: UnitModel3D = _hero.get_model_3d()
+	assert_object(model).is_not_null()
+	assert_object(model.get_parent()).is_same(_scenery.get_dynamic_root())
+	assert_bool((_hero.get_node("Sprite2D") as Sprite2D).visible).is_false()
+
+
+func test_hero_without_scenery_stays_2d() -> void:
+	_hero.set_scenery(_scenery)
+	var model: UnitModel3D = _hero.get_model_3d()
+	_hero.set_scenery(null)
+	assert_object(_hero.get_model_3d()).is_null()
+	assert_bool(model.is_queued_for_deletion()).is_true()
+	assert_bool((_hero.get_node("Sprite2D") as Sprite2D).visible).is_true()
+
+
+func test_hero_model_follows_and_faces_travel() -> void:
+	_hero.global_position = Vector2(100, 200)
+	_hero.set_scenery(_scenery)
+	_hero.global_position = Vector2(100, 230)
+	_hero._advance_model(0.016)
+	var model: UnitModel3D = _hero.get_model_3d()
+	assert_bool(model.visible).is_true()
+	assert_vector(model.position).is_equal(_scenery.to_world(Vector2(100, 230)))
+	# moving +y (down the screen, toward the camera): models face +X, so yaw -90 degrees
+	assert_float(model.rotation.y).is_equal_approx(-PI / 2.0, 0.001)
+
+
+func test_hero_free_frees_model() -> void:
+	_hero.set_scenery(_scenery)
+	var model: UnitModel3D = _hero.get_model_3d()
+	_hero.free()
+	assert_bool(model.is_queued_for_deletion()).is_true()

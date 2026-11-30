@@ -262,6 +262,9 @@ func _apply_screen_fx(vignette: float, desaturate: float) -> void:
 
 
 func _play_flash(frames: int) -> void:
+	var model: UnitModel3D = _model_3d()
+	if model != null:
+		model.play_tint(Color(FLASH_TINT, 0.8), float(frames) * FRAME_SECONDS)
 	if _sprite == null:
 		return
 	_ensure_flash_material()
@@ -461,6 +464,10 @@ func _on_hero_died() -> void:
 					_flash_material.set_shader_parameter("flash_amount", 0.0))
 		sprite_tween.tween_property(_sprite, "modulate:a", 0.3, fade_time)
 		_flash_tween = sprite_tween  # killed on reset / exit
+	var model: UnitModel3D = _model_3d()
+	if model != null:
+		model.play_hit_flash()
+		model.set_alpha(0.3)
 	if not ReduceMotion.enabled():
 		_spawn_death_ring()
 
@@ -510,8 +517,19 @@ func _reset_feedback_state() -> void:
 		_sprite.modulate = Color.WHITE
 	if _flash_material != null:
 		_flash_material.set_shader_parameter("flash_amount", 0.0)
+	var model: UnitModel3D = _model_3d()
+	if model != null:
+		model.set_alpha(1.0)
 	_apply_screen_fx(0.0, 0.0)
 	start_idle()
+
+
+## The Hero's 3D model (ADR-0045) while it has one; the 2D sprite effects
+## above then play on a hidden sprite, so flash and death fade go here too.
+func _model_3d() -> UnitModel3D:
+	if _hero == null or not is_instance_valid(_hero) or not _hero.has_method(&"get_model_3d"):
+		return null
+	return _hero.call(&"get_model_3d") as UnitModel3D
 
 
 ## Expanding shockwave ring for the death sequence (hero.md: 2x cell_size over 16 frames).

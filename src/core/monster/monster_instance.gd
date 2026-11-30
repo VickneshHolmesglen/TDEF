@@ -161,7 +161,7 @@ const WALK_MOVE_EPSILON: float = 0.05
 ## scenery and the 2D sprite and contact shadow hide. Badges, rings, pips and
 ## telegraphs stay 2D on this node.
 var _scenery: Hd2dScenery = null
-var _model: MonsterModel3D = null
+var _model: UnitModel3D = null
 var _flying: bool = false
 
 @onready var _sprite: Sprite2D = $Sprite2D
@@ -285,16 +285,16 @@ func set_scenery(scenery: Hd2dScenery) -> void:
 
 
 ## The 3D model, or null when this monster renders in 2D.
-func get_model_3d() -> MonsterModel3D:
+func get_model_3d() -> UnitModel3D:
 	return _model
 
 
 func _configure_model(monster_id: StringName, tier: int) -> void:
 	_free_model()
-	if _scenery == null or not MonsterModel3D.has_model(monster_id):
+	if _scenery == null or not UnitModel3D.has_model(monster_id):
 		return
-	_model = MonsterModel3D.new()
-	_model.name = "MonsterModel3D_%d" % get_instance_id()
+	_model = UnitModel3D.new()
+	_model.name = "UnitModel3D_%d" % get_instance_id()
 	_scenery.get_dynamic_root().add_child(_model)
 	_model.build(monster_id, TARGET_LONG_EDGE_BY_TIER.get(tier, 64.0) / TARGET_LONG_EDGE_BY_TIER[0])
 

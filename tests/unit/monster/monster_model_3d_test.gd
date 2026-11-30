@@ -1,5 +1,5 @@
 ## MonsterInstance's 3D creature path (ADR-0045 creatures amendment): with a
-## scenery and a model file the monster renders as MonsterModel3D in the
+## scenery and a model file the monster renders as UnitModel3D in the
 ## scenery's dynamic root, and the model lives exactly as long as the instance.
 extends GdUnitTestSuite
 
@@ -25,20 +25,20 @@ func after_test() -> void:
 
 
 func test_goblin_runner_has_a_model() -> void:
-	assert_bool(MonsterModel3D.has_model(&"goblin_runner")).is_true()
-	assert_bool(MonsterModel3D.has_model(&"no_such_monster")).is_false()
+	assert_bool(UnitModel3D.has_model(&"goblin_runner")).is_true()
+	assert_bool(UnitModel3D.has_model(&"no_such_monster")).is_false()
 
 
 func test_every_monster_has_a_model() -> void:
 	for monster_id: StringName in MonsterInstance.MONSTER_TEXTURES:
-		assert_bool(MonsterModel3D.has_model(monster_id)).override_failure_message(
+		assert_bool(UnitModel3D.has_model(monster_id)).override_failure_message(
 				"no 3D model for %s" % monster_id).is_true()
 
 
 func test_with_scenery_builds_model_and_hides_sprite() -> void:
 	_instance.set_scenery(_scenery)
 	_instance.configure(&"goblin_runner")
-	var model: MonsterModel3D = _instance.get_model_3d()
+	var model: UnitModel3D = _instance.get_model_3d()
 	assert_object(model).is_not_null()
 	assert_object(model.get_parent()).is_same(_scenery.get_dynamic_root())
 	assert_bool((_instance.get_node("Sprite2D") as Sprite2D).visible).is_false()
@@ -59,7 +59,7 @@ func test_monster_without_model_stays_2d_in_scenery() -> void:
 func test_reparent_keeps_model() -> void:
 	_instance.set_scenery(_scenery)
 	_instance.configure(&"goblin_runner")
-	var model: MonsterModel3D = _instance.get_model_3d()
+	var model: UnitModel3D = _instance.get_model_3d()
 	var other := Node2D.new()
 	add_child(other)
 	_instance.reparent(other)
@@ -77,7 +77,7 @@ func test_advance_places_model_and_faces_travel() -> void:
 	_instance.advance_animation(0.016)
 	_instance.global_position = Vector2(110, 200)
 	_instance.advance_animation(0.016)
-	var model: MonsterModel3D = _instance.get_model_3d()
+	var model: UnitModel3D = _instance.get_model_3d()
 	assert_bool(model.visible).is_true()
 	assert_vector(model.position).is_equal(_scenery.to_world(Vector2(110, 200)))
 	assert_float(model.rotation.y).is_equal_approx(0.0, 0.001)  # moving +x: models face +X
