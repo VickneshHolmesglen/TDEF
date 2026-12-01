@@ -12,6 +12,7 @@ review them and merge into `main` when you're happy.
 
 ## Queue
 
+- [ ] Menagerie creatures in 3D (user approved 2026-12-01), one slice per run: (a) model and rig aurora_stag procedurally in a new tools/asset-pipeline/blender/menagerie_model.py, following bestiary.py, and export it to assets/art/units3d/; (b) the other four species (duskfang_fox, emberwing_moth, glimmer_hare, mossback_toad), one per run; (c) show each creature's 3D figure in the Menagerie screen with UnitViewport3D; (d) let owned creatures roam near the Menagerie building in town (reuse TownHeroWalker's pathing). Blender: use the MCP if it's up, otherwise run headless with "C:/Program Files/Blender Foundation/Blender 5.1/blender.exe" --background --python <script>.
 - [ ] Ashwing Moth reads as a thin line in Mission Select's Enemy Forces roster (seen side-on by the low camera): give flying monsters a higher camera angle in UnitViewport3D's march mode.
 - [ ] Town hero walks under the bottom info bar at the foot of the gate road: pass the bar's rect (and any other overlay over the town) to TownHeroWalker as a blocker, so the figure stays fully visible.
 - [ ] Inventory 3D hero: let the player turn the figure by dragging with the mouse (and the right stick on gamepad); resume the slow turntable a few seconds after letting go.
@@ -25,7 +26,6 @@ review them and merge into `main` when you're happy.
 - [ ] Draw calls on the_foothills are ~850-950 against a budget of 200. Profile one mission, find the biggest source of draw calls (likely scenery dressing) and cut it (MultiMesh or merged meshes) without changing the look. First slice only; log the rest under Found.
 - [ ] The Gap's leftover info panel (top left) duplicates the Mission HUD: hide it unless debug controls are on. (User approved 2026-12-01.)
 - [ ] Build the equipment-set defensive effects as specified in docs/superpowers/specs/2026-10-06-equipment-set-defensive-effects-design.md (user approved as written 2026-12-01): Troll@2 on_kill_heal, Brute@4 on_hurt_shield, Reinforced@2 low_hp_state, plus the Hero get_current_hp/apply_heal/absorb layer. Split into runs: hero layer first, then one set effect per run.
-- [ ] Menagerie creatures in 3D (user approved 2026-12-01), one slice per run: (a) model and rig aurora_stag procedurally in a new tools/asset-pipeline/blender/menagerie_model.py, following bestiary.py, and export it to assets/art/units3d/; (b) the other four species (duskfang_fox, emberwing_moth, glimmer_hare, mossback_toad), one per run; (c) show each creature's 3D figure in the Menagerie screen with UnitViewport3D; (d) let owned creatures roam near the Menagerie building in town (reuse TownHeroWalker's pathing). Blender: use the MCP if it's up, otherwise run headless with "C:/Program Files/Blender Foundation/Blender 5.1/blender.exe" --background --python <script>.
 
 ## Found
 
