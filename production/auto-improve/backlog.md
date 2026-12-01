@@ -13,7 +13,22 @@ review them and merge into `main` when you're happy.
 ## Queue
 
 - [ ] Ashwing Moth reads as a thin line in Mission Select's Enemy Forces roster (seen side-on by the low camera): give flying monsters a higher camera angle in UnitViewport3D's march mode.
+- [ ] Town hero walks under the bottom info bar at the foot of the gate road: pass the bar's rect (and any other overlay over the town) to TownHeroWalker as a blocker, so the figure stays fully visible.
+- [ ] Inventory 3D hero: let the player turn the figure by dragging with the mouse (and the right stick on gamepad); resume the slow turntable a few seconds after letting go.
+- [ ] Gamepad focus in the Inventory tower builder: pressing Right from Top_round jumps to Top_stonemound instead of the next piece in the row. Fix the focus neighbours.
+- [ ] Inventory tower preview always shows tier 1. Show the tier the selected blueprint actually has.
+- [ ] Ascension shards stack to 99 per bag slot but the Blade upgrade needs 300: crafting should count shards across all stacks (check the forge's cost check and the bag UI's count).
+- [ ] Rune slots: an item rolled with fewer slots than its slot base can be topped up past the +2 cap (extra = count - base). Cap the total at base + 2 and add a regression test.
+- [ ] Launching a second mission from inside MissionScene was seen to keep the previous mission's tower visual (only in a test harness so far). Reproduce through the real flow (win, back to Mission Select, launch another map); fix if real, otherwise note it as not reproducible.
+- [ ] TD-test-009: hero_damage_chain tests error only when run after certain other suites (order-dependent). Find the leaked state and make the suite independent.
+- [ ] Main-menu modal dialogs are still unthemed (TD-ui-003). Skin them with ShellChromeStyle like the Sanctuary screens.
+- [ ] Draw calls on the_foothills are ~850-950 against a budget of 200. Profile one mission, find the biggest source of draw calls (likely scenery dressing) and cut it (MultiMesh or merged meshes) without changing the look. First slice only; log the rest under Found.
 
 ## Found
 
 ## Needs user
+
+- The Gap still shows a leftover info panel (top left) that duplicates the Mission HUD. Recommendation: hide it unless debug controls are on.
+- Menagerie creatures (aurora stag, duskfang fox, emberwing moth, glimmer hare, mossback toad) have no 3D models. Recommendation: model them procedurally in Blender like the bestiary, then show them in the Menagerie screen and let them roam the Menagerie in town. Large; needs a go-ahead.
+- Equipment-set defensive effects spec (docs/superpowers/specs/2026-10-06-equipment-set-defensive-effects-design.md) is still awaiting review. Recommendation: approve as written, then queue the build.
+- Retiring the 2D tower/hero/monster fallbacks now that everything renders in 3D. Recommendation: keep them until the 3D path has shipped one release.
