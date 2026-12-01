@@ -360,6 +360,11 @@ var _visual_base_y: Dictionary = {}
 ## 3D look (ADR-0045): assets/art/units3d/<MODEL_ID>.glb, from
 ## tools/asset-pipeline/blender/hero_model.py. See set_scenery().
 const MODEL_ID: StringName = &"hero_warden"
+## Equipment slots worn on the 3D model, each item as
+## assets/art/units3d/gear/<item_id>.glb (tools/asset-pipeline/blender/gear_model.py).
+const MODEL_GEAR_SLOTS: Array[String] = ["helmet", "chest", "gloves", "pants", "boots", "main_hand", "offhand"]
+## Carried when no main-hand item with a 3D model is equipped.
+const MODEL_DEFAULT_WEAPON: StringName = &"hero_hammer"
 var _scenery: Hd2dScenery = null
 var _model: UnitModel3D = null
 var _model_last_position: Vector2 = Vector2.ZERO
@@ -562,6 +567,31 @@ func set_scenery(scenery: Hd2dScenery) -> void:
 	scenery.get_dynamic_root().add_child(_model)
 	_model.build(MODEL_ID)
 	_model_last_position = global_position
+	refresh_model_gear()
+	if not GEventBus.equipment_slot_changed.is_connected(_on_equipment_slot_changed_model):
+		GEventBus.equipment_slot_changed.connect(_on_equipment_slot_changed_model)
+
+
+## Dresses the 3D model in the equipped items that have a gear model (the
+## 2D paperdoll stays HeroAppearance's job). No-op without a model.
+func refresh_model_gear() -> void:
+	if _model == null:
+		return
+	var ids: Array[StringName] = []
+	var has_weapon: bool = false
+	for slot: String in MODEL_GEAR_SLOTS:
+		var equipped: Dictionary = GInventory.get_equipped_item(slot)
+		var item_id := StringName(equipped.get("item_id", ""))
+		if item_id != &"" and UnitModel3D.has_attachment(item_id):
+			ids.append(item_id)
+			has_weapon = has_weapon or slot == "main_hand"
+	if not has_weapon and UnitModel3D.has_attachment(MODEL_DEFAULT_WEAPON):
+		ids.append(MODEL_DEFAULT_WEAPON)
+	_model.set_attachments(ids)
+
+
+func _on_equipment_slot_changed_model(_slot: String, _new_item_id: String, _previous_item_id: String) -> void:
+	refresh_model_gear()
 
 
 ## The hero's 3D model, or null while the hero is drawn as a 2D sprite.
@@ -584,6 +614,8 @@ func _free_model() -> void:
 	if _model != null and is_instance_valid(_model):
 		_model.queue_free()
 	_model = null
+	if GEventBus.equipment_slot_changed.is_connected(_on_equipment_slot_changed_model):
+		GEventBus.equipment_slot_changed.disconnect(_on_equipment_slot_changed_model)
 
 
 # The model lives in the scenery, outside this subtree: free it with the hero

@@ -7,7 +7,8 @@ extends Node3D
 ## Models are glb exports of tools/asset-pipeline/blender/rigged_monster.py
 ## (and bestiary.py / hero_model.py on top of it): one skinned mesh, an unlit
 ## painted texture, one "<id>_walk" action, copied to MODEL_DIR. A unit
-## without a model keeps its 2D sprite.
+## without a model keeps its 2D sprite. set_attachments() adds skinned extras
+## (the hero's gear) bound to the same skeleton.
 ##
 ## Example:
 ##   if UnitModel3D.has_model(&"goblin_runner"):
@@ -17,6 +18,10 @@ extends Node3D
 ##       m.advance(scenery.to_world(p), moved_2d, delta, scenery.get_z_stretch())
 
 const MODEL_DIR: String = "res://assets/art/units3d/"
+## Skinned extras worn on a model (the hero's gear): each glb holds the same
+## armature plus one skinned mesh, rebound to this model's skeleton by bone
+## name (tools/asset-pipeline/blender/gear_model.py).
+const ATTACHMENT_DIR: String = "res://assets/art/units3d/gear/"
 ## Blender metres -> scenery pixels (a 1.1 m goblin stands ~0.9 cell tall).
 const PX_PER_METRE: float = 52.0
 ## Per-model size on top of PX_PER_METRE (and the tier scale): small swarm
@@ -52,6 +57,10 @@ var _has_yaw: bool = false
 var _overlay: StandardMaterial3D = null
 var _overlay_tween: Tween = null
 var _meshes: Array[GeometryInstance3D] = []
+var _skeleton: Skeleton3D = null
+var _alpha: float = 1.0
+## Attachment id -> the meshes it added under _skeleton.
+var _attachments: Dictionary[StringName, Array] = {}
 
 
 ## True when a model file exists for this monster id.
@@ -61,6 +70,11 @@ static func has_model(monster_id: StringName) -> bool:
 
 static func _path(monster_id: StringName) -> String:
 	return MODEL_DIR + String(monster_id) + ".glb"
+
+
+## True when an attachment (gear) model exists for this id.
+static func has_attachment(attachment_id: StringName) -> bool:
+	return ResourceLoader.exists(ATTACHMENT_DIR + String(attachment_id) + ".glb")
 
 
 ## Instances the model. size_scale: 1.0 for STANDARD/ELITE; bosses read larger.
@@ -73,6 +87,8 @@ func build(monster_id: StringName, size_scale: float = 1.0) -> void:
 		var mesh := node as GeometryInstance3D
 		mesh.layers = Hd2dScenery.RENDER_LAYER
 		_meshes.append(mesh)
+	var skeletons: Array[Node] = root.find_children("*", "Skeleton3D", true, false)
+	_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 	_player = root.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _player != null:
 		for anim_name: StringName in _player.get_animation_list():
@@ -82,6 +98,51 @@ func build(monster_id: StringName, size_scale: float = 1.0) -> void:
 			_player.assigned_animation = _walk
 			_player.seek(REST_TIME, true)
 	visible = false  # until the first advance() places it
+
+
+## Wears exactly `ids` (attachment ids, see has_attachment): adds the missing
+## ones, removes the rest. Each attachment's meshes move onto this model's
+## skeleton, so they walk with it and take its flashes and fades.
+## Example: hero_model.set_attachments([&"iron_helm", &"hero_hammer"])
+func set_attachments(ids: Array[StringName]) -> void:
+	for attachment_id: StringName in _attachments.keys():
+		if not ids.has(attachment_id):
+			for mesh: GeometryInstance3D in _attachments[attachment_id]:
+				_meshes.erase(mesh)
+				mesh.queue_free()
+			_attachments.erase(attachment_id)
+	if _skeleton == null:
+		return
+	for attachment_id: StringName in ids:
+		if not _attachments.has(attachment_id) and has_attachment(attachment_id):
+			_attachments[attachment_id] = _attach(attachment_id)
+
+
+## Attachment ids currently worn.
+func get_attachments() -> Array[StringName]:
+	return _attachments.keys()
+
+
+func _attach(attachment_id: StringName) -> Array:
+	var scene: PackedScene = load(ATTACHMENT_DIR + String(attachment_id) + ".glb") as PackedScene
+	var root: Node = scene.instantiate()
+	var added: Array = []
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		var local: Transform3D = mesh.transform
+		mesh.get_parent().remove_child(mesh)
+		mesh.owner = null
+		_skeleton.add_child(mesh)
+		mesh.transform = local
+		mesh.skeleton = NodePath("..")
+		mesh.layers = Hd2dScenery.RENDER_LAYER
+		mesh.transparency = 1.0 - _alpha
+		if not _meshes.is_empty():
+			mesh.material_overlay = _meshes[0].material_overlay
+		_meshes.append(mesh)
+		added.append(mesh)
+	root.free()
+	return added
 
 
 ## Places the model at `world` (scenery space), turns it toward its 2D travel
@@ -141,5 +202,6 @@ func _set_overlay(overlay: Material) -> void:
 
 ## Fades the whole model (stealth): 1.0 opaque, 0.0 invisible.
 func set_alpha(alpha: float) -> void:
+	_alpha = alpha
 	for mesh: GeometryInstance3D in _meshes:
 		mesh.transparency = 1.0 - alpha

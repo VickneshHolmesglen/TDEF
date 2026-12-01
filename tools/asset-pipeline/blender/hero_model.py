@@ -6,7 +6,8 @@ craftsperson-sentinel. Close-wrap hood that finishes in a rounded dome
 with a low plate crest-fin (the profile's apex rule), hardened leather
 jerkin (HSL 30/35/28), hammered plate at the impact zones (left pauldron,
 forearm bracers, shin guards; Fieldstone Grey #7E8590), amber cord grips,
-a smith's war hammer in the right hand and a tool satchel on the belt.
+a tool satchel on the belt; the war hammer is gear_model.py's default
+main-hand piece, so an equipped weapon replaces it.
 No cape or loose cloth (idle rule). Painted with bake_lit like the
 bestiary. Exported as assets/art/units3d/hero_warden.glb.
 
@@ -72,7 +73,7 @@ def hero_props(arm):
     # hood: a close wrap behind the face, rounded dome, low plate crest-fin
     on_bone(arm, "head", lambda: (
         ellipsoid(-0.012, 0, 1.668, 0.118, 0.105, 0.128, HERO_LEATHER_DK),
-        box(-0.005, 0, 1.765, 0.17, 0.026, 0.045, HERO_PLATE),
+        box(-0.005, 0, 1.75, 0.15, 0.026, 0.035, HERO_PLATE),
         ellipsoid(-0.045, 0, 1.56, 0.1, 0.1, 0.085, HERO_LEATHER_DK)))
     on_bone(arm, "chest", lambda: ellipsoid(-0.005, 0, 1.47, 0.135, 0.17, 0.065, HERO_LEATHER_DK))  # cowl
     # face: eyes, beard
@@ -97,7 +98,13 @@ def hero_props(arm):
                                   ellipsoid(0.125, 0.04, 0.985, 0.025, 0.02, 0.025, HERO_CORD)))
     # chest strap from the right hip to the left shoulder
     on_bone(arm, "chest", lambda: limb((0.135, -0.13, 1.02), (0.12, 0.15, 1.4), 0.012, 0.012, "#3a2a1c"))
-    # war hammer in the right fist: cord-wrapped haft, iron head, a spike
+    # The war hammer is not part of the body: it is the default main-hand
+    # piece in gear_model.py (hero_hammer), so an equipped weapon replaces it.
+
+
+def hero_hammer(arm):
+    """The smith's war hammer in the right fist: cord-wrapped haft, iron
+    head, a spike. Shown when nothing is equipped in the main hand."""
     on_bone(arm, "hand.R", lambda: (
         limb((0.07, -0.335, 0.74), (0.13, -0.335, 1.26), 0.019, 0.019, "#6b4a2c"),
         limb((0.075, -0.335, 0.78), (0.095, -0.335, 0.95), 0.024, 0.024, HERO_CORD),

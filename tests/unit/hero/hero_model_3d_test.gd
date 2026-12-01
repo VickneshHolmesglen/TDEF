@@ -62,3 +62,42 @@ func test_hero_free_frees_model() -> void:
 	var model: UnitModel3D = _hero.get_model_3d()
 	_hero.free()
 	assert_bool(model.is_queued_for_deletion()).is_true()
+
+
+func test_hero_model_carries_default_hammer_unarmed() -> void:
+	_hero.set_scenery(_scenery)
+	assert_array(_hero.get_model_3d().get_attachments()).contains_exactly([Hero.MODEL_DEFAULT_WEAPON])
+
+
+func test_equipped_gear_shows_on_model_skeleton() -> void:
+	_hero.set_scenery(_scenery)
+	GInventory.equip_item("helmet", GGameDataRegistry.get_item_definition(&"iron_helm"))
+	GInventory.equip_item("main_hand", GGameDataRegistry.get_item_definition(&"iron_sword"))
+	var model: UnitModel3D = _hero.get_model_3d()
+	assert_array(model.get_attachments()).contains_exactly_in_any_order([&"iron_helm", &"iron_sword"])
+	var skeletons: Array[Node] = model.find_children("*", "Skeleton3D", true, false)
+	assert_int(skeletons.size()).is_equal(1)
+	var gear_meshes: int = 0
+	for child: Node in skeletons[0].get_children():
+		var mesh := child as MeshInstance3D
+		if mesh != null and not mesh.is_queued_for_deletion() and mesh.name.begins_with("gear_"):
+			gear_meshes += 1
+			assert_object(mesh.get_node(mesh.skeleton)).is_same(skeletons[0])
+	assert_int(gear_meshes).is_equal(2)
+
+
+func test_unequip_removes_gear_from_model() -> void:
+	_hero.set_scenery(_scenery)
+	GInventory.equip_item("helmet", GGameDataRegistry.get_item_definition(&"iron_helm"))
+	GInventory.unequip_item("helmet")
+	assert_array(_hero.get_model_3d().get_attachments()).contains_exactly([Hero.MODEL_DEFAULT_WEAPON])
+
+
+func test_every_worn_overlay_item_has_a_gear_model() -> void:
+	var missing: Array[String] = []
+	for file: String in DirAccess.get_files_at("res://assets/art/characters/gear/"):
+		if file.ends_with("_worn.png"):
+			var item_id: String = file.trim_suffix("_worn.png")
+			if not UnitModel3D.has_attachment(StringName(item_id)):
+				missing.append(item_id)
+	assert_array(missing).is_empty()
