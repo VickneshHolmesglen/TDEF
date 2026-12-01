@@ -76,8 +76,12 @@ defense game. You are running in a separate git worktree on the branch
   anything the session-state or an ADR says needs the user's approval
   (for example retiring the 2D tower/unit fallbacks).
 - No AI 3D or image generators. Models are built procedurally in Blender
-  scripts under `tools/asset-pipeline/blender/`; only touch them if Blender
-  is reachable, otherwise pick another item.
+  scripts under `tools/asset-pipeline/blender/`. Use the Blender MCP if it
+  is up, otherwise run Blender headless:
+  `"/c/Program Files/Blender Foundation/Blender 5.1/blender.exe" --background --python <script>`.
+  Render the model and look at it before exporting.
+- Multi-slice backlog items: do one slice per run, note which slices are done
+  inline in the item, and tick it only when every slice is done.
 - Throwaway drivers go in `prototypes/_*` and are deleted before committing.
 - Stop when the item is done. One item per run, even if time remains.
 - If anything looks risky or needs a design decision, don't guess: write it

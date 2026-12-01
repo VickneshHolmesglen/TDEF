@@ -23,12 +23,14 @@ review them and merge into `main` when you're happy.
 - [ ] TD-test-009: hero_damage_chain tests error only when run after certain other suites (order-dependent). Find the leaked state and make the suite independent.
 - [ ] Main-menu modal dialogs are still unthemed (TD-ui-003). Skin them with ShellChromeStyle like the Sanctuary screens.
 - [ ] Draw calls on the_foothills are ~850-950 against a budget of 200. Profile one mission, find the biggest source of draw calls (likely scenery dressing) and cut it (MultiMesh or merged meshes) without changing the look. First slice only; log the rest under Found.
+- [ ] The Gap's leftover info panel (top left) duplicates the Mission HUD: hide it unless debug controls are on. (User approved 2026-12-01.)
+- [ ] Build the equipment-set defensive effects as specified in docs/superpowers/specs/2026-10-06-equipment-set-defensive-effects-design.md (user approved as written 2026-12-01): Troll@2 on_kill_heal, Brute@4 on_hurt_shield, Reinforced@2 low_hp_state, plus the Hero get_current_hp/apply_heal/absorb layer. Split into runs: hero layer first, then one set effect per run.
+- [ ] Menagerie creatures in 3D (user approved 2026-12-01), one slice per run: (a) model and rig aurora_stag procedurally in a new tools/asset-pipeline/blender/menagerie_model.py, following bestiary.py, and export it to assets/art/units3d/; (b) the other four species (duskfang_fox, emberwing_moth, glimmer_hare, mossback_toad), one per run; (c) show each creature's 3D figure in the Menagerie screen with UnitViewport3D; (d) let owned creatures roam near the Menagerie building in town (reuse TownHeroWalker's pathing). Blender: use the MCP if it's up, otherwise run headless with "C:/Program Files/Blender Foundation/Blender 5.1/blender.exe" --background --python <script>.
 
 ## Found
 
 ## Needs user
 
-- The Gap still shows a leftover info panel (top left) that duplicates the Mission HUD. Recommendation: hide it unless debug controls are on.
-- Menagerie creatures (aurora stag, duskfang fox, emberwing moth, glimmer hare, mossback toad) have no 3D models. Recommendation: model them procedurally in Blender like the bestiary, then show them in the Menagerie screen and let them roam the Menagerie in town. Large; needs a go-ahead.
-- Equipment-set defensive effects spec (docs/superpowers/specs/2026-10-06-equipment-set-defensive-effects-design.md) is still awaiting review. Recommendation: approve as written, then queue the build.
-- Retiring the 2D tower/hero/monster fallbacks now that everything renders in 3D. Recommendation: keep them until the 3D path has shipped one release.
+## Decisions
+
+- 2026-12-01: 2D tower/hero/monster fallbacks stay until the 3D path has shipped one release. Don't retire them.
