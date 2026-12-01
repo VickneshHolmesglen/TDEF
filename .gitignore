@@ -165,3 +165,4 @@ assets/source/3d/sanctuary_buildings/
 # Raw unit renders (regenerate with tools/asset-pipeline/blender/unit_kit.py / rigged_monster.py)
 assets/source/3d/units/monsters/
 assets/source/3d/units/hero/
+production/auto-improve/runs/
