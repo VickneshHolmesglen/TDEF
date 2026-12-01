@@ -468,11 +468,15 @@ func _refresh_objective_label() -> void:
 const UNSELECTED_CARD_TINT: Color = Color(0.68, 0.68, 0.74)
 const WORLD_BACKDROP_TINT: Color = Color(0.32, 0.34, 0.42)
 const INTEL_ICON_SIZE: Vector2 = Vector2(36, 36)
+## A 3D roster figure (UnitViewport3D) needs more room than a sprite to read.
+const INTEL_FIGURE_SIZE: Vector2 = Vector2(60, 60)
+## Walk-in-place speed of the roster figures, in mission px per second.
+const INTEL_MARCH_SPEED_PX: float = 30.0
 const WORLD_BACKDROP_TEXTURE: Texture2D = preload("res://assets/art/main_menu/background.png")
 const BOSS_TIER: int = 2  ## MonsterResource.tier: 0=STANDARD 1=ELITE 2=BOSS
 
 var _intel_waves_label: Label
-var _intel_roster: HBoxContainer
+var _intel_roster: HFlowContainer
 
 
 ## The world painting, dimmed, behind the panels: the screen reads as a war
@@ -507,9 +511,10 @@ func _build_intel_section() -> void:
 	_config_panel.add_child(_intel_waves_label)
 	_config_panel.move_child(_intel_waves_label, _difficulty_header.get_index())
 
-	_intel_roster = HBoxContainer.new()
+	_intel_roster = HFlowContainer.new()  # wraps a long roster instead of widening the column
 	_intel_roster.name = "IntelRoster"
-	_intel_roster.add_theme_constant_override("separation", 6)
+	_intel_roster.add_theme_constant_override("h_separation", 6)
+	_intel_roster.add_theme_constant_override("v_separation", 6)
 	_config_panel.add_child(_intel_roster)
 	_config_panel.move_child(_intel_roster, _difficulty_header.get_index())
 
@@ -555,7 +560,9 @@ func _intel_icon(monster_id: StringName, resource: MonsterResource) -> Control:
 		box.modulate_color = ShellChromeStyle.UI_WARNING_ORANGE
 	slot.add_theme_stylebox_override("panel", box)
 	var texture: Texture2D = MonsterInstance.MONSTER_TEXTURES.get(monster_id)
-	if texture != null:
+	if UnitModel3D.has_model(monster_id):
+		slot.add_child(_intel_figure(monster_id))
+	elif texture != null:
 		var icon := TextureRect.new()
 		icon.texture = texture
 		icon.custom_minimum_size = INTEL_ICON_SIZE
@@ -570,6 +577,24 @@ func _intel_icon(monster_id: StringName, resource: MonsterResource) -> Control:
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(label)
 	return slot
+
+
+## The monster's rigged 3D model marching in place (ADR-0045 creatures
+## amendment), as in the mission itself.
+func _intel_figure(monster_id: StringName) -> SubViewportContainer:
+	var holder := SubViewportContainer.new()
+	holder.name = "Figure3D"
+	holder.stretch = true
+	holder.custom_minimum_size = INTEL_FIGURE_SIZE
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var view := UnitViewport3D.new()
+	view.name = "UnitViewport3D"
+	view.size = Vector2i(INTEL_FIGURE_SIZE)
+	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	view.march_speed_px = INTEL_MARCH_SPEED_PX
+	holder.add_child(view)
+	view.show_model(monster_id)
+	return holder
 
 
 func _create_tier_button(tier: int) -> Button:
