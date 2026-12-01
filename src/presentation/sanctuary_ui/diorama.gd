@@ -309,7 +309,7 @@ func _setup_hd2d_backdrop() -> void:
 	var buildings: Array[SanctuaryBuildingResource] = []
 	for id: StringName in _town_views:
 		buildings.append(_town_views[id].building)
-	if _town_backdrop.setup(size, buildings):
+	if _town_backdrop.setup(size, buildings, _town_hero_blockers()):
 		background.texture = _town_backdrop.get_texture()
 		background.stretch_mode = TextureRect.STRETCH_SCALE
 
@@ -322,6 +322,16 @@ func refresh_town(animate: bool = true) -> void:
 		var rose: bool = _town_views[id].set_progress(scores.get(id, 0.0))
 		if rose and animate:
 			_town_views[id].play_tier_up()
+	if _town_backdrop != null and _town_backdrop.get_hero_walker() != null:
+		_town_backdrop.get_hero_walker().set_blockers(_town_hero_blockers())
+
+
+## What each building covers on screen; the strolling hero stays clear of it.
+func _town_hero_blockers() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for id: StringName in _town_views:
+		rects.append(_town_views[id].occupied_rect())
+	return rects
 
 
 ## Events carry varied payloads; any of them just means "re-score".

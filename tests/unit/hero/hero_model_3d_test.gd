@@ -93,6 +93,13 @@ func test_unequip_removes_gear_from_model() -> void:
 	assert_array(_hero.get_model_3d().get_attachments()).contains_exactly([Hero.MODEL_DEFAULT_WEAPON])
 
 
+func test_model_gear_ids_swaps_the_hammer_for_an_equipped_weapon() -> void:
+	assert_array(Hero.model_gear_ids()).contains_exactly([Hero.MODEL_DEFAULT_WEAPON])
+	GInventory.equip_item("main_hand", GGameDataRegistry.get_item_definition(&"iron_sword"))
+	GInventory.equip_item("boots", GGameDataRegistry.get_item_definition(&"traveler_boots"))
+	assert_array(Hero.model_gear_ids()).contains_exactly_in_any_order([&"iron_sword", &"traveler_boots"])
+
+
 func test_every_worn_overlay_item_has_a_gear_model() -> void:
 	var missing: Array[String] = []
 	for file: String in DirAccess.get_files_at("res://assets/art/characters/gear/"):

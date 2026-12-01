@@ -139,6 +139,19 @@ func _visible_art_rect() -> Rect2:
 	return Rect2(offset + used.position * fit, used.size * fit)
 
 
+## What this view covers on screen, in its parent's space: the visible tier
+## art (or the placeholder block) plus the name label's text. The town hero
+## (TownHeroWalker) keeps its figure out of these so the 2D art never cuts it.
+func occupied_rect() -> Rect2:
+	var body: Rect2 = _art_rect
+	if not has_tier_art():
+		var h: float = placeholder_height()
+		body = Rect2(Vector2(0.0, size.y - h), Vector2(size.x, h))
+	var text_w: float = minf(size.x, _name_label.get_minimum_size().x)
+	var label := Rect2(_name_label.position + Vector2((size.x - text_w) * 0.5, 0.0), Vector2(text_w, _name_label.size.y))
+	return Rect2(position + body.position, body.size).merge(Rect2(position + label.position, label.size))
+
+
 func _has_point(point: Vector2) -> bool:
 	if has_tier_art():
 		return _art_rect.has_point(point)

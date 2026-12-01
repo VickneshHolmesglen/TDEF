@@ -22,12 +22,17 @@ const CELL: float = 40.0
 const CASTLE_ID: StringName = &"castle"
 
 var _scenery: Hd2dScenery
+## The hero strolling the lanes (2026-12-01).
+var _hero_walker: TownHeroWalker
 var _built_size: Vector2i = Vector2i.ZERO
 
 
 ## (Re)builds for a diorama of `size_px` with these buildings. Cheap to call
 ## on every resize: it only rebuilds when the pixel size actually changed.
-func setup(size_px: Vector2, buildings: Array[SanctuaryBuildingResource]) -> bool:
+## `hero_blockers`: screen rects the strolling hero keeps clear of
+## (TownBuildingView.occupied_rect()).
+func setup(size_px: Vector2, buildings: Array[SanctuaryBuildingResource],
+		hero_blockers: Array[Rect2] = []) -> bool:
 	var target := Vector2i(maxi(1, roundi(size_px.x)), maxi(1, roundi(size_px.y)))
 	if target == _built_size:
 		return false
@@ -47,14 +52,25 @@ func setup(size_px: Vector2, buildings: Array[SanctuaryBuildingResource]) -> boo
 	var cols: int = ceili(target.x / CELL)
 	var rows: int = ceili(target.y / CELL)
 	_scenery.keep_out = building_keep_out(buildings)
-	_scenery.build(cols, rows, CELL, town_cells(cols, rows, CELL, buildings))
+	var cells: Dictionary = town_cells(cols, rows, CELL, buildings)
+	_scenery.build(cols, rows, CELL, cells)
 	_scenery.frame_rect(Rect2(Vector2.ZERO, Vector2(target)))
+	if _hero_walker == null:
+		_hero_walker = TownHeroWalker.new()
+		_hero_walker.name = "TownHeroWalker"
+		add_child(_hero_walker)
+	_hero_walker.setup(_scenery, cells, CELL, hero_blockers)
 	_built_size = target
 	return true
 
 
 func get_scenery() -> Hd2dScenery:
 	return _scenery
+
+
+## The hero strolling the town, or null before the first setup().
+func get_hero_walker() -> TownHeroWalker:
+	return _hero_walker
 
 
 ## Pure layout: Vector2i -> Grid.CellType for a cols x rows town.

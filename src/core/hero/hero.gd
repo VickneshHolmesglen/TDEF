@@ -577,6 +577,13 @@ func set_scenery(scenery: Hd2dScenery) -> void:
 func refresh_model_gear() -> void:
 	if _model == null:
 		return
+	_model.set_attachments(model_gear_ids())
+
+
+## Gear model ids for what GInventory has equipped: every MODEL_GEAR_SLOTS item
+## with a gear model, plus MODEL_DEFAULT_WEAPON when no main-hand model is worn.
+## Shared by the mission model, the Inventory preview and the Sanctuary town.
+static func model_gear_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	var has_weapon: bool = false
 	for slot: String in MODEL_GEAR_SLOTS:
@@ -587,7 +594,7 @@ func refresh_model_gear() -> void:
 			has_weapon = has_weapon or slot == "main_hand"
 	if not has_weapon and UnitModel3D.has_attachment(MODEL_DEFAULT_WEAPON):
 		ids.append(MODEL_DEFAULT_WEAPON)
-	_model.set_attachments(ids)
+	return ids
 
 
 func _on_equipment_slot_changed_model(_slot: String, _new_item_id: String, _previous_item_id: String) -> void:

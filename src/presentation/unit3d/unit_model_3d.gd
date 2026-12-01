@@ -123,6 +123,32 @@ func get_attachments() -> Array[StringName]:
 	return _attachments.keys()
 
 
+## Rest-pose bounds of the body and worn attachments in this model's parent
+## space (scale included). Lets a UI viewport frame the whole figure.
+func bounds() -> AABB:
+	var box := AABB()
+	var first: bool = true
+	for mesh: GeometryInstance3D in _meshes:
+		if not is_instance_valid(mesh) or mesh.is_queued_for_deletion():
+			continue
+		var to_parent: Transform3D = transform * _relative_transform(mesh)
+		var part: AABB = to_parent * mesh.get_aabb()
+		box = part if first else box.merge(part)
+		first = false
+	return box
+
+
+## `node`'s transform relative to this model (works out of the scene tree).
+func _relative_transform(node: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var n: Node = node
+	while n != null and n != self:
+		if n is Node3D:
+			t = (n as Node3D).transform * t
+		n = n.get_parent()
+	return t
+
+
 func _attach(attachment_id: StringName) -> Array:
 	var scene: PackedScene = load(ATTACHMENT_DIR + String(attachment_id) + ".glb") as PackedScene
 	var root: Node = scene.instantiate()

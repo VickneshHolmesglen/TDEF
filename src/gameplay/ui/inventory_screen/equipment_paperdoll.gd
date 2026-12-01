@@ -133,6 +133,9 @@ func _build_background() -> void:
 ## flagged as a follow-up, not attempted here since this story is layout,
 ## not art processing.
 func _build_portrait() -> void:
+	if UnitModel3D.has_model(Hero.MODEL_ID):
+		_build_portrait_3d()
+		return
 	var portrait := TextureRect.new()
 	portrait.name = "HeroPortrait"
 	portrait.texture = HERO_PORTRAIT
@@ -148,6 +151,26 @@ func _build_portrait() -> void:
 	var appearance := HeroAppearance.new()
 	appearance.name = "HeroAppearance"
 	portrait.add_child(appearance)
+
+
+## The hero's rigged 3D model (2026-12-01) wearing the equipped gear, slowly
+## turning, in the portrait's place. HeroViewport3D re-dresses it on every
+## equipment change; the 2D portrait above is the fallback with no model.
+func _build_portrait_3d() -> void:
+	var container := SubViewportContainer.new()
+	container.name = "HeroPortrait3D"
+	container.stretch = true
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	container.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	container.position = Vector2(-PORTRAIT_SIZE.x / 2.0, 24.0)
+	container.size = PORTRAIT_SIZE
+	container.custom_minimum_size = PORTRAIT_SIZE
+	add_child(container)
+	var view := HeroViewport3D.new()
+	view.name = "HeroViewport3D"
+	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	container.add_child(view)
+	view.show_hero()
 
 
 const COLUMN_SEPARATION: float = 8.0
