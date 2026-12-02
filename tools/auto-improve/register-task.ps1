@@ -1,22 +1,28 @@
-# Registers a Windows scheduled task that runs the game-improver every day.
+# Registers a Windows scheduled task that runs the game-improver every day
+# in a time window: it starts at -At and keeps doing one improvement per
+# session until -Until (no new session starts with under 30 minutes left).
 #
-#   powershell -ExecutionPolicy Bypass -File tools\auto-improve\register-task.ps1 -At 03:00
+#   powershell -ExecutionPolicy Bypass -File tools\auto-improve\register-task.ps1 -At 05:00 -Until 12:00
 #   Unregister-ScheduledTask -TaskName "TDef auto-improve" -Confirm:$false   # to stop it
 #
 # Runs as you, only while you're logged on (the agent opens Godot windows for
-# live checks), and is skipped if the PC is on battery.
+# live checks). Re-running this replaces the existing task.
 
 param(
-    [string]$At = "03:00",
+    [string]$At = "05:00",
+    [string]$Until = "12:00",
     [double]$BudgetUsd = 15,
     [string]$TaskName = "TDef auto-improve"
 )
 
 $script = Join-Path $PSScriptRoot "run.ps1"
 $action = New-ScheduledTaskAction -Execute "powershell.exe" `
-    -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -BudgetUsd $BudgetUsd"
+    -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -BudgetUsd $BudgetUsd -Until $Until"
 $trigger = New-ScheduledTaskTrigger -Daily -At $At
+# Hard stop one hour after -Until, in case a session overruns the window.
+$window = [datetime]::ParseExact($Until, "HH:mm", $null) - [datetime]::ParseExact($At, "HH:mm", $null)
+if ($window.TotalMinutes -le 0) { $window = $window.Add([timespan]::FromDays(1)) }
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable `
-    -ExecutionTimeLimit (New-TimeSpan -Hours 4)
+    -ExecutionTimeLimit ($window + (New-TimeSpan -Hours 1))
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Force
-Write-Output "Registered '$TaskName' daily at $At (budget `$$BudgetUsd per run)."
+Write-Output "Registered '$TaskName' daily $At-$Until (budget `$$BudgetUsd per session)."
