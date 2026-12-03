@@ -8,3 +8,10 @@ One entry per `game-improver` run, newest last.
 - Proof: looked at the Blender still and the walk frames (outlined like the other monsters). creature_model_3d_test: 2/2 passed. Live: the stag in UnitViewport3D (marching and turning) shows its baked paint, glowing antlers and walk pose, with no errors. Saves untouched (no game screen loaded).
 - Commit: see branch head
 - Follow-ups: none new. Slices left: (b) the other four species, (c) Menagerie screen, (d) town roaming. Note: this worktree had no addons/gdUnit4/bin (bin/ is gitignored); I copied it from G:/TDef so the tests could run. The copy stays untracked.
+
+## 2026-12-04 00:10 done — Duskfang fox as a rigged 3D model (Menagerie 3D, slice b, 1 of 4)
+- Item: Queue #1 "Menagerie creatures in 3D", slice (b), duskfang_fox
+- Change: added a fox spec to tools/asset-pipeline/blender/menagerie_model.py. It is a low, lean fox in slate-violet fur with a mauve back, cream chest, cheeks and tail tip, dark socks, tall ears, glowing amber eyes, small fangs, a big brush tail on two bones, and a light trotting walk. Built it with headless Blender 5.1, which exported assets/art/units3d/duskfang_fox.glb (plus its baked texture) and assets/source/3d/units/rigged/duskfang_fox.glb. Added a fox load test to tests/unit/menagerie/creature_model_3d_test.gd.
+- Proof: I looked at the Blender still and a walk frame: the colours match the old 2D art. creature_model_3d_test passed 3 of 3. Live check: the fox in UnitViewport3D, both marching and in turntable mode, showed its paint, eyes and walk pose with no errors. The turntable view crops a long four-legged animal because it is framed by height only; that crop also applies to the stag, and slice (c) will need to handle it. The saves folder was backed up, compared (identical) and restored.
+- Commit: see branch head
+- Follow-ups: none new. Slices left: (b) emberwing_moth, glimmer_hare, mossback_toad; (c) the Menagerie screen (frame creatures to their width, as march mode does); (d) creatures roaming in town.

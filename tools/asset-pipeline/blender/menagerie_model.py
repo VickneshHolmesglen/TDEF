@@ -154,6 +154,105 @@ POSES["aurora_stag"] = stag_pose
 BOBS["aurora_stag"] = stag_bob
 
 
+# ---------------------------------------------------------------- duskfang fox
+# A sly dusk fox (species tier 2): low and lean, pointed snout, tall ears and
+# a big brush of a tail. Slate-violet fur with mauve-cream cheeks, chest and
+# tail tip, dark socks; amber eyes and two small fangs give it the name.
+# Palette from assets/art/species/duskfang_fox.png.
+FOX_FUR = "#4f4860"
+FOX_CREAM = "#cbb0aa"
+FOX_MAUVE = "#8a6680"
+FOX_DARK = "#231b26"
+FOX_EYE = "#ffb347"
+
+FOX_PARTS = [
+    ("ell", (0.15, 0, 0.4), (0.18, 0.12, 0.13)),           # chest
+    ("ell", (-0.07, 0, 0.41), (0.16, 0.09, 0.1)),          # waist
+    ("ell", (-0.25, 0, 0.42), (0.13, 0.1, 0.11)),          # haunch
+    ("cap", (0.22, 0, 0.46), (0.33, 0, 0.56), 0.075, 0.06),  # neck
+    ("ell", (0.39, 0, 0.58), (0.1, 0.085, 0.08)),          # skull, wide cheeks
+    ("cap", (0.43, 0, 0.56), (0.6, 0, 0.53), 0.05, 0.018),  # pointed snout
+    # front legs: slim, paws under the chest
+    ("cap", (0.18, 0.08, 0.36), (0.2, 0.08, 0.18), 0.05, 0.032),
+    ("cap", (0.2, 0.08, 0.18), (0.19, 0.08, 0.04), 0.03, 0.024),
+    ("ell", (0.22, 0.08, 0.025), (0.042, 0.028, 0.025)),   # paw
+    # hind legs: thigh, backward hock
+    ("cap", (-0.26, 0.08, 0.4), (-0.18, 0.09, 0.22), 0.075, 0.04),
+    ("cap", (-0.18, 0.09, 0.22), (-0.28, 0.09, 0.1), 0.035, 0.027),
+    ("cap", (-0.28, 0.09, 0.1), (-0.25, 0.09, 0.035), 0.027, 0.024),
+    ("ell", (-0.22, 0.09, 0.025), (0.042, 0.028, 0.025)),  # paw
+    # the brush: thickens, then tapers to a pale tip
+    ("cap", (-0.34, 0, 0.45), (-0.55, 0, 0.47), 0.045, 0.1),
+    ("cap", (-0.55, 0, 0.47), (-0.8, 0, 0.44), 0.1, 0.03),
+]
+FOX_BONES = mirror_bones([
+    ("hips", None, (-0.25, 0, 0.42), (-0.04, 0, 0.41)),
+    ("spine", "hips", (-0.04, 0, 0.41), (0.17, 0, 0.42)),
+    ("neck", "spine", (0.17, 0, 0.42), (0.33, 0, 0.56)),
+    ("head", "neck", (0.33, 0, 0.56), (0.6, 0, 0.53)),
+    ("tail", "hips", (-0.34, 0, 0.45), (-0.55, 0, 0.47)),
+    ("tail_tip", "tail", (-0.55, 0, 0.47), (-0.8, 0, 0.44)),
+    ("upper_front.L", "spine", (0.18, 0.08, 0.36), (0.2, 0.08, 0.18)),
+    ("lower_front.L", "upper_front.L", (0.2, 0.08, 0.18), (0.19, 0.08, 0.04)),
+    ("paw_front.L", "lower_front.L", (0.19, 0.08, 0.04), (0.25, 0.08, 0.015)),
+    ("thigh.L", "hips", (-0.26, 0.08, 0.4), (-0.18, 0.09, 0.22)),
+    ("hock.L", "thigh.L", (-0.18, 0.09, 0.22), (-0.28, 0.09, 0.1)),
+    ("paw_hind.L", "hock.L", (-0.28, 0.09, 0.1), (-0.19, 0.09, 0.015)),
+])
+
+
+def fox_dress(body, arm):
+    paint_faces(body, lambda c, n: n.z > 0.55 and c.z > 0.45 and -0.4 < c.x < 0.25, FOX_MAUVE)  # back
+    paint_faces(body, lambda c, n: (n.z < -0.3 or n.x > 0.5) and 0.25 < c.z < 0.5
+                and 0.05 < c.x < 0.35, FOX_CREAM)                                             # chest ruff
+    paint_faces(body, lambda c, n: c.x > 0.36 and c.z < 0.57 and n.z < 0.2, FOX_CREAM)        # cheeks, jaw
+    paint_faces(body, lambda c, n: c.x < -0.68, FOX_CREAM)                                    # tail tip
+    paint_faces(body, lambda c, n: c.z < 0.13 and c.x > -0.4, FOX_DARK)                       # socks
+    paint_faces(body, lambda c, n: c.x > 0.57, FOX_DARK)                                      # nose
+
+
+def fox_props(arm):
+    body = bpy.data.objects["body"]
+    for s in (-1, 1):
+        # tall pointed ears with dark backs
+        on_bone(arm, "head", lambda s=s: cone_at((0.36, s * 0.06, 0.63), 0.045, 0.16, FOX_FUR,
+                                                 axis=(-0.15, s * 0.3, 1), n=6))
+        on_bone(arm, "head", lambda s=s: cone_at((0.375, s * 0.062, 0.65), 0.028, 0.11, FOX_CREAM,
+                                                 axis=(-0.05, s * 0.3, 1), n=6))
+        # glowing amber eyes
+        p, _ = _ray_out(body, (0.9, s * 0.05, 0.6), (0.4, s * 0.05, 0.6))
+        on_bone(arm, "head", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.016, 0.011, 0.01, FOX_EYE, glow=True))
+        # the dusk fangs
+        on_bone(arm, "head", lambda s=s: cone_at((0.55, s * 0.018, 0.515), 0.007, 0.028, "#efe6d0",
+                                                 axis=(0.1, 0, -1), n=5))
+
+
+def fox_pose(phase):
+    """A quick, light trot: diagonal pairs, the brush swaying behind."""
+    if phase is None:
+        return {"neck": -0.03, "tail": 0.08, "tail_tip": -0.1}
+    s, c = math.sin(phase), math.cos(phase)
+    return {
+        "spine": 0.04 * c, "neck": -0.05 * c, "head": 0.05 * c,
+        "tail": 0.1 + 0.12 * s, "tail_tip": -0.1 + 0.18 * s,
+        "upper_front.L": 0.5 * s, "lower_front.L": -0.6 * max(0.0, -c), "paw_front.L": 0.3 * s,
+        "upper_front.R": -0.5 * s, "lower_front.R": -0.6 * max(0.0, c), "paw_front.R": -0.3 * s,
+        "thigh.R": 0.5 * s, "hock.R": 0.45 * max(0.0, -c), "paw_hind.R": -0.2 * s,
+        "thigh.L": -0.5 * s, "hock.L": 0.45 * max(0.0, c), "paw_hind.L": 0.2 * s,
+    }
+
+
+def fox_bob(arm, phase):
+    arm.location.z = 0.015 * abs(math.cos(phase)) if phase is not None else 0.0
+
+
+SPECS["duskfang_fox"] = dict(parts=FOX_PARTS, bones=FOX_BONES, skin=FOX_FUR, sculpt=no_sculpt,
+                             dress=fox_dress, props=fox_props, size=1.6, target=(-0.1, 0.0, 0.32),
+                             lit=True)
+POSES["duskfang_fox"] = fox_pose
+BOBS["duskfang_fox"] = fox_bob
+
+
 def make_creature(cid, art=True):
     """Build, paint, render frames, export the glb and copy it to the game."""
     return make_monster(cid, art)
