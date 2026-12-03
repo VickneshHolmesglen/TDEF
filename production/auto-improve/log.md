@@ -106,3 +106,10 @@ One entry per `game-improver` run, newest last.
 - Proof: mission_scene_test failed before the fix (1 tower and 1 visual left after Retry) and passes 10 of 10 after it. Also green: tests/unit/tower 176/176, integration/mission-select 22/22, integration/resource_economy 25/25, unit/pathfinding 34/34, integration/core 17/17, unit/constellation 18/18, integration/hero 65/65. Live check on The Gap (3D scenery): I placed 3 towers, forced a defeat, then pressed Retry. Before Retry, the screenshot shows the 3 towers along the top edge; after it, the board is empty. No errors in the output. Saves were backed up and compared (identical).
 - Commit: see branch head
 - Follow-ups: none.
+
+## 2026-12-04 07:20 done — TD-test-009 confirmed fixed (hero damage tests no longer depend on test order)
+- Item: Queue "TD-test-009: hero_damage_chain tests error only when run after certain other suites"
+- Change: no code changed. This was already fixed on 2026-10-11: the suite's after_test() left a freed node in a member variable (`_ds`), and gdUnit4's orphan check tripped over it. after_test() now clears `_ds` and `_mm`. The tech-debt register marks it fixed; only the backlog line was out of date. Ticked it in production/auto-improve/backlog.md.
+- Proof: ran the exact old repro, tests/unit/visual_presentation followed by tests/integration/hero/hero_damage_chain_test.gd: 143 cases, 0 errors, 0 failures, 0 orphans. Also ran tests/integration/mission-scene, tests/unit/monster, then tests/integration/hero: 311 cases, 0 errors, 0 failures, 0 orphans, all 3 hero damage chain tests passed. The only output inside the suite is an expected "no art authored for chain_elite" warning (a test-only monster). No live check: nothing on screen changed.
+- Commit: see branch head
+- Follow-ups: the next Queue item (TD-ui-003, unthemed main-menu dialogs) also looks fixed already, per the tech-debt register (2026-10-11). I added a note to it so the next run checks it live before ticking.
