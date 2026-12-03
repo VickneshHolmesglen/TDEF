@@ -113,3 +113,10 @@ One entry per `game-improver` run, newest last.
 - Proof: ran the exact old repro, tests/unit/visual_presentation followed by tests/integration/hero/hero_damage_chain_test.gd: 143 cases, 0 errors, 0 failures, 0 orphans. Also ran tests/integration/mission-scene, tests/unit/monster, then tests/integration/hero: 311 cases, 0 errors, 0 failures, 0 orphans, all 3 hero damage chain tests passed. The only output inside the suite is an expected "no art authored for chain_elite" warning (a test-only monster). No live check: nothing on screen changed.
 - Commit: see branch head
 - Follow-ups: the next Queue item (TD-ui-003, unthemed main-menu dialogs) also looks fixed already, per the tech-debt register (2026-10-11). I added a note to it so the next run checks it live before ticking.
+
+## 2026-12-04 07:35 done — Main-menu dialogs are already themed (TD-ui-003 confirmed fixed)
+- Item: Queue "Main-menu modal dialogs are still unthemed (TD-ui-003)"
+- Change: no game code changed. The fix from 2026-10-11 (`_style_overlay_controls()` in src/scenes/main_menu.gd) still works. I ticked the item in production/auto-improve/backlog.md.
+- Proof: I opened each of the 5 dialogs in a real window on the real main menu and took a screenshot of each: Settings, Load Game, overwrite confirm, interrupted-mission recovery and the save warning. Every dialog sits on a framed dark card with a gold border, over the dimmed menu art. Text is parchment-coloured and buttons use the game's skin. The go-ahead buttons (Yes, Load Last Sanctuary Save, OK) are filled amber, and the slider fills are gold. No errors in the output. Saves were backed up and compared (identical). No tests were run, because no code changed.
+- Commit: see branch head
+- Follow-ups: none. One small thing I saw: the save-warning card is much wider than its one-line message. It still looks fine, so I didn't log it.
