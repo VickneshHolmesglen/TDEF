@@ -25,6 +25,12 @@ const FACE_CAMERA_YAW: float = -PI / 2.0
 ## 2D travel direction while marching: right and toward the viewer, so the
 ## figure shows its face and flank (three-quarter view).
 const MARCH_DIRECTION: Vector2 = Vector2(1.0, 0.75)
+## Seconds the slow turntable waits after the player last turned the figure.
+const RESUME_SPIN_DELAY_SEC: float = 3.0
+## Right-stick turn speed at full tilt, in degrees per second.
+const STICK_TURN_DEG_PER_SEC: float = 180.0
+## Right-stick tilt below this is ignored (stick drift).
+const STICK_DEADZONE: float = 0.2
 
 ## Parent of the model; turned to spin the figure.
 var turntable: Node3D
@@ -42,6 +48,11 @@ var march_speed_px: float = 0.0
 ## while turning, so long or wide creatures (stag, toad, moth) never leave the
 ## frame. Off by default: the hero keeps the bigger height-only fit.
 var fit_turn_width: bool = false
+## When true, the first gamepad's right stick turns the figure (the Inventory
+## hero). Off by default so screens with several views don't all turn.
+var stick_turn: bool = false
+## Seconds left before the turntable starts again after a player turn.
+var _spin_hold_sec: float = 0.0
 ## Camera angle above the horizon in degrees. Set it before `show_model`
 ## (FLYER_PITCH_DEG for flyers); changing it later re-frames the figure.
 var pitch_deg: float = PITCH_DEG:
@@ -83,8 +94,36 @@ func _process(delta: float) -> void:
 		return
 	if march_speed_px > 0.0:
 		model.advance(Vector3.ZERO, MARCH_DIRECTION.normalized() * march_speed_px * delta, delta, 1.0)
+		return
+	if stick_turn:
+		var tilt: float = _right_stick_x()
+		if absf(tilt) > STICK_DEADZONE:
+			turn_by(tilt * STICK_TURN_DEG_PER_SEC * delta)
+	if _spin_hold_sec > 0.0:
+		_spin_hold_sec = maxf(_spin_hold_sec - delta, 0.0)
 	elif spin_speed_deg != 0.0:
 		turntable.rotation.y = wrapf(turntable.rotation.y + deg_to_rad(spin_speed_deg) * delta, -PI, PI)
+
+
+## Turns the figure by `degrees` (positive turns its front to the right) and
+## pauses the slow turntable for RESUME_SPIN_DELAY_SEC. Used for mouse drags
+## and the right stick.
+func turn_by(degrees: float) -> void:
+	turntable.rotation.y = wrapf(turntable.rotation.y + deg_to_rad(degrees), -PI, PI)
+	_spin_hold_sec = RESUME_SPIN_DELAY_SEC
+
+
+## True while a player turn is holding the turntable still.
+func is_spin_held() -> bool:
+	return _spin_hold_sec > 0.0
+
+
+## Right-stick X tilt of the first connected gamepad, or 0 with none.
+func _right_stick_x() -> float:
+	var pads: Array[int] = Input.get_connected_joypads()
+	if pads.is_empty():
+		return 0.0
+	return Input.get_joy_axis(pads[0], JOY_AXIS_RIGHT_X)
 
 
 ## Builds `model_id` wearing `attachments` and frames it. Returns null when

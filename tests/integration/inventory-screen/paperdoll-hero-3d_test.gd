@@ -46,3 +46,46 @@ func test_camera_frames_the_whole_figure() -> void:
 	var box: AABB = view.model.bounds()
 	assert_float(view.camera.size).is_greater_equal(box.size.y)
 	assert_float(box.size.y).is_greater(0.0)
+
+
+func test_paperdoll_drag_turns_the_hero_and_pauses_the_spin() -> void:
+	# Arrange
+	var view: HeroViewport3D = _view()
+	var container := _paperdoll().get_node("HeroPortrait3D") as SubViewportContainer
+	var before: float = view.turntable.rotation.y
+	var drag := InputEventMouseMotion.new()
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	drag.relative = Vector2(50.0, 0.0)
+	# Act
+	container.gui_input.emit(drag)
+	# Assert
+	var turned: float = angle_difference(before, view.turntable.rotation.y)
+	assert_float(rad_to_deg(turned)).is_equal_approx(50.0 * 0.6, 0.01)
+	assert_bool(view.is_spin_held()).is_true()
+
+
+func test_paperdoll_hover_without_button_does_not_turn_the_hero() -> void:
+	var view: HeroViewport3D = _view()
+	var container := _paperdoll().get_node("HeroPortrait3D") as SubViewportContainer
+	var before: float = view.turntable.rotation.y
+	var hover := InputEventMouseMotion.new()
+	hover.relative = Vector2(50.0, 0.0)
+	container.gui_input.emit(hover)
+	assert_float(view.turntable.rotation.y).is_equal(before)
+	assert_bool(view.is_spin_held()).is_false()
+
+
+func test_turntable_resumes_after_the_player_lets_go() -> void:
+	# Arrange
+	var view: HeroViewport3D = _view()
+	view.turn_by(10.0)
+	var held: float = view.turntable.rotation.y
+	# Act: just short of the delay the figure stays put
+	view._process(UnitViewport3D.RESUME_SPIN_DELAY_SEC - 0.1)
+	assert_float(view.turntable.rotation.y).is_equal(held)
+	# Act: past the delay the slow spin returns
+	view._process(0.2)
+	view._process(0.5)
+	# Assert
+	assert_bool(view.is_spin_held()).is_false()
+	assert_float(absf(angle_difference(held, view.turntable.rotation.y))).is_greater(0.0)
