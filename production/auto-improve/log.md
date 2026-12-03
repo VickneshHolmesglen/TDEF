@@ -85,3 +85,10 @@ One entry per `game-improver` run, newest last.
 - Proof: 2 new tests in tests/integration/inventory-screen/tower-preview-3d_test.gd. With no Foundation picked, the preview is tier 1 and the tier 2 details are hidden. After picking a Reinforced Foundation (tier 2), the tier 2 details show and the tier 3 ones stay hidden. Unpicking it goes back to tier 1. tests/integration/inventory-screen passed 88 of 88. Live check on the real Inventory screen with the octagon pieces: the tier 1 screenshot shows the plain tower. After a Reinforced Foundation was picked, the screenshot shows the tier 2 body, with a dark plinth, gold trim and bolts on the crown. No errors. Saves were backed up and compared (identical).
 - Commit: see branch head
 - Follow-ups: none.
+
+## 2026-12-04 06:05 done — Ascendant Blade crafts from shards split across several bag stacks (regression test)
+- Item: Queue "Ascension shards stack to 99 per bag slot but the Blade upgrade needs 300: crafting should count shards across all stacks"
+- Change: no game code changed, because this already works. Since commit c5ea29dc, shards stack to 999 per slot. The Forge's cost check (`Inventory.has_items_by_material_id`), its "have/need" readout (`EquipmentForge.spendable_amount`), the craft itself (`consume_by_material_id`) and the resource header all add up every shard stack. One risk was left: an old save can still hold shards in 99-size stacks, and nothing tested that case. I added test_ascension_blade_crafts_from_shards_split_across_stacks to tests/integration/ascension/ascension_rewards_integration_test.gd. It loads 303 shards from a save as stacks of 99 + 99 + 99 + 6, checks that the Blade can be crafted, crafts it, and checks that exactly 300 shards were taken (3 left) and the Ascendant Blade is in the bag.
+- Proof: tests/integration/ascension passed 17 of 17 and tests/unit/ascension passed 10 of 10. No live check, because nothing on screen changed.
+- Commit: see branch head
+- Follow-ups: none.
