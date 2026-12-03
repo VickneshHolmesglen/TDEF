@@ -4,7 +4,8 @@
 extends GdUnitTestSuite
 
 ## Species modelled so far by tools/asset-pipeline/blender/menagerie_model.py.
-const MODELLED: Array[StringName] = [&"aurora_stag", &"duskfang_fox", &"glimmer_hare"]
+const MODELLED: Array[StringName] = [&"aurora_stag", &"duskfang_fox", &"glimmer_hare",
+		&"mossback_toad"]
 
 
 func test_modelled_species_have_a_model_file() -> void:
@@ -36,6 +37,15 @@ func test_glimmer_hare_builds_with_skeleton_and_walk() -> void:
 	var model: UnitModel3D = auto_free(UnitModel3D.new())
 	add_child(model)
 	model.build(&"glimmer_hare")
+	assert_object(model._skeleton).is_not_null()
+	assert_str(String(model._walk)).ends_with("walk")
+	assert_float(model.bounds().size.y).is_greater(0.0)
+
+
+func test_mossback_toad_builds_with_skeleton_and_walk() -> void:
+	var model: UnitModel3D = auto_free(UnitModel3D.new())
+	add_child(model)
+	model.build(&"mossback_toad")
 	assert_object(model._skeleton).is_not_null()
 	assert_str(String(model._walk)).ends_with("walk")
 	assert_float(model.bounds().size.y).is_greater(0.0)

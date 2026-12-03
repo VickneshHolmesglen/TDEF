@@ -18,6 +18,7 @@ Conventions as in rigged_monster.py: metres, the creature faces +X, Y is its
 left, Z up; ".L" parts and bones are mirrored to ".R".
 """
 import os
+import random
 import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() \
@@ -351,6 +352,117 @@ SPECS["glimmer_hare"] = dict(parts=HARE_PARTS, bones=HARE_BONES, skin=HARE_FUR, 
                              lit=True)
 POSES["glimmer_hare"] = hare_pose
 BOBS["glimmer_hare"] = hare_bob
+
+
+# ---------------------------------------------------------------- mossback toad
+# A squat old toad (species tier 1): wide flat body, broad head with big
+# golden eyes on top, folded hind legs and splayed toed feet. Warm brown
+# warty skin, tan-orange throat and belly; its back is crusted with clumps of
+# olive moss and pale lichen. It hops in short squats.
+# Palette from assets/art/species/mossback_toad.png.
+TOAD_SKIN = "#8a5a28"
+TOAD_BELLY = "#c98a3c"
+TOAD_WART = "#5e3c1a"
+TOAD_DARK = "#2a1c0e"
+TOAD_EYE = "#e0b040"
+TOAD_MOSS = "#8a8a3a"
+TOAD_MOSS_DARK = "#5a5a24"
+TOAD_LICHEN = "#e0d488"
+
+TOAD_PARTS = [
+    ("ell", (-0.05, 0, 0.15), (0.22, 0.19, 0.12)),         # wide squat body
+    ("ell", (0.13, 0, 0.18), (0.13, 0.16, 0.09)),          # broad flat head
+    ("ell", (0.15, 0, 0.12), (0.1, 0.13, 0.06)),           # throat pouch
+    # front legs: short, elbows out, hands under the head
+    ("cap", (0.08, 0.14, 0.12), (0.14, 0.2, 0.05), 0.05, 0.034),
+    ("cap", (0.14, 0.2, 0.05), (0.17, 0.2, 0.015), 0.034, 0.026),
+    # hind legs folded beside the body: thigh forward, shin back, long foot forward
+    ("cap", (-0.14, 0.14, 0.13), (-0.02, 0.21, 0.08), 0.085, 0.05),
+    ("cap", (-0.02, 0.21, 0.08), (-0.16, 0.23, 0.035), 0.045, 0.03),
+    ("cap", (-0.16, 0.23, 0.025), (-0.02, 0.27, 0.016), 0.03, 0.022),
+]
+TOAD_BONES = mirror_bones([
+    ("hips", None, (-0.22, 0, 0.15), (0.0, 0, 0.16)),
+    ("spine", "hips", (0.0, 0, 0.16), (0.08, 0, 0.17)),
+    ("head", "spine", (0.08, 0, 0.17), (0.26, 0, 0.18)),
+    ("upper_front.L", "spine", (0.08, 0.14, 0.12), (0.14, 0.2, 0.05)),
+    ("lower_front.L", "upper_front.L", (0.14, 0.2, 0.05), (0.17, 0.2, 0.015)),
+    ("paw_front.L", "lower_front.L", (0.17, 0.2, 0.015), (0.22, 0.21, 0.01)),
+    ("thigh.L", "hips", (-0.14, 0.14, 0.13), (-0.02, 0.21, 0.08)),
+    ("hock.L", "thigh.L", (-0.02, 0.21, 0.08), (-0.16, 0.23, 0.035)),
+    ("paw_hind.L", "hock.L", (-0.16, 0.23, 0.035), (-0.02, 0.27, 0.012)),
+])
+
+
+def toad_dress(body, arm):
+    paint_faces(body, lambda c, n: n.z < -0.25 and c.z > 0.05 and c.x > -0.2, TOAD_BELLY)  # throat, belly
+    paint_faces(body, lambda c, n: n.x > 0.4 and c.x > 0.18 and 0.16 <= c.z < 0.172, TOAD_DARK)  # mouth line
+    paint_faces(body, lambda c, n: n.z > 0.45 and c.z > 0.22 and c.x < 0.12, TOAD_MOSS_DARK)  # mossy back
+
+
+def _toes(p, s, length):
+    """Three splayed toes from point p, pointing forward and out (s = side)."""
+    for a in (-0.5, 0.0, 0.5):
+        d = (math.cos(a + s * 0.35), math.sin(a + s * 0.35), 0.0)
+        limb(p, (p[0] + d[0] * length, p[1] + d[1] * length, 0.012), 0.014, 0.01, TOAD_SKIN, n=6)
+
+
+def toad_props(arm):
+    body = bpy.data.objects["body"]
+    rng = random.Random(11)
+    for s in (-1, 1):
+        # big golden eyes on top of the head, a dark slit across each
+        on_bone(arm, "head", lambda s=s: ellipsoid(0.17, s * 0.1, 0.25, 0.045, 0.042, 0.04, TOAD_EYE))
+        on_bone(arm, "head", lambda s=s: ellipsoid(0.2, s * 0.126, 0.255, 0.022, 0.018, 0.008, TOAD_DARK))
+        # splayed toes on all four feet
+        on_bone(arm, "paw_front.L" if s > 0 else "paw_front.R",
+                lambda s=s: _toes((0.18, s * 0.2, 0.012), s, 0.06))
+        on_bone(arm, "paw_hind.L" if s > 0 else "paw_hind.R",
+                lambda s=s: _toes((-0.03, s * 0.27, 0.012), s, 0.075))
+        # warts on the flanks
+        for _ in range(6):
+            x, z = rng.uniform(-0.2, 0.1), rng.uniform(0.09, 0.2)
+            p, _n = _ray_out(body, (x, s * 0.6, z), (x, 0.0, z))
+            bone = "spine" if x > 0.0 else "hips"
+            on_bone(arm, bone, lambda p=p: ellipsoid(p.x, p.y, p.z, 0.016, 0.016, 0.014, TOAD_WART))
+    # the moss crust: clumps of olive moss with pale lichen on top, a few sprouts
+    for i in range(16):
+        x, y = rng.uniform(-0.24, 0.1), rng.uniform(-0.13, 0.13)
+        p, _n = _ray_out(body, (x, y, 0.8), (x, y, 0.0))
+        key = (TOAD_MOSS, TOAD_LICHEN, TOAD_MOSS_DARK)[i % 3]
+        r = rng.uniform(0.03, 0.05)
+        bone = "spine" if x > 0.0 else "hips"
+        on_bone(arm, bone, lambda p=p, r=r, key=key: ellipsoid(p.x, p.y, p.z + r * 0.2, r, r * 0.9, r * 0.55, key))
+    for x, y in ((-0.08, 0.02), (-0.15, -0.05), (0.0, -0.03)):
+        p, _n = _ray_out(body, (x, y, 0.8), (x, y, 0.0))
+        bone = "spine" if x > 0.0 else "hips"
+        on_bone(arm, bone, lambda p=p: cone_at((p.x, p.y, p.z + 0.015), 0.016, 0.04, TOAD_LICHEN,
+                                               axis=(-0.2, 0, 1), n=5))
+
+
+def toad_pose(phase):
+    """A short squat hop: the hind legs push, the front legs reach."""
+    if phase is None:
+        return {}
+    s = math.sin(phase)
+    return {
+        "spine": 0.05 * s, "head": -0.05 * s,
+        "upper_front.L": 0.35 * s, "lower_front.L": -0.3 * max(0.0, -s),
+        "upper_front.R": 0.35 * s, "lower_front.R": -0.3 * max(0.0, -s),
+        "thigh.L": -0.35 * s, "hock.L": 0.35 * max(0.0, s), "paw_hind.L": 0.2 * s,
+        "thigh.R": -0.35 * s, "hock.R": 0.35 * max(0.0, s), "paw_hind.R": 0.2 * s,
+    }
+
+
+def toad_bob(arm, phase):
+    arm.location.z = 0.035 * max(0.0, math.sin(phase)) if phase is not None else 0.0
+
+
+SPECS["mossback_toad"] = dict(parts=TOAD_PARTS, bones=TOAD_BONES, skin=TOAD_SKIN, sculpt=no_sculpt,
+                              dress=toad_dress, props=toad_props, size=0.85, target=(0.0, 0.0, 0.14),
+                              lit=True)
+POSES["mossback_toad"] = toad_pose
+BOBS["mossback_toad"] = toad_bob
 
 
 def make_creature(cid, art=True):

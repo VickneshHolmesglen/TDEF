@@ -22,3 +22,10 @@ One entry per `game-improver` run, newest last.
 - Proof: I looked at the Blender still and a hop frame; they match the old 2D art's colours and shape. creature_model_3d_test passed 4 of 4. Live check: the hare in UnitViewport3D, in both march and turntable mode, showed its paint, eye glints and pose with no errors. Because it is compact, the turntable view does not crop it. The saves folder was backed up and compared (identical).
 - Commit: see branch head
 - Follow-ups: none new. Slices left: (b) emberwing_moth, mossback_toad; (c) the Menagerie screen; (d) creatures roaming in town.
+
+## 2026-12-04 00:35 done — Mossback toad as a rigged 3D model (Menagerie 3D, slice b, 3 of 4)
+- Item: Queue #1 "Menagerie creatures in 3D", slice (b), mossback_toad
+- Change: added a toad spec to tools/asset-pipeline/blender/menagerie_model.py. It is a squat, wide toad: warm brown warty skin, a tan throat and belly, a dark mouth line, big golden eyes on top of the head, folded hind legs, and three splayed toes on each foot. Its back is crusted with olive moss clumps, pale lichen and short sprouts. It hops in short squats. Built it with headless Blender 5.1, which exported assets/art/units3d/mossback_toad.glb (plus its baked texture) and assets/source/3d/units/rigged/mossback_toad.glb. Added a toad load test to tests/unit/menagerie/creature_model_3d_test.gd.
+- Proof: I looked at the Blender still three times while tuning. The first pass stood too tall and had a floating brow cap; the second pass had spiky sprouts. The final still and a hop frame match the old 2D art. creature_model_3d_test passed 5 of 5. Live check: in UnitViewport3D's march mode the toad shows its paint, eyes and pose with no errors. The turntable view crops it heavily: it is framed by height only, and the toad is wide and flat. That is the same issue already noted for slice (c). The saves folder was backed up and compared (identical).
+- Commit: see branch head
+- Follow-ups: none new. Slices left: (b) emberwing_moth; (c) the Menagerie screen, which must frame creatures to their width (the toad needs this most); (d) creatures roaming in town.
