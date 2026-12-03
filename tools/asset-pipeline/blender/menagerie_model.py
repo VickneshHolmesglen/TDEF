@@ -253,6 +253,106 @@ POSES["duskfang_fox"] = fox_pose
 BOBS["duskfang_fox"] = fox_bob
 
 
+# ---------------------------------------------------------------- glimmer hare
+# A small fawn hare (species tier 1): crouched round body, big haunches,
+# long hind feet, upright head with tall ears. Warm tan fur, grey-brown back,
+# cream chest, muzzle and cotton tail, peach inner ears; a few golden glints
+# on the back and in the eyes give it the name. It hops: both front legs
+# together, then both hind legs. Palette from assets/art/species/glimmer_hare.png.
+HARE_FUR = "#c4a27a"
+HARE_BACK = "#8c7a68"
+HARE_CREAM = "#efdcb6"
+HARE_PEACH = "#e3a978"
+HARE_DARK = "#2e1e16"
+HARE_GLINT = "#ffe08a"
+
+HARE_PARTS = [
+    ("ell", (-0.1, 0, 0.22), (0.16, 0.13, 0.15)),          # round haunch
+    ("ell", (0.07, 0, 0.25), (0.12, 0.1, 0.13)),           # chest
+    ("cap", (0.1, 0, 0.3), (0.17, 0, 0.4), 0.075, 0.06),    # short neck
+    ("ell", (0.2, 0, 0.43), (0.085, 0.07, 0.075)),         # skull
+    ("ell", (0.27, 0, 0.41), (0.05, 0.048, 0.042)),        # round muzzle
+    # front legs: short and slim
+    ("cap", (0.12, 0.055, 0.2), (0.14, 0.055, 0.06), 0.032, 0.022),
+    ("cap", (0.14, 0.055, 0.06), (0.15, 0.055, 0.025), 0.022, 0.02),
+    ("ell", (0.17, 0.055, 0.018), (0.035, 0.022, 0.018)),  # front paw
+    # hind legs: big thigh, shin back to the hock, long foot flat on the ground
+    ("cap", (-0.1, 0.09, 0.22), (-0.02, 0.1, 0.11), 0.08, 0.045),
+    ("cap", (-0.02, 0.1, 0.11), (-0.14, 0.1, 0.05), 0.035, 0.026),
+    ("cap", (-0.14, 0.1, 0.035), (0.05, 0.1, 0.02), 0.028, 0.02),  # long foot
+]
+HARE_BONES = mirror_bones([
+    ("hips", None, (-0.2, 0, 0.22), (0.0, 0, 0.24)),
+    ("spine", "hips", (0.0, 0, 0.24), (0.1, 0, 0.28)),
+    ("neck", "spine", (0.1, 0, 0.28), (0.18, 0, 0.4)),
+    ("head", "neck", (0.18, 0, 0.4), (0.31, 0, 0.41)),
+    ("tail", "hips", (-0.24, 0, 0.27), (-0.3, 0, 0.3)),
+    ("upper_front.L", "spine", (0.12, 0.055, 0.2), (0.14, 0.055, 0.06)),
+    ("lower_front.L", "upper_front.L", (0.14, 0.055, 0.06), (0.15, 0.055, 0.025)),
+    ("paw_front.L", "lower_front.L", (0.15, 0.055, 0.025), (0.2, 0.055, 0.01)),
+    ("thigh.L", "hips", (-0.1, 0.09, 0.22), (-0.02, 0.1, 0.11)),
+    ("hock.L", "thigh.L", (-0.02, 0.1, 0.11), (-0.14, 0.1, 0.05)),
+    ("paw_hind.L", "hock.L", (-0.14, 0.1, 0.05), (0.05, 0.1, 0.015)),
+])
+
+
+def hare_dress(body, arm):
+    paint_faces(body, lambda c, n: n.z > 0.5 and c.z > 0.3 and c.x < 0.12, HARE_BACK)       # grey-brown back
+    paint_faces(body, lambda c, n: (n.z < -0.3 and c.z > 0.08)
+                or (n.x > 0.5 and 0.05 < c.x < 0.22 and 0.12 < c.z < 0.36), HARE_CREAM)    # chest, belly
+    paint_faces(body, lambda c, n: c.x > 0.25 and c.z < 0.43, HARE_CREAM)                    # muzzle
+    paint_faces(body, lambda c, n: c.x > 0.31 and c.z > 0.405, HARE_DARK)                    # nose
+
+
+def hare_props(arm):
+    body = bpy.data.objects["body"]
+    for s in (-1, 1):
+        # tall ears, leaning back and a little apart, with peach insides and dark tips
+        on_bone(arm, "head", lambda s=s: limb((0.19, s * 0.035, 0.48), (0.12, s * 0.085, 0.72),
+                                              0.032, 0.02, HARE_FUR, n=8))
+        on_bone(arm, "head", lambda s=s: limb((0.2, s * 0.037, 0.5), (0.135, s * 0.083, 0.69),
+                                              0.022, 0.013, HARE_PEACH, n=8))
+        on_bone(arm, "head", lambda s=s: ellipsoid(0.118, s * 0.086, 0.725, 0.02, 0.02, 0.024, HARE_DARK))
+        # big dark eyes on the sides of the head, each with a golden glint
+        p, _ = _ray_out(body, (0.22, s * 0.5, 0.45), (0.22, 0.0, 0.45))
+        on_bone(arm, "head", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.022, 0.012, 0.02, HARE_DARK))
+        on_bone(arm, "head", lambda p=p, s=s: ellipsoid(p.x + 0.006, p.y + s * 0.008, p.z + 0.007,
+                                                        0.006, 0.004, 0.006, HARE_GLINT, glow=True))
+    # white cotton tail
+    on_bone(arm, "tail", lambda: ellipsoid(-0.27, 0.0, 0.29, 0.05, 0.045, 0.05, HARE_CREAM))
+    # golden glints along the back
+    for x in (0.02, -0.08, -0.17):
+        p, _ = _ray_out(body, (x, 0, 0.8), (x, 0, 0.1))
+        bone = "spine" if x > 0.0 else "hips"
+        on_bone(arm, bone, lambda p=p: ellipsoid(p.x, 0.0, p.z + 0.004, 0.016, 0.016, 0.01,
+                                                 HARE_GLINT, glow=True))
+
+
+def hare_pose(phase):
+    """A bounding hop: front legs reach together while the hind legs push."""
+    if phase is None:
+        return {"neck": 0.03, "tail": 0.1}
+    s = math.sin(phase)
+    return {
+        "spine": 0.06 * s, "neck": -0.05 * s, "head": 0.04 * s, "tail": 0.1 + 0.1 * s,
+        "upper_front.L": 0.45 * s, "lower_front.L": -0.4 * max(0.0, -s), "paw_front.L": 0.25 * s,
+        "upper_front.R": 0.45 * s, "lower_front.R": -0.4 * max(0.0, -s), "paw_front.R": 0.25 * s,
+        "thigh.L": -0.45 * s, "hock.L": 0.4 * max(0.0, s), "paw_hind.L": 0.3 * s,
+        "thigh.R": -0.45 * s, "hock.R": 0.4 * max(0.0, s), "paw_hind.R": 0.3 * s,
+    }
+
+
+def hare_bob(arm, phase):
+    arm.location.z = 0.04 * max(0.0, math.sin(phase)) if phase is not None else 0.0
+
+
+SPECS["glimmer_hare"] = dict(parts=HARE_PARTS, bones=HARE_BONES, skin=HARE_FUR, sculpt=no_sculpt,
+                             dress=hare_dress, props=hare_props, size=1.1, target=(0.0, 0.0, 0.3),
+                             lit=True)
+POSES["glimmer_hare"] = hare_pose
+BOBS["glimmer_hare"] = hare_bob
+
+
 def make_creature(cid, art=True):
     """Build, paint, render frames, export the glb and copy it to the game."""
     return make_monster(cid, art)

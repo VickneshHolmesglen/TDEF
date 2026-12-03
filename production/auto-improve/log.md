@@ -15,3 +15,10 @@ One entry per `game-improver` run, newest last.
 - Proof: I looked at the Blender still and a walk frame: the colours match the old 2D art. creature_model_3d_test passed 3 of 3. Live check: the fox in UnitViewport3D, both marching and in turntable mode, showed its paint, eyes and walk pose with no errors. The turntable view crops a long four-legged animal because it is framed by height only; that crop also applies to the stag, and slice (c) will need to handle it. The saves folder was backed up, compared (identical) and restored.
 - Commit: see branch head
 - Follow-ups: none new. Slices left: (b) emberwing_moth, glimmer_hare, mossback_toad; (c) the Menagerie screen (frame creatures to their width, as march mode does); (d) creatures roaming in town.
+
+## 2026-12-04 00:20 done — Glimmer hare as a rigged 3D model (Menagerie 3D, slice b, 2 of 4)
+- Item: Queue #1 "Menagerie creatures in 3D", slice (b), glimmer_hare
+- Change: added a hare spec to tools/asset-pipeline/blender/menagerie_model.py: a small crouched fawn hare with a round haunch, long hind feet, tall ears (peach inside, dark tips), a grey-brown back, cream chest, muzzle and cotton tail, dark eyes with golden glints, glowing glints along the back, and a hop where both front legs move together and both hind legs push. Built it with headless Blender 5.1, which exported assets/art/units3d/glimmer_hare.glb (plus its baked texture) and assets/source/3d/units/rigged/glimmer_hare.glb. Added a hare load test to tests/unit/menagerie/creature_model_3d_test.gd.
+- Proof: I looked at the Blender still and a hop frame; they match the old 2D art's colours and shape. creature_model_3d_test passed 4 of 4. Live check: the hare in UnitViewport3D, in both march and turntable mode, showed its paint, eye glints and pose with no errors. Because it is compact, the turntable view does not crop it. The saves folder was backed up and compared (identical).
+- Commit: see branch head
+- Follow-ups: none new. Slices left: (b) emberwing_moth, mossback_toad; (c) the Menagerie screen; (d) creatures roaming in town.
