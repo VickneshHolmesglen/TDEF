@@ -3,7 +3,11 @@
 # session until -Until (no new session starts with under 30 minutes left).
 #
 #   powershell -ExecutionPolicy Bypass -File tools\auto-improve\register-task.ps1 -At 05:00 -Until 12:00
+#   powershell -ExecutionPolicy Bypass -File tools\auto-improve\register-task.ps1 -At 00:00 -Until 03:30 -TaskName "TDef auto-improve night"
 #   Unregister-ScheduledTask -TaskName "TDef auto-improve" -Confirm:$false   # to stop it
+#
+# Each window is its own task (each passes its own -Until to run.ps1). The
+# runner's lock keeps two windows from ever running at the same time.
 #
 # Runs as you, only while you're logged on (the agent opens Godot windows for
 # live checks). Re-running this replaces the existing task.

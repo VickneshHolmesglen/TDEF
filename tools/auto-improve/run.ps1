@@ -99,16 +99,25 @@ function Get-MinutesLeft {
 
 # One runner at a time.
 $lock = Join-Path $env:TEMP "tdef-auto-improve.lock"
+# The lock holds the runner's PID. A killed runner never reaches its finally
+# block, so its lock stays behind: only a live PID counts as "another run".
 if (Test-Path $lock) {
-    $age = (Get-Date) - (Get-Item $lock).LastWriteTime
-    if ($age.TotalHours -lt 12) { Write-Output "Another run holds $lock; exiting."; exit 0 }
+    $holder = 0
+    [int]::TryParse((Get-Content $lock -Raw).Trim(), [ref]$holder) | Out-Null
+    if ($holder -and (Get-Process -Id $holder -ErrorAction SilentlyContinue)) {
+        Write-RunnerLog "skip   another run (PID $holder) holds $lock"
+        exit 0
+    }
+    Write-RunnerLog "note   removed stale lock from PID $holder"
 }
 Set-Content -Path $lock -Value $PID
 
 try {
     $session = 0
     $failures = 0
-    do {
+    # Check the window before every session, the first one too: a task that
+    # Windows starts late (PC was off at the start time) must not run outside it.
+    while ((Get-MinutesLeft) -ge $MinMinutesLeft) {
         try {
             Sync-Worktree
         } catch {
@@ -125,7 +134,8 @@ try {
         # A crashing CLI would otherwise loop straight back in; stop after two failures in a row.
         if ($code -ne 0) { $failures++ } else { $failures = 0 }
         if ($failures -ge 2) { Write-RunnerLog "abort  two failed sessions in a row"; break }
-    } while ((Get-MinutesLeft) -ge $MinMinutesLeft)
+        if (-not $Until) { break }   # no window: one session only
+    }
     Write-RunnerLog "done   $session session(s)"
 } finally {
     Remove-Item $lock -ErrorAction SilentlyContinue
