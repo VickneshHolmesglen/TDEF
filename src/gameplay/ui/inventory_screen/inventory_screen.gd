@@ -806,11 +806,27 @@ func _build_tower_part_panel(panel: Control, header_name: String, translation_ke
 	var group := ButtonGroup.new()
 	for shape: String in TOWER_PART_SHAPES:
 		grid.add_child(_create_tower_part_entry(shape, entry_prefix, art_path_format, group, preview_layer))
+	_wire_tower_part_row_focus(grid)
 	# 2026-10-11 UI pass: start with the first shape picked so the preview
 	# shows a whole tower on open -- with nothing selected, the preview column
 	# (a third of the tab) sat blank until the player clicked three times.
 	# Fires the entry's own toggled wiring, so the preview layer is set too.
 	(grid.get_child(0) as Button).button_pressed = true
+
+
+## Left/Right on a gamepad or keyboard steps to the previous/next piece in
+## this gallery's own order (ADR-0011: explicit neighbours, not Godot's
+## nearest-by-position guess, which sent Right from Top_round to
+## Top_stonemound). The first entry's Left and the last entry's Right stay
+## unset, so focus can still leave the gallery through the automatic fallback.
+func _wire_tower_part_row_focus(grid: Container) -> void:
+	var count: int = grid.get_child_count()
+	for i: int in range(count):
+		var entry: Control = grid.get_child(i) as Control
+		if i > 0:
+			entry.focus_neighbor_left = entry.get_path_to(grid.get_child(i - 1))
+		if i < count - 1:
+			entry.focus_neighbor_right = entry.get_path_to(grid.get_child(i + 1))
 
 
 ## One tower-part entry: the alpha-cut art only -- no name label underneath

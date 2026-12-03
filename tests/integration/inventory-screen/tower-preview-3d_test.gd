@@ -2,6 +2,8 @@
 ## 3D assembly preview (ADR-0043, spec 2026-11-07-3d-towers-design §5.7).
 extends GdUnitTestSuite
 
+const INVENTORY_SCREEN_SCRIPT: GDScript = preload("res://src/gameplay/ui/inventory_screen/inventory_screen.gd")
+
 var _runner: GdUnitSceneRunner
 var _screen: Control
 
@@ -72,3 +74,15 @@ func test_tower_preview_3d_turntable_turns() -> void:
 	var before: float = turntable.rotation.y
 	await _runner.simulate_frames(30, 16)
 	assert_float(absf(turntable.rotation.y - before)).is_greater(0.05)
+
+
+func test_tower_part_gallery_right_steps_to_next_piece_in_row() -> void:
+	for prefix: String in ["Base", "Shaft", "Top"]:
+		var shapes: Array[String] = INVENTORY_SCREEN_SCRIPT.TOWER_PART_SHAPES
+		for i: int in range(shapes.size() - 1):
+			var entry: Button = _screen.find_child("%s_%s" % [prefix, shapes[i]], true, false) as Button
+			var right: Node = entry.get_node(entry.focus_neighbor_right)
+			assert_str(right.name).is_equal("%s_%s" % [prefix, shapes[i + 1]])
+			var next: Button = right as Button
+			assert_str(next.get_node(next.focus_neighbor_left).name).is_equal(entry.name)
+
