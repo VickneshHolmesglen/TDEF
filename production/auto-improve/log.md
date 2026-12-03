@@ -50,3 +50,10 @@ One entry per `game-improver` run, newest last.
 - Proof: new tests/unit/visual_presentation/town_creature_roamer_test.gd passed 7 of 7. It checks which species show, the cap, the roam area's radius and connection, model scale and parent, wandering inside the area, set_species, and set_blockers. The hero walker and town backdrop tests still pass (20 of 20 across the three files). Live check: the Sanctuary screen with a toad, stag, hare and fox added to the habitat in memory. After 6 s and 10 s all four models were standing or walking on the grass around the Menagerie, clear of the building art, with no errors in the output. Saves were backed up and compared (identical).
 - Commit: see branch head
 - Follow-ups: none.
+
+## 2026-12-04 02:05 done — Flying monsters seen from higher up in Mission Select's enemy roster
+- Item: Queue "Ashwing Moth reads as a thin line in Mission Select's Enemy Forces roster"
+- Change: UnitViewport3D (src/presentation/unit3d/unit_viewport_3d.gd) has a new `pitch_deg` setting for the camera angle (default 12°, the old fixed value) and a new constant, FLYER_PITCH_DEG = 40°. The march-mode framing now allows for the depth the tilted camera sees from above, so spread wings fit inside the frame. Mission Select (mission_select_screen.gd) gives flying monsters (`MonsterResource.is_flying()`) the 40° camera. Walkers, the hero and the Menagerie views keep the 12° camera.
+- Proof: added a test, test_intel_roster_flyer_is_seen_from_higher_up_and_framed_whole: on The Ashfields the moth gets the 40° camera, walkers keep 12°, and the frame holds the wings. intel-roster-3d_test passed 3/3; tests/integration/menagerie-screen passed 16/16. Live check on The Ashfields: before, the moth was a thin line. In the roster screenshot it now shows both wings, with their eye-spots, from above. The six other monsters look unchanged. No errors. Saves backed up and compared (identical).
+- Commit: see branch head
+- Follow-ups: none.

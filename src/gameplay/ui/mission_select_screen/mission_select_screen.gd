@@ -561,7 +561,7 @@ func _intel_icon(monster_id: StringName, resource: MonsterResource) -> Control:
 	slot.add_theme_stylebox_override("panel", box)
 	var texture: Texture2D = MonsterInstance.MONSTER_TEXTURES.get(monster_id)
 	if UnitModel3D.has_model(monster_id):
-		slot.add_child(_intel_figure(monster_id))
+		slot.add_child(_intel_figure(monster_id, resource.is_flying()))
 	elif texture != null:
 		var icon := TextureRect.new()
 		icon.texture = texture
@@ -580,8 +580,9 @@ func _intel_icon(monster_id: StringName, resource: MonsterResource) -> Control:
 
 
 ## The monster's rigged 3D model marching in place (ADR-0045 creatures
-## amendment), as in the mission itself.
-func _intel_figure(monster_id: StringName) -> SubViewportContainer:
+## amendment), as in the mission itself. Flyers are seen from higher up so
+## their spread wings read instead of showing edge-on.
+func _intel_figure(monster_id: StringName, flying: bool = false) -> SubViewportContainer:
 	var holder := SubViewportContainer.new()
 	holder.name = "Figure3D"
 	holder.stretch = true
@@ -592,6 +593,8 @@ func _intel_figure(monster_id: StringName) -> SubViewportContainer:
 	view.size = Vector2i(INTEL_FIGURE_SIZE)
 	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	view.march_speed_px = INTEL_MARCH_SPEED_PX
+	if flying:
+		view.pitch_deg = UnitViewport3D.FLYER_PITCH_DEG
 	holder.add_child(view)
 	view.show_model(monster_id)
 	return holder

@@ -16,6 +16,9 @@ extends SubViewport
 
 ## A low camera so the figure reads face-on, unlike the mission's 50 degrees.
 const PITCH_DEG: float = 12.0
+## A higher camera for flying monsters: their spread wings are flat, so the
+## low camera sees them edge-on as a thin line.
+const FLYER_PITCH_DEG: float = 40.0
 const CAMERA_DISTANCE: float = 1000.0
 ## Model yaw that faces the camera (models face +X; the camera looks down -Z).
 const FACE_CAMERA_YAW: float = -PI / 2.0
@@ -39,6 +42,15 @@ var march_speed_px: float = 0.0
 ## while turning, so long or wide creatures (stag, toad, moth) never leave the
 ## frame. Off by default: the hero keeps the bigger height-only fit.
 var fit_turn_width: bool = false
+## Camera angle above the horizon in degrees. Set it before `show_model`
+## (FLYER_PITCH_DEG for flyers); changing it later re-frames the figure.
+var pitch_deg: float = PITCH_DEG:
+	set(value):
+		pitch_deg = value
+		if camera != null:
+			camera.rotation_degrees = Vector3(-pitch_deg, 0.0, 0.0)
+		if model != null:
+			_frame_on_model()
 
 
 func _init() -> void:
@@ -55,7 +67,7 @@ func _init() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.cull_mask = Hd2dScenery.RENDER_LAYER
 	camera.environment = env
-	camera.rotation_degrees = Vector3(-PITCH_DEG, 0.0, 0.0)
+	camera.rotation_degrees = Vector3(-pitch_deg, 0.0, 0.0)
 	camera.far = CAMERA_DISTANCE * 4.0
 	add_child(camera)
 	var sun := DirectionalLight3D.new()
@@ -116,15 +128,17 @@ func clear() -> void:
 ## facing, to its width as well.
 func _frame_on_model() -> void:
 	var box: AABB = model.bounds()
-	var pitch: float = deg_to_rad(PITCH_DEG)
+	var pitch: float = deg_to_rad(pitch_deg)
 	var back := Vector3(0.0, sin(pitch), cos(pitch))  # toward the camera
 	var centre: Vector3 = box.get_center()
 	var extent: float = box.size.y
 	var mid := Vector3(0.0, centre.y, 0.0)
 	if march_speed_px > 0.0:
+		# Screen height of the box seen from the tilted camera: its height plus
+		# the depth it shows from above (wings, for a high flyer camera).
 		var aspect: float = float(size.y) / float(size.x) if size.x > 0 else 1.0
-		extent = maxf(extent, box.size.x * aspect)
-		mid.x = centre.x
+		extent = maxf(box.size.y * cos(pitch) + box.size.z * sin(pitch), box.size.x * aspect)
+		mid = centre
 	elif fit_turn_width:
 		# Screen height of the turning figure: its height seen from the tilted
 		# camera plus the depth of the circle it sweeps.
