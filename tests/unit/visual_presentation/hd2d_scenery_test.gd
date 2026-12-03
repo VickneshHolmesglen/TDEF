@@ -80,3 +80,12 @@ func test_grass_never_stands_on_the_road() -> void:
 			var p2d := Vector2(o.x, o.z * sin(deg_to_rad(_scenery.profile.camera_pitch_deg)))
 			var cell := Vector2i(floori(p2d.x / 64.0), floori(p2d.y / 64.0))
 			assert_bool(cell.y == 2 and cell.x >= 0 and cell.x <= 5).override_failure_message("grass on road cell %s" % cell).is_false()
+
+
+## Draw-call budget (measured 2026-12-04): the ortho camera gains nothing from
+## depth-split shadow maps, and 4 splits cost ~200 extra draw calls on
+## the_foothills. Keep the sun on a single shadow map.
+func test_sun_uses_a_single_orthogonal_shadow_map() -> void:
+	var sun := _scenery.get_node("Sun") as DirectionalLight3D
+	assert_bool(sun.shadow_enabled).is_true()
+	assert_int(sun.directional_shadow_mode).is_equal(DirectionalLight3D.SHADOW_ORTHOGONAL)

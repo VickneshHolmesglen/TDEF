@@ -388,6 +388,11 @@ func _build_camera_and_light() -> void:
 	sun.layers = RENDER_LAYER
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = CAMERA_DISTANCE * 2.0
+	# One shadow map, not the default 4 depth splits: the camera is
+	# orthographic and the whole map sits at about the same depth, so splits
+	# only redraw every prop into extra shadow maps (~200 draw calls on
+	# the_foothills, no visible change; measured 2026-12-04).
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.rotation_degrees = profile.sun_rotation_deg
 	add_child(sun)
 
