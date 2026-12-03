@@ -330,12 +330,27 @@ func refresh_town(animate: bool = true) -> void:
 		_town_backdrop.get_creature_roamer().set_species(TownCreatureRoamer.habitat_species())
 
 
-## What each building covers on screen; the strolling hero stays clear of it.
+## What each building covers on screen, plus the overlays drawn over the
+## town's bottom edge (the info strip and the shell's Launch Mission button):
+## the strolling hero and the roaming creatures stay clear of all of them.
 func _town_hero_blockers() -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	for id: StringName in _town_views:
 		rects.append(_town_views[id].occupied_rect())
+	rects.append_array(town_overlay_rects(size))
 	return rects
+
+
+## Screen rects (diorama px) of the overlays drawn over the town for a diorama
+## of `diorama_size`: the bottom info strip and the Launch Mission button,
+## which SanctuaryUI anchors to the same bottom-right corner as the diorama.
+static func town_overlay_rects(diorama_size: Vector2) -> Array[Rect2]:
+	var strip_right: float = diorama_size.x - INFO_STRIP_RIGHT_GAP
+	var strip := Rect2(INFO_STRIP_LEFT, diorama_size.y - INFO_STRIP_BOTTOM_GAP - INFO_STRIP_HEIGHT,
+			maxf(strip_right - INFO_STRIP_LEFT, 0.0), INFO_STRIP_HEIGHT)
+	var launch := Rect2(diorama_size - SanctuaryUI.LAUNCH_BUTTON_SIZE - Vector2(LAUNCH_BUTTON_GAP, LAUNCH_BUTTON_GAP),
+			SanctuaryUI.LAUNCH_BUTTON_SIZE)
+	return [strip, launch]
 
 
 ## Events carry varied payloads; any of them just means "re-score".
@@ -354,6 +369,16 @@ func _on_town_building_pressed(building_id: StringName) -> void:
 		building_selected.emit(view.building.target_state)
 
 
+## Town info strip geometry (diorama px): left inset, height, gap below it,
+## and the gap on its right that leaves room for the Launch Mission button
+## (SanctuaryUI.LAUNCH_BUTTON_SIZE, LAUNCH_BUTTON_GAP from the corner).
+const INFO_STRIP_LEFT: float = 12.0
+const INFO_STRIP_HEIGHT: float = 32.0
+const INFO_STRIP_BOTTOM_GAP: float = 8.0
+const LAUNCH_BUTTON_GAP: float = 24.0
+const INFO_STRIP_RIGHT_GAP: float = SanctuaryUI.LAUNCH_BUTTON_SIZE.x + LAUNCH_BUTTON_GAP + 16.0
+
+
 ## Bottom hint line on a translucent chrome strip: the Overview background's
 ## rocky bottom edge made bare parchment text hard to read. Stops short of the
 ## Launch Mission button (SanctuaryUI.LAUNCH_BUTTON_SIZE, 24 px from the right).
@@ -364,10 +389,10 @@ func _build_town_info_strip() -> PanelContainer:
 	strip.anchor_top = 1.0
 	strip.anchor_bottom = 1.0
 	strip.anchor_right = 1.0
-	strip.offset_left = 12.0
-	strip.offset_top = -40.0
-	strip.offset_right = -(SanctuaryUI.LAUNCH_BUTTON_SIZE.x + 24.0 + 16.0)
-	strip.offset_bottom = -8.0
+	strip.offset_left = INFO_STRIP_LEFT
+	strip.offset_top = -(INFO_STRIP_BOTTOM_GAP + INFO_STRIP_HEIGHT)
+	strip.offset_right = -INFO_STRIP_RIGHT_GAP
+	strip.offset_bottom = -INFO_STRIP_BOTTOM_GAP
 	var box := ShellChromeStyle.chrome_panel_stylebox()
 	box.bg_color.a = 0.82
 	box.border_width_top = 1

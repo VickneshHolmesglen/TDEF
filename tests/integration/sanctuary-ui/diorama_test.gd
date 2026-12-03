@@ -271,3 +271,38 @@ func test_shadow_is_sized_proportional_to_its_structure_sprite() -> void:
 	# _build_shadow_for(): ellipse_size = sprite_display_size * (0.7, 0.18)
 	assert_float(shadow.size.x).is_equal_approx(sprite.size.x * 0.7, 0.01)
 	assert_float(shadow.size.y).is_equal_approx(sprite.size.y * 0.18, 0.01)
+
+
+# ---------------------------------------------------------------------------
+# Town hero keeps clear of the bottom overlays (auto-improve 2026-12-04)
+# ---------------------------------------------------------------------------
+
+## Regression: the strolling hero walked under the bottom info strip at the
+## foot of the gate road. The strip and the Launch Mission button are now
+## blockers, and their rects match where the real nodes are drawn.
+func test_town_hero_blockers_cover_the_info_strip_and_launch_button() -> void:
+	# Arrange
+	await await_idle_frame()
+	await await_idle_frame()
+	var diorama: Control = _shell.get_diorama()
+	var strip: Control = diorama.get_node(^"TownInfoStrip")
+	var launch: Control = _shell.get_node(^"LaunchMissionButton")
+	var launch_local := Rect2(launch.global_position - diorama.global_position, launch.size)
+
+	# Act
+	var blockers: Array[Rect2] = diorama.call("_town_hero_blockers")
+
+	# Assert
+	assert_bool(blockers.has(strip.get_rect())).is_true()
+	assert_bool(blockers.has(launch_local)).is_true()
+	var cell: float = 40.0
+	var feet_row: int = int(strip.position.y / cell) + 1  # a cell whose feet sit inside the strip
+	var cells: Dictionary = {}
+	for x: int in range(0, int(diorama.size.x / cell)):
+		for y: int in range(0, feet_row + 2):
+			cells[Vector2i(x, y)] = Grid.CellType.PATH
+	var walkable: Dictionary[Vector2i, float] = TownHeroWalker.walkable_cells(cells, cell, blockers)
+	for c: Vector2i in walkable:
+		var feet: Vector2 = TownHeroWalker.cell_center(c, cell)
+		assert_bool(strip.get_rect().has_point(feet)).is_false()
+		assert_bool(launch_local.has_point(feet)).is_false()

@@ -57,3 +57,10 @@ One entry per `game-improver` run, newest last.
 - Proof: added a test, test_intel_roster_flyer_is_seen_from_higher_up_and_framed_whole: on The Ashfields the moth gets the 40° camera, walkers keep 12°, and the frame holds the wings. intel-roster-3d_test passed 3/3; tests/integration/menagerie-screen passed 16/16. Live check on The Ashfields: before, the moth was a thin line. In the roster screenshot it now shows both wings, with their eye-spots, from above. The six other monsters look unchanged. No errors. Saves backed up and compared (identical).
 - Commit: see branch head
 - Follow-ups: none.
+
+## 2026-12-04 02:30 done — Town hero no longer walks under the bottom info bar
+- Item: Queue "Town hero walks under the bottom info bar at the foot of the gate road"
+- Change: the Sanctuary town's list of no-go areas for the strolling hero and the roaming creatures now includes the bottom info bar and the Launch Mission button, not just the buildings. Before, they only avoided buildings. Files: src/presentation/sanctuary_ui/diorama.gd (new `town_overlay_rects()`). The bar's size and position now come from named constants, so the bar and its no-go area can't drift apart.
+- Proof: new test test_town_hero_blockers_cover_the_info_strip_and_launch_button in tests/integration/sanctuary-ui/diorama_test.gd. It checks that the no-go areas match where the real bar and button are drawn, and that no walkable cell puts the hero's feet under either one. diorama_test passed 17 of 17, and tests/unit/visual_presentation all passed. Live check on the real Sanctuary screen: the hero strolled for 30 s. At the foot of the gate road it stopped on the row above the bar, with the whole figure visible (screenshot). No errors. Saves were backed up and compared (identical).
+- Commit: see branch head
+- Follow-ups: none.
