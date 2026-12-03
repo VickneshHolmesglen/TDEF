@@ -115,7 +115,9 @@ Set-Content -Path $lock -Value $PID
 try {
     $session = 0
     $failures = 0
-    do {
+    # Check the window before every session, the first one too: a task that
+    # Windows starts late (PC was off at the start time) must not run outside it.
+    while ((Get-MinutesLeft) -ge $MinMinutesLeft) {
         try {
             Sync-Worktree
         } catch {
@@ -132,7 +134,8 @@ try {
         # A crashing CLI would otherwise loop straight back in; stop after two failures in a row.
         if ($code -ne 0) { $failures++ } else { $failures = 0 }
         if ($failures -ge 2) { Write-RunnerLog "abort  two failed sessions in a row"; break }
-    } while ((Get-MinutesLeft) -ge $MinMinutesLeft)
+        if (-not $Until) { break }   # no window: one session only
+    }
     Write-RunnerLog "done   $session session(s)"
 } finally {
     Remove-Item $lock -ErrorAction SilentlyContinue
