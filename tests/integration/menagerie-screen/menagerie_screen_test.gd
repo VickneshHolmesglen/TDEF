@@ -239,3 +239,36 @@ func test_disconnect_own_subscriptions_is_idempotent_safe_to_call() -> void:
 	# double-disconnect safety (unlike ConflictIndicator, this screen has no
 	# _exit_tree() fallback since it's mounted/unmounted purely via RoomHost).
 	assert_bool(true).is_true()
+
+
+# ---------------------------------------------------------------------------
+# 3D figure (Menagerie creatures in 3D, slice c)
+# ---------------------------------------------------------------------------
+
+func test_menagerie_detail_focus_shows_the_species_3d_figure() -> void:
+	var stag_id: int = _add_creature(CreatureInstance.CreatureState.HABITAT, 70.0, &"aurora_stag")
+	_screen.call("_rebuild_roster")
+	_screen.call("_on_roster_entry_pressed", stag_id)
+	var view: UnitViewport3D = _screen.call("get_figure_view")
+	assert_object(view.model).is_not_null()
+	assert_bool((view.get_parent() as Control).visible).is_true()
+
+
+func test_menagerie_detail_figure_hidden_without_a_model_or_focus() -> void:
+	var view: UnitViewport3D = _screen.call("get_figure_view")
+	assert_bool((view.get_parent() as Control).visible).is_false()  # nothing focused
+	var unknown_id: int = _add_creature(CreatureInstance.CreatureState.HABITAT)  # test_species: no model
+	_screen.call("_rebuild_roster")
+	_screen.call("_on_roster_entry_pressed", unknown_id)
+	assert_object(view.model).is_null()
+	assert_bool((view.get_parent() as Control).visible).is_false()
+
+
+func test_menagerie_detail_figure_frames_the_full_turn_of_wide_creatures() -> void:
+	var toad_id: int = _add_creature(CreatureInstance.CreatureState.HABITAT, 70.0, &"mossback_toad")
+	_screen.call("_rebuild_roster")
+	_screen.call("_on_roster_entry_pressed", toad_id)
+	var view: UnitViewport3D = _screen.call("get_figure_view")
+	var box: AABB = view.model.bounds()
+	var aspect: float = float(view.size.y) / float(view.size.x)
+	assert_float(view.camera.size).is_greater_equal(2.0 * UnitViewport3D.turn_radius(box) * aspect)

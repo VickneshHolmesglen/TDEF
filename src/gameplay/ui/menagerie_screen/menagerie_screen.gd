@@ -101,6 +101,14 @@ var _detail_temperament_label: Label
 var _rehome_button: Button
 var _rehome_confirm_dialog: ConfirmationDialog
 var _pending_rehome_id: int = -1
+## The focused creature's rigged 3D model on a slow turntable (ADR-0045
+## creatures amendment), at the top of the detail panel. Hidden when nothing
+## is focused or the species has no model.
+const FIGURE_SIZE: Vector2 = Vector2(0, 220)
+const FIGURE_SPIN_DEG: float = 25.0
+var _figure_holder: SubViewportContainer
+var _figure_view: UnitViewport3D
+var _figure_species: StringName = &""
 
 
 func _ready() -> void:
@@ -118,6 +126,7 @@ func _ready() -> void:
 	_sacrifice_confirm_dialog.get_ok_button().set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
 	_input_mode_tracker.input_mode_changed.connect(_on_input_mode_changed)
 	_build_rehome_controls()
+	_build_figure_view()
 	_apply_room_styles()
 
 	GEventBus.creature_acquired.connect(_on_roster_changed)
@@ -455,6 +464,7 @@ func _refresh_detail_panel() -> void:
 		_sacrifice_button.disabled = true
 		_detail_temperament_label.text = ""
 		_rehome_button.visible = false
+		_show_figure(&"")
 		return
 
 	_detail_species_label.text = _species_display_name(creature.species)
@@ -465,6 +475,7 @@ func _refresh_detail_panel() -> void:
 		or creature.state == CreatureInstance.CreatureState.SACRIFICED
 	_detail_temperament_label.text = temperament_text(creature)
 	_refresh_rehome_button(creature)
+	_show_figure(creature.species)
 
 
 ## GDD: "confirm on a non-actionable target opens explanatory context" rather
@@ -566,6 +577,41 @@ func _build_rehome_controls() -> void:
 	_rehome_confirm_dialog.get_cancel_button().set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CANCEL)
 	_rehome_confirm_dialog.get_ok_button().set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
 	add_child(_rehome_confirm_dialog)
+
+
+func _build_figure_view() -> void:
+	_figure_holder = SubViewportContainer.new()
+	_figure_holder.name = &"Figure3D"
+	_figure_holder.stretch = true
+	_figure_holder.custom_minimum_size = FIGURE_SIZE
+	_figure_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_figure_holder.visible = false
+	_figure_view = UnitViewport3D.new()
+	_figure_view.name = &"UnitViewport3D"
+	_figure_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_figure_view.spin_speed_deg = FIGURE_SPIN_DEG
+	_figure_view.fit_turn_width = true
+	_figure_holder.add_child(_figure_view)
+	_detail_species_label.get_parent().add_child(_figure_holder)
+	_detail_species_label.get_parent().move_child(_figure_holder, 0)
+
+
+## Shows `species_id`'s 3D model, or hides the figure for an empty id or a
+## species without a model. Keeps the turntable going if it is unchanged.
+func _show_figure(species_id: StringName) -> void:
+	if species_id == _figure_species:
+		return
+	_figure_species = species_id
+	if species_id == &"" or _figure_view.show_model(species_id) == null:
+		_figure_view.clear()
+		_figure_holder.visible = false
+		return
+	_figure_holder.visible = true
+
+
+## The 3D figure's viewport, for tests.
+func get_figure_view() -> UnitViewport3D:
+	return _figure_view
 
 
 ## Hidden for creatures that can never be rehomed (breeding pen, sacrificed);

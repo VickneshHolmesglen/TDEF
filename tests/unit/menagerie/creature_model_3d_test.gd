@@ -58,3 +58,8 @@ func test_emberwing_moth_builds_with_skeleton_and_walk() -> void:
 	assert_object(model._skeleton).is_not_null()
 	assert_str(String(model._walk)).ends_with("walk")
 	assert_float(model.bounds().size.y).is_greater(0.0)
+
+
+func test_turn_radius_is_the_farthest_corner_from_the_vertical_axis() -> void:
+	var box := AABB(Vector3(-3.0, 0.0, -1.0), Vector3(4.0, 2.0, 5.0))  # x -3..1, z -1..4
+	assert_float(UnitViewport3D.turn_radius(box)).is_equal_approx(5.0, 0.0001)  # corner (-3, 4)

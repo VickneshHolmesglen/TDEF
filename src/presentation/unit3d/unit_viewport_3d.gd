@@ -35,6 +35,10 @@ var spin_speed_deg: float = 30.0
 ## Walk-in-place speed in 2D px per second; above 0 the figure marches in
 ## MARCH_DIRECTION instead of turning, and the frame fits its width too.
 var march_speed_px: float = 0.0
+## When true, a spinning figure is also fitted to the widest circle it sweeps
+## while turning, so long or wide creatures (stag, toad, moth) never leave the
+## frame. Off by default: the hero keeps the bigger height-only fit.
+var fit_turn_width: bool = false
 
 
 func _init() -> void:
@@ -59,6 +63,7 @@ func _init() -> void:
 	sun.light_cull_mask = Hd2dScenery.RENDER_LAYER
 	sun.rotation_degrees = Vector3(-50.0, -35.0, 0.0)
 	add_child(sun)
+	size_changed.connect(_on_size_changed)
 
 
 func _process(delta: float) -> void:
@@ -91,6 +96,12 @@ func show_model(model_id: StringName, attachments: Array[StringName] = []) -> Un
 	return model
 
 
+## A container sets the real size only after layout: re-frame then.
+func _on_size_changed() -> void:
+	if model != null:
+		_frame_on_model()
+
+
 ## Removes the shown model.
 func clear() -> void:
 	if model != null:
@@ -101,7 +112,8 @@ func clear() -> void:
 
 ## Centres the camera on the figure. A spinning figure is fitted to its
 ## height only (a weapon sweeping past the sides briefly reads better than a
-## tiny hero); a marching one, which keeps its facing, to its width as well.
+## tiny hero) unless `fit_turn_width` is on; a marching one, which keeps its
+## facing, to its width as well.
 func _frame_on_model() -> void:
 	var box: AABB = model.bounds()
 	var pitch: float = deg_to_rad(PITCH_DEG)
@@ -113,5 +125,21 @@ func _frame_on_model() -> void:
 		var aspect: float = float(size.y) / float(size.x) if size.x > 0 else 1.0
 		extent = maxf(extent, box.size.x * aspect)
 		mid.x = centre.x
+	elif fit_turn_width:
+		# Screen height of the turning figure: its height seen from the tilted
+		# camera plus the depth of the circle it sweeps.
+		var aspect: float = float(size.y) / float(size.x) if size.x > 0 else 1.0
+		var radius: float = turn_radius(box)
+		extent = maxf(box.size.y * cos(pitch) + 2.0 * radius * sin(pitch), 2.0 * radius * aspect)
 	camera.size = extent * frame_margin
 	camera.position = mid + back * CAMERA_DISTANCE
+
+
+## Radius of the circle `box` sweeps when turned about the vertical axis
+## through the turntable's centre (the farthest corner from that axis).
+static func turn_radius(box: AABB) -> float:
+	var radius: float = 0.0
+	for x: float in [box.position.x, box.end.x]:
+		for z: float in [box.position.z, box.end.z]:
+			radius = maxf(radius, Vector2(x, z).length())
+	return radius
