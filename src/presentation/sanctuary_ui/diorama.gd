@@ -280,6 +280,7 @@ func _build_town() -> void:
 		GEventBus.creature_bred, GEventBus.creature_sacrificed, GEventBus.tech_unlocked,
 		GEventBus.item_rune_imbued, GEventBus.hero_equipment_crafted, GEventBus.skill_tree_node_unlocked,
 		GEventBus.tarot_deck_changed, GEventBus.sanctuary_structure_built,
+		GEventBus.creature_moved_to_breeding_pen, GEventBus.creature_returned_from_breeding_pen,
 	]
 	for sig: Signal in _town_refresh_signals:
 		sig.connect(_on_town_progress_event)
@@ -309,7 +310,7 @@ func _setup_hd2d_backdrop() -> void:
 	var buildings: Array[SanctuaryBuildingResource] = []
 	for id: StringName in _town_views:
 		buildings.append(_town_views[id].building)
-	if _town_backdrop.setup(size, buildings, _town_hero_blockers()):
+	if _town_backdrop.setup(size, buildings, _town_hero_blockers(), TownCreatureRoamer.habitat_species()):
 		background.texture = _town_backdrop.get_texture()
 		background.stretch_mode = TextureRect.STRETCH_SCALE
 
@@ -324,6 +325,9 @@ func refresh_town(animate: bool = true) -> void:
 			_town_views[id].play_tier_up()
 	if _town_backdrop != null and _town_backdrop.get_hero_walker() != null:
 		_town_backdrop.get_hero_walker().set_blockers(_town_hero_blockers())
+	if _town_backdrop != null and _town_backdrop.get_creature_roamer() != null:
+		_town_backdrop.get_creature_roamer().set_blockers(_town_hero_blockers())
+		_town_backdrop.get_creature_roamer().set_species(TownCreatureRoamer.habitat_species())
 
 
 ## What each building covers on screen; the strolling hero stays clear of it.
