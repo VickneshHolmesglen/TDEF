@@ -99,9 +99,16 @@ function Get-MinutesLeft {
 
 # One runner at a time.
 $lock = Join-Path $env:TEMP "tdef-auto-improve.lock"
+# The lock holds the runner's PID. A killed runner never reaches its finally
+# block, so its lock stays behind: only a live PID counts as "another run".
 if (Test-Path $lock) {
-    $age = (Get-Date) - (Get-Item $lock).LastWriteTime
-    if ($age.TotalHours -lt 12) { Write-Output "Another run holds $lock; exiting."; exit 0 }
+    $holder = 0
+    [int]::TryParse((Get-Content $lock -Raw).Trim(), [ref]$holder) | Out-Null
+    if ($holder -and (Get-Process -Id $holder -ErrorAction SilentlyContinue)) {
+        Write-RunnerLog "skip   another run (PID $holder) holds $lock"
+        exit 0
+    }
+    Write-RunnerLog "note   removed stale lock from PID $holder"
 }
 Set-Content -Path $lock -Value $PID
 
