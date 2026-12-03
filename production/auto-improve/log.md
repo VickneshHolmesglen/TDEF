@@ -92,3 +92,10 @@ One entry per `game-improver` run, newest last.
 - Proof: tests/integration/ascension passed 17 of 17 and tests/unit/ascension passed 10 of 10. No live check, because nothing on screen changed.
 - Commit: see branch head
 - Follow-ups: none.
+
+## 2026-12-04 06:30 done — Rune slot cap already holds for items below their base (regression test)
+- Item: Queue "Rune slots: an item rolled with fewer slots than its slot base can be topped up past the +2 cap"
+- Change: no game code changed, because the bug isn't real. extra = count - base reads 0 while an item is below its base, so the Forge's first purchases only fill it up to the base. The extra count then climbs 1, 2 and the cap stops it at base + 2. A fix that checks the total would block exactly the same purchases. I added a test, test_ascension_add_rune_slot_caps_total_for_an_item_below_its_base, to tests/integration/ascension/ascension_rewards_integration_test.gd. It gives an iron sword (base 2) 0 slots and lots of shards, buys slots until the Forge refuses, then checks the sword ends at 4 slots with no next shard or gold price.
+- Proof: tests/integration/ascension passed 18 of 18. Before that, with a trial total-cap fix in place, tests/unit/ascension passed 10 of 10 and tests/integration/equipment-forge-screen 31 of 31. The new test also passes on the unchanged code, which confirms the cap already worked, so I dropped the trial fix. No live check, because nothing on screen changed.
+- Commit: see branch head
+- Follow-ups: none.

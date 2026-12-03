@@ -230,6 +230,29 @@ func test_ascension_add_rune_slot_stops_at_the_cap() -> void:
 	assert_int(_shards()).is_equal(500)
 
 
+## Backlog 2026-12-04 asked whether an item holding fewer slots than its base
+## (0 here) could be topped up past base + 2, since extra = count - base reads
+## 0 for it. It can't: the extra count only starts rising above the base, so
+## the total still stops at base + 2. This guards that cap.
+func test_ascension_add_rune_slot_caps_total_for_an_item_below_its_base() -> void:
+	# Arrange: an iron sword (weapon, base 2) holding 0 rune slots.
+	var sword: int = _craft_iron_sword()
+	for slot: InventorySlot in GInventory._slots:
+		if slot != null and slot.instance_id == sword:
+			slot.rune_slot_count = 0
+	_give_shards(5000)
+
+	# Act: buy slots until the Forge refuses (bounded so a bug can't loop).
+	var bought: int = 0
+	while bought < 10 and _forge.resolve_add_rune_slot(sword):
+		bought += 1
+
+	# Assert: the total stops at base 2 + 2 extra = 4.
+	assert_int(GInventory.get_slot_contents_by_instance_id(sword)["rune_slot_count"] as int).is_equal(4)
+	assert_int(_forge.add_rune_slot_cost(sword)).is_equal(-1)
+	assert_int(_forge.add_rune_slot_gold_cost(sword)).is_equal(-1)
+
+
 func test_ascension_add_rune_slot_rejects_unknown_item() -> void:
 	_give_shards(40)
 	assert_bool(_forge.resolve_add_rune_slot(987654)).is_false()
