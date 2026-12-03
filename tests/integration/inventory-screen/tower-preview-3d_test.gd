@@ -86,3 +86,44 @@ func test_tower_part_gallery_right_steps_to_next_piece_in_row() -> void:
 			var next: Button = right as Button
 			assert_str(next.get_node(next.focus_neighbor_left).name).is_equal(entry.name)
 
+
+
+## Puts one Foundation into the Inventory and picks it on the Assemble tab.
+func _pick_foundation(item_id: StringName) -> int:
+	var definition: ItemDefinitionResource = GGameDataRegistry.get_item_definition(item_id)
+	var slot_index: int = GInventory.add_unique_item(definition)
+	var instance_id: int = GInventory.get_slot_contents(slot_index)["instance_id"] as int
+	_screen.call("_on_assemble_component_pressed", "foundation", instance_id)
+	return instance_id
+
+
+func _tier_groups_visible(model: TowerModel3D, tier: int) -> bool:
+	var groups: Array[Node] = model.find_children("Tier%d" % tier, "", true, false)
+	assert_int(groups.size()).is_greater(0)
+	for group: Node in groups:
+		if not (group as Node3D).visible:
+			return false
+	return true
+
+
+func test_tower_preview_3d_shows_tier_1_with_no_foundation_picked() -> void:
+	_pick("Base_octagon")
+	_pick("Shaft_octagon")
+	_pick("Top_octagon")
+	assert_int(_screen.call("preview_tier")).is_equal(1)
+	assert_bool(_tier_groups_visible(_screen.get("_preview_model") as TowerModel3D, 2)).is_false()
+
+
+func test_tower_preview_3d_picked_tier_2_foundation_shows_tier_2_body() -> void:
+	_pick("Base_octagon")
+	_pick("Shaft_octagon")
+	_pick("Top_octagon")
+	var instance_id: int = _pick_foundation(&"reinforced_foundation_component")
+	assert_int(_screen.call("preview_tier")).is_equal(2)
+	var model: TowerModel3D = _screen.get("_preview_model") as TowerModel3D
+	assert_bool(_tier_groups_visible(model, 2)).is_true()
+	assert_bool(_tier_groups_visible(model, 3)).is_false()
+	# Unpicking the Foundation takes the preview back to tier 1.
+	_screen.call("_on_assemble_component_pressed", "foundation", instance_id)
+	assert_int(_screen.call("preview_tier")).is_equal(1)
+	assert_bool(_tier_groups_visible(_screen.get("_preview_model") as TowerModel3D, 2)).is_false()

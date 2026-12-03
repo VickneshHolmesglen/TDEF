@@ -17,7 +17,7 @@ review them and merge into `main` when you're happy.
 - [x] Town hero walks under the bottom info bar at the foot of the gate road: pass the bar's rect (and any other overlay over the town) to TownHeroWalker as a blocker, so the figure stays fully visible. Done 2026-12-04.
 - [x] Inventory 3D hero: let the player turn the figure by dragging with the mouse (and the right stick on gamepad); resume the slow turntable a few seconds after letting go. Done 2026-12-04.
 - [x] Gamepad focus in the Inventory tower builder: pressing Right from Top_round jumps to Top_stonemound instead of the next piece in the row. Fix the focus neighbours. Done 2026-12-04.
-- [ ] Inventory tower preview always shows tier 1. Show the tier the selected blueprint actually has.
+- [x] Inventory tower preview always shows tier 1. Show the tier the selected blueprint actually has. Done 2026-12-04 (the preview follows the Foundation picked on the Assemble tab).
 - [ ] Ascension shards stack to 99 per bag slot but the Blade upgrade needs 300: crafting should count shards across all stacks (check the forge's cost check and the bag UI's count).
 - [ ] Rune slots: an item rolled with fewer slots than its slot base can be topped up past the +2 cap (extra = count - base). Cap the total at base + 2 and add a regression test.
 - [ ] Launching a second mission from inside MissionScene was seen to keep the previous mission's tower visual (only in a test harness so far). Reproduce through the real flow (win, back to Mission Select, launch another map); fix if real, otherwise note it as not reproducible.

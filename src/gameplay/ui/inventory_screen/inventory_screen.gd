@@ -735,9 +735,16 @@ func _refresh_tower_preview_3d() -> void:
 	set_process(ready)
 	if not ready:
 		return
-	# Shapes carry no tier here (the galleries list shapes, not owned items),
-	# so the preview shows the T1 body (ledgered ruling, 3D towers plan Task 11).
-	_preview_model = _preview_viewport.show_tower(StringName(base), StringName(shaft), crown, 1, false)
+	_preview_model = _preview_viewport.show_tower(StringName(base), StringName(shaft), crown, preview_tier(), false)
+
+
+## The tier the 3D preview shows: the tier of the Foundation picked on the
+## Assemble tab (a tower takes its Foundation's tier), or 1 when none is
+## picked. The shape galleries list shapes, not owned items, so they carry
+## no tier of their own.
+func preview_tier() -> int:
+	var tier: int = _resolve_selected_foundation_tier()
+	return clampi(tier, 1, 4) if tier != -1 else 1
 
 
 func _process(delta: float) -> void:
@@ -1848,6 +1855,8 @@ func _create_assemble_component_button(slot: String, instance_id: int, definitio
 func _on_assemble_component_pressed(slot: String, instance_id: int) -> void:
 	_assemble_selection[slot] = -1 if _assemble_selection.get(slot, -1) == instance_id else instance_id
 	_rebuild_assemble_lists()
+	if slot == "foundation":
+		_refresh_tower_preview_3d()  # the preview shows the Foundation's tier
 
 
 func _rebuild_assembled_list() -> void:
@@ -1939,6 +1948,7 @@ func _on_assemble_confirmed() -> void:
 	_assemble_selection = {"foundation": -1, "weapon": -1, "focus": -1, "power": -1, "shaft": -1, "top": -1}
 	_assemble_name_edit.text = ""
 	_rebuild_assemble_lists()
+	_refresh_tower_preview_3d()  # no Foundation picked any more: back to tier 1
 
 
 # ---------------------------------------------------------------------------
