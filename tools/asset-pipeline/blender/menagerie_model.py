@@ -465,6 +465,96 @@ POSES["mossback_toad"] = toad_pose
 BOBS["mossback_toad"] = toad_bob
 
 
+# ---------------------------------------------------------------- emberwing moth
+# A big ember moth (species tier 2, flying): pointed forewings and rounded
+# hindwings in smouldering orange with a dark brown border and dark eye-spots
+# around a glowing ember centre; a brown furry body with a golden collar and
+# feathered antennae. Modelled hovering like the ashwing moth (bestiary.py):
+# the body sits 0.5 m up and the wings flap in the walk cycle.
+# Palette from assets/art/species/emberwing_moth.png.
+EMBER_BODY = "#7a4a22"
+EMBER_EDGE = "#5a3a22"
+EMBER_WING = "#e0761c"
+EMBER_HOT = "#ff9a2a"
+EMBER_GOLD = "#f2b440"
+EMBER_DARK = "#2a1420"
+
+EMBER_PARTS = [
+    ("ell", (0.0, 0, 0.55), (0.09, 0.075, 0.075)),                 # thorax
+    ("cap", (-0.05, 0, 0.54), (-0.27, 0, 0.5), 0.065, 0.026),      # abdomen
+    ("ell", (0.11, 0, 0.56), (0.045, 0.05, 0.045)),               # head
+]
+EMBER_BONES = mirror_bones([
+    ("body", None, (-0.08, 0, 0.55), (0.1, 0, 0.56)),
+    ("head", "body", (0.1, 0, 0.56), (0.17, 0, 0.56)),
+    ("abdomen", "body", (-0.05, 0, 0.54), (-0.27, 0, 0.5)),
+    ("wing_f.L", "body", (0.03, 0.05, 0.58), (0.12, 0.5, 0.6)),
+    ("wing_b.L", "body", (-0.05, 0.05, 0.56), (-0.12, 0.34, 0.54)),
+])
+
+
+def _inset(pts, k):
+    """pts pulled towards their centre by factor k (the wing's bright inner panel)."""
+    cx = sum(p[0] for p in pts) / len(pts)
+    cy = sum(p[1] for p in pts) / len(pts)
+    return [(cx + (x - cx) * k, cy + (y - cy) * k, z) for x, y, z in pts]
+
+
+def ember_props(arm):
+    for s in (-1, 1):
+        side = "L" if s > 0 else "R"
+        # forewing: long and pointed, swept forward; hindwing: rounded lobe
+        fw = [(0.05, 0.05, 0.58), (0.2, 0.2, 0.6), (0.3, 0.46, 0.62), (0.12, 0.54, 0.62),
+              (-0.05, 0.42, 0.6), (-0.07, 0.12, 0.57)]
+        hw = [(-0.04, 0.05, 0.56), (-0.02, 0.24, 0.55), (-0.1, 0.36, 0.54), (-0.24, 0.32, 0.53),
+              (-0.28, 0.14, 0.53), (-0.12, 0.05, 0.55)]
+        f = lambda pts: [(x, s * y, z) for x, y, z in pts]
+        lift = lambda pts, dz: [(x, y, z + dz) for x, y, z in pts]
+        for bone, pts in (("wing_f." + side, fw), ("wing_b." + side, hw)):
+            # dark brown border, orange panel on top of it
+            on_bone(arm, bone, lambda f=f, pts=pts: _solid(poly(f(pts), EMBER_EDGE), 0.008))
+            on_bone(arm, bone, lambda f=f, pts=pts: _solid(
+                poly(f(lift(_inset(pts, 0.78), 0.005)), EMBER_WING), 0.006))
+        # eye-spots: dark ring, glowing ember centre
+        for bone, (x, y, z, r) in (("wing_f", (0.09, 0.33, 0.618, 0.06)),
+                                   ("wing_b", (-0.15, 0.2, 0.552, 0.045))):
+            on_bone(arm, "%s.%s" % (bone, side), lambda x=x, y=y, z=z, r=r, s=s: (
+                ellipsoid(x, s * y, z, r, r, 0.006, EMBER_DARK),
+                ellipsoid(x, s * y, z + 0.003, r * 0.55, r * 0.55, 0.006, EMBER_HOT, glow=True)))
+        # a hot glowing streak near the forewing root
+        on_bone(arm, "wing_f." + side, lambda s=s: ellipsoid(0.07, s * 0.18, 0.614, 0.06, 0.035, 0.005,
+                                                             EMBER_HOT, glow=True))
+        # feathered antennae and big dark eyes
+        on_bone(arm, "head", lambda s=s: (
+            cone_at((0.14, s * 0.025, 0.59), 0.022, 0.22, EMBER_EDGE, axis=(0.6, s * 0.55, 0.6), n=4),
+            ellipsoid(0.15, s * 0.032, 0.565, 0.02, 0.02, 0.02, EMBER_DARK)))
+        for x in (0.05, 0.0, -0.05):  # dangling legs
+            on_bone(arm, "body", lambda x=x, s=s: cone_at((x, s * 0.045, 0.5), 0.008, 0.11, EMBER_DARK,
+                                                          axis=(0.2, s * 0.3, -1), n=4))
+    on_bone(arm, "body", lambda: ellipsoid(0.04, 0, 0.6, 0.075, 0.085, 0.045, EMBER_GOLD))   # golden collar
+    for i, x in enumerate((-0.1, -0.16, -0.22)):                                             # abdomen bands
+        on_bone(arm, "abdomen", lambda x=x, i=i: ellipsoid(x, 0, 0.525 - i * 0.012, 0.018,
+                                                            0.055 - i * 0.01, 0.05 - i * 0.01, EMBER_GOLD))
+
+
+def ember_pose(phase):
+    if phase is None:
+        return {"wing_f.L": (0.0, 0.3), "wing_f.R": (0.0, -0.3), "wing_b.L": (0.0, 0.2), "wing_b.R": (0.0, -0.2)}
+    f = 0.7 * math.sin(phase)
+    return {"wing_f.L": (0.0, f), "wing_f.R": (0.0, -f), "wing_b.L": (0.0, f * 0.8), "wing_b.R": (0.0, -f * 0.8),
+            "abdomen": 0.1 * math.cos(phase)}
+
+
+def ember_bob(arm, phase):
+    arm.location.z = 0.04 * math.sin(phase + 1.0) if phase is not None else 0.0
+
+
+SPECS["emberwing_moth"] = dict(parts=EMBER_PARTS, bones=EMBER_BONES, skin=EMBER_BODY, sculpt=no_sculpt,
+                               dress=no_dress, props=ember_props, size=1.3, target=(0.0, 0, 0.5), lit=True)
+POSES["emberwing_moth"] = ember_pose
+BOBS["emberwing_moth"] = ember_bob
+
+
 def make_creature(cid, art=True):
     """Build, paint, render frames, export the glb and copy it to the game."""
     return make_monster(cid, art)
