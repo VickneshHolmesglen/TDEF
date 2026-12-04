@@ -35,8 +35,14 @@ theme_override_constants/separation = 12
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="PoolList" type="GridContainer" parent="MainLayout/CardPool"]
+[node name="PoolScroll" type="ScrollContainer" parent="MainLayout/CardPool"]
 layout_mode = 2
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="PoolList" type="GridContainer" parent="MainLayout/CardPool/PoolScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 10
 columns = 7
