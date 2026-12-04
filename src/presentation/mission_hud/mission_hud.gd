@@ -27,8 +27,8 @@ const BOSS_TIER: int = 2  ## MonsterResource.tier: 0=STANDARD 1=ELITE 2=BOSS
 ## log visibly climb up the screen. Fix: bound how many toasts can be alive
 ## at once -- the oldest is force-dismissed the instant a new one would
 ## exceed this, so the box never needs to grow past MissionScene.tscn's/
-## the_gap.tscn's own fixed ToastHost rect (offset_top=-140, 132px tall,
-## fits 5 single-line toasts at ~23px + separation with room to spare).
+## the_gap.tscn's own fixed ToastHost rect (136 px tall, 440 px wide; fits 5
+## single-line toasts at ~23px + separation with room to spare).
 const MAX_VISIBLE_TOASTS: int = 5
 const PlanningClusterScene: PackedScene = preload("res://src/presentation/mission_hud/planning_cluster.tscn")
 const BANNER_DURATION_SECONDS: float = 3.0  ## Rule 13's fixed auto-dismiss duration
@@ -1413,7 +1413,12 @@ func _show_toast(text: String) -> void:
 
 	var toast := Label.new()
 	toast.text = text
-	toast.clip_text = true
+	# ToastHost is 440 px wide (MissionScene.tscn/the_gap.tscn), enough for
+	# the longest pickup-rejected line ("Could not pick up 2x Warlord's
+	# Standard Amulet (inventory full)"). It was 144 px with a hard clip,
+	# which cut that line to "Could not pick up 2x S". Anything still longer
+	# ends in "…" instead of being cut mid-word.
+	toast.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_toast_host.add_child(toast)
 	var tween: Tween = create_tween()
 	tween.tween_interval(2.0)
