@@ -147,6 +147,30 @@ func show_model(model_id: StringName, attachments: Array[StringName] = []) -> Un
 	return model
 
 
+## A ready-to-add UI figure: a SubViewportContainer ("Figure3D") of
+## `figure_size` holding a view ("UnitViewport3D") of `model_id` marching in
+## place at `march_speed_px`, as monsters do in the mission. Flyers get the
+## higher FLYER_PITCH_DEG camera. The view only renders while visible and the
+## container ignores the mouse, so a parent's tooltip still shows. Used by
+## Mission Select's enemy roster and the HUD's Next Wave card.
+static func make_marching_figure(model_id: StringName, figure_size: Vector2, march_speed: float, flying: bool = false) -> SubViewportContainer:
+	var holder := SubViewportContainer.new()
+	holder.name = "Figure3D"
+	holder.stretch = true
+	holder.custom_minimum_size = figure_size
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var view := UnitViewport3D.new()
+	view.name = "UnitViewport3D"
+	view.size = Vector2i(figure_size)
+	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	view.march_speed_px = march_speed
+	if flying:
+		view.pitch_deg = FLYER_PITCH_DEG
+	holder.add_child(view)
+	view.show_model(model_id)
+	return holder
+
+
 ## A container sets the real size only after layout: re-frame then.
 func _on_size_changed() -> void:
 	if model != null:

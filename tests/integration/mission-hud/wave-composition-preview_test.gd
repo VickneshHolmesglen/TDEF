@@ -48,12 +48,11 @@ func _composition() -> Array:
 # AC-36: SCOUT mount -> full per-monster breakdown, no aggregation
 # ---------------------------------------------------------------------------
 
-## Player-requested 2026-08-16 ("UI Changes.PNG" red box): each row is now an
-## HBoxContainer (icon + count), not a plain Label with the monster's name —
-## see planning_cluster.gd's _render_full_breakdown() and
-## MonsterInstance.MONSTER_TEXTURES. Both goblin_runner and forest_troll_elite
-## have real authored art, so both rows resolve to icon+"xN" rather than the
-## text fallback (that fallback path is covered by a separate test below).
+## Player-requested 2026-08-16 ("UI Changes.PNG" red box): each row is an
+## HBoxContainer (picture + count), not a plain Label with the monster's name.
+## 2026-12-05: monsters with a 3D model (both of these) show it marching in a
+## "Figure3D" view, like the lane and Mission Select's roster, instead of the
+## old 2D sprite; the row's tooltip names the monster.
 func test_scout_mount_renders_full_per_monster_breakdown() -> void:
 	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
 
@@ -65,11 +64,26 @@ func test_scout_mount_renders_full_per_monster_breakdown() -> void:
 	var row1 := host.get_child(1) as HBoxContainer
 	assert_object(row0).is_not_null()
 	assert_object(row1).is_not_null()
-	assert_int(row0.get_child_count()).is_equal(2)  # icon + count label
-	assert_object((row0.get_child(0) as TextureRect).texture).is_equal(MonsterInstance.MONSTER_TEXTURES[&"goblin_runner"])
+	assert_int(row0.get_child_count()).is_equal(2)  # figure + count label
 	assert_str((row0.get_child(1) as Label).text).is_equal("x3")
-	assert_object((row1.get_child(0) as TextureRect).texture).is_equal(MonsterInstance.MONSTER_TEXTURES[&"forest_troll_elite"])
 	assert_str((row1.get_child(1) as Label).text).is_equal("x1")
+
+
+func test_scout_rows_show_marching_3d_figures_named_by_tooltip() -> void:
+	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
+
+	GEventBus.wave_preview_available.emit(1, _composition(), Vector2i(-1, -1))
+
+	var host: VBoxContainer = _hud._planning_cluster._composition_preview_host
+	var ids: Array[StringName] = [&"goblin_runner", &"forest_troll_elite"]
+	for i: int in ids.size():
+		var row := host.get_child(i) as HBoxContainer
+		var view := row.get_node_or_null("Figure3D/UnitViewport3D") as UnitViewport3D
+		assert_object(view).is_not_null()
+		assert_object(view.model).is_not_null()
+		assert_float(view.march_speed_px).is_greater(0.0)
+		assert_str(row.tooltip_text).is_equal(GGameDataRegistry.get_monster_resource(ids[i]).display_name)
+		assert_int(row.mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)
 
 
 # ---------------------------------------------------------------------------

@@ -492,6 +492,10 @@ func _render_tier_bucketed(composition: Array) -> void:
 
 
 const COMPOSITION_ICON_SIZE: Vector2 = Vector2(24, 24)
+## A monster with a 3D model shows that model marching in place (as it walks
+## the lane, and as in Mission Select's roster) instead of its old 2D sprite.
+const COMPOSITION_FIGURE_SIZE: Vector2 = Vector2(44, 44)
+const COMPOSITION_MARCH_SPEED_PX: float = 30.0
 
 ## AC-36: one row per WaveSpawnEntry-aggregated composition entry — NO tier
 ## aggregation, full information per tower.md Rule 8's "complete information"
@@ -501,6 +505,8 @@ const COMPOSITION_ICON_SIZE: Vector2 = Vector2(24, 24)
 ## live monster) instead of its display_name text — falls back to text for
 ## any monster_id with no authored art yet, matching this project's
 ## established icon-with-text-fallback convention (_build_material_chip()).
+## 2026-12-05: monsters with a 3D model show it marching instead (the sprite
+## no longer matches what walks the lane); hovering a row names the monster.
 func _render_full_breakdown(composition: Array) -> void:
 	_clear_composition_preview_host()
 	for entry: Dictionary in composition:
@@ -510,9 +516,14 @@ func _render_full_breakdown(composition: Array) -> void:
 			continue
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
+		row.tooltip_text = resource.display_name
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		var texture: Texture2D = MonsterInstance.MONSTER_TEXTURES.get(monster_id)
 		var count_label := Label.new()
-		if texture != null:
+		if UnitModel3D.has_model(monster_id):
+			row.add_child(UnitViewport3D.make_marching_figure(monster_id, COMPOSITION_FIGURE_SIZE, COMPOSITION_MARCH_SPEED_PX, resource.is_flying()))
+			count_label.text = "x%d" % (entry["count"] as int)
+		elif texture != null:
 			var icon := TextureRect.new()
 			icon.texture = texture
 			icon.custom_minimum_size = COMPOSITION_ICON_SIZE

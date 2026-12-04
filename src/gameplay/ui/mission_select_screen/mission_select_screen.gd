@@ -583,21 +583,7 @@ func _intel_icon(monster_id: StringName, resource: MonsterResource) -> Control:
 ## amendment), as in the mission itself. Flyers are seen from higher up so
 ## their spread wings read instead of showing edge-on.
 func _intel_figure(monster_id: StringName, flying: bool = false) -> SubViewportContainer:
-	var holder := SubViewportContainer.new()
-	holder.name = "Figure3D"
-	holder.stretch = true
-	holder.custom_minimum_size = INTEL_FIGURE_SIZE
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var view := UnitViewport3D.new()
-	view.name = "UnitViewport3D"
-	view.size = Vector2i(INTEL_FIGURE_SIZE)
-	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	view.march_speed_px = INTEL_MARCH_SPEED_PX
-	if flying:
-		view.pitch_deg = UnitViewport3D.FLYER_PITCH_DEG
-	holder.add_child(view)
-	view.show_model(monster_id)
-	return holder
+	return UnitViewport3D.make_marching_figure(monster_id, INTEL_FIGURE_SIZE, INTEL_MARCH_SPEED_PX, flying)
 
 
 func _create_tier_button(tier: int) -> Button:
