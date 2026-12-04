@@ -94,7 +94,8 @@ func test_sun_uses_a_single_orthogonal_shadow_map() -> void:
 ## Draw-call budget, slice 2 (2026-12-05): kit rocks, debris and bank stones
 ## render as one MultiMesh per model and skin, not one node per prop.
 func test_kit_props_are_batched_into_multimeshes() -> void:
-	# Arrange: the_foothills dresses with kit rocks, debris and bank stones.
+	# Arrange: the_foothills dresses with kit rocks, debris, bank stones
+	# and ruin rubble.
 	var cells: Dictionary = {}
 	for y in 12:
 		for x in 20:
@@ -112,7 +113,8 @@ func test_kit_props_are_batched_into_multimeshes() -> void:
 	# Assert: no loose kit prop nodes are left...
 	for n: Node in _scenery.find_children("*", "MeshInstance3D", false, false):
 		var base: String = String(n.name).trim_prefix("@").get_slice("@", 0).rstrip("0123456789")
-		assert_bool(Hd2dScenery.BATCHED_PROP_NAMES.has(base)).override_failure_message("unbatched kit prop %s" % n.name).is_false()
+		var is_kit: bool = (n as MeshInstance3D).material_override == null
+		assert_bool(is_kit and Hd2dScenery.BATCHED_PROP_NAMES.has(base)).override_failure_message("unbatched kit prop %s" % n.name).is_false()
 	# ...and each batch carries its props' materials on its own mesh.
 	var batches: Array[Node] = _scenery.find_children("*Batch*", "MultiMeshInstance3D", false, false)
 	assert_int(batches.size()).is_greater(0)
@@ -123,3 +125,7 @@ func test_kit_props_are_batched_into_multimeshes() -> void:
 		for i in mm.mesh.get_surface_count():
 			assert_object(mm.mesh.surface_get_material(i)).is_not_null()
 	assert_int(instances).is_greater(batches.size())
+	# Ruin rubble is batched too; stretched spires and columns stay separate
+	# (MultiMesh would skew their normals).
+	assert_int(_scenery.find_children("RubbleBatch*", "MultiMeshInstance3D", false, false).size()).is_greater(0)
+	assert_int(_scenery.find_children("Spire*", "MeshInstance3D", false, false).size()).is_greater(0)

@@ -31,7 +31,11 @@ const PAINTED_GROUND_SHADER: Shader = preload("res://src/shaders/painted_ground.
 const PAINTED_WATER_SHADER: Shader = preload("res://src/shaders/painted_water.gdshader")
 const PAINTED_PROP_SHADER: Shader = preload("res://src/shaders/painted_prop.gdshader")
 ## Node names of the kit props _batch_kit_props() merges into MultiMeshes.
-const BATCHED_PROP_NAMES: Array[String] = ["Rock", "Debris", "BankStone"]
+## Only kit instances qualify (no material_override). Spires and ruin columns
+## stay separate: they are stretched hard on one axis, and MultiMesh instances
+## skip the inverse-transpose normal fix a MeshInstance3D gets, which visibly
+## changes their triplanar texture blend and lighting (live-checked 2026-12-05).
+const BATCHED_PROP_NAMES: Array[String] = ["Rock", "Debris", "BankStone", "Rubble"]
 ## The painted look wants clarity: lighter haze and a gentler miniature blur.
 const PAINTED_HAZE_SCALE: float = 0.35
 const PAINTED_TILT_SHIFT_SCALE: float = 0.5
@@ -1711,7 +1715,7 @@ func _kit_surface_material(src: Material, stone: Texture2D, stone_tint: Color) -
 
 
 ## Draw-call budget (Found "draw calls, slice 2", 2026-12-05): every kit rock,
-## debris piece and bank stone was its own MeshInstance3D, so each cost a draw
+## debris piece, bank stone and ruin rubble block was its own MeshInstance3D, so each cost a draw
 ## (plus one more in the shadow map). Replaces each group sharing a mesh and
 ## surface materials with one MultiMeshInstance3D ("<Name>Batch") holding the
 ## same transforms. The mesh copy carries the materials, so the look is unchanged.
