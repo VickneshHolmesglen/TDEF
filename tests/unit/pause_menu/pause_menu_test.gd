@@ -117,3 +117,48 @@ func test_quit_to_sanctuary_triggers_exactly_one_scene_transition() -> void:
 
 func test_pause_input_action_defined_in_project_settings() -> void:
 	assert_bool(InputMap.has_action("pause")).is_true()
+
+# ---------------------------------------------------------------------------
+# Sub-panel cards (2026-12-05): each sub-panel sits on its own card, and the
+# Paused card hides while one is open, so nothing shows through behind it.
+# ---------------------------------------------------------------------------
+
+func test_pause_menu_each_sub_panel_has_a_card_around_its_content() -> void:
+	for path: String in ["SettingsPanel/SettingsContent", "ObjectivePanel/ObjectiveContent",
+			"QuitToMainMenuConfirmPanel/ConfirmContent"]:
+		var content: Control = _pause_menu.get_node(path)
+		var card: Control = content.get_node_or_null("SubPanelCard")
+		assert_object(card).override_failure_message("%s has no card" % path).is_not_null()
+		# Drawn first (behind), and wraps every other child.
+		assert_int(card.get_index()).is_equal(0)
+		var card_rect := Rect2(card.position, card.size)
+		for child: Node in content.get_children():
+			if child == card:
+				continue
+			var rect := Rect2((child as Control).position, (child as Control).size)
+			assert_bool(card_rect.encloses(rect)) \
+				.override_failure_message("%s: %s sticks out of the card" % [path, child.name]).is_true()
+
+
+func test_pause_menu_opening_objective_hides_paused_card_and_back_restores_it() -> void:
+	_pause_menu._toggle_pause()
+	var stack: Control = _pause_menu.get_node("ButtonStack")
+	var card: Control = _pause_menu.get_node("PauseCard")
+
+	_pause_menu._on_objective_pressed()
+	assert_bool(stack.visible).is_false()
+	assert_bool(card.visible).is_false()
+
+	_pause_menu._on_objective_back_pressed()
+	assert_bool(stack.visible).is_true()
+	assert_bool(card.visible).is_true()
+
+
+func test_pause_menu_unpausing_with_settings_open_restores_paused_card() -> void:
+	_pause_menu._toggle_pause()
+	_pause_menu._on_settings_pressed()
+	_pause_menu._toggle_pause()
+	_pause_menu._toggle_pause()
+	assert_bool((_pause_menu.get_node("SettingsPanel") as Control).visible).is_false()
+	assert_bool((_pause_menu.get_node("ButtonStack") as Control).visible).is_true()
+	assert_bool((_pause_menu.get_node("PauseCard") as Control).visible).is_true()
