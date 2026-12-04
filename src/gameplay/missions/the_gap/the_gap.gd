@@ -93,6 +93,8 @@ const GOAL_CELL: Vector2i = Vector2i(15, 6)
 @onready var _hero: Hero = $Hero
 @onready var _camera: Camera2D = $Camera2D
 @onready var _resource_economy: ResourceEconomy = $ResourceEconomy
+## Old scaffolding info panel (top left). Hidden unless debug_controls_enabled.
+@onready var _debug_info_panel: PanelContainer = $HUD/Panel
 @onready var _hud_phase_label: Label = $HUD/Panel/VBox/PhaseLabel
 @onready var _hud_wave_label: Label = $HUD/Panel/VBox/WaveLabel
 @onready var _hud_timer_label: Label = $HUD/Panel/VBox/TimerLabel
@@ -200,6 +202,9 @@ func _ready() -> void:
 	_hud_help_label.text = tr("GAP_HELP_CONTROLS")
 	if debug_controls_enabled:
 		_hud_help_label.text += tr("GAP_HELP_DEBUG_KILL")
+	# The Mission HUD (CombatCluster) already shows phase, wave and timer, so
+	# this old scaffolding panel only shows for developers with debug controls on.
+	_debug_info_panel.visible = debug_controls_enabled
 
 	set_process(true)
 

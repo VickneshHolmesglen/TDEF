@@ -195,6 +195,32 @@ func test_the_gap_debug_hero_kill_reaches_defeat_and_halts_wave_activity() -> vo
 		await GEventBus.scene_transition_completed
 	GSceneManager._inject(GSceneManager._mission_scene_path, original_sanctuary_path)
 
+## The old top-left info panel repeats what the Mission HUD already shows, so
+## players never see it; only debug controls bring it back.
+func test_the_gap_debug_info_panel_hidden_without_debug_controls() -> void:
+	var panel: Control = _scene.get_node("HUD/Panel")
+	assert_bool(_scene.debug_controls_enabled).is_false()
+	assert_bool(panel.visible).is_false()
+	# Let the scene's own 1 s auto-launch finish, so no half-launched mission
+	# leaks into the next test (same wait as the other tests here).
+	await get_tree().create_timer(1.2).timeout
+
+
+func test_the_gap_debug_info_panel_shown_with_debug_controls() -> void:
+	# Arrange: a second instance with debug controls on before _ready runs.
+	var packed: PackedScene = load(SCENE_PATH)
+	var debug_scene: Node2D = packed.instantiate()
+	debug_scene.debug_controls_enabled = true
+	remove_child(_scene)
+	_scene.free()
+	_scene = debug_scene
+	# Act
+	add_child(_scene)
+	# Assert
+	var panel: Control = _scene.get_node("HUD/Panel")
+	assert_bool(panel.visible).is_true()
+	await get_tree().create_timer(1.2).timeout
+
 # ---------------------------------------------------------------------------
 # Debug tower-placement affordance (real TowerSystem.place_tower() API)
 # ---------------------------------------------------------------------------
