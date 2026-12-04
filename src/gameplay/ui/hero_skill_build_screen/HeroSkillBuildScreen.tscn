@@ -38,14 +38,20 @@ size_flags_vertical = 1
 [node name="ActiveSlotList" type="VBoxContainer" parent="MainLayout/AssemblyArea"]
 layout_mode = 2
 
-[node name="Library" type="PanelContainer" parent="MainLayout"]
+[node name="LibraryRow" type="HBoxContainer" parent="MainLayout"]
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_constants/separation = 8
 
-[node name="LibraryScroll" type="ScrollContainer" parent="MainLayout/Library"]
+[node name="Library" type="PanelContainer" parent="MainLayout/LibraryRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.6
+
+[node name="LibraryScroll" type="ScrollContainer" parent="MainLayout/LibraryRow/Library"]
 layout_mode = 2
 
-[node name="LibraryList" type="VBoxContainer" parent="MainLayout/Library/LibraryScroll"]
+[node name="LibraryList" type="VBoxContainer" parent="MainLayout/LibraryRow/Library/LibraryScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 

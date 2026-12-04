@@ -204,11 +204,29 @@ func test_disconnect_own_subscriptions_is_safe_to_call() -> void:
 # Skill detail panel (skill effect UI, 2026-10-07)
 # ---------------------------------------------------------------------------
 
-func test_detail_panel_starts_with_a_prompt_and_sits_under_the_active_slots() -> void:
-	var panel: Node = _screen.find_child("SkillDetail", true, false)
+func test_detail_panel_starts_with_a_prompt_and_sits_beside_the_library() -> void:
+	var panel: Control = _screen.find_child("SkillDetail", true, false) as Control
 	assert_object(panel).is_not_null()
-	assert_int(panel.get_index()).is_equal(_screen.get_node("MainLayout/AssemblyArea").get_index() + 1)
+	var library: Control = _screen.get_node("MainLayout/LibraryRow/Library") as Control
+	assert_object(panel.get_parent()).is_same(library.get_parent())
+	assert_int(panel.get_index()).is_equal(library.get_index() + 1)
 	assert_str(_screen.get_skill_detail_text()).is_equal("Hover or select a skill to see what it does.")
+
+
+## 2026-12-05: the detail panel used to sit between the active slots and the
+## library at a fixed 160 px, leaving the library room for two rows at 720p.
+## Side by side, the library gets the whole remaining height.
+func test_library_gets_the_remaining_height_beside_the_detail_panel() -> void:
+	_screen.size = Vector2(1240, 600)
+	await await_idle_frame()
+	await await_idle_frame()
+	var library: Control = _screen.get_node("MainLayout/LibraryRow/Library") as Control
+	var panel: Control = _screen.find_child("SkillDetail", true, false) as Control
+	var assembly: Control = _screen.get_node("MainLayout/AssemblyArea") as Control
+	assert_float(panel.size.y).is_equal_approx(library.size.y, 0.5)
+	assert_float(library.size.x).is_greater(panel.size.x)
+	assert_float(library.position.y + library.get_parent().position.y).is_greater(assembly.position.y + assembly.size.y)
+	assert_float(library.size.y).is_greater(4.0 * 56.0)
 
 
 func test_focusing_a_library_skill_shows_its_stats_and_effect() -> void:
