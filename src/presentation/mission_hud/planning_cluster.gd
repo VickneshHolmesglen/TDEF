@@ -734,7 +734,7 @@ func _blueprint_entry_text(data: TowerBlueprintData) -> String:
 	var footprint: Vector2i = data.foundation.footprint
 	var effect_tag: String
 	if data.weapon.projectile_type == "AURA":
-		effect_tag = "Aura: %s +%d%%" % [data.weapon.aura_effect_type, int(data.weapon.aura_effect_value * 100.0)]
+		effect_tag = "Aura: %s +%d%%" % [data.weapon.aura_effect_type.capitalize(), int(data.weapon.aura_effect_value * 100.0)]
 	else:
 		effect_tag = "DPS: %.1f" % (data.weapon.weapon_damage * data.weapon.attack_speed)
 	var perk_tag: String = " · Perk" if data.foundation.pre_placement_perk != "" else ""
@@ -770,7 +770,7 @@ func _show_tower_stats(blueprint_id: StringName) -> void:
 	else:
 		lines.append("Cost: %dg   Footprint: %dx%d" % [data.placement_cost, data.foundation.footprint.x, data.foundation.footprint.y])
 	if data.weapon.projectile_type == "AURA":
-		lines.append("Aura: %s +%d%%" % [data.weapon.aura_effect_type, int(data.weapon.aura_effect_value * 100.0)])
+		lines.append("Aura: %s +%d%%" % [data.weapon.aura_effect_type.capitalize(), int(data.weapon.aura_effect_value * 100.0)])
 	else:
 		lines.append("Damage: %.1f   Speed: %.2f/s" % [data.weapon.weapon_damage, data.weapon.attack_speed])
 		lines.append("DPS: %.1f   Range: %d cells" % [data.weapon.weapon_damage * data.weapon.attack_speed, data.focus.attack_range_cells])
@@ -785,9 +785,11 @@ func _show_tower_stats(blueprint_id: StringName) -> void:
 			lines.append("Effect: %s%s" % [data.power.effect_type.capitalize(), proc_suffix])
 	for tag: Variant in data.foundation.bonus_damage_vs_tags:
 		var bonus_pct: int = int((data.foundation.bonus_damage_vs_tags[tag] as float - 1.0) * 100.0)
-		lines.append("+%d%% dmg vs %s" % [bonus_pct, String(tag)])
+		lines.append("+%d%% dmg vs %s" % [bonus_pct, String(tag).capitalize()])
 	if data.foundation.pre_placement_perk != "":
-		lines.append("Perk: %s" % data.foundation.pre_placement_perk)
+		var perk_registry: TowerPerkRegistry = GGameDataRegistry.get_perk_registry()
+		var perk_label: String = perk_registry.get_label(data.foundation.pre_placement_perk) if perk_registry != null else data.foundation.pre_placement_perk.capitalize()
+		lines.append("Perk: %s" % perk_label)
 	_tower_stats_label.text = "\n".join(lines)
 	_tower_stats_panel.visible = true
 
