@@ -1414,9 +1414,9 @@ func _show_toast(text: String) -> void:
 	var toast := Label.new()
 	toast.text = text
 	# ToastHost is 440 px wide (MissionScene.tscn/the_gap.tscn), enough for
-	# the longest pickup-rejected line ("Could not pick up 2x Warlord's
-	# Standard Amulet (inventory full)"). It was 144 px with a hard clip,
-	# which cut that line to "Could not pick up 2x S". Anything still longer
+	# the longest HUD_TOAST_PICKUP_REJECTED line (2x Warlord's Standard
+	# Amulet, inventory full). It was 144 px with a hard clip, which cut that
+	# line after "2x S" and lost the item name. Anything still longer
 	# ends in "…" instead of being cut mid-word.
 	toast.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_toast_host.add_child(toast)

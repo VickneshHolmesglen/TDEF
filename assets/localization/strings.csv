@@ -123,7 +123,7 @@ SKILL_BUILD_ULTIMATE_NONE,Ultimate: —
 SKILL_BUILD_ULTIMATE,Ultimate: %s
 INVENTORY_REPAIR_BUTTON,Repair
 INVENTORY_REPAIR_COST,Common %d/%d
-MENAGERIE_HAPPINESS_SHORT,H: %d
+MENAGERIE_HAPPINESS_SHORT,Happiness: %d
 TEMPERAMENT_FORAGER,Forager
 TEMPERAMENT_FORAGER_COMMON,Forager (Common)
 TEMPERAMENT_FORAGER_UNCOMMON,Forager (Uncommon)
@@ -251,6 +251,10 @@ MENAGERIE_LOCKED_SLOT,Locked: build a Habitat Expansion
 MENAGERIE_LURE_HEADER,Lure a Creature
 MENAGERIE_LURE_OWNED,Lures owned: %d
 MENAGERIE_LURE_BUTTON,Lure %s (%d lures)
+MENAGERIE_STATE_RESERVE,In Reserve
+MENAGERIE_STATE_HABITAT,In Habitat
+MENAGERIE_STATE_BREEDING_PEN,In the Breeding Pen
+MENAGERIE_STATE_SACRIFICED,Sacrificed
 INVENTORY_RECIPES_EMPTY,"No recipes discovered yet. Research tech in Defense Building and collect new materials on missions to discover recipes."
 INVENTORY_BAG_HEADER,Bag  ·  %d / %d slots used
 INVENTORY_DISCARD_HINT,Right-click or Del: discard or salvage

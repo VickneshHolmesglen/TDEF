@@ -68,12 +68,15 @@ const SPECIES_TEXTURES: Dictionary[StringName, Texture2D] = {
 ## 32 px icon, leaving most of the room empty. It is now a 4-column grid of
 ## portrait cards (species art + name + state/happiness), padded with
 ## placeholders up to Menagerie.HABITAT_MAX_CAPACITY: "empty" for open
-## habitat slots, "locked" past the player's current capacity -- a full 4x3
+## habitat slots, "locked" past the player's current capacity -- a full 3x4
 ## grid that shows both free room and room still to unlock.
 const CARD_MIN_SIZE: Vector2 = Vector2(0, 110)
 ## Columns of the roster card grid (matches RosterList in the scene). An empty
-## roster drops to one column so its hint can use the whole panel.
-const ROSTER_COLUMNS: int = 4
+## roster drops to one column so its hint can use the whole panel. Three, not
+## four: at 720p a four-wide card was ~77 px inside, so "Glimmer Hare" and the
+## state line wrapped to six lines and the stars ran out of the card (live
+## 2026-12-05).
+const ROSTER_COLUMNS: int = 3
 const CARD_FONT_SIZE: int = 14
 @onready var _detail_species_label: Label = $MainLayout/DetailPanel/SpeciesLabel
 @onready var _detail_state_label: Label = $MainLayout/DetailPanel/StateLabel
@@ -479,7 +482,7 @@ func _refresh_detail_panel() -> void:
 		return
 
 	_detail_species_label.text = _species_display_name(creature.species)
-	_detail_state_label.text = CreatureInstance.CreatureState.keys()[creature.state]
+	_detail_state_label.text = state_text(creature.state)
 	_detail_happiness_label.text = tr("MENAGERIE_HAPPINESS_SHORT") % int(creature.happiness)
 	_tend_button.disabled = creature.state != CreatureInstance.CreatureState.HABITAT
 	_sacrifice_button.disabled = creature.state == CreatureInstance.CreatureState.BREEDING_PEN \
@@ -487,6 +490,13 @@ func _refresh_detail_panel() -> void:
 	_detail_temperament_label.text = temperament_text(creature)
 	_refresh_rehome_button(creature)
 	_show_figure(creature.species)
+
+
+## Player-facing name of a creature state ("In Habitat"), not the enum key
+## ("HABITAT") the detail panel used to print.
+static func state_text(state: CreatureInstance.CreatureState) -> String:
+	var key: String = String(CreatureInstance.CreatureState.keys()[state])
+	return TranslationServer.translate("MENAGERIE_STATE_" + key)
 
 
 ## GDD: "confirm on a non-actionable target opens explanatory context" rather

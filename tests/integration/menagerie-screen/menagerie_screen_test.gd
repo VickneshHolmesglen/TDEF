@@ -76,8 +76,34 @@ func test_menagerie_screen_roster_with_creatures_uses_the_card_grid() -> void:
 	_screen.call("_rebuild_roster")
 	# Assert
 	var grid := _screen.get_node("MainLayout/RosterPanel/RosterList") as GridContainer
-	assert_int(grid.columns).is_equal(4)
+	assert_int(grid.columns).is_equal(3)
 	assert_object(grid.get_node_or_null("RosterEmptyLabel")).is_null()
+
+
+func test_menagerie_screen_detail_panel_names_state_and_happiness_in_words() -> void:
+	# Arrange
+	var habitat_id: int = _add_creature(CreatureInstance.CreatureState.HABITAT, 70.0)
+	@warning_ignore("unsafe_method_access")
+	_screen.call("_rebuild_roster")
+	_screen.set("_focused_creature_id", habitat_id)
+	# Act
+	@warning_ignore("unsafe_method_access")
+	_screen.call("_refresh_detail_panel")
+	# Assert: "In Habitat" / "Happiness: 70", not the enum key "HABITAT" / "H: 70".
+	var state_label := _screen.get_node("MainLayout/DetailPanel/StateLabel") as Label
+	var happiness_label := _screen.get_node("MainLayout/DetailPanel/HappinessLabel") as Label
+	assert_str(state_label.text).is_equal("In Habitat")
+	assert_str(happiness_label.text).is_equal("Happiness: 70")
+
+
+func test_menagerie_screen_state_text_covers_every_state() -> void:
+	# Arrange
+	var expected: Array[String] = ["In Reserve", "In Habitat", "In the Breeding Pen", "Sacrificed"]
+	# Act / Assert: every enum value has its own translated name, no raw key.
+	for state: int in CreatureInstance.CreatureState.values():
+		var script: GDScript = load("res://src/gameplay/ui/menagerie_screen/menagerie_screen.gd")
+		@warning_ignore("unsafe_method_access")
+		assert_str(script.call("state_text", state)).is_equal(expected[state])
 
 
 func test_roster_changed_event_triggers_a_live_rebuild() -> void:
