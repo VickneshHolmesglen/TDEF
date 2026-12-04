@@ -53,6 +53,33 @@ func test_roster_lists_every_non_sacrificed_creature() -> void:
 	assert_bool(roster_buttons.has(sacrificed_id)).is_false()
 
 
+func test_menagerie_screen_empty_roster_hint_spans_the_whole_panel() -> void:
+	# Arrange: reset_to_defaults left no creatures.
+	var grid := _screen.get_node("MainLayout/RosterPanel/RosterList") as GridContainer
+	# Act
+	@warning_ignore("unsafe_method_access")
+	_screen.call("_rebuild_roster")
+	await _runner.simulate_frames(2)
+	# Assert: one column, so the centred hint is as wide as the grid.
+	var label := grid.get_node_or_null("RosterEmptyLabel") as Label
+	assert_object(label).is_not_null()
+	assert_int(grid.columns).is_equal(1)
+	assert_int(label.horizontal_alignment).is_equal(HORIZONTAL_ALIGNMENT_CENTER)
+	assert_float(label.size.x).is_equal_approx(grid.size.x, 1.0)
+
+
+func test_menagerie_screen_roster_with_creatures_uses_the_card_grid() -> void:
+	# Arrange
+	_add_creature(CreatureInstance.CreatureState.HABITAT)
+	# Act
+	@warning_ignore("unsafe_method_access")
+	_screen.call("_rebuild_roster")
+	# Assert
+	var grid := _screen.get_node("MainLayout/RosterPanel/RosterList") as GridContainer
+	assert_int(grid.columns).is_equal(4)
+	assert_object(grid.get_node_or_null("RosterEmptyLabel")).is_null()
+
+
 func test_roster_changed_event_triggers_a_live_rebuild() -> void:
 	@warning_ignore("unsafe_property_access")
 	var initial_count: int = (_screen.get("_roster_buttons") as Dictionary).size()

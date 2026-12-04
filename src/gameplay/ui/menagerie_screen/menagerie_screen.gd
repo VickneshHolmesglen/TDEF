@@ -71,6 +71,9 @@ const SPECIES_TEXTURES: Dictionary[StringName, Texture2D] = {
 ## habitat slots, "locked" past the player's current capacity -- a full 4x3
 ## grid that shows both free room and room still to unlock.
 const CARD_MIN_SIZE: Vector2 = Vector2(0, 110)
+## Columns of the roster card grid (matches RosterList in the scene). An empty
+## roster drops to one column so its hint can use the whole panel.
+const ROSTER_COLUMNS: int = 4
 const CARD_FONT_SIZE: int = 14
 @onready var _detail_species_label: Label = $MainLayout/DetailPanel/SpeciesLabel
 @onready var _detail_state_label: Label = $MainLayout/DetailPanel/StateLabel
@@ -186,14 +189,22 @@ func _rebuild_roster() -> void:
 	)
 
 	# Empty roster: say why and what to do instead of a silent blank panel.
+	# The hint spans the whole panel, centred, rather than wrapping inside one
+	# narrow grid cell in the top-left corner (found live 2026-12-05).
 	if _roster_buttons.is_empty():
+		_roster_list.columns = 1
 		_roster_empty_label = Label.new()
 		_roster_empty_label.name = "RosterEmptyLabel"
 		_roster_empty_label.text = tr("MENAGERIE_ROSTER_EMPTY")
 		_roster_empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_roster_empty_label.custom_minimum_size = Vector2(240, 0)
+		_roster_empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_roster_empty_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_roster_empty_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_roster_empty_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_roster_empty_label.add_theme_color_override("font_color", Color(ShellChromeStyle.UI_PARCHMENT, 0.7))
 		_roster_list.add_child(_roster_empty_label)
 	else:
+		_roster_list.columns = ROSTER_COLUMNS
 		for i: int in range(_roster_buttons.size(), maxi(Menagerie.HABITAT_MAX_CAPACITY, _roster_buttons.size())):
 			_roster_list.add_child(_create_empty_slot_card(i >= menagerie.get_habitat_capacity()))
 	# Breeding needs a pair -- entering select mode with fewer than two
