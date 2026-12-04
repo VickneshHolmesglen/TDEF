@@ -30,6 +30,8 @@ const WATER_SHADER: Shader = preload("res://src/shaders/hd2d_water.gdshader")
 const PAINTED_GROUND_SHADER: Shader = preload("res://src/shaders/painted_ground.gdshader")
 const PAINTED_WATER_SHADER: Shader = preload("res://src/shaders/painted_water.gdshader")
 const PAINTED_PROP_SHADER: Shader = preload("res://src/shaders/painted_prop.gdshader")
+## Node names of the kit props _batch_kit_props() merges into MultiMeshes.
+const BATCHED_PROP_NAMES: Array[String] = ["Rock", "Debris", "BankStone"]
 ## The painted look wants clarity: lighter haze and a gentler miniature blur.
 const PAINTED_HAZE_SCALE: float = 0.35
 const PAINTED_TILT_SHIFT_SCALE: float = 0.5
@@ -138,6 +140,8 @@ func build(cols: int, rows: int, cell_size: float, cells: Dictionary) -> void:
 	else:
 		_build_clouds()
 		_build_motes()
+	# Last, once every material is final: one draw per kit model and skin.
+	_batch_kit_props()
 
 
 ## The 2D gameplay layer's light for this mission (ADR-0042 unit pass): a
@@ -1644,6 +1648,49 @@ func _kit_surface_material(src: Material, stone: Texture2D, stone_tint: Color) -
 		m.albedo_color = base.darkened(0.18)
 	_material_cache[key] = m
 	return m
+
+
+## Draw-call budget (Found "draw calls, slice 2", 2026-12-05): every kit rock,
+## debris piece and bank stone was its own MeshInstance3D, so each cost a draw
+## (plus one more in the shadow map). Replaces each group sharing a mesh and
+## surface materials with one MultiMeshInstance3D ("<Name>Batch") holding the
+## same transforms. The mesh copy carries the materials, so the look is unchanged.
+func _batch_kit_props() -> void:
+	var groups: Dictionary = {}  # key -> Array[MeshInstance3D]
+	for child: Node in get_children():
+		var mi := child as MeshInstance3D
+		if mi == null or mi.mesh == null or mi.material_override != null:
+			continue
+		# Siblings sharing a name come out "Rock2", "Rock3", ...
+		var base_name: String = String(mi.name).trim_prefix("@").get_slice("@", 0).rstrip("0123456789")
+		if not BATCHED_PROP_NAMES.has(base_name):
+			continue
+		var key: String = "%s|%d" % [base_name, mi.mesh.get_instance_id()]
+		for i in mi.mesh.get_surface_count():
+			var m: Material = mi.get_active_material(i)
+			key += "|%d" % (m.get_instance_id() if m != null else 0)
+		if not groups.has(key):
+			groups[key] = []
+		(groups[key] as Array).append(mi)
+	for key: String in groups:
+		var members: Array = groups[key]
+		var first := members[0] as MeshInstance3D
+		var mesh := first.mesh.duplicate() as Mesh
+		for i in mesh.get_surface_count():
+			mesh.surface_set_material(i, first.get_active_material(i))
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = members.size()
+		for i in members.size():
+			mm.set_instance_transform(i, (members[i] as MeshInstance3D).transform)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		_own(mmi)
+		mmi.name = key.get_slice("|", 0) + "Batch"
+		for m: MeshInstance3D in members:
+			remove_child(m)
+			m.queue_free()
 
 
 func _own(node: VisualInstance3D) -> void:

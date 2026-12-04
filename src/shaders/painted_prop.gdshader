@@ -8,15 +8,15 @@ uniform vec3 top_color : source_color = vec3(0.6, 0.85, 0.42);
 uniform vec3 bottom_color : source_color = vec3(0.25, 0.55, 0.28);
 uniform float grad_bottom = 0.0;
 uniform float grad_height = 60.0;
-// true: the gradient runs over world height above the node's origin (kit props
-// of any mesh scale); false: over local mesh height (MultiMesh instances).
+// true: the gradient runs over world height above the instance's origin (kit
+// props of any mesh scale, batched or not); false: over local mesh height.
 uniform bool world_gradient = false;
 
 varying float h01;
 varying vec3 tint;
 
 void vertex() {
-	float y = world_gradient ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).y - NODE_POSITION_WORLD.y : VERTEX.y;
+	float y = world_gradient ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).y - MODEL_MATRIX[3].y : VERTEX.y;
 	h01 = clamp((y - grad_bottom) / grad_height, 0.0, 1.0);
 	tint = COLOR.rgb;
 }
