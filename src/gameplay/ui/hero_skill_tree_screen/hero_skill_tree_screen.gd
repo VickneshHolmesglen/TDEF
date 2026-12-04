@@ -189,7 +189,7 @@ func _build_node_row(archetype: String, node_index: int) -> Control:
 	# off at the column edge; wrapping also covers longer translations and 150% UI scale.
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.custom_minimum_size.y = 36.0
-	button.text = _node_button_text(archetype, node_index, node_state, unlocked, is_choice)
+	button.text = _node_button_text(archetype, node_index, node_state, unlocked, is_choice, purchasable)
 	button.disabled = not (purchasable or (is_choice and _expanded_choice_key == "%s:%d" % [archetype, node_index]))
 	_style_node_button(button, unlocked, purchasable)
 	button.pressed.connect(_on_node_pressed.bind(archetype, node_index))
@@ -213,20 +213,28 @@ func _build_node_row(archetype: String, node_index: int) -> Control:
 	return wrapper
 
 
-func _node_button_text(archetype: String, node_index: int, node_state: Dictionary, unlocked: bool, is_choice: bool) -> String:
+func _node_button_text(archetype: String, node_index: int, node_state: Dictionary, unlocked: bool, is_choice: bool, purchasable: bool) -> String:
 	var node_name: String = tr(NODE_LABELS[node_index])
 	if not is_choice:
 		# Root (expansion spec: closes GDD Rule 14) shows its name and effect.
 		var root: HeroTreeNodeResource = hero_skill_tree.get_root_node(archetype)
 		if root != null:
 			node_name = tr("SKILL_TREE_NODE_CHOSEN") % [node_name, root.display_name]
-		var text: String = tr("SKILL_TREE_NODE_STATE") % [node_name, tr("SKILL_TREE_TAG_UNLOCKED") if unlocked else tr("SKILL_TREE_TAG_LOCKED")]
+		var text: String = tr("SKILL_TREE_NODE_STATE") % [node_name, state_tag(unlocked, purchasable)]
 		return text if root == null else "%s\n%s" % [text, describe_tree_node(root)]
 	if unlocked:
 		var chosen: String = node_state.get("chosen_skill_id", "") as String
 		return tr("SKILL_TREE_NODE_CHOSEN") % [node_name, _skill_label(chosen)]
 	var tier_label: String = tr(NODE_TIER_LABELS.get(node_index, ""))
-	return tr("SKILL_TREE_NODE_TIER_LOCKED") % [node_name, tier_label, tr("SKILL_TREE_TAG_LOCKED")]
+	return tr("SKILL_TREE_NODE_TIER_LOCKED") % [node_name, tier_label, state_tag(false, purchasable)]
+
+
+## The tag after a node's name: [UNLOCKED] once owned, [AVAILABLE] when it can be
+## bought now (the gold-bordered node), otherwise [LOCKED].
+func state_tag(owned: bool, purchasable: bool) -> String:
+	if owned:
+		return tr("SKILL_TREE_TAG_UNLOCKED")
+	return tr("SKILL_TREE_TAG_AVAILABLE") if purchasable else tr("SKILL_TREE_TAG_LOCKED")
 
 
 ## "physical" -> "Physical" via strings.csv (SKILL_TREE_ARCHETYPE_*).
@@ -368,7 +376,7 @@ func _make_tree_button(node: HeroTreeNodeResource, owned: bool, purchasable: boo
 	button.add_theme_font_size_override("font_size", 11)
 	var tag: String = extra_tag
 	if tag.is_empty():
-		tag = tr("SKILL_TREE_TAG_UNLOCKED") if owned else tr("SKILL_TREE_TAG_LOCKED")
+		tag = state_tag(owned, purchasable)
 	var title: String = node.display_name if node != null else "?"
 	button.text = "%s %s\n%s" % [title, tag, describe_tree_node(node)]
 	button.tooltip_text = button.text
