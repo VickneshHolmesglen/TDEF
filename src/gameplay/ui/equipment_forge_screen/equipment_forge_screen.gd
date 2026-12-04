@@ -230,7 +230,7 @@ func _rebuild_recipe_list() -> void:
 		return
 	var all_recipes: Dictionary[StringName, EquipmentRecipeResource] = GGameDataRegistry.get_all_equipment_recipes()
 	var recipe_ids: Array = all_recipes.keys()
-	recipe_ids.sort()
+	IdSort.by_name(recipe_ids)
 
 	for recipe_id: StringName in recipe_ids:
 		if not equipment_forge.is_discovered(recipe_id):
@@ -564,7 +564,7 @@ func _rebuild_rune_list() -> void:
 		return
 	var all_runes: Dictionary[StringName, Dictionary] = equipment_forge.get_all_available_runes()
 	var rune_ids: Array = all_runes.keys()
-	rune_ids.sort()
+	IdSort.by_name(rune_ids)
 
 	for rune_id: StringName in rune_ids:
 		var entry: Dictionary = all_runes[rune_id]
@@ -626,7 +626,7 @@ func _rebuild_upgrade_list() -> void:
 		return
 	var all_upgrades: Dictionary[StringName, BuildingUpgradeResource] = GGameDataRegistry.get_all_building_upgrades()
 	var upgrade_ids: Array = all_upgrades.keys()
-	upgrade_ids.sort()
+	IdSort.by_name(upgrade_ids)
 
 	for upgrade_id: StringName in upgrade_ids:
 		if not building_upgrade.is_visible(upgrade_id):

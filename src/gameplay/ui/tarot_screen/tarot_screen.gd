@@ -306,7 +306,7 @@ func _rebuild_card_pool() -> void:
 		return
 	var all_cards: Dictionary[StringName, TarotCardResource] = GGameDataRegistry.get_all_tarot_cards()
 	var card_ids: Array = all_cards.keys()
-	card_ids.sort()
+	IdSort.by_name(card_ids)
 
 	for card_id: StringName in card_ids:
 		var button: Button = _create_pool_button(card_id)

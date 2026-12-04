@@ -1865,7 +1865,7 @@ func _rebuild_assembled_list() -> void:
 	if tower_assembly == null:
 		return
 	var tower_ids: Array[StringName] = tower_assembly.get_all_assembled_tower_ids()
-	tower_ids.sort()
+	IdSort.by_name(tower_ids)
 	for tower_id: StringName in tower_ids:
 		var blueprint: TowerBlueprintData = tower_assembly.get_assembled_blueprint(tower_id)
 		if blueprint == null:

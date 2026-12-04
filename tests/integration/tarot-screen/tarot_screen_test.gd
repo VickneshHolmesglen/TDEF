@@ -96,6 +96,23 @@ func test_tarot_screen_full_pool_fits_the_720p_screen_host() -> void:
 	assert_int(scroll.horizontal_scroll_mode).is_equal(ScrollContainer.SCROLL_MODE_DISABLED)
 
 
+func test_tarot_screen_pool_lists_cards_in_alphabetical_id_order() -> void:
+	# Arrange: StringName sort() orders by pointer, so the pool must sort by text
+	_rebuild_all()
+	var pool_list: Node = (_screen.call("get_pool_button", CARD_IRON_RESOLVE) as Button).get_parent()
+
+	# Act
+	var names: Array[String] = []
+	for child: Node in pool_list.get_children():
+		names.append(String(child.name))
+	var sorted_names: Array[String] = names.duplicate()
+	sorted_names.sort()
+
+	# Assert
+	assert_int(names.size()).is_greater(1)
+	assert_array(names).is_equal(sorted_names)
+
+
 func test_locked_card_shows_locked_state() -> void:
 	_rebuild_all()
 	var button: Button = _screen.call("get_pool_button", CARD_LOCKED_BY_DEFAULT)
