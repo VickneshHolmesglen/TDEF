@@ -53,6 +53,38 @@ func test_painted_trees_are_painted_blobs() -> void:
 	assert_int(trees).is_greater(0)
 
 
+## Draw-call budget: each painted tree or pine is one merged mesh (was 4),
+## with each part's gradient baked into vertex colours under a white material.
+func test_painted_trees_merge_into_one_mesh_with_baked_gradient() -> void:
+	# Arrange / Act
+	_make("painted", true)
+
+	# Assert
+	var trees: int = 0
+	for n: Node in _scenery.get_children():
+		var name_base: String = String(n.name).trim_prefix("@").get_slice("@", 0).rstrip("0123456789")
+		if name_base != "Tree" and name_base != "Pine":
+			continue
+		trees += 1
+		assert_int(n.get_child_count()).override_failure_message(String(n.name)).is_equal(1)
+		var mi := n.get_child(0) as MeshInstance3D
+		var mat := mi.material_override as ShaderMaterial
+		assert_object(mat.shader).is_same(Hd2dScenery.PAINTED_PROP_SHADER)
+		assert_object(mat.get_shader_parameter(&"top_color")).is_equal(Color.WHITE)
+		assert_object(mat.get_shader_parameter(&"bottom_color")).is_equal(Color.WHITE)
+		var colors: PackedColorArray = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		assert_int(colors.size()).is_greater(0)
+		# Trunk and leaves keep their own colours, so the baked colours vary.
+		var first: Color = colors[0]
+		var varied := false
+		for c: Color in colors:
+			if not c.is_equal_approx(first):
+				varied = true
+				break
+		assert_bool(varied).is_true()
+	assert_int(trees).is_greater(1)
+
+
 func test_painted_grass_is_tufts() -> void:
 	_make("painted", true)
 	var grass: Array[Node] = _scenery.find_children("Grass*", "MultiMeshInstance3D", false, false)
