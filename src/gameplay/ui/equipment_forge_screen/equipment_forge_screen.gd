@@ -328,6 +328,14 @@ func _create_recipe_button(recipe: EquipmentRecipeResource) -> Button:
 	button.text = _recipe_entry_text(recipe)
 	if _is_blocked_by_full_bag(recipe.recipe_id):
 		button.tooltip_text = tr("FORGE_RECIPE_BAG_FULL_TOOLTIP")
+	# Recipes that can't be crafted right now (materials, gold or bag room
+	# short) read dimmed, so the craftable ones stand out at a glance
+	# (2026-12-05 live check: every row looked the same). Still focusable,
+	# so the tag stays readable and gamepad focus keeps its order.
+	if not can_craft_now(recipe.recipe_id):
+		var dim := Color(ShellChromeStyle.UI_PARCHMENT, UNAVAILABLE_RECIPE_ALPHA)
+		for color_name: StringName in [&"font_color", &"font_hover_color", &"font_focus_color", &"font_pressed_color"]:
+			button.add_theme_color_override(color_name, dim)
 	button.pressed.connect(_on_recipe_pressed.bind(recipe.recipe_id))
 	_wire_focus_ring(button)
 	return button
@@ -343,6 +351,17 @@ func _recipe_entry_text(recipe: EquipmentRecipeResource) -> String:
 	if _is_blocked_by_full_bag(recipe.recipe_id):
 		craftable_tag = tr("FORGE_RECIPE_BAG_FULL")
 	return "%s  ·  %s  ·  %s" % [_item_display_name(recipe.output_item_id), tr("FORGE_GOLD_COST") % gold_cost, craftable_tag]
+
+
+## Text alpha of a recipe row that can't be crafted right now.
+const UNAVAILABLE_RECIPE_ALPHA: float = 0.5
+
+
+## True when pressing recipe_id's row would craft it now: materials, gold and
+## a free bag slot all in hand. Drives the row's dimmed look.
+func can_craft_now(recipe_id: StringName) -> bool:
+	return equipment_forge != null and equipment_forge.is_craftable(recipe_id) \
+		and equipment_forge.has_room_for_output(recipe_id)
 
 
 ## Materials ready but resolve_craft() would reject for lack of a free slot

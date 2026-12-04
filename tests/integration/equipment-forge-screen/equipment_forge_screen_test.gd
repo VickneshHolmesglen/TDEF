@@ -137,6 +137,42 @@ func test_discovered_recipe_without_materials_shows_missing_materials() -> void:
 	assert_str(button.text).contains(tr("FORGE_RECIPE_MISSING"))
 
 
+func test_forge_screen_craftable_recipe_row_is_not_dimmed() -> void:
+	_discover(RECIPE_IRON_SWORD)
+	_seed_material(GGameDataRegistry.get_equipment_recipe(RECIPE_IRON_SWORD).inputs[&"Material"] as int)
+	_rebuild_all()
+
+	var button: Button = _screen.call("get_recipe_button", RECIPE_IRON_SWORD)
+	assert_bool(_screen.call("can_craft_now", RECIPE_IRON_SWORD)).is_true()
+	assert_bool(button.has_theme_color_override(&"font_color")).is_false()
+
+
+func test_forge_screen_recipe_missing_materials_row_is_dimmed() -> void:
+	_discover(RECIPE_IRON_SWORD)
+	_rebuild_all()
+
+	var button: Button = _screen.call("get_recipe_button", RECIPE_IRON_SWORD)
+	assert_bool(button.has_theme_color_override(&"font_color")).is_true()
+	assert_float(button.get_theme_color(&"font_color").a).is_less(0.6)
+	assert_float(button.get_theme_color(&"font_focus_color").a).is_less(0.6)
+
+
+func test_forge_screen_recipe_short_of_gold_row_is_dimmed_until_gold_arrives() -> void:
+	_discover(RECIPE_IRON_SWORD)
+	_seed_material(GGameDataRegistry.get_equipment_recipe(RECIPE_IRON_SWORD).inputs[&"Material"] as int)
+	GSanctuaryGold._balance = 0
+	_rebuild_all()
+	var button: Button = _screen.call("get_recipe_button", RECIPE_IRON_SWORD)
+	assert_str(button.text).contains(tr("FORGE_NOT_ENOUGH_GOLD"))
+	assert_bool(button.has_theme_color_override(&"font_color")).is_true()
+
+	GSanctuaryGold._balance = 100000
+	_rebuild_all()
+
+	button = _screen.call("get_recipe_button", RECIPE_IRON_SWORD)
+	assert_bool(button.has_theme_color_override(&"font_color")).is_false()
+
+
 func test_pressing_a_craftable_recipe_crafts_it() -> void:
 	_discover(RECIPE_IRON_SWORD)
 	_seed_material(GGameDataRegistry.get_equipment_recipe(RECIPE_IRON_SWORD).inputs[&"Material"] as int)
