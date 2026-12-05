@@ -91,3 +91,30 @@ func test_tree_screen_bridge_tile_buys_when_open() -> void:
 func test_tree_screen_root_node_shows_its_effect() -> void:
 	_open()
 	assert_str(_screen.get_node_button("physical", 0).text).contains("Hardened")
+
+
+func test_tree_screen_purchasable_nodes_read_available_not_locked() -> void:
+	# Arrange: one Elemental point, nothing owned; Physical has none.
+	_tree.skill_tree_points["elemental"] = 1
+	_open()
+	var buyable_root: Button = _screen.get_node_button("elemental", 0)
+	var unaffordable_root: Button = _screen.get_node_button("physical", 0)
+	# Assert: the gold-bordered root says [AVAILABLE]; one without points stays [LOCKED].
+	assert_bool(buyable_root.disabled).is_false()
+	assert_str(buyable_root.text).contains("[AVAILABLE]").not_contains("[LOCKED]")
+	assert_str(unaffordable_root.text).contains("[LOCKED]")
+	# Act: buy the root.
+	buyable_root.pressed.emit()
+	await await_idle_frame()
+	# Assert: owned now.
+	assert_str(_screen.get_node_button("elemental", 0).text).contains("[UNLOCKED]")
+
+
+func test_tree_screen_purchasable_branch_node_reads_available() -> void:
+	# Arrange
+	_buy_spine("physical", 1)
+	_tree.skill_tree_points["physical"] = 1
+	_open()
+	# Assert: next node on each open side is buyable and tagged so; depth 1 is not.
+	assert_str(_screen.get_branch_button("physical", "fork_1", "L", 0).text).contains("[AVAILABLE]")
+	assert_str(_screen.get_branch_button("physical", "fork_1", "L", 1).text).contains("[LOCKED]")

@@ -321,3 +321,26 @@ func test_preview_shows_hill_price_in_stats() -> void:
 	assert_str(label.text).contains("Cost: %dg (hill" % hill_cost)
 	_cluster()._on_tower_placement_preview_updated(Vector2i(0, 0), Vector2i(1, 1), true, Vector2(32, 32), [], 0.0, archer.placement_cost)
 	assert_str(label.text).contains("Cost: %dg   " % archer.placement_cost)
+
+
+## Regression 2026-12-05: the stats card printed the raw perk id
+## ("Perk: RANGE_BOOST"); it now shows the perk registry's label.
+func test_tower_stats_perk_line_shows_label_not_raw_id() -> void:
+	var archer: TowerBlueprintData = GGameDataRegistry.get_all_tower_blueprints()[&"archer"]
+	assert_str(archer.foundation.pre_placement_perk).is_equal("RANGE_BOOST")
+	_cluster()._on_tower_button_pressed(&"archer")
+	@warning_ignore("unsafe_property_access")
+	var label: Label = _cluster().get("_tower_stats_label")
+	assert_str(label.text).contains("Perk: Range Boost")
+	assert_str(label.text).not_contains("RANGE_BOOST")
+
+
+## Same pass: the aura line printed the raw effect id ("damage_buff").
+func test_aura_effect_type_is_title_cased() -> void:
+	_cluster()._on_tower_button_pressed(&"rally_banner")
+	@warning_ignore("unsafe_property_access")
+	var label: Label = _cluster().get("_tower_stats_label")
+	@warning_ignore("unsafe_property_access")
+	var button: Button = (_cluster().get("_build_buttons") as Dictionary)[&"rally_banner"]
+	assert_str(label.text).contains("Aura: Damage Buff")
+	assert_str(button.tooltip_text).contains("Aura: Damage Buff")

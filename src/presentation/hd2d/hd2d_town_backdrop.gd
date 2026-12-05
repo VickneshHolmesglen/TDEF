@@ -20,19 +20,24 @@ const PROFILE_PATH: String = "res://assets/data/hd2d/sanctuary_town_scenery.tres
 ## narrow lanes rather than roads).
 const CELL: float = 40.0
 const CASTLE_ID: StringName = &"castle"
+const MENAGERIE_ID: StringName = &"menagerie"
 
 var _scenery: Hd2dScenery
 ## The hero strolling the lanes (2026-12-01).
 var _hero_walker: TownHeroWalker
+## Habitat creatures wandering near the Menagerie (2026-12-04).
+var _creature_roamer: TownCreatureRoamer
 var _built_size: Vector2i = Vector2i.ZERO
 
 
 ## (Re)builds for a diorama of `size_px` with these buildings. Cheap to call
 ## on every resize: it only rebuilds when the pixel size actually changed.
 ## `hero_blockers`: screen rects the strolling hero keeps clear of
-## (TownBuildingView.occupied_rect()).
+## (TownBuildingView.occupied_rect()); the roaming creatures keep clear of
+## them too. `creature_species`: one roaming creature per entry, near the
+## Menagerie (TownCreatureRoamer.habitat_species()); none without a Menagerie.
 func setup(size_px: Vector2, buildings: Array[SanctuaryBuildingResource],
-		hero_blockers: Array[Rect2] = []) -> bool:
+		hero_blockers: Array[Rect2] = [], creature_species: Array[StringName] = []) -> bool:
 	var target := Vector2i(maxi(1, roundi(size_px.x)), maxi(1, roundi(size_px.y)))
 	if target == _built_size:
 		return false
@@ -60,6 +65,18 @@ func setup(size_px: Vector2, buildings: Array[SanctuaryBuildingResource],
 		_hero_walker.name = "TownHeroWalker"
 		add_child(_hero_walker)
 	_hero_walker.setup(_scenery, cells, CELL, hero_blockers)
+	if _creature_roamer == null:
+		_creature_roamer = TownCreatureRoamer.new()
+		_creature_roamer.name = "TownCreatureRoamer"
+		add_child(_creature_roamer)
+	var home: Variant = null
+	for b: SanctuaryBuildingResource in buildings:
+		if b.building_id == MENAGERIE_ID:
+			home = b.position
+	if home == null:
+		_creature_roamer.setup(_scenery, cells, CELL, hero_blockers, Vector2.ZERO, [])
+	else:
+		_creature_roamer.setup(_scenery, cells, CELL, hero_blockers, home, creature_species)
 	_built_size = target
 	return true
 
@@ -71,6 +88,11 @@ func get_scenery() -> Hd2dScenery:
 ## The hero strolling the town, or null before the first setup().
 func get_hero_walker() -> TownHeroWalker:
 	return _hero_walker
+
+
+## The creatures roaming near the Menagerie, or null before the first setup().
+func get_creature_roamer() -> TownCreatureRoamer:
+	return _creature_roamer
 
 
 ## Pure layout: Vector2i -> Grid.CellType for a cols x rows town.

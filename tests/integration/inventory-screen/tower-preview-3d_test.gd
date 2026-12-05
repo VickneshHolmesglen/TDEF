@@ -2,6 +2,8 @@
 ## 3D assembly preview (ADR-0043, spec 2026-11-07-3d-towers-design §5.7).
 extends GdUnitTestSuite
 
+const INVENTORY_SCREEN_SCRIPT: GDScript = preload("res://src/gameplay/ui/inventory_screen/inventory_screen.gd")
+
 var _runner: GdUnitSceneRunner
 var _screen: Control
 
@@ -72,3 +74,56 @@ func test_tower_preview_3d_turntable_turns() -> void:
 	var before: float = turntable.rotation.y
 	await _runner.simulate_frames(30, 16)
 	assert_float(absf(turntable.rotation.y - before)).is_greater(0.05)
+
+
+func test_tower_part_gallery_right_steps_to_next_piece_in_row() -> void:
+	for prefix: String in ["Base", "Shaft", "Top"]:
+		var shapes: Array[String] = INVENTORY_SCREEN_SCRIPT.TOWER_PART_SHAPES
+		for i: int in range(shapes.size() - 1):
+			var entry: Button = _screen.find_child("%s_%s" % [prefix, shapes[i]], true, false) as Button
+			var right: Node = entry.get_node(entry.focus_neighbor_right)
+			assert_str(right.name).is_equal("%s_%s" % [prefix, shapes[i + 1]])
+			var next: Button = right as Button
+			assert_str(next.get_node(next.focus_neighbor_left).name).is_equal(entry.name)
+
+
+
+## Puts one Foundation into the Inventory and picks it on the Assemble tab.
+func _pick_foundation(item_id: StringName) -> int:
+	var definition: ItemDefinitionResource = GGameDataRegistry.get_item_definition(item_id)
+	var slot_index: int = GInventory.add_unique_item(definition)
+	var instance_id: int = GInventory.get_slot_contents(slot_index)["instance_id"] as int
+	_screen.call("_on_assemble_component_pressed", "foundation", instance_id)
+	return instance_id
+
+
+func _tier_groups_visible(model: TowerModel3D, tier: int) -> bool:
+	var groups: Array[Node] = model.find_children("Tier%d" % tier, "", true, false)
+	assert_int(groups.size()).is_greater(0)
+	for group: Node in groups:
+		if not (group as Node3D).visible:
+			return false
+	return true
+
+
+func test_tower_preview_3d_shows_tier_1_with_no_foundation_picked() -> void:
+	_pick("Base_octagon")
+	_pick("Shaft_octagon")
+	_pick("Top_octagon")
+	assert_int(_screen.call("preview_tier")).is_equal(1)
+	assert_bool(_tier_groups_visible(_screen.get("_preview_model") as TowerModel3D, 2)).is_false()
+
+
+func test_tower_preview_3d_picked_tier_2_foundation_shows_tier_2_body() -> void:
+	_pick("Base_octagon")
+	_pick("Shaft_octagon")
+	_pick("Top_octagon")
+	var instance_id: int = _pick_foundation(&"reinforced_foundation_component")
+	assert_int(_screen.call("preview_tier")).is_equal(2)
+	var model: TowerModel3D = _screen.get("_preview_model") as TowerModel3D
+	assert_bool(_tier_groups_visible(model, 2)).is_true()
+	assert_bool(_tier_groups_visible(model, 3)).is_false()
+	# Unpicking the Foundation takes the preview back to tier 1.
+	_screen.call("_on_assemble_component_pressed", "foundation", instance_id)
+	assert_int(_screen.call("preview_tier")).is_equal(1)
+	assert_bool(_tier_groups_visible(_screen.get("_preview_model") as TowerModel3D, 2)).is_false()

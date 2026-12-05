@@ -80,3 +80,52 @@ func test_grass_never_stands_on_the_road() -> void:
 			var p2d := Vector2(o.x, o.z * sin(deg_to_rad(_scenery.profile.camera_pitch_deg)))
 			var cell := Vector2i(floori(p2d.x / 64.0), floori(p2d.y / 64.0))
 			assert_bool(cell.y == 2 and cell.x >= 0 and cell.x <= 5).override_failure_message("grass on road cell %s" % cell).is_false()
+
+
+## Draw-call budget (measured 2026-12-04): the ortho camera gains nothing from
+## depth-split shadow maps, and 4 splits cost ~200 extra draw calls on
+## the_foothills. Keep the sun on a single shadow map.
+func test_sun_uses_a_single_orthogonal_shadow_map() -> void:
+	var sun := _scenery.get_node("Sun") as DirectionalLight3D
+	assert_bool(sun.shadow_enabled).is_true()
+	assert_int(sun.directional_shadow_mode).is_equal(DirectionalLight3D.SHADOW_ORTHOGONAL)
+
+
+## Draw-call budget, slice 2 (2026-12-05): kit rocks, debris and bank stones
+## render as one MultiMesh per model and skin, not one node per prop.
+func test_kit_props_are_batched_into_multimeshes() -> void:
+	# Arrange: the_foothills dresses with kit rocks, debris, bank stones
+	# and ruin rubble.
+	var cells: Dictionary = {}
+	for y in 12:
+		for x in 20:
+			var t: int = Grid.CellType.PLACEABLE
+			if y == 0 or y == 11:
+				t = Grid.CellType.BLOCKED
+			elif y == 6:
+				t = Grid.CellType.SPAWN if x == 0 else (Grid.CellType.GOAL if x == 19 else Grid.CellType.PATH)
+			cells[Vector2i(x, y)] = t
+	_scenery.profile = load("res://assets/data/hd2d/the_foothills_scenery.tres") as Hd2dSceneryProfile
+
+	# Act
+	_scenery.build(20, 12, 64.0, cells)
+
+	# Assert: no loose kit prop nodes are left...
+	for n: Node in _scenery.find_children("*", "MeshInstance3D", false, false):
+		var base: String = String(n.name).trim_prefix("@").get_slice("@", 0).rstrip("0123456789")
+		var is_kit: bool = (n as MeshInstance3D).material_override == null
+		assert_bool(is_kit and Hd2dScenery.BATCHED_PROP_NAMES.has(base)).override_failure_message("unbatched kit prop %s" % n.name).is_false()
+	# ...and each batch carries its props' materials on its own mesh.
+	var batches: Array[Node] = _scenery.find_children("*Batch*", "MultiMeshInstance3D", false, false)
+	assert_int(batches.size()).is_greater(0)
+	var instances: int = 0
+	for n: Node in batches:
+		var mm: MultiMesh = (n as MultiMeshInstance3D).multimesh
+		instances += mm.instance_count
+		for i in mm.mesh.get_surface_count():
+			assert_object(mm.mesh.surface_get_material(i)).is_not_null()
+	assert_int(instances).is_greater(batches.size())
+	# Ruin rubble is batched too; stretched spires and columns stay separate
+	# (MultiMesh would skew their normals).
+	assert_int(_scenery.find_children("RubbleBatch*", "MultiMeshInstance3D", false, false).size()).is_greater(0)
+	assert_int(_scenery.find_children("Spire*", "MeshInstance3D", false, false).size()).is_greater(0)

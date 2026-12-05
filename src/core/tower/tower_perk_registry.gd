@@ -42,3 +42,18 @@ func validate() -> Array[String]:
 		if not entry.has("archetype_restrictions"):
 			errors.append("%s: missing archetype_restrictions" % perk_type)
 	return errors
+
+
+## Player-facing name of a perk, e.g. "Range Boost" for "RANGE_BOOST".
+## Falls back to the id in title case for an unknown or label-less entry, so
+## a UI never shows the raw UPPER_SNAKE id.
+##
+## Usage:
+##   label.text = "Perk: %s" % registry.get_label("RANGE_BOOST")  # "Perk: Range Boost"
+func get_label(perk_type: String) -> String:
+	var raw: Variant = entries.get(perk_type)
+	if typeof(raw) == TYPE_DICTIONARY:
+		var label: String = String((raw as Dictionary).get("label", ""))
+		if label != "":
+			return label
+	return perk_type.capitalize()

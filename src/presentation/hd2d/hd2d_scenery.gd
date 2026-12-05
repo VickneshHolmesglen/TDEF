@@ -30,6 +30,12 @@ const WATER_SHADER: Shader = preload("res://src/shaders/hd2d_water.gdshader")
 const PAINTED_GROUND_SHADER: Shader = preload("res://src/shaders/painted_ground.gdshader")
 const PAINTED_WATER_SHADER: Shader = preload("res://src/shaders/painted_water.gdshader")
 const PAINTED_PROP_SHADER: Shader = preload("res://src/shaders/painted_prop.gdshader")
+## Node names of the kit props _batch_kit_props() merges into MultiMeshes.
+## Only kit instances qualify (no material_override). Spires and ruin columns
+## stay separate: they are stretched hard on one axis, and MultiMesh instances
+## skip the inverse-transpose normal fix a MeshInstance3D gets, which visibly
+## changes their triplanar texture blend and lighting (live-checked 2026-12-05).
+const BATCHED_PROP_NAMES: Array[String] = ["Rock", "Debris", "BankStone", "Rubble"]
 ## The painted look wants clarity: lighter haze and a gentler miniature blur.
 const PAINTED_HAZE_SCALE: float = 0.35
 const PAINTED_TILT_SHIFT_SCALE: float = 0.5
@@ -138,6 +144,8 @@ func build(cols: int, rows: int, cell_size: float, cells: Dictionary) -> void:
 	else:
 		_build_clouds()
 		_build_motes()
+	# Last, once every material is final: one draw per kit model and skin.
+	_batch_kit_props()
 
 
 ## The 2D gameplay layer's light for this mission (ADR-0042 unit pass): a
@@ -388,6 +396,11 @@ func _build_camera_and_light() -> void:
 	sun.layers = RENDER_LAYER
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = CAMERA_DISTANCE * 2.0
+	# One shadow map, not the default 4 depth splits: the camera is
+	# orthographic and the whole map sits at about the same depth, so splits
+	# only redraw every prop into extra shadow maps (~200 draw calls on
+	# the_foothills, no visible change; measured 2026-12-04).
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.rotation_degrees = profile.sun_rotation_deg
 	add_child(sun)
 
@@ -953,6 +966,65 @@ func _build_painted_tree(p2d: Vector2, s: float) -> void:
 		mi.position = Vector3(blob.x * s, blob.y * s, blob.z * s)
 		# The gradient spans each blob (local y -17..17 at s = 1).
 		mi.scale = Vector3.ONE
+	_merge_painted_parts(tree)
+
+
+## Draw-call budget (Found "draw calls, slice 2", 2026-12-05): a painted tree
+## or pine was 4 meshes, so 4 draws plus 4 shadow draws. Merges `root`'s
+## painted MeshInstance3D children into one mesh. Each part's gradient is
+## baked into its vertex colours (linear, as the shader mixes the
+## sRGB-hinted uniforms in linear space) under a white-to-white material, so
+## the shader's `mix(bottom, top, h01) * COLOR` still gives the same pixels.
+func _merge_painted_parts(root: Node3D) -> void:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	for child: Node in root.get_children():
+		var mi := child as MeshInstance3D
+		var mat := mi.material_override as ShaderMaterial if mi != null else null
+		if mat == null or mat.shader != PAINTED_PROP_SHADER or mi.mesh == null:
+			continue
+		var top: Color = (mat.get_shader_parameter(&"top_color") as Color).srgb_to_linear()
+		var bottom: Color = (mat.get_shader_parameter(&"bottom_color") as Color).srgb_to_linear()
+		var g_bottom: float = mat.get_shader_parameter(&"grad_bottom")
+		var g_height: float = mat.get_shader_parameter(&"grad_height")
+		var xf: Transform3D = mi.transform
+		var n_basis: Basis = xf.basis.inverse().transposed()
+		var arrays: Array = mi.mesh.surface_get_arrays(0)
+		var part_verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var part_normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var offset: int = verts.size()
+		for i in part_verts.size():
+			var v: Vector3 = part_verts[i]
+			verts.append(xf * v)
+			normals.append((n_basis * part_normals[i]).normalized())
+			colors.append(bottom.lerp(top, clampf((v.y - g_bottom) / g_height, 0.0, 1.0)))
+		var part_indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if part_indices.is_empty():
+			for i in part_verts.size():
+				indices.append(offset + i)
+		else:
+			for i: int in part_indices:
+				indices.append(offset + i)
+		root.remove_child(mi)
+		mi.queue_free()
+	if verts.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var merged := MeshInstance3D.new()
+	merged.name = "Painted"
+	merged.mesh = mesh
+	merged.material_override = _painted_mat("baked", Color.WHITE, Color.WHITE, 1.0)
+	merged.layers = RENDER_LAYER
+	root.add_child(merged)
 
 
 func _build_painted_pine(p2d: Vector2, h: float) -> void:
@@ -984,6 +1056,7 @@ func _build_painted_pine(p2d: Vector2, h: float) -> void:
 	tm.layers = RENDER_LAYER
 	pine.add_child(tm)
 	tm.position = Vector3(0, h * 0.15, 0)
+	_merge_painted_parts(pine)
 
 
 # --- Fence, ruins, rocks --------------------------------------------------
@@ -1639,6 +1712,49 @@ func _kit_surface_material(src: Material, stone: Texture2D, stone_tint: Color) -
 		m.albedo_color = base.darkened(0.18)
 	_material_cache[key] = m
 	return m
+
+
+## Draw-call budget (Found "draw calls, slice 2", 2026-12-05): every kit rock,
+## debris piece, bank stone and ruin rubble block was its own MeshInstance3D, so each cost a draw
+## (plus one more in the shadow map). Replaces each group sharing a mesh and
+## surface materials with one MultiMeshInstance3D ("<Name>Batch") holding the
+## same transforms. The mesh copy carries the materials, so the look is unchanged.
+func _batch_kit_props() -> void:
+	var groups: Dictionary = {}  # key -> Array[MeshInstance3D]
+	for child: Node in get_children():
+		var mi := child as MeshInstance3D
+		if mi == null or mi.mesh == null or mi.material_override != null:
+			continue
+		# Siblings sharing a name come out "Rock2", "Rock3", ...
+		var base_name: String = String(mi.name).trim_prefix("@").get_slice("@", 0).rstrip("0123456789")
+		if not BATCHED_PROP_NAMES.has(base_name):
+			continue
+		var key: String = "%s|%d" % [base_name, mi.mesh.get_instance_id()]
+		for i in mi.mesh.get_surface_count():
+			var m: Material = mi.get_active_material(i)
+			key += "|%d" % (m.get_instance_id() if m != null else 0)
+		if not groups.has(key):
+			groups[key] = []
+		(groups[key] as Array).append(mi)
+	for key: String in groups:
+		var members: Array = groups[key]
+		var first := members[0] as MeshInstance3D
+		var mesh := first.mesh.duplicate() as Mesh
+		for i in mesh.get_surface_count():
+			mesh.surface_set_material(i, first.get_active_material(i))
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = members.size()
+		for i in members.size():
+			mm.set_instance_transform(i, (members[i] as MeshInstance3D).transform)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		_own(mmi)
+		mmi.name = key.get_slice("|", 0) + "Batch"
+		for m: MeshInstance3D in members:
+			remove_child(m)
+			m.queue_free()
 
 
 func _own(node: VisualInstance3D) -> void:

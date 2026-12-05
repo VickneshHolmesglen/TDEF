@@ -367,6 +367,30 @@ func test_item_pickup_rejected_shows_a_toast_with_reason() -> void:
 	assert_str((_hud._toast_host.get_child(0) as Label).text).is_equal("Could not pick up 5x Wood (inventory full)")
 
 
+## Live check 2026-12-05: the 144 px ToastHost clipped a bag-full toast to
+## "Could not pick up 2x S". Both mission scenes' box must fit the longest
+## pickup-rejected line in the project font, and toasts end in "…", not a cut.
+func test_toast_host_fits_the_longest_pickup_rejected_line() -> void:
+	var text: String = tr("HUD_TOAST_PICKUP_REJECTED") % [2, "Warlord's Standard Amulet", tr("HUD_REJECT_REASON_INVENTORY_FULL")]
+	var probe := Label.new()
+	add_child(probe)
+	var width: float = probe.get_theme_font(&"font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+			probe.get_theme_font_size(&"font_size")).x
+	probe.free()
+	for scene_path: String in ["res://src/scenes/MissionScene.tscn", "res://src/gameplay/missions/the_gap/the_gap.tscn"]:
+		var root: Node = (load(scene_path) as PackedScene).instantiate()
+		var host: Control = root.find_child("ToastHost", true, false) as Control
+		assert_object(host).is_not_null()
+		assert_float(host.offset_right - host.offset_left).override_failure_message(
+				"%s ToastHost is narrower than '%s' (%.0f px)" % [scene_path, text, width]).is_greater_equal(width)
+		root.free()
+
+	GEventBus.item_pickup_rejected.emit("wood", "material", 5, "inventory_full")
+	var toast: Label = _hud._toast_host.get_child(0) as Label
+	assert_bool(toast.clip_text).is_false()
+	assert_int(toast.text_overrun_behavior).is_equal(TextServer.OVERRUN_TRIM_ELLIPSIS)
+
+
 func test_item_removed_shows_a_toast() -> void:
 	GEventBus.item_removed.emit("wood", "material", 3)
 

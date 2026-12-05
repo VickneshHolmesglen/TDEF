@@ -68,9 +68,15 @@ const SPECIES_TEXTURES: Dictionary[StringName, Texture2D] = {
 ## 32 px icon, leaving most of the room empty. It is now a 4-column grid of
 ## portrait cards (species art + name + state/happiness), padded with
 ## placeholders up to Menagerie.HABITAT_MAX_CAPACITY: "empty" for open
-## habitat slots, "locked" past the player's current capacity -- a full 4x3
+## habitat slots, "locked" past the player's current capacity -- a full 3x4
 ## grid that shows both free room and room still to unlock.
 const CARD_MIN_SIZE: Vector2 = Vector2(0, 110)
+## Columns of the roster card grid (matches RosterList in the scene). An empty
+## roster drops to one column so its hint can use the whole panel. Three, not
+## four: at 720p a four-wide card was ~77 px inside, so "Glimmer Hare" and the
+## state line wrapped to six lines and the stars ran out of the card (live
+## 2026-12-05).
+const ROSTER_COLUMNS: int = 3
 const CARD_FONT_SIZE: int = 14
 @onready var _detail_species_label: Label = $MainLayout/DetailPanel/SpeciesLabel
 @onready var _detail_state_label: Label = $MainLayout/DetailPanel/StateLabel
@@ -101,6 +107,14 @@ var _detail_temperament_label: Label
 var _rehome_button: Button
 var _rehome_confirm_dialog: ConfirmationDialog
 var _pending_rehome_id: int = -1
+## The focused creature's rigged 3D model on a slow turntable (ADR-0045
+## creatures amendment), at the top of the detail panel. Hidden when nothing
+## is focused or the species has no model.
+const FIGURE_SIZE: Vector2 = Vector2(0, 220)
+const FIGURE_SPIN_DEG: float = 25.0
+var _figure_holder: SubViewportContainer
+var _figure_view: UnitViewport3D
+var _figure_species: StringName = &""
 
 
 func _ready() -> void:
@@ -118,6 +132,7 @@ func _ready() -> void:
 	_sacrifice_confirm_dialog.get_ok_button().set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
 	_input_mode_tracker.input_mode_changed.connect(_on_input_mode_changed)
 	_build_rehome_controls()
+	_build_figure_view()
 	_apply_room_styles()
 
 	GEventBus.creature_acquired.connect(_on_roster_changed)
@@ -177,14 +192,22 @@ func _rebuild_roster() -> void:
 	)
 
 	# Empty roster: say why and what to do instead of a silent blank panel.
+	# The hint spans the whole panel, centred, rather than wrapping inside one
+	# narrow grid cell in the top-left corner (found live 2026-12-05).
 	if _roster_buttons.is_empty():
+		_roster_list.columns = 1
 		_roster_empty_label = Label.new()
 		_roster_empty_label.name = "RosterEmptyLabel"
 		_roster_empty_label.text = tr("MENAGERIE_ROSTER_EMPTY")
 		_roster_empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_roster_empty_label.custom_minimum_size = Vector2(240, 0)
+		_roster_empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_roster_empty_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_roster_empty_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_roster_empty_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_roster_empty_label.add_theme_color_override("font_color", Color(ShellChromeStyle.UI_PARCHMENT, 0.7))
 		_roster_list.add_child(_roster_empty_label)
 	else:
+		_roster_list.columns = ROSTER_COLUMNS
 		for i: int in range(_roster_buttons.size(), maxi(Menagerie.HABITAT_MAX_CAPACITY, _roster_buttons.size())):
 			_roster_list.add_child(_create_empty_slot_card(i >= menagerie.get_habitat_capacity()))
 	# Breeding needs a pair -- entering select mode with fewer than two
@@ -455,16 +478,25 @@ func _refresh_detail_panel() -> void:
 		_sacrifice_button.disabled = true
 		_detail_temperament_label.text = ""
 		_rehome_button.visible = false
+		_show_figure(&"")
 		return
 
 	_detail_species_label.text = _species_display_name(creature.species)
-	_detail_state_label.text = CreatureInstance.CreatureState.keys()[creature.state]
+	_detail_state_label.text = state_text(creature.state)
 	_detail_happiness_label.text = tr("MENAGERIE_HAPPINESS_SHORT") % int(creature.happiness)
 	_tend_button.disabled = creature.state != CreatureInstance.CreatureState.HABITAT
 	_sacrifice_button.disabled = creature.state == CreatureInstance.CreatureState.BREEDING_PEN \
 		or creature.state == CreatureInstance.CreatureState.SACRIFICED
 	_detail_temperament_label.text = temperament_text(creature)
 	_refresh_rehome_button(creature)
+	_show_figure(creature.species)
+
+
+## Player-facing name of a creature state ("In Habitat"), not the enum key
+## ("HABITAT") the detail panel used to print.
+static func state_text(state: CreatureInstance.CreatureState) -> String:
+	var key: String = String(CreatureInstance.CreatureState.keys()[state])
+	return TranslationServer.translate("MENAGERIE_STATE_" + key)
 
 
 ## GDD: "confirm on a non-actionable target opens explanatory context" rather
@@ -566,6 +598,41 @@ func _build_rehome_controls() -> void:
 	_rehome_confirm_dialog.get_cancel_button().set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CANCEL)
 	_rehome_confirm_dialog.get_ok_button().set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
 	add_child(_rehome_confirm_dialog)
+
+
+func _build_figure_view() -> void:
+	_figure_holder = SubViewportContainer.new()
+	_figure_holder.name = &"Figure3D"
+	_figure_holder.stretch = true
+	_figure_holder.custom_minimum_size = FIGURE_SIZE
+	_figure_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_figure_holder.visible = false
+	_figure_view = UnitViewport3D.new()
+	_figure_view.name = &"UnitViewport3D"
+	_figure_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_figure_view.spin_speed_deg = FIGURE_SPIN_DEG
+	_figure_view.fit_turn_width = true
+	_figure_holder.add_child(_figure_view)
+	_detail_species_label.get_parent().add_child(_figure_holder)
+	_detail_species_label.get_parent().move_child(_figure_holder, 0)
+
+
+## Shows `species_id`'s 3D model, or hides the figure for an empty id or a
+## species without a model. Keeps the turntable going if it is unchanged.
+func _show_figure(species_id: StringName) -> void:
+	if species_id == _figure_species:
+		return
+	_figure_species = species_id
+	if species_id == &"" or _figure_view.show_model(species_id) == null:
+		_figure_view.clear()
+		_figure_holder.visible = false
+		return
+	_figure_holder.visible = true
+
+
+## The 3D figure's viewport, for tests.
+func get_figure_view() -> UnitViewport3D:
+	return _figure_view
 
 
 ## Hidden for creatures that can never be rehomed (breeding pen, sacrificed);

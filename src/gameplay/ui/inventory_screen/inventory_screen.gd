@@ -216,6 +216,7 @@ var _info_panel: PanelContainer
 ## 2026-10-09). Built in _build_tower_preview_panel().
 @onready var _tower_preview_panel: Control = $MainLayout/LeftPanel/TowerComponentRow/TowerPreviewPanel
 @onready var _slot_grid: GridContainer = $MainLayout/LeftPanel/BagPanel/BagContent/BagScroll/SlotGrid
+@onready var _bag_scroll: ScrollContainer = $MainLayout/LeftPanel/BagPanel/BagContent/BagScroll
 ## 2026-10-11 UI pass: the bag used to be a bare grid that left the lower
 ## half of the left panel blank (empty slots are hidden per the 2026-08-16
 ## player request below, so a tab with few items showed almost nothing).
@@ -617,8 +618,36 @@ func _refresh_bag_summary() -> void:
 		if (contents.get("item_id", "") as String) != "" and (contents.get("quantity", 0) as int) > 0:
 			used += 1
 	_bag_header.text = (tr("INVENTORY_BAG_HEADER") % [used, capacity]) + "  ·  " + tr("INVENTORY_DISCARD_HINT")
-	_bag_empty_label.text = tr("INVENTORY_BAG_TAB_EMPTY") % tr(TAB_LABEL_KEYS.get(_active_tab, String(_active_tab)))
+	_bag_empty_label.text = bag_empty_text()
 	_bag_empty_label.visible = shown_on_tab == 0
+	# An empty tab showed the slot grid as a blank dark strip above the hint;
+	# the hint takes the whole bag area instead (2026-12-06).
+	_bag_scroll.visible = shown_on_tab != 0
+
+
+## The hint shown when the active tab has nothing in the bag. When other tabs
+## do hold items it names them, so a full bag ("8 / 8 slots used") never reads
+## as empty: "No Equipment items in your bag. Your items are under: Material."
+func bag_empty_text() -> String:
+	var tab_name: String = tr(TAB_LABEL_KEYS.get(_active_tab, String(_active_tab)))
+	var holding: Dictionary[StringName, bool] = {}
+	for i: int in range(_slot_buttons.size()):
+		if inventory.is_equipment_slot_index(i):
+			continue
+		var contents: Dictionary = inventory.get_slot_contents(i)
+		var item_id: String = contents.get("item_id", "") as String
+		if item_id == "" or (contents.get("quantity", 0) as int) <= 0:
+			continue
+		var definition: ItemDefinitionResource = GGameDataRegistry.get_item_definition(StringName(item_id))
+		if definition != null:
+			holding[_tab_for_item_type(definition.item_type)] = true
+	var other_tabs: PackedStringArray = []
+	for tab: StringName in Inventory.TAB_ORDER:
+		if tab != _active_tab and holding.has(tab):
+			other_tabs.append(tr(TAB_LABEL_KEYS.get(tab, String(tab))))
+	if other_tabs.is_empty():
+		return tr("INVENTORY_BAG_TAB_EMPTY") % tab_name
+	return tr("INVENTORY_BAG_TAB_EMPTY_ELSEWHERE") % [tab_name, ", ".join(other_tabs)]
 
 
 ## hero-skill-build.md Rule 13: skill-modifier items are filed under the
@@ -735,9 +764,16 @@ func _refresh_tower_preview_3d() -> void:
 	set_process(ready)
 	if not ready:
 		return
-	# Shapes carry no tier here (the galleries list shapes, not owned items),
-	# so the preview shows the T1 body (ledgered ruling, 3D towers plan Task 11).
-	_preview_model = _preview_viewport.show_tower(StringName(base), StringName(shaft), crown, 1, false)
+	_preview_model = _preview_viewport.show_tower(StringName(base), StringName(shaft), crown, preview_tier(), false)
+
+
+## The tier the 3D preview shows: the tier of the Foundation picked on the
+## Assemble tab (a tower takes its Foundation's tier), or 1 when none is
+## picked. The shape galleries list shapes, not owned items, so they carry
+## no tier of their own.
+func preview_tier() -> int:
+	var tier: int = _resolve_selected_foundation_tier()
+	return clampi(tier, 1, 4) if tier != -1 else 1
 
 
 func _process(delta: float) -> void:
@@ -806,11 +842,27 @@ func _build_tower_part_panel(panel: Control, header_name: String, translation_ke
 	var group := ButtonGroup.new()
 	for shape: String in TOWER_PART_SHAPES:
 		grid.add_child(_create_tower_part_entry(shape, entry_prefix, art_path_format, group, preview_layer))
+	_wire_tower_part_row_focus(grid)
 	# 2026-10-11 UI pass: start with the first shape picked so the preview
 	# shows a whole tower on open -- with nothing selected, the preview column
 	# (a third of the tab) sat blank until the player clicked three times.
 	# Fires the entry's own toggled wiring, so the preview layer is set too.
 	(grid.get_child(0) as Button).button_pressed = true
+
+
+## Left/Right on a gamepad or keyboard steps to the previous/next piece in
+## this gallery's own order (ADR-0011: explicit neighbours, not Godot's
+## nearest-by-position guess, which sent Right from Top_round to
+## Top_stonemound). The first entry's Left and the last entry's Right stay
+## unset, so focus can still leave the gallery through the automatic fallback.
+func _wire_tower_part_row_focus(grid: Container) -> void:
+	var count: int = grid.get_child_count()
+	for i: int in range(count):
+		var entry: Control = grid.get_child(i) as Control
+		if i > 0:
+			entry.focus_neighbor_left = entry.get_path_to(grid.get_child(i - 1))
+		if i < count - 1:
+			entry.focus_neighbor_right = entry.get_path_to(grid.get_child(i + 1))
 
 
 ## One tower-part entry: the alpha-cut art only -- no name label underneath
@@ -1832,6 +1884,8 @@ func _create_assemble_component_button(slot: String, instance_id: int, definitio
 func _on_assemble_component_pressed(slot: String, instance_id: int) -> void:
 	_assemble_selection[slot] = -1 if _assemble_selection.get(slot, -1) == instance_id else instance_id
 	_rebuild_assemble_lists()
+	if slot == "foundation":
+		_refresh_tower_preview_3d()  # the preview shows the Foundation's tier
 
 
 func _rebuild_assembled_list() -> void:
@@ -1840,7 +1894,7 @@ func _rebuild_assembled_list() -> void:
 	if tower_assembly == null:
 		return
 	var tower_ids: Array[StringName] = tower_assembly.get_all_assembled_tower_ids()
-	tower_ids.sort()
+	IdSort.by_name(tower_ids)
 	for tower_id: StringName in tower_ids:
 		var blueprint: TowerBlueprintData = tower_assembly.get_assembled_blueprint(tower_id)
 		if blueprint == null:
@@ -1923,6 +1977,7 @@ func _on_assemble_confirmed() -> void:
 	_assemble_selection = {"foundation": -1, "weapon": -1, "focus": -1, "power": -1, "shaft": -1, "top": -1}
 	_assemble_name_edit.text = ""
 	_rebuild_assemble_lists()
+	_refresh_tower_preview_3d()  # no Foundation picked any more: back to tier 1
 
 
 # ---------------------------------------------------------------------------

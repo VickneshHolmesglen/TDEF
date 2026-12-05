@@ -92,3 +92,18 @@ func test_validate_non_dictionary_entry_returns_error_not_crash() -> void:
 	assert_array(errors).contains("DAMAGE_BOOST: entry is not a Dictionary (got String)")
 	# Remaining perk types after the malformed one are still checked, not skipped.
 	assert_int(errors.size()).is_equal(1)
+
+
+func test_get_label_returns_authored_label() -> void:
+	var registry := TowerPerkRegistry.new()
+	registry.entries = _make_full_entries()
+	registry.entries["RANGE_BOOST"]["label"] = "Long Sight"
+	assert_str(registry.get_label("RANGE_BOOST")).is_equal("Long Sight")
+
+
+func test_get_label_falls_back_to_title_case_for_unknown_or_empty() -> void:
+	var registry := TowerPerkRegistry.new()
+	registry.entries = {"SPEED_BOOST": {"label": ""}, "BAD": 3}
+	assert_str(registry.get_label("SPEED_BOOST")).is_equal("Speed Boost")
+	assert_str(registry.get_label("BAD")).is_equal("Bad")
+	assert_str(registry.get_label("DAMAGE_BOOST")).is_equal("Damage Boost")

@@ -45,12 +45,17 @@ const RUN_MODIFIER_STEPS: Dictionary[StringName, Array] = {
 @onready var _right_panel: PanelContainer = $MainLayout/TopRow/RightPanel
 @onready var _browse_hint: Label = $MainLayout/TopRow/RightPanel/BrowseHint
 @onready var _config_panel: Control = $MainLayout/TopRow/RightPanel/ConfigPanel
-@onready var _mission_title_label: Label = $MainLayout/TopRow/RightPanel/ConfigPanel/MissionTitleLabel
-@onready var _objective_label: Label = $MainLayout/TopRow/RightPanel/ConfigPanel/ObjectiveLabel
-@onready var _difficulty_header: Label = $MainLayout/TopRow/RightPanel/ConfigPanel/DifficultyHeader
-@onready var _tier_row: HBoxContainer = $MainLayout/TopRow/RightPanel/ConfigPanel/TierRow
-@onready var _modifier_header: Label = $MainLayout/TopRow/RightPanel/ConfigPanel/ModifierHeader
-@onready var _modifier_row: VBoxContainer = $MainLayout/TopRow/RightPanel/ConfigPanel/ModifierRow
+## Scrolls the mission details when they outgrow the panel (long objective,
+## big enemy roster), so the screen never grows past the window. Back stays
+## pinned below it.
+@onready var _config_scroll: ScrollContainer = $MainLayout/TopRow/RightPanel/ConfigPanel/ConfigScroll
+@onready var _config_body: VBoxContainer = $MainLayout/TopRow/RightPanel/ConfigPanel/ConfigScroll/ConfigBody
+@onready var _mission_title_label: Label = $MainLayout/TopRow/RightPanel/ConfigPanel/ConfigScroll/ConfigBody/MissionTitleLabel
+@onready var _objective_label: Label = $MainLayout/TopRow/RightPanel/ConfigPanel/ConfigScroll/ConfigBody/ObjectiveLabel
+@onready var _difficulty_header: Label = $MainLayout/TopRow/RightPanel/ConfigPanel/ConfigScroll/ConfigBody/DifficultyHeader
+@onready var _tier_row: HBoxContainer = $MainLayout/TopRow/RightPanel/ConfigPanel/ConfigScroll/ConfigBody/TierRow
+@onready var _modifier_header: Label = $MainLayout/TopRow/RightPanel/ConfigPanel/ConfigScroll/ConfigBody/ModifierHeader
+@onready var _modifier_row: VBoxContainer = $MainLayout/TopRow/RightPanel/ConfigPanel/ConfigScroll/ConfigBody/ModifierRow
 @onready var _back_button: Button = $MainLayout/TopRow/RightPanel/ConfigPanel/BackButton
 @onready var _launch_button: Button = $MainLayout/LaunchBar/LaunchButton
 @onready var _launch_recap_label: Label = $MainLayout/LaunchBar/RecapLabel
@@ -136,6 +141,10 @@ func _apply_chrome_styles() -> void:
 		label.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
 	for header: Label in [_difficulty_header, _modifier_header]:
 		header.theme_type_variation = &"HeaderLabel"
+
+	# The details sit straight on the panel; the theme's inset scroll frame
+	# would draw a second border inside it.
+	_config_scroll.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 
 	_back_button.custom_minimum_size = Vector2(0, 40)
 	_back_button.add_theme_stylebox_override("normal", _padded_outline_stylebox())
@@ -407,8 +416,8 @@ func _build_best_time_label() -> void:
 	_best_time_label = Label.new()
 	_best_time_label.name = "BestTimeLabel"
 	_best_time_label.add_theme_color_override("font_color", Color(ShellChromeStyle.UI_PARCHMENT, 0.8))
-	_config_panel.add_child(_best_time_label)
-	_config_panel.move_child(_best_time_label, _tier_row.get_index() + 1)
+	_config_body.add_child(_best_time_label)
+	_config_body.move_child(_best_time_label, _tier_row.get_index() + 1)
 
 
 ## Test/live-check accessor.
@@ -418,6 +427,7 @@ func get_best_time_label() -> Label:
 
 func _on_mission_pressed(mission_id: String) -> void:
 	mission_select.select_mission(mission_id)
+	_config_scroll.scroll_vertical = 0  # each mission's details start at the top
 
 
 # ---------------------------------------------------------------------------
@@ -502,21 +512,21 @@ func _build_intel_section() -> void:
 	header.name = "IntelHeader"
 	header.text = tr("MISSION_SELECT_INTEL_HEADER")
 	header.theme_type_variation = &"HeaderLabel"
-	_config_panel.add_child(header)
-	_config_panel.move_child(header, _difficulty_header.get_index())
+	_config_body.add_child(header)
+	_config_body.move_child(header, _difficulty_header.get_index())
 
 	_intel_waves_label = Label.new()
 	_intel_waves_label.name = "IntelWaves"
 	_intel_waves_label.add_theme_color_override("font_color", Color(ShellChromeStyle.UI_PARCHMENT, 0.8))
-	_config_panel.add_child(_intel_waves_label)
-	_config_panel.move_child(_intel_waves_label, _difficulty_header.get_index())
+	_config_body.add_child(_intel_waves_label)
+	_config_body.move_child(_intel_waves_label, _difficulty_header.get_index())
 
 	_intel_roster = HFlowContainer.new()  # wraps a long roster instead of widening the column
 	_intel_roster.name = "IntelRoster"
 	_intel_roster.add_theme_constant_override("h_separation", 6)
 	_intel_roster.add_theme_constant_override("v_separation", 6)
-	_config_panel.add_child(_intel_roster)
-	_config_panel.move_child(_intel_roster, _difficulty_header.get_index())
+	_config_body.add_child(_intel_roster)
+	_config_body.move_child(_intel_roster, _difficulty_header.get_index())
 
 
 func _refresh_intel(entry: MissionEntry) -> void:
@@ -561,7 +571,7 @@ func _intel_icon(monster_id: StringName, resource: MonsterResource) -> Control:
 	slot.add_theme_stylebox_override("panel", box)
 	var texture: Texture2D = MonsterInstance.MONSTER_TEXTURES.get(monster_id)
 	if UnitModel3D.has_model(monster_id):
-		slot.add_child(_intel_figure(monster_id))
+		slot.add_child(_intel_figure(monster_id, resource.is_flying()))
 	elif texture != null:
 		var icon := TextureRect.new()
 		icon.texture = texture
@@ -580,21 +590,10 @@ func _intel_icon(monster_id: StringName, resource: MonsterResource) -> Control:
 
 
 ## The monster's rigged 3D model marching in place (ADR-0045 creatures
-## amendment), as in the mission itself.
-func _intel_figure(monster_id: StringName) -> SubViewportContainer:
-	var holder := SubViewportContainer.new()
-	holder.name = "Figure3D"
-	holder.stretch = true
-	holder.custom_minimum_size = INTEL_FIGURE_SIZE
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var view := UnitViewport3D.new()
-	view.name = "UnitViewport3D"
-	view.size = Vector2i(INTEL_FIGURE_SIZE)
-	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	view.march_speed_px = INTEL_MARCH_SPEED_PX
-	holder.add_child(view)
-	view.show_model(monster_id)
-	return holder
+## amendment), as in the mission itself. Flyers are seen from higher up so
+## their spread wings read instead of showing edge-on.
+func _intel_figure(monster_id: StringName, flying: bool = false) -> SubViewportContainer:
+	return UnitViewport3D.make_marching_figure(monster_id, INTEL_FIGURE_SIZE, INTEL_MARCH_SPEED_PX, flying)
 
 
 func _create_tier_button(tier: int) -> Button:
@@ -830,3 +829,8 @@ func get_background_color() -> Color:
 
 func get_launch_button() -> Button:
 	return _launch_button
+
+
+## Test/live-check accessor: the scroll holding the selected mission's details.
+func get_config_scroll() -> ScrollContainer:
+	return _config_scroll

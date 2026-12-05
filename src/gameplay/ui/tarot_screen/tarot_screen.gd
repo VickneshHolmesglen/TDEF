@@ -109,7 +109,11 @@ const CARD_TEXTURES: Dictionary[StringName, Texture2D] = {
 @onready var _deck_tray: PanelContainer = $MainLayout/DeckTray
 @onready var _card_pool: PanelContainer = $MainLayout/CardPool
 @onready var _deck_tray_list: HBoxContainer = $MainLayout/DeckTray/DeckList
-@onready var _card_pool_list: GridContainer = $MainLayout/CardPool/PoolList
+## The pool scrolls: 16+ cards in 3 rows of 160 px plus the deck tray are
+## taller than the Loadout's screen host at 720p, and without a scroll the
+## screen grew past the host, under the header and the Return button.
+@onready var _card_pool_scroll: ScrollContainer = $MainLayout/CardPool/PoolScroll
+@onready var _card_pool_list: GridContainer = $MainLayout/CardPool/PoolScroll/PoolList
 
 ## 2026-10-10 UI pass: both lists were thin text rows with 32 px thumbnails,
 ## leaving the painted tarot art unseen and most of the screen empty. The
@@ -302,7 +306,7 @@ func _rebuild_card_pool() -> void:
 		return
 	var all_cards: Dictionary[StringName, TarotCardResource] = GGameDataRegistry.get_all_tarot_cards()
 	var card_ids: Array = all_cards.keys()
-	card_ids.sort()
+	IdSort.by_name(card_ids)
 
 	for card_id: StringName in card_ids:
 		var button: Button = _create_pool_button(card_id)
@@ -415,3 +419,8 @@ func get_deck_button(card_id: StringName) -> Button:
 
 func get_pool_button(card_id: StringName) -> Button:
 	return _pool_buttons.get(card_id)
+
+
+## The scroll container around the card pool grid (layout tests).
+func get_card_pool_scroll() -> ScrollContainer:
+	return _card_pool_scroll

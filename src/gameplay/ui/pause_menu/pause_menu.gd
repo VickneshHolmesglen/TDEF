@@ -187,13 +187,7 @@ func _style_button_stack() -> void:
 		button.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
 	_resume_button.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(true))
 
-	var card := Panel.new()
-	card.name = "PauseCard"
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box: StyleBoxFlat = ShellChromeStyle.chrome_panel_stylebox()
-	box.set_border_width_all(1)
-	box.border_color = Color(ShellChromeStyle.UI_PARCHMENT, 0.35)
-	card.add_theme_stylebox_override("panel", box)
+	var card: Panel = _make_card(&"PauseCard")
 	add_child(card)
 	move_child(card, stack.get_index())
 	card.set_anchors_preset(Control.PRESET_CENTER)
@@ -201,6 +195,53 @@ func _style_button_stack() -> void:
 	card.offset_right = PAUSE_CARD_HALF_SIZE.x
 	card.offset_top = -PAUSE_CARD_HALF_SIZE.y
 	card.offset_bottom = PAUSE_CARD_HALF_SIZE.y
+
+	_style_sub_panels()
+
+
+## A click-through chrome card (thin parchment border) used behind the
+## Paused buttons and behind each sub-panel's content.
+func _make_card(node_name: StringName) -> Panel:
+	var card := Panel.new()
+	card.name = node_name
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box: StyleBoxFlat = ShellChromeStyle.chrome_panel_stylebox()
+	box.set_border_width_all(1)
+	box.border_color = Color(ShellChromeStyle.UI_PARCHMENT, 0.35)
+	card.add_theme_stylebox_override("panel", box)
+	return card
+
+
+## Padding between a sub-panel's content and the edge of its card.
+const SUB_PANEL_CARD_PADDING: Vector2 = Vector2(28, 24)
+
+
+## 2026-12-05: the Settings, Objective and Quit-confirm sub-panels had no card
+## of their own; their text floated over a black wash with the Paused card and
+## its buttons still showing through behind it. Each sub-panel now drops its
+## extra wash (DimOverlay already dims the board) and puts its content on a
+## chrome card sized to that content, and the Paused card hides while a
+## sub-panel is open (see _set_button_stack_focusable).
+func _style_sub_panels() -> void:
+	# Centre the confirm dialog's text and buttons on the screen's middle
+	# (both rects already span x 380-900, centred on 640).
+	var message: Label = $QuitToMainMenuConfirmPanel/ConfirmContent/MessageLabel
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var buttons: HBoxContainer = $QuitToMainMenuConfirmPanel/ConfirmContent/ConfirmButtons
+	buttons.offset_right = message.offset_right
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	for panel: ColorRect in [_settings_panel, _objective_panel, _quit_confirm_panel]:
+		panel.color = Color(0, 0, 0, 0)
+		var content: Control = panel.get_child(0) as Control
+		var bounds := Rect2()
+		for child: Node in content.get_children():
+			var rect := Rect2((child as Control).position, (child as Control).size)
+			bounds = rect if bounds.size == Vector2.ZERO else bounds.merge(rect)
+		var card: Panel = _make_card(&"SubPanelCard")
+		card.position = bounds.position - SUB_PANEL_CARD_PADDING
+		card.size = bounds.size + SUB_PANEL_CARD_PADDING * 2.0
+		content.add_child(card)
+		content.move_child(card, 0)
 
 
 func _toggle_pause() -> void:
@@ -223,7 +264,14 @@ func _on_resume_pressed() -> void:
 	_toggle_pause()
 
 
+## Also shows or hides the Paused card and its buttons: they are only
+## focusable when no sub-panel is open, and only visible then too, so a
+## sub-panel's card never sits on top of them.
 func _set_button_stack_focusable(focusable: bool) -> void:
+	_button_stack.visible = focusable
+	var card: Control = get_node_or_null(^"PauseCard") as Control
+	if card != null:
+		card.visible = focusable
 	var mode: Control.FocusMode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
 	_resume_button.focus_mode = mode
 	_settings_button.focus_mode = mode

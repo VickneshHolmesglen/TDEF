@@ -192,3 +192,39 @@ func test_inventory_screen_equipped_item_is_not_listed_in_the_bag_grid() -> void
 	var helm_index: int = Inventory.EQUIPMENT_SLOT_INDEX["helmet"]
 	assert_bool(_screen._slot_buttons[helm_index].visible).is_false()
 	assert_bool(_screen._slot_buttons[spare].visible).is_true()
+
+
+# ---------------------------------------------------------------------------
+# Empty-tab hint (2026-12-06): a full bag never reads as empty
+# ---------------------------------------------------------------------------
+
+func test_inventory_screen_empty_tab_names_the_tabs_holding_items() -> void:
+	GInventory.add_stackable(GGameDataRegistry.get_item_definition(&"common_scrap"), 5)
+	GInventory.add_stackable(GGameDataRegistry.get_item_definition(&"healing_salve"), 1)
+
+	_press_tab(&"Equipment")
+
+	var hint: Label = _screen.get("_bag_empty_label")
+	assert_bool(hint.visible).is_true()
+	assert_str(hint.text).is_equal(
+		tr("INVENTORY_BAG_TAB_EMPTY_ELSEWHERE") % [tr("INVENTORY_TAB_EQUIPMENT"),
+			"%s, %s" % [tr("INVENTORY_TAB_MATERIAL"), tr("INVENTORY_TAB_CRAFTED_GOOD")]])
+
+
+func test_inventory_screen_empty_bag_keeps_the_plain_hint() -> void:
+	_press_tab(&"Material")
+
+	var hint: Label = _screen.get("_bag_empty_label")
+	assert_str(hint.text).is_equal(tr("INVENTORY_BAG_TAB_EMPTY") % tr("INVENTORY_TAB_MATERIAL"))
+
+
+func test_inventory_screen_empty_tab_hides_the_blank_slot_grid() -> void:
+	GInventory.add_stackable(GGameDataRegistry.get_item_definition(&"common_scrap"), 5)
+	var scroll: ScrollContainer = _screen.get("_bag_scroll")
+
+	_press_tab(&"Equipment")
+	assert_bool(scroll.visible).is_false()
+
+	_press_tab(&"Material")
+	assert_bool(scroll.visible).is_true()
+	assert_bool((_screen.get("_bag_empty_label") as Label).visible).is_false()

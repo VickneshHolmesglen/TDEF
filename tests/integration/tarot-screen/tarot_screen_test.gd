@@ -74,6 +74,45 @@ func _unlock(card_id: StringName) -> void:
 # Card pool
 # ---------------------------------------------------------------------------
 
+## Regression (2026-12-05): with every shipped card in the pool (3 rows of
+## 160 px) plus the 170 px deck tray, the screen's minimum height was ~706 px.
+## The Loadout's screen host is only 584 px tall at 720p (720 - 64 header -
+## 72 return bar), so the screen grew past it, under the header and the
+## Return to Sanctuary button. The pool now scrolls inside its panel.
+func test_tarot_screen_full_pool_fits_the_720p_screen_host() -> void:
+	# Arrange
+	const HOST_HEIGHT_AT_720P: float = 720.0 - 64.0 - 72.0
+	var pool_card: Button = _screen.call("get_pool_button", CARD_IRON_RESOLVE) as Button
+	var scroll: ScrollContainer = _screen.call("get_card_pool_scroll") as ScrollContainer
+
+	# Act
+	var min_height: float = _screen.get_combined_minimum_size().y
+
+	# Assert
+	assert_float(min_height).is_less_equal(HOST_HEIGHT_AT_720P)
+	assert_object(scroll).is_not_null()
+	assert_bool(scroll.is_ancestor_of(pool_card)).is_true()
+	assert_bool(scroll.follow_focus).is_true()
+	assert_int(scroll.horizontal_scroll_mode).is_equal(ScrollContainer.SCROLL_MODE_DISABLED)
+
+
+func test_tarot_screen_pool_lists_cards_in_alphabetical_id_order() -> void:
+	# Arrange: StringName sort() orders by pointer, so the pool must sort by text
+	_rebuild_all()
+	var pool_list: Node = (_screen.call("get_pool_button", CARD_IRON_RESOLVE) as Button).get_parent()
+
+	# Act
+	var names: Array[String] = []
+	for child: Node in pool_list.get_children():
+		names.append(String(child.name))
+	var sorted_names: Array[String] = names.duplicate()
+	sorted_names.sort()
+
+	# Assert
+	assert_int(names.size()).is_greater(1)
+	assert_array(names).is_equal(sorted_names)
+
+
 func test_locked_card_shows_locked_state() -> void:
 	_rebuild_all()
 	var button: Button = _screen.call("get_pool_button", CARD_LOCKED_BY_DEFAULT)

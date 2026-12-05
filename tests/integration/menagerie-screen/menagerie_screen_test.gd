@@ -53,6 +53,59 @@ func test_roster_lists_every_non_sacrificed_creature() -> void:
 	assert_bool(roster_buttons.has(sacrificed_id)).is_false()
 
 
+func test_menagerie_screen_empty_roster_hint_spans_the_whole_panel() -> void:
+	# Arrange: reset_to_defaults left no creatures.
+	var grid := _screen.get_node("MainLayout/RosterPanel/RosterList") as GridContainer
+	# Act
+	@warning_ignore("unsafe_method_access")
+	_screen.call("_rebuild_roster")
+	await _runner.simulate_frames(2)
+	# Assert: one column, so the centred hint is as wide as the grid.
+	var label := grid.get_node_or_null("RosterEmptyLabel") as Label
+	assert_object(label).is_not_null()
+	assert_int(grid.columns).is_equal(1)
+	assert_int(label.horizontal_alignment).is_equal(HORIZONTAL_ALIGNMENT_CENTER)
+	assert_float(label.size.x).is_equal_approx(grid.size.x, 1.0)
+
+
+func test_menagerie_screen_roster_with_creatures_uses_the_card_grid() -> void:
+	# Arrange
+	_add_creature(CreatureInstance.CreatureState.HABITAT)
+	# Act
+	@warning_ignore("unsafe_method_access")
+	_screen.call("_rebuild_roster")
+	# Assert
+	var grid := _screen.get_node("MainLayout/RosterPanel/RosterList") as GridContainer
+	assert_int(grid.columns).is_equal(3)
+	assert_object(grid.get_node_or_null("RosterEmptyLabel")).is_null()
+
+
+func test_menagerie_screen_detail_panel_names_state_and_happiness_in_words() -> void:
+	# Arrange
+	var habitat_id: int = _add_creature(CreatureInstance.CreatureState.HABITAT, 70.0)
+	@warning_ignore("unsafe_method_access")
+	_screen.call("_rebuild_roster")
+	_screen.set("_focused_creature_id", habitat_id)
+	# Act
+	@warning_ignore("unsafe_method_access")
+	_screen.call("_refresh_detail_panel")
+	# Assert: "In Habitat" / "Happiness: 70", not the enum key "HABITAT" / "H: 70".
+	var state_label := _screen.get_node("MainLayout/DetailPanel/StateLabel") as Label
+	var happiness_label := _screen.get_node("MainLayout/DetailPanel/HappinessLabel") as Label
+	assert_str(state_label.text).is_equal("In Habitat")
+	assert_str(happiness_label.text).is_equal("Happiness: 70")
+
+
+func test_menagerie_screen_state_text_covers_every_state() -> void:
+	# Arrange
+	var expected: Array[String] = ["In Reserve", "In Habitat", "In the Breeding Pen", "Sacrificed"]
+	# Act / Assert: every enum value has its own translated name, no raw key.
+	for state: int in CreatureInstance.CreatureState.values():
+		var script: GDScript = load("res://src/gameplay/ui/menagerie_screen/menagerie_screen.gd")
+		@warning_ignore("unsafe_method_access")
+		assert_str(script.call("state_text", state)).is_equal(expected[state])
+
+
 func test_roster_changed_event_triggers_a_live_rebuild() -> void:
 	@warning_ignore("unsafe_property_access")
 	var initial_count: int = (_screen.get("_roster_buttons") as Dictionary).size()
@@ -239,3 +292,36 @@ func test_disconnect_own_subscriptions_is_idempotent_safe_to_call() -> void:
 	# double-disconnect safety (unlike ConflictIndicator, this screen has no
 	# _exit_tree() fallback since it's mounted/unmounted purely via RoomHost).
 	assert_bool(true).is_true()
+
+
+# ---------------------------------------------------------------------------
+# 3D figure (Menagerie creatures in 3D, slice c)
+# ---------------------------------------------------------------------------
+
+func test_menagerie_detail_focus_shows_the_species_3d_figure() -> void:
+	var stag_id: int = _add_creature(CreatureInstance.CreatureState.HABITAT, 70.0, &"aurora_stag")
+	_screen.call("_rebuild_roster")
+	_screen.call("_on_roster_entry_pressed", stag_id)
+	var view: UnitViewport3D = _screen.call("get_figure_view")
+	assert_object(view.model).is_not_null()
+	assert_bool((view.get_parent() as Control).visible).is_true()
+
+
+func test_menagerie_detail_figure_hidden_without_a_model_or_focus() -> void:
+	var view: UnitViewport3D = _screen.call("get_figure_view")
+	assert_bool((view.get_parent() as Control).visible).is_false()  # nothing focused
+	var unknown_id: int = _add_creature(CreatureInstance.CreatureState.HABITAT)  # test_species: no model
+	_screen.call("_rebuild_roster")
+	_screen.call("_on_roster_entry_pressed", unknown_id)
+	assert_object(view.model).is_null()
+	assert_bool((view.get_parent() as Control).visible).is_false()
+
+
+func test_menagerie_detail_figure_frames_the_full_turn_of_wide_creatures() -> void:
+	var toad_id: int = _add_creature(CreatureInstance.CreatureState.HABITAT, 70.0, &"mossback_toad")
+	_screen.call("_rebuild_roster")
+	_screen.call("_on_roster_entry_pressed", toad_id)
+	var view: UnitViewport3D = _screen.call("get_figure_view")
+	var box: AABB = view.model.bounds()
+	var aspect: float = float(view.size.y) / float(view.size.x)
+	assert_float(view.camera.size).is_greater_equal(2.0 * UnitViewport3D.turn_radius(box) * aspect)

@@ -156,11 +156,13 @@ func _build_portrait() -> void:
 ## The hero's rigged 3D model (2026-12-01) wearing the equipped gear, slowly
 ## turning, in the portrait's place. HeroViewport3D re-dresses it on every
 ## equipment change; the 2D portrait above is the fallback with no model.
+## Dragging with the mouse or tilting the right stick turns the figure.
 func _build_portrait_3d() -> void:
 	var container := SubViewportContainer.new()
 	container.name = "HeroPortrait3D"
 	container.stretch = true
-	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	container.mouse_filter = Control.MOUSE_FILTER_STOP
+	container.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	container.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	container.position = Vector2(-PORTRAIT_SIZE.x / 2.0, 24.0)
 	container.size = PORTRAIT_SIZE
@@ -169,8 +171,21 @@ func _build_portrait_3d() -> void:
 	var view := HeroViewport3D.new()
 	view.name = "HeroViewport3D"
 	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	view.stick_turn = true
 	container.add_child(view)
 	view.show_hero()
+	container.gui_input.connect(_on_portrait_3d_gui_input.bind(view))
+
+
+## Degrees the 3D hero turns per pixel of mouse drag.
+const DRAG_TURN_DEG_PER_PX: float = 0.6
+
+
+## Left-drag across the 3D hero turns it.
+func _on_portrait_3d_gui_input(event: InputEvent, view: UnitViewport3D) -> void:
+	var motion := event as InputEventMouseMotion
+	if motion != null and (motion.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+		view.turn_by(motion.relative.x * DRAG_TURN_DEG_PER_PX)
 
 
 const COLUMN_SEPARATION: float = 8.0

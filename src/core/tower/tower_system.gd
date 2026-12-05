@@ -141,6 +141,7 @@ func _ready() -> void:
 	GEventBus.tower_sell_requested.connect(_on_tower_sell_requested)
 	GEventBus.hero_position_changed.connect(_on_hero_position_changed)
 	GEventBus.hero_died.connect(_on_hero_died)
+	GEventBus.grid_initialized.connect(_on_grid_initialized)
 
 
 func _exit_tree() -> void:
@@ -157,6 +158,7 @@ func _exit_tree() -> void:
 	GEventBus.tower_sell_requested.disconnect(_on_tower_sell_requested)
 	GEventBus.hero_position_changed.disconnect(_on_hero_position_changed)
 	GEventBus.hero_died.disconnect(_on_hero_died)
+	GEventBus.grid_initialized.disconnect(_on_grid_initialized)
 
 
 ## Combat tick. Called by engine each physics frame. Public for test injection.
@@ -1132,6 +1134,27 @@ func _on_mission_phase_changed(_previous_phase: String, new_phase: String,
 		"MISSION_COMPLETE": _current_phase = Phase.MISSION_COMPLETE
 		"DEFEAT":           _current_phase = Phase.DEFEAT
 		_:                  _current_phase = Phase.UNKNOWN
+
+
+## A fresh grid (a launch, or Retry after a DEFEAT inside the same
+## MissionScene) has no towers on it, so the previous attempt's towers go too.
+## Each one is announced with tower_removed (no refund), so every system that
+## tracks towers (Hero affinity, Constellation, Mastery, the scene's visuals)
+## drops it the same way it drops a sold tower. Before 2026-12-04 the old
+## towers stayed here and kept firing on the retried map.
+func _on_grid_initialized(_cols: int, _rows: int, _cell_size: float) -> void:
+	clear_all_towers()
+
+
+## Removes every placed tower without a refund and emits tower_removed for
+## each. Does not touch the Grid: call it when the Grid is already reset.
+func clear_all_towers() -> void:
+	var ids: Array = placed_towers.keys()
+	for id: int in ids:
+		var state: TowerMissionState = placed_towers[id] as TowerMissionState
+		placed_towers.erase(id)
+		GEventBus.tower_removed.emit(id, state.grid_position,
+				String(state.foundation.archetype), state.power.constellation_eligibility_tag)
 
 
 func _on_tower_sell_requested(tower_id: int) -> void:

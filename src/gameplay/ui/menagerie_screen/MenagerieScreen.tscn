@@ -31,7 +31,7 @@ size_flags_stretch_ratio = 2.0
 layout_mode = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
-columns = 4
+columns = 3
 
 [node name="DetailPanel" type="VBoxContainer" parent="MainLayout"]
 layout_mode = 2

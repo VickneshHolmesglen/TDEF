@@ -127,7 +127,7 @@ const ARCHETYPE_GLYPHS: Dictionary[String, String] = {
 ## LibraryScroll ScrollContainer, matching inventory_screen.gd's own
 ## RecipeScroll precedent -- Library's PanelContainer now scrolls its own
 ## overflow instead of pushing MainLayout's total height past the viewport.
-@onready var _library_list: VBoxContainer = $MainLayout/Library/LibraryScroll/LibraryList
+@onready var _library_list: VBoxContainer = $MainLayout/LibraryRow/Library/LibraryScroll/LibraryList
 ## Connector-line visual (new 2026-09-01, player-requested — see this class's
 ## own doc comment for the earlier "genuinely unscoped art-direction work"
 ## assessment this supersedes). A plain Control drawn on via its own `draw`
@@ -140,7 +140,9 @@ const ARCHETYPE_GLYPHS: Dictionary[String, String] = {
 
 ## Skill detail panel (skill effect UI, 2026-10-07): shows the focused or
 ## hovered skill's type, cooldown, power and secondary effect. Built in code
-## under the active slots. Focus as well as hover, so gamepad players see it
+## beside the library, in LibraryRow (2026-12-05: it used to sit between the
+## active slots and the library, at a fixed 160 px, which left the library
+## room for only two rows at 720p). Focus as well as hover, so gamepad players see it
 ## too (no hover-only information, per technical-preferences.md).
 var _skill_detail_label: Label = null
 
@@ -647,13 +649,15 @@ func _build_skill_detail_panel() -> void:
 	panel.name = "SkillDetail"
 	_skill_detail_label = Label.new()
 	_skill_detail_label.name = "SkillDetailLabel"
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_skill_detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_skill_detail_label.custom_minimum_size = Vector2(0, 160)  # 6 lines: name, stats, effect, and a locked skill's unlock conditions -- keeps the library from jumping as focus moves
+	# Top-aligned in a column as tall as the library, so the text never moves
+	# the library as focus changes (the old fixed 160 px height did that job).
+	_skill_detail_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_skill_detail_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_skill_detail_label.text = tr("SKILL_DETAIL_PROMPT")
 	panel.add_child(_skill_detail_label)
-	var layout: Node = _active_slot_list.get_parent().get_parent()
-	layout.add_child(panel)
-	layout.move_child(panel, _active_slot_list.get_parent().get_index() + 1)
+	_library_list.get_parent().get_parent().get_parent().add_child(panel)
 
 
 func _wire_skill_detail(button: Button, skill_id: String) -> void:

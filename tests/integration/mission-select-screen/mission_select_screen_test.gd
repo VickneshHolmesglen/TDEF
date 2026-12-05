@@ -159,6 +159,32 @@ func test_config_panel_visible_after_selecting_a_mission() -> void:
 	assert_bool(config_panel.visible).is_true()
 
 
+## Regression (2026-12-05): The Foothills' three-line objective plus a
+## six-monster roster made the details column taller than the 720p window,
+## so the whole screen grew and shifted up when the mission was picked. The
+## details now scroll inside the panel and the layout fits the window.
+func test_mission_select_long_mission_details_fit_the_720p_window() -> void:
+	# Arrange
+	_screen.size = Vector2(1280.0, 720.0)
+	await _runner.simulate_frames(2)
+
+	# Act
+	@warning_ignore("unsafe_method_access")
+	_screen.call("_on_mission_pressed", "the_foothills")
+	await _runner.simulate_frames(3)
+
+	# Assert
+	var layout: Control = _screen.get_node("MainLayout") as Control
+	assert_float(layout.get_combined_minimum_size().y).is_less_equal(720.0 - 32.0)
+	@warning_ignore("unsafe_method_access")
+	var scroll: ScrollContainer = _screen.call("get_config_scroll") as ScrollContainer
+	assert_object(scroll).is_not_null()
+	assert_bool(scroll.follow_focus).is_true()
+	assert_int(scroll.horizontal_scroll_mode).is_equal(ScrollContainer.SCROLL_MODE_DISABLED)
+	var back: Control = _screen.get_node("MainLayout/TopRow/RightPanel/ConfigPanel/BackButton") as Control
+	assert_bool(scroll.is_ancestor_of(back)).is_false()
+
+
 func test_pressing_a_tier_sets_difficulty_tier() -> void:
 	@warning_ignore("unsafe_method_access")
 	_screen.call("_on_mission_pressed", MISSION_THE_GAP)

@@ -114,7 +114,7 @@ func test_successful_placement_clears_selection_and_returns_to_free_cursor() -> 
 	GMissionSelect.confirm_launch()
 	GEventBus.tower_blueprint_selected.emit(&"archer")
 
-	var placed: bool = _scene.call("_attempt_placement_at", Vector2i(1, 1))
+	var placed: bool = _place_selected_on_first_free_cell()
 
 	assert_bool(placed).is_true()
 	assert_str(String(_scene.get("_selected_blueprint_id"))).is_equal("")
@@ -136,3 +136,41 @@ func test_successful_placement_clears_selection_and_returns_to_free_cursor() -> 
 func test_combat_cluster_does_not_swallow_input_over_the_grid() -> void:
 	var combat_cluster: Control = _scene.get_node("GameplayRoot/HUD/CombatCluster") as Control
 	assert_int(combat_cluster.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+
+
+## Regression guard (2026-12-04, auto-improve): Retry after a DEFEAT re-launches
+## inside the same MissionScene. Grid.initialize() wiped the tower cells, but
+## TowerSystem kept the old towers (they kept firing from cells the grid no
+## longer knew about) and the scene kept drawing their visuals on the new board.
+func test_mission_scene_retry_clears_previous_attempt_towers_and_visuals() -> void:
+	# Arrange
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect.confirm_launch()
+	GEventBus.tower_blueprint_selected.emit(&"archer")
+	assert_bool(_place_selected_on_first_free_cell()).is_true()
+	var tower_system: TowerSystem = _scene.get_node("GameplayRoot/TowerSystem") as TowerSystem
+	assert_int(tower_system.placed_towers.size()).is_equal(1)
+	GMissionSelect.state = GMissionSelect.State.DORMANT_RETRY_ARMED
+
+	# Act
+	GMissionSelect.retry_current_mission()
+
+	# Assert
+	assert_int(tower_system.placed_towers.size()).is_equal(0)
+	assert_int((_scene.get("_tower_visuals") as Dictionary).size()).is_equal(0)
+
+
+## Maps are generated per launch (2026-11-03), so no fixed cell is always
+## buildable. Seeds gold, then places the selected blueprint on the first cell
+## the real placement path accepts. Returns false if none did.
+func _place_selected_on_first_free_cell() -> bool:
+	GEventBus.resources_changed.emit(10000, &"test_setup")
+	var blueprint_id: StringName = _scene.get("_selected_blueprint_id")
+	for row: int in range(GGrid.get_grid_rows()):
+		for col: int in range(GGrid.get_grid_cols()):
+			if not GGrid.is_placeable(Vector2i(col, row)):
+				continue
+			_scene.set("_selected_blueprint_id", blueprint_id)
+			if _scene.call("_attempt_placement_at", Vector2i(col, row)):
+				return true
+	return false

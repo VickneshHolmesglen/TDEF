@@ -231,7 +231,7 @@ func _set_section_lines() -> Array[String]:
 	lines.append("")
 	lines.append(tr("INVENTORY_INFO_SET_BONUSES_HEADER"))
 	var ids: Array = counts.keys()
-	ids.sort()
+	IdSort.by_name(ids)
 	for set_id: StringName in ids:
 		var set_res: EquipmentSetResource = GGameDataRegistry.get_equipment_set(set_id)
 		if set_res == null:

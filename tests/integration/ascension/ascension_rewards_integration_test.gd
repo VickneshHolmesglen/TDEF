@@ -121,6 +121,42 @@ func test_ascension_shards_stack_to_999_and_reload() -> void:
 	restored.free()
 
 
+## Saves from before the 999 cap hold shards in 99-size stacks. The 300-shard
+## Ascendant Blade must count and spend shards across all of those stacks.
+func test_ascension_blade_crafts_from_shards_split_across_stacks() -> void:
+	# Arrange: 303 shards as four old-style stacks (99 + 99 + 99 + 6), loaded from a save.
+	_give_shards(303)
+	var data: Dictionary = GInventory.get_save_data()
+	var slots: Array = data["slots"]
+	var shard_entry: Dictionary = slots[0]
+	var sizes: Array[int] = [99, 99, 99, 6]
+	for i: int in range(sizes.size()):
+		var entry: Dictionary = shard_entry.duplicate(true)
+		entry["quantity"] = sizes[i]
+		slots[i] = entry
+	assert_bool(GInventory.restore_save_data(data)).is_true()
+	GInventory.add_stackable(GGameDataRegistry.get_item_definition(&"bog_pearl"), 20)  # Rare
+	GInventory.add_stackable(GGameDataRegistry.get_item_definition(&"drum_hide"), 30)  # Uncommon
+	_forge._equipment_discovery_ledger[&"recipe_ascendant_blade"] = true
+	var recipe: EquipmentRecipeResource = GGameDataRegistry.get_equipment_recipe(&"recipe_ascendant_blade")
+	assert_int(_shards()).is_equal(303)
+	assert_int(EquipmentForge.spendable_amount(AscensionRewards.SHARD_ITEM_ID)).is_equal(303)
+	assert_bool(_forge.is_craftable(&"recipe_ascendant_blade")).is_true()
+
+	# Act
+	var crafted: bool = _forge.resolve_craft(&"recipe_ascendant_blade")
+
+	# Assert: the craft went through and took exactly 300 shards from the stacks.
+	assert_bool(crafted).is_true()
+	assert_int(_shards()).is_equal(3)
+	assert_int(GInventory.count_by_material_id(recipe.output_item_id)).is_equal(0)  # unique item, not a material
+	var found_blade: bool = false
+	for i: int in range(GInventory.get_slot_count()):
+		if String(GInventory.get_slot_contents(i).get("item_id", "")) == "ascendant_blade":
+			found_blade = true
+	assert_bool(found_blade).is_true()
+
+
 ## Found live 2026-11-03: "Material 732/6" on the recipe list counted 500 shards.
 func test_ascension_generic_material_costs_never_touch_shards() -> void:
 	_give_shards(500)
@@ -192,6 +228,29 @@ func test_ascension_add_rune_slot_stops_at_the_cap() -> void:
 	assert_bool(_forge.resolve_add_rune_slot(sword)).is_false()
 	assert_int(GInventory.get_slot_contents_by_instance_id(sword)["rune_slot_count"] as int).is_equal(4)
 	assert_int(_shards()).is_equal(500)
+
+
+## Backlog 2026-12-04 asked whether an item holding fewer slots than its base
+## (0 here) could be topped up past base + 2, since extra = count - base reads
+## 0 for it. It can't: the extra count only starts rising above the base, so
+## the total still stops at base + 2. This guards that cap.
+func test_ascension_add_rune_slot_caps_total_for_an_item_below_its_base() -> void:
+	# Arrange: an iron sword (weapon, base 2) holding 0 rune slots.
+	var sword: int = _craft_iron_sword()
+	for slot: InventorySlot in GInventory._slots:
+		if slot != null and slot.instance_id == sword:
+			slot.rune_slot_count = 0
+	_give_shards(5000)
+
+	# Act: buy slots until the Forge refuses (bounded so a bug can't loop).
+	var bought: int = 0
+	while bought < 10 and _forge.resolve_add_rune_slot(sword):
+		bought += 1
+
+	# Assert: the total stops at base 2 + 2 extra = 4.
+	assert_int(GInventory.get_slot_contents_by_instance_id(sword)["rune_slot_count"] as int).is_equal(4)
+	assert_int(_forge.add_rune_slot_cost(sword)).is_equal(-1)
+	assert_int(_forge.add_rune_slot_gold_cost(sword)).is_equal(-1)
 
 
 func test_ascension_add_rune_slot_rejects_unknown_item() -> void:
