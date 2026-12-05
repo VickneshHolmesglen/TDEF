@@ -265,6 +265,7 @@ INVENTORY_SALVAGE_OK,Salvage
 INVENTORY_SALVAGE_LINE,Or salvage %d of them into %d %s.
 INVENTORY_SALVAGE_NO_ROOM,(Free a bag slot first.)
 INVENTORY_BAG_TAB_EMPTY,No %s items in your bag yet.
+INVENTORY_BAG_TAB_EMPTY_ELSEWHERE,"No %s items in your bag. Your items are under: %s."
 DEFENSE_ENTRY_FORMAT,%s  ·  %s  ·  %s
 DEFENSE_TECH_STATE_UNLOCKED,Unlocked
 DEFENSE_TECH_STATE_AVAILABLE,Available

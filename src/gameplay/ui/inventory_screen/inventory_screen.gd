@@ -216,6 +216,7 @@ var _info_panel: PanelContainer
 ## 2026-10-09). Built in _build_tower_preview_panel().
 @onready var _tower_preview_panel: Control = $MainLayout/LeftPanel/TowerComponentRow/TowerPreviewPanel
 @onready var _slot_grid: GridContainer = $MainLayout/LeftPanel/BagPanel/BagContent/BagScroll/SlotGrid
+@onready var _bag_scroll: ScrollContainer = $MainLayout/LeftPanel/BagPanel/BagContent/BagScroll
 ## 2026-10-11 UI pass: the bag used to be a bare grid that left the lower
 ## half of the left panel blank (empty slots are hidden per the 2026-08-16
 ## player request below, so a tab with few items showed almost nothing).
@@ -617,8 +618,36 @@ func _refresh_bag_summary() -> void:
 		if (contents.get("item_id", "") as String) != "" and (contents.get("quantity", 0) as int) > 0:
 			used += 1
 	_bag_header.text = (tr("INVENTORY_BAG_HEADER") % [used, capacity]) + "  ·  " + tr("INVENTORY_DISCARD_HINT")
-	_bag_empty_label.text = tr("INVENTORY_BAG_TAB_EMPTY") % tr(TAB_LABEL_KEYS.get(_active_tab, String(_active_tab)))
+	_bag_empty_label.text = bag_empty_text()
 	_bag_empty_label.visible = shown_on_tab == 0
+	# An empty tab showed the slot grid as a blank dark strip above the hint;
+	# the hint takes the whole bag area instead (2026-12-06).
+	_bag_scroll.visible = shown_on_tab != 0
+
+
+## The hint shown when the active tab has nothing in the bag. When other tabs
+## do hold items it names them, so a full bag ("8 / 8 slots used") never reads
+## as empty: "No Equipment items in your bag. Your items are under: Material."
+func bag_empty_text() -> String:
+	var tab_name: String = tr(TAB_LABEL_KEYS.get(_active_tab, String(_active_tab)))
+	var holding: Dictionary[StringName, bool] = {}
+	for i: int in range(_slot_buttons.size()):
+		if inventory.is_equipment_slot_index(i):
+			continue
+		var contents: Dictionary = inventory.get_slot_contents(i)
+		var item_id: String = contents.get("item_id", "") as String
+		if item_id == "" or (contents.get("quantity", 0) as int) <= 0:
+			continue
+		var definition: ItemDefinitionResource = GGameDataRegistry.get_item_definition(StringName(item_id))
+		if definition != null:
+			holding[_tab_for_item_type(definition.item_type)] = true
+	var other_tabs: PackedStringArray = []
+	for tab: StringName in Inventory.TAB_ORDER:
+		if tab != _active_tab and holding.has(tab):
+			other_tabs.append(tr(TAB_LABEL_KEYS.get(tab, String(tab))))
+	if other_tabs.is_empty():
+		return tr("INVENTORY_BAG_TAB_EMPTY") % tab_name
+	return tr("INVENTORY_BAG_TAB_EMPTY_ELSEWHERE") % [tab_name, ", ".join(other_tabs)]
 
 
 ## hero-skill-build.md Rule 13: skill-modifier items are filed under the
