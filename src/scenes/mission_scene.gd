@@ -52,15 +52,6 @@ const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/Placeme
 const TowerDestroyVFXScene: PackedScene = preload("res://src/scenes/TowerDestroyVFX.tscn")
 const MonsterDeathVFXScene: PackedScene = preload("res://src/scenes/MonsterDeathVFX.tscn")
 
-## design/monster.md "Death VFX" BOSS row: "screen micro-shake (0.1-0.15s,
-## low amplitude)." Camera2D.offset (not .position) is used specifically
-## because it's independent of whatever is actually driving camera position
-## — the shake can never fight with or permanently displace the camera's
-## real tracked position, it always resets to Vector2.ZERO when done.
-const BOSS_DEATH_SHAKE_DURATION: float = 0.12
-const BOSS_DEATH_SHAKE_MAGNITUDE: float = 6.0  ## world units
-const BOSS_DEATH_SHAKE_STEPS: int = 4
-
 ## design/gdd/tower.md "Archetype projectile color language": Support =
 ## "Warm gold / pale light." Support towers never fire a projectile (Rule
 ## 5a), so this never lived in ProjectileVisual's own ARCHETYPE_COLORS —
@@ -132,7 +123,13 @@ func _ready() -> void:
 	# Wind-up presentation spec §3: Hero-side combat feedback (flash, vignette, death sequence).
 	var hero_feedback := HeroFeedback.new()
 	hero_feedback.name = "HeroFeedback"
-	hero_feedback.setup(_hero, _camera, _monster_manager.get_monster_world_position)
+	hero_feedback.setup(_hero, _monster_manager.get_monster_world_position)
+	# Impact pass: one owner for screen shake and hit stop (heavy hits, elite/boss kills, Hero big hits).
+	var impact := ImpactFeedback.new()
+	impact.name = "ImpactFeedback"
+	impact.setup(_camera, _monster_manager.get_monster_max_hp)
+	_gameplay_root.add_child(impact)
+	hero_feedback.set_impact(impact)
 	_gameplay_root.add_child(hero_feedback)
 	# Gridless ranges (option C, ADR-0005 amendment 2026-11-04): range, splash,
 	# aura and reveal checks measure true positions, not cell centres.
@@ -532,18 +529,7 @@ func _spawn_monster_death_vfx(payload: MonsterDiedEvent) -> void:
 	_dynamic_visuals_root.add_child(vfx)
 	vfx.global_position = payload.world_position
 	vfx.configure(payload.monster_id, payload.tier)
-	if payload.tier == 2:
-		_shake_camera_for_boss_death()
-
-
-func _shake_camera_for_boss_death() -> void:
-	var shake_tween := create_tween()
-	var step_duration: float = BOSS_DEATH_SHAKE_DURATION / float(BOSS_DEATH_SHAKE_STEPS)
-	for i in range(BOSS_DEATH_SHAKE_STEPS):
-		var jitter := Vector2(randf_range(-BOSS_DEATH_SHAKE_MAGNITUDE, BOSS_DEATH_SHAKE_MAGNITUDE),
-				randf_range(-BOSS_DEATH_SHAKE_MAGNITUDE, BOSS_DEATH_SHAKE_MAGNITUDE))
-		shake_tween.tween_property(_camera, "offset", jitter, step_duration)
-	shake_tween.tween_property(_camera, "offset", Vector2.ZERO, step_duration)
+	# Boss/elite kill shake and hit stop live in ImpactFeedback.
 
 
 func _on_tower_blueprint_selected(blueprint_id: StringName) -> void:

@@ -141,7 +141,12 @@ func _ready() -> void:
 	# screen rect starts hidden and only draws while low-HP or dead.
 	var hero_feedback := HeroFeedback.new()
 	hero_feedback.name = "HeroFeedback"
-	hero_feedback.setup(_hero, _camera, _monster_manager.get_monster_world_position)
+	hero_feedback.setup(_hero, _monster_manager.get_monster_world_position)
+	var impact := ImpactFeedback.new()
+	impact.name = "ImpactFeedback"
+	impact.setup(_camera, _monster_manager.get_monster_max_hp)
+	self.add_child(impact)
+	hero_feedback.set_impact(impact)
 	self.add_child(hero_feedback)
 	# Mission outcome screen spec §4: the scene owns the mission-end exit (victory/defeat panel).
 	var outcome_screen: MissionOutcomeScreen = (load("res://src/presentation/mission_outcome/MissionOutcomeScreen.tscn") as PackedScene).instantiate() as MissionOutcomeScreen

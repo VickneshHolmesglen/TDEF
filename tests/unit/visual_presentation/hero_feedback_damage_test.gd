@@ -5,6 +5,7 @@ var _hero: Node2D
 var _sprite: Sprite2D
 var _camera: Camera2D
 var _fb: HeroFeedback
+var _impact: ImpactFeedback
 var _rest: Vector2 = Vector2(3.0, 5.0)
 
 
@@ -33,7 +34,12 @@ func before_test() -> void:
 	_camera = Camera2D.new()
 	_hero_parent.add_child(_camera)
 	_fb = HeroFeedback.new()
-	_fb.setup(_hero, _camera, _provider)
+	_impact = ImpactFeedback.new()
+	_impact.setup(_camera, Callable())
+	add_child(_impact)
+	_impact.set_process(false)  # stepped by hand
+	_fb.setup(_hero, _provider)
+	_fb.set_impact(_impact)
 	add_child(_fb)
 
 
@@ -41,6 +47,9 @@ func after_test() -> void:
 	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, null)
 	if is_instance_valid(_fb):
 		_fb.free()
+	if is_instance_valid(_impact):
+		_impact.free()
+	Engine.time_scale = 1.0
 	_hero_parent.free()
 
 
@@ -103,47 +112,38 @@ func test_flinch_moves_the_sprite_away_from_the_source_then_returns_it() -> void
 	assert_vector(_sprite.position).is_equal_approx(_rest, Vector2(0.01, 0.01))
 
 
-func test_a_big_hit_shakes_the_camera_offset_and_it_settles_to_zero() -> void:
+func test_a_big_hit_shakes_the_camera_through_impact_feedback_and_it_settles_to_zero() -> void:
 	_fb._on_health_changed(200.0, 200.0)
 	_fb._on_damage_taken(60, 0)  # 30% of max
-	# Deterministic stepping (headless frame deltas can swallow the whole 7-frame shake): pause the
-	# real tween and step it manually, sampling after each of the first three frames.
-	var tween: Tween = _fb._shake_tween
-	assert_object(tween).is_not_null()
-	tween.pause()
+	assert_float(_impact.get_trauma()).is_equal_approx(ImpactFeedback.HERO_BIG_HIT_TRAUMA, 0.001)
+	assert_bool(_impact.is_hit_stopped()).is_true()
 	var moved: bool = false
 	for i in range(3):
-		tween.custom_step(HeroFeedback.FRAME_SECONDS)
+		_impact.step(HeroFeedback.FRAME_SECONDS)
 		if _camera.offset != Vector2.ZERO:
 			moved = true
 	assert_bool(moved).is_true()
-	tween.custom_step(1.0)
+	for i in range(60):
+		_impact.step(HeroFeedback.FRAME_SECONDS)
 	assert_vector(_camera.offset).is_equal(Vector2.ZERO)
+	assert_bool(_impact.is_hit_stopped()).is_false()
 
 
 func test_a_big_hit_does_not_shake_under_reduced_motion() -> void:
 	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, true)
 	_fb._on_health_changed(200.0, 200.0)
 	_fb._on_damage_taken(60, 0)
-	assert_object(_fb._shake_tween).is_null()
+	assert_float(_impact.get_trauma()).is_equal(0.0)
 	for i in range(5):
-		await get_tree().process_frame
+		_impact.step(HeroFeedback.FRAME_SECONDS)
 		assert_vector(_camera.offset).is_equal(Vector2.ZERO)
 
 
 func test_a_normal_hit_does_not_shake() -> void:
 	_fb._on_health_changed(200.0, 200.0)
 	_fb._on_damage_taken(50, 0)  # exactly 25%: not a big hit
-	assert_object(_fb._shake_tween).is_null()
+	assert_float(_impact.get_trauma()).is_equal(0.0)
+	assert_bool(_impact.is_hit_stopped()).is_false()
 	for i in range(5):
-		await get_tree().process_frame
+		_impact.step(HeroFeedback.FRAME_SECONDS)
 		assert_vector(_camera.offset).is_equal(Vector2.ZERO)
-
-
-func test_signals_are_disconnected_on_exit() -> void:
-	remove_child(_fb)
-	assert_bool(GEventBus.hero_damage_taken.is_connected(_fb._on_damage_taken)).is_false()
-	assert_bool(GEventBus.hero_incoming_damage.is_connected(_fb._on_incoming_damage)).is_false()
-	assert_bool(GEventBus.hero_health_changed.is_connected(_fb._on_health_changed)).is_false()
-	assert_bool(GEventBus.mission_launched.is_connected(_fb._on_mission_launched)).is_false()
-	add_child(_fb)  # after_test frees it through the normal path

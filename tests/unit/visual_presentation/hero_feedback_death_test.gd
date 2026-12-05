@@ -20,7 +20,7 @@ func before_test() -> void:
 	_camera = Camera2D.new()
 	_hero_parent.add_child(_camera)
 	_fb = HeroFeedback.new()
-	_fb.setup(_hero, _camera, func(_id: int) -> Vector2: return Vector2.INF)
+	_fb.setup(_hero, func(_id: int) -> Vector2: return Vector2.INF)
 	add_child(_fb)
 
 
@@ -118,7 +118,7 @@ func test_a_killing_blow_damage_handler_does_not_cancel_the_death_sequence() -> 
 
 func test_wave_one_after_death_resets_a_flinched_sprite_position() -> void:
 	_sprite.position = Vector2(5.0, 5.0)
-	_fb.setup(_hero, _camera, func(_id: int) -> Vector2: return Vector2.INF)  # rest = (5, 5)
+	_fb.setup(_hero, func(_id: int) -> Vector2: return Vector2.INF)  # rest = (5, 5)
 	_fb._on_damage_taken(10, 0)
 	_fb._on_hero_died()
 	_sprite.position = Vector2(9.0, 9.0)  # mid-flinch displacement

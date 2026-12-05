@@ -727,6 +727,15 @@ func get_monster_world_position(entity_id: int) -> Vector2:
 	return entity.global_position
 
 
+## Max HP (scaled_hp) of a live monster, or 0.0 when the id is unknown or freed. Lets
+## presentation (ImpactFeedback) scale hit feel by the share of HP a hit removed.
+func get_monster_max_hp(entity_id: int) -> float:
+	var entity: MonsterEntity = _entity_lookup.get(entity_id) as MonsterEntity
+	if entity == null or not is_instance_valid(entity):
+		return 0.0
+	return entity.scaled_hp
+
+
 ## World distance from the monster to the Hero (INF when the Hero is not targetable).
 func _hero_distance(entity: MonsterEntity) -> float:
 	var hero: Vector2 = _hero_world_position()
