@@ -30,7 +30,11 @@ param(
     # Time of day (HH:mm) to stop starting new sessions; empty = one session.
     [string]$Until = "",
     # A session is not started with less than this many minutes left.
-    [int]$MinMinutesLeft = 30
+    [int]$MinMinutesLeft = 30,
+    # A session still running after this long is killed (normal: 4-15 min).
+    [int]$MaxSessionMinutes = 90,
+    # Once the transcript holds its result, the CLI gets this long to exit.
+    [int]$ExitGraceSeconds = 120
 )
 
 $ErrorActionPreference = "Stop"
@@ -61,6 +65,47 @@ function Sync-Worktree {
     }
 }
 
+# Adds every live descendant of $RootId to $Seen (PID -> creation time).
+# Run while the session is alive: once claude exits its children lose their
+# parent link, so they can only be found from an earlier snapshot.
+function Update-SessionTree([int]$RootId, [hashtable]$Seen, [datetime]$Since) {
+    $all = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, CreationDate)
+    $queue = [System.Collections.Queue]::new()
+    $queue.Enqueue($RootId)
+    while ($queue.Count -gt 0) {
+        $parent = $queue.Dequeue()
+        foreach ($child in $all) {
+            # The time check skips a process that only reuses an old parent PID.
+            if ($child.ParentProcessId -eq $parent -and $child.CreationDate -ge $Since `
+                    -and -not $Seen.ContainsKey([int]$child.ProcessId)) {
+                $Seen[[int]$child.ProcessId] = $child.CreationDate
+                $queue.Enqueue([int]$child.ProcessId)
+            }
+        }
+    }
+}
+
+# Kills the session's processes that are still running (a Godot window from a
+# live check, a test runner). A PID is killed only if its creation time still
+# matches, so a reused PID belonging to something else is left alone.
+function Stop-SessionTree([hashtable]$Seen, [string]$Stamp) {
+    foreach ($id in $Seen.Keys) {
+        $p = Get-CimInstance Win32_Process -Filter "ProcessId=$id" -ErrorAction SilentlyContinue
+        if ($p -and $p.CreationDate -eq $Seen[$id]) {
+            Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+            Write-RunnerLog "clean  $Stamp  killed leftover $($p.Name) (PID $id)"
+        }
+    }
+}
+
+# True once the transcript's last line is the CLI's final result event.
+function Test-SessionResult([string]$Out) {
+    try {
+        $last = Get-Content -Path $Out -Tail 1 -Encoding UTF8 -ErrorAction Stop
+        return [bool]($last -match '"type":"result"')
+    } catch { return $false }
+}
+
 # Runs one agent session. Start-Process sends stdout/stderr straight to files:
 # PowerShell redirection of a native command's stderr under
 # $ErrorActionPreference = "Stop" turns the first stderr line into a
@@ -82,10 +127,45 @@ function Invoke-Session {
     )
     Write-RunnerLog "start  $stamp  (budget `$$BudgetUsd, model $Model)"
     $env:GODOT = $Godot
+    $started = (Get-Date).AddSeconds(-2)
+    # No -Wait: in Windows PowerShell it waits for the whole process tree, so a
+    # Godot window the agent left open held the runner forever after claude had
+    # already finished (2026-12-06 00:00 session: result at 00:10, never "end").
     $proc = Start-Process -FilePath $claude -ArgumentList $cliArgs `
-        -WorkingDirectory $Worktree -NoNewWindow -Wait -PassThru `
+        -WorkingDirectory $Worktree -NoNewWindow -PassThru `
         -RedirectStandardOutput $out -RedirectStandardError $err
-    $code = $proc.ExitCode
+    $null = $proc.Handle   # keeps the handle open so ExitCode is readable later
+    $tree = @{}
+    $deadline = (Get-Date).AddMinutes($MaxSessionMinutes)
+    $resultAt = $null
+    $killed = ""
+    while (-not $proc.WaitForExit(15000)) {
+        Update-SessionTree $proc.Id $tree $started
+        if (-not $resultAt -and (Test-SessionResult $out)) { $resultAt = Get-Date }
+        if ($resultAt -and ((Get-Date) - $resultAt).TotalSeconds -ge $ExitGraceSeconds) {
+            $killed = "no exit $ExitGraceSeconds s after its result"
+        } elseif ((Get-Date) -ge $deadline) {
+            $killed = "timeout after $MaxSessionMinutes min"
+        }
+        if ($killed) {
+            Write-RunnerLog "kill   $stamp  $killed"
+            # Through cmd: a PowerShell 2>&1 on taskkill's stderr would throw under "Stop".
+            & cmd.exe /c "taskkill /PID $($proc.Id) /T /F >nul 2>&1"
+            $proc.WaitForExit(30000) | Out-Null
+            break
+        }
+    }
+    Stop-SessionTree $tree $stamp
+    if ($killed) {
+        # Killed after a result: the session's own verdict decides; else a failure.
+        $code = 1
+        if ($resultAt) {
+            $last = Get-Content -Path $out -Tail 1 -Encoding UTF8
+            if ($last -match '"is_error":false') { $code = 0 }
+        }
+    } else {
+        $code = $proc.ExitCode
+    }
     if ((Test-Path $err) -and (Get-Item $err).Length -eq 0) { Remove-Item $err }
     Write-RunnerLog "end    $stamp  exit $code  transcript $out"
     return $code
