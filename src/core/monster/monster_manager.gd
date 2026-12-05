@@ -1125,7 +1125,8 @@ func spawn_monster(monster_id: StringName, spawn_cell: Vector2i, wave_index: int
 
 
 ## Elite affixes (design/quick-specs/elite-affixes-2026-11-04.md): every
-## ELITE spawn (not split children) rolls one. Swift/Fortified scale the
+## ELITE spawn (not split children) rolls one; STANDARD spawns roll with a
+## wave-scaled chance (standard_affix_chance). Swift/Fortified scale the
 ## spawn stats; Regenerating heals in Pass 2c; Vengeful hastes nearby
 ## monsters when it dies.
 const ELITE_AFFIXES: Array[StringName] = [&"swift", &"fortified", &"regenerating", &"vengeful", &"shielded", &"splitting", &"vampiric"]
@@ -1171,11 +1172,41 @@ static func affix_reward_multiplier(affix: StringName) -> float:
 	return AFFIX_REWARD_MULT
 
 
-## Rolls an affix for a fresh ELITE spawn (&"" for other tiers / splits).
-func _roll_affix(res: MonsterResource, is_split: bool) -> StringName:
-	if res.tier != 1 or is_split:
+## Regular (STANDARD tier) monsters roll an affix too, with a chance that
+## grows with the wave: 0 through wave STANDARD_AFFIX_FIRST_WAVE - 1, then
+## STANDARD_AFFIX_CHANCE_PER_WAVE more each wave, capped at
+## STANDARD_AFFIX_MAX_CHANCE (wave 3: 4%, wave 5: 12%, wave 8+: 25%).
+## Checked with tools/balance/progression_sim.py (affixed kills pay x1.5).
+const STANDARD_AFFIX_FIRST_WAVE: int = 3
+const STANDARD_AFFIX_CHANCE_PER_WAVE: float = 0.04
+const STANDARD_AFFIX_MAX_CHANCE: float = 0.25
+
+
+## Chance (0..1) that a STANDARD monster spawned in `wave_index` (1-based)
+## rolls an affix.
+## Example: `MonsterManager.standard_affix_chance(5)` -> 0.12
+static func standard_affix_chance(wave_index: int) -> float:
+	var waves_in: int = wave_index - STANDARD_AFFIX_FIRST_WAVE + 1
+	if waves_in <= 0:
+		return 0.0
+	return minf(STANDARD_AFFIX_MAX_CHANCE, STANDARD_AFFIX_CHANCE_PER_WAVE * float(waves_in))
+
+
+## Rolls an affix for a fresh spawn: every ELITE gets one; a STANDARD monster
+## gets one with standard_affix_chance(wave_index); bosses and split children
+## never do. A monster that already splits on death never rolls Splitting, and
+## STANDARD monsters (which never attack the Hero) never roll Vampiric.
+func _roll_affix(res: MonsterResource, is_split: bool, wave_index: int = 1) -> StringName:
+	if is_split or res.tier == 2:
 		return &""
-	return ELITE_AFFIXES[affix_rng.randi_range(0, ELITE_AFFIXES.size() - 1)]
+	if res.tier == 0 and affix_rng.randf() >= standard_affix_chance(wave_index):
+		return &""
+	var pool: Array[StringName] = ELITE_AFFIXES.duplicate()
+	if res.tier == 0:
+		pool.erase(&"vampiric")  # STANDARD monsters never strike the Hero
+	if res.is_splitter():
+		pool.erase(&"splitting")
+	return pool[affix_rng.randi_range(0, pool.size() - 1)]
 
 
 func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
@@ -1191,7 +1222,7 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	# Speed scaling: base_speed × (1 + rate × (wave-1)) × tarot_scalar
 	var speed_mult := 1.0 + SPEED_WAVE_GROWTH_RATE * float(wave_index - 1)
 	var scaled_speed := maxf(0.1, res.base_speed * speed_mult * _tarot_speed_scalar)
-	var affix: StringName = _roll_affix(res, not split_origin.is_empty()) if roll_affix else &""
+	var affix: StringName = _roll_affix(res, not split_origin.is_empty(), wave_index) if roll_affix else &""
 	if split_origin.has("hp"):
 		# Splitting affix brood: a share of the parent's max HP, not the base.
 		scaled_hp = maxf(1.0, split_origin["hp"] as float)

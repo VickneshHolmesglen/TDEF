@@ -34,7 +34,14 @@ An affixed elite is a harder kill, so it pays more: kill XP and every drop quant
 - Splitting: kill it early on the lane so the brood has far to walk; splash towers hit both copies.
 - Vampiric: keep the Hero out of its reach (it only heals off the Hero; elites never attack towers), or let towers finish it.
 
-A Splitting elite pays 1.5 + 2 x 0.25 = 2.0 elite kills in total (vs 1.5 for the other affixes) for 1.6x its HP to chew through. `tools/balance/progression_sim.py` does not model affixes yet; slice 4 (regular monsters roll) must add them.
+A Splitting elite pays 1.5 + 2 x 0.25 = 2.0 elite kills in total (vs 1.5 for the other affixes) for 1.6x its HP to chew through. `tools/balance/progression_sim.py` models affix rewards since 2026-12-06 (`affix_kill_mult`, `--no-affixes`).
+
+## Regular monsters roll too (added 2026-12-06)
+
+- STANDARD (tier 0) wave spawns roll an affix with a chance that grows with the wave (`MonsterManager.standard_affix_chance`): 0 in waves 1-2, then +4% per wave from wave 3, capped at 25% (wave 3: 4%, wave 5: 12%, wave 8: 24%, wave 9+: 25%). Bosses and split children never roll.
+- Same pool as elites, minus Vampiric (standard monsters never attack the Hero, so it would do nothing). A monster that already splits on death (`MonsterResource.is_splitter`) never rolls Splitting, elites included, so a death never releases two broods.
+- Same ring, name tag ("Swift Goblin Runner") and x1.5 reward as an affixed elite.
+- Balance (progression sim, Normal, 70 missions): elite affixes, which shipped before but had never been modelled, already move the hero's level 50 from mission 61 to about 58 (avg-yield column). Standard affixes add about 1.2% XP on top (XP by mission 40: 23,465 -> 23,749; level 50 at 57.7). Small next to the target (level 50 near mission 65), so nothing was retuned.
 
 ## Verification
 

@@ -479,16 +479,17 @@ func _free_model() -> void:
 	_model = null
 
 
-## Nameplate above the sprite: the BOSS's name, or an affixed ELITE's tag
-## ("Shielded Goblin Brute") in its affix colour. Others get none.
+## Nameplate above the sprite: the BOSS's name, or an affixed ELITE's or
+## STANDARD monster's tag ("Shielded Goblin Brute") in its affix colour.
+## Others get none.
 func _configure_nameplate(display_name: String) -> void:
-	var text: String = affix_tag_text(_affix, display_name) if _tier == 1 else ""
+	var text: String = affix_tag_text(_affix, display_name) if _tier != 2 else ""
 	if _tier == 2:
 		text = display_name
 	if text != "":
 		_nameplate.text = text
 		_nameplate.visible = true
-		if _tier == 1:
+		if _tier != 2:
 			var color: Color = AFFIX_COLORS.get(_affix, Color.WHITE)
 			_nameplate.add_theme_color_override(&"font_color", color.lightened(0.25))
 			_nameplate.add_theme_color_override(&"font_outline_color", Color(0.05, 0.05, 0.08))

@@ -163,6 +163,31 @@ class Rules:
     surplus_per_slot: int = 1
     archetype_bonus_qty: int = 2
     archetype_map: dict = field(default_factory=dict)
+    # Monster affixes (MonsterManager): affixed kills pay x reward_mult; a
+    # Splitting kill also releases split_count brood paying x splitling_mult.
+    affix_reward_mult: float = 1.5
+    splitling_mult: float = 0.25
+    split_count: int = 2
+    elite_pool: int = 7                 # ELITE_AFFIXES size (one is Splitting)
+    std_first_wave: int = 3
+    std_chance_per_wave: float = 0.04
+    std_max_chance: float = 0.25
+
+
+def affix_kill_mult(tier: int, wave: int, rules: Rules, splitter: bool = False) -> float:
+    """Expected reward multiplier of one kill from affixes (MonsterManager._roll_affix):
+    every elite rolls; a standard rolls with the wave-scaled chance (pool minus
+    Vampiric); bosses never. Natural splitters never roll Splitting."""
+    if tier == 2:
+        return 1.0
+    pool = rules.elite_pool - (1 if tier == 0 else 0) - (1 if splitter else 0)
+    split_share = 0.0 if splitter else 1.0 / pool
+    avg = rules.affix_reward_mult + split_share * rules.split_count * rules.splitling_mult
+    if tier == 1:
+        return avg
+    waves_in = wave - rules.std_first_wave + 1
+    chance = 0.0 if waves_in <= 0 else min(rules.std_max_chance, rules.std_chance_per_wave * waves_in)
+    return 1.0 + chance * (avg - 1.0)
 
 
 def load_rules() -> Rules:
@@ -190,6 +215,16 @@ def load_rules() -> Rules:
     m = re.search(r'ARCHETYPE_BONUS_MATERIAL_MAP[^{]*\{([^}]*)\}', eco)
     if m:
         r.archetype_map = dict(re.findall(r'"(\w+)"\s*:\s*&"(\w+)"', m.group(1)))
+    mm = (ROOT / "src/core/monster/monster_manager.gd").read_text(encoding="utf-8")
+    r.affix_reward_mult = gd_const(mm, "AFFIX_REWARD_MULT", 1.5)
+    r.splitling_mult = gd_const(mm, "SPLITLING_REWARD_MULT", 0.25)
+    r.split_count = gd_const(mm, "AFFIX_SPLIT_COUNT", 2)
+    m = re.search(r'ELITE_AFFIXES[^=]*=\s*\[([^\]]*)\]', mm)
+    if m:
+        r.elite_pool = len(re.findall(r'&"\w+"', m.group(1)))
+    r.std_first_wave = gd_const(mm, "STANDARD_AFFIX_FIRST_WAVE", 3)
+    r.std_chance_per_wave = gd_const(mm, "STANDARD_AFFIX_CHANCE_PER_WAVE", 0.04)
+    r.std_max_chance = gd_const(mm, "STANDARD_AFFIX_MAX_CHANCE", 0.25)
     return r
 
 
@@ -244,6 +279,7 @@ def load_monsters() -> dict[str, dict]:
             "tier": int(n_val(res.get("tier"))),
             "drops": s_val(res.get("drop_table_id")),
             "lure": n_val(res.get("menagerie_attraction_drop_chance")),
+            "splitter": bool(s_val(res.get("split_into_monster_id"))) and n_val(res.get("split_count")) > 0,
         }
     return out
 
@@ -547,6 +583,7 @@ class Assumptions:
     win_rate: float
     drop_mult: float = 1.0
     asc_reward_growth: float = 1.12
+    affixes: bool = True
 
 
 def tier_multiplier(tier: int, a: Assumptions) -> float:
@@ -570,15 +607,16 @@ def mission_yield(m: Mission, a: Assumptions, rules: Rules, monsters: dict, tabl
                 print(f"warning: {m.mission_id} wave {w + 1}: unknown monster {mid}", file=sys.stderr)
                 continue
             kills[mon["tier"]] += 1
+            amult = affix_kill_mult(mon["tier"], w + 1, rules, mon.get("splitter", False)) if a.affixes else 1.0
             base = rules.kill_xp.get(mon["tier"], 0)
-            xp += a.hero_inner * base + a.hero_outer * math.floor(base * rules.outer_band_mult)
+            xp += amult * (a.hero_inner * base + a.hero_outer * math.floor(base * rules.outer_band_mult))
             mats["menagerie_lure"] += mon["lure"]
             table = tables.get(mon["drops"])
             if table is None:
                 continue
             for mat, qty in table["entries"]:
                 q = max(round(qty * scalar * a.menagerie_bonus), table["min"])
-                mats[mat] += table["rate"] * q * a.drop_mult
+                mats[mat] += table["rate"] * q * a.drop_mult * amult
         xp += rules.wave_xp
     # A defeat keeps kill XP/drops so far; this treats a loss as a full run
     # without the completion XP and surplus (an upper bound on loss income).
@@ -702,7 +740,7 @@ def run(args) -> str:
                    else load_tier_multipliers())
     a = Assumptions(args.hero_inner, args.hero_outer, args.towers, args.foundation_tier, args.archetype,
                     args.difficulty, tier_reward, args.menagerie_bonus, args.win_rate, args.drop_mult,
-                    pr.asc_reward_growth)
+                    pr.asc_reward_growth, not args.no_affixes)
     plan = [p.strip() for p in args.plan.split(",")] if args.plan else list(missions)
     for p in plan:
         if p not in missions:
@@ -716,6 +754,7 @@ def run(args) -> str:
     L.append(f"- Level curve: `{rules.xp_base:g} x {rules.xp_growth:g}^(L-1)`, cap {rules.level_cap}; "
              f"skill point every {rules.skill_point_interval} levels")
     L.append(f"- XP: kill {rules.kill_xp} (standard/elite/boss), wave {rules.wave_xp}, mission {rules.mission_xp}")
+    L.append(f"- Affixes: {'every elite rolls; standards from wave ' + str(rules.std_first_wave) + ' at +' + str(round(rules.std_chance_per_wave * 100)) + '%/wave (cap ' + str(round(rules.std_max_chance * 100)) + '%); affixed kills x' + str(rules.affix_reward_mult) if a.affixes else 'ignored (WHAT-IF)'}")
     L.append(f"- Hero kill share: {a.hero_inner:.0%} full XP, {a.hero_outer:.0%} half XP, rest none (`--hero-inner/--hero-outer`)")
     L.append(f"- {a.towers} towers placed, foundation tier {a.foundation_tier}, archetype `{a.archetype}` (surplus)")
     L.append(f"- Difficulty {a.difficulty}; reward multiplier per tier {tier_reward} "
@@ -1048,6 +1087,8 @@ def main() -> None:
     ap.add_argument("--wave-xp", type=int, help="WHAT-IF wave completion XP")
     ap.add_argument("--ascend-after", type=int, default=0,
                     help="endgame: from mission N+1 climb Ascension one rank per map visit (default off)")
+    ap.add_argument("--no-affixes", action="store_true",
+                    help="WHAT-IF ignore monster affix rewards (elites always roll; standards from wave 3)")
     ap.add_argument("--no-tree", action="store_true", help="WHAT-IF ignore the Hero Skill Tree's attack bonus")
     ap.add_argument("--no-sanctuary-gold", action="store_true",
                     help="WHAT-IF ignore Sanctuary gold (materials-only shopping, as before 2026-11-05)")

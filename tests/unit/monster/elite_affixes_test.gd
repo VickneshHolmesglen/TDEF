@@ -1,5 +1,5 @@
 ## Elite affixes (design/quick-specs/elite-affixes-2026-11-04.md): every ELITE
-## spawn rolls Swift / Fortified / Regenerating / Vengeful.
+## spawn rolls one; STANDARD spawns roll with a wave-scaled chance.
 extends GdUnitTestSuite
 
 
@@ -157,7 +157,8 @@ func test_elite_affix_death_event_carries_affix_and_reward_multiplier() -> void:
 
 func _shielded_elite() -> MonsterEntity:
 	_res(&"elite", 1)
-	var elite: MonsterEntity = _spawn(&"elite")
+	# No roll: a random Fortified roll would scale HP to 140.
+	var elite: MonsterEntity = _spawn(&"elite", false)
 	# Force the affix through the spawn path's own setup.
 	elite.affix = &"shielded"
 	elite.shield_hp = elite.scaled_hp * MonsterManager.AFFIX_SHIELD_FRACTION
@@ -222,25 +223,94 @@ func test_elite_affix_shielded_dot_ticks_bypass_the_ward() -> void:
 	assert_float(elite.current_hp).is_equal_approx(88.0, 0.0001)
 
 
-func test_elite_affix_name_tag_shows_affix_and_name_for_elites_only() -> void:
+func test_elite_affix_name_tag_shows_for_affixed_elites_and_standards_not_bosses() -> void:
 	# Arrange
 	_res(&"elite", 1)
 	_res(&"grunt", 0)
+	_res(&"king", 2)
 	var elite: MonsterEntity = _spawn(&"elite", false)
 	var grunt: MonsterEntity = _spawn(&"grunt", false)
+	var king: MonsterEntity = _spawn(&"king", false)
 	var plate: Label = elite.monster_instance.get_node(^"Nameplate") as Label
+	var grunt_plate: Label = grunt.monster_instance.get_node(^"Nameplate") as Label
+	# Assert: no affix, no tag on a standard.
+	assert_bool(grunt_plate.visible).is_false()
 	# Act
 	elite.monster_instance.set_affix(&"shielded")
-	grunt.monster_instance.set_affix(&"shielded")
+	grunt.monster_instance.set_affix(&"swift")
+	king.monster_instance.set_affix(&"shielded")
 	# Assert
 	assert_str(MonsterInstance.affix_tag_text(&"shielded", "Goblin Brute")).is_equal("Shielded Goblin Brute")
 	assert_str(MonsterInstance.affix_tag_text(&"", "Goblin Brute")).is_empty()
 	assert_bool(plate.visible).is_true()
 	assert_str(plate.text).is_equal("Shielded elite")
-	assert_bool((grunt.monster_instance.get_node(^"Nameplate") as Label).visible).is_false()
+	assert_bool(grunt_plate.visible).is_true()
+	assert_str(grunt_plate.text).is_equal("Swift grunt")
+	assert_str((king.monster_instance.get_node(^"Nameplate") as Label).text).is_equal("king")
 	# Act: clearing the affix hides the tag.
 	elite.monster_instance.set_affix(&"")
 	assert_bool(plate.visible).is_false()
+
+
+func test_standard_affix_chance_starts_at_wave_three_and_caps() -> void:
+	assert_float(MonsterManager.standard_affix_chance(1)).is_equal(0.0)
+	assert_float(MonsterManager.standard_affix_chance(2)).is_equal(0.0)
+	assert_float(MonsterManager.standard_affix_chance(3)).is_equal_approx(0.04, 0.0001)
+	assert_float(MonsterManager.standard_affix_chance(5)).is_equal_approx(0.12, 0.0001)
+	assert_float(MonsterManager.standard_affix_chance(8)).is_equal_approx(0.24, 0.0001)
+	assert_float(MonsterManager.standard_affix_chance(9)).is_equal_approx(0.25, 0.0001)
+	assert_float(MonsterManager.standard_affix_chance(30)).is_equal_approx(0.25, 0.0001)
+
+
+func test_standard_affix_rolls_at_capped_rate_late_and_never_vampiric() -> void:
+	# Arrange
+	var grunt: MonsterResource = _res(&"grunt", 0)
+	_mm.affix_rng.seed = 11
+	var affixed: int = 0
+	var seen: Dictionary = {}
+	# Act
+	for i: int in 1000:
+		var affix: StringName = _mm._roll_affix(grunt, false, 12)
+		if affix != &"":
+			affixed += 1
+			seen[affix] = true
+	# Assert: about 25%, every pool affix but Vampiric.
+	assert_int(affixed).is_between(200, 300)
+	assert_bool(seen.has(&"vampiric")).is_false()
+	assert_int(seen.size()).is_equal(MonsterManager.ELITE_AFFIXES.size() - 1)
+
+
+func test_standard_affix_never_rolls_in_the_first_two_waves() -> void:
+	var grunt: MonsterResource = _res(&"grunt", 0)
+	for i: int in 200:
+		assert_str(String(_mm._roll_affix(grunt, false, 2))).is_empty()
+
+
+func test_affix_natural_splitter_never_rolls_splitting() -> void:
+	# Arrange
+	var elite: MonsterResource = _res(&"slime", 1)
+	elite.split_into_monster_id = &"slimelet"
+	elite.split_count = 2
+	_mm.affix_rng.seed = 3
+	# Act / Assert
+	for i: int in 200:
+		var affix: StringName = _mm._roll_affix(elite, false, 5)
+		assert_bool(affix != &"" and affix != &"splitting").is_true()
+
+
+func test_standard_affix_wave_spawn_rolls_from_the_payload_wave() -> void:
+	# Arrange: a late-wave spawn with a rolled affix carries it on the entity.
+	_res(&"grunt", 0)
+	_mm.affix_rng.seed = 5
+	var affixed: int = 0
+	# Act
+	for i: int in 40:
+		var e: MonsterEntity = _mm.spawn_monster(&"grunt", Vector2i(0, 0), 12, 1, 1.0, true)
+		if e.affix != &"":
+			affixed += 1
+	# Assert
+	assert_int(affixed).is_greater(0)
+	assert_int(affixed).is_less(40)
 
 
 func _splitting_elite() -> MonsterEntity:
