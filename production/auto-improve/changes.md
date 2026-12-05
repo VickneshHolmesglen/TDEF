@@ -37,3 +37,4 @@ Details for each are in `log.md`.
 32. The hero can no longer walk off the map onto the lane entrance
 33. The Wave report now sits on the right above the Next Wave card instead of covering the spawn end
 34. Heavy hits, crits, elite and boss kills and big hits on the hero now punch: the screen shakes by how hard the hit was and the game freezes for a split second
+35. Damage numbers now pop in with a bounce and an outline, and critical hits pop much bigger and fly higher
