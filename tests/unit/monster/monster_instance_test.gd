@@ -180,3 +180,79 @@ func test_a_boss_wind_up_plays_the_attack_prepare_clip() -> void:
 		_instance.advance_animation(0.1, true)
 	assert_str(String(_instance.get_current_clip())).is_equal("attack_prepare")
 	assert_int(_instance._sprite.frame).is_between(5, 8)
+
+
+# ---------------------------------------------------------------------------
+# Heavy-hit knockback (Impact pass slice 3)
+# ---------------------------------------------------------------------------
+
+func _walk_right(instance: MonsterInstance) -> void:
+	instance.advance_animation(0.0)
+	instance.position.x += 2.0
+	instance.advance_animation(1.0 / 30.0)
+
+
+func test_knockback_distance_is_zero_for_an_ordinary_hit() -> void:
+	assert_float(MonsterInstance.knockback_distance(0.0, 0)).is_equal(0.0)
+
+
+func test_knockback_distance_grows_with_trauma_within_the_range() -> void:
+	var light: float = MonsterInstance.knockback_distance(ImpactFeedback.HEAVY_HIT_TRAUMA_MIN, 0)
+	var heavy: float = MonsterInstance.knockback_distance(ImpactFeedback.HEAVY_HIT_TRAUMA_MAX + ImpactFeedback.CRIT_TRAUMA_BONUS, 0)
+	assert_float(light).is_equal_approx(MonsterInstance.KNOCKBACK_MIN_PX, 0.001)
+	assert_float(heavy).is_equal_approx(MonsterInstance.KNOCKBACK_MAX_PX, 0.001)
+
+
+func test_knockback_distance_shrinks_for_elites_and_bosses() -> void:
+	var standard: float = MonsterInstance.knockback_distance(0.4, 0)
+	var elite: float = MonsterInstance.knockback_distance(0.4, 1)
+	var boss: float = MonsterInstance.knockback_distance(0.4, 2)
+	assert_float(elite).is_less(standard)
+	assert_float(boss).is_less(elite)
+	assert_float(boss).is_greater(0.0)
+
+
+func test_play_knockback_shoves_the_sprite_back_along_the_lane_and_returns() -> void:
+	# Arrange: a goblin walking right
+	_instance.configure(&"goblin_runner", 0)
+	_walk_right(_instance)
+	var walked_to: Vector2 = _instance.position
+	# Act
+	_instance.play_knockback(0.45)
+	await get_tree().create_timer(MonsterInstance.KNOCKBACK_OUT_SECONDS + 0.02).timeout
+	# Assert: pushed left (against its walk) by a few units, path position untouched
+	assert_float(_instance.get_knock_offset().x).is_less(-4.0)
+	assert_float(_instance._sprite.position.x).is_equal_approx(_instance.get_knock_offset().x, 0.001)
+	assert_vector(_instance.position).is_equal(walked_to)
+	await get_tree().create_timer(MonsterInstance.KNOCKBACK_BACK_SECONDS + 0.05).timeout
+	assert_vector(_instance.get_knock_offset()).is_equal(Vector2.ZERO)
+	assert_float(_instance._sprite.position.x).is_equal(0.0)
+
+
+func test_play_knockback_keeps_a_flyer_lifted() -> void:
+	_instance.configure(&"goblin_runner", 0)
+	_instance.set_flying(true)
+	_walk_right(_instance)
+	_instance.play_knockback(0.45)
+	await get_tree().create_timer(MonsterInstance.KNOCKBACK_OUT_SECONDS + 0.02).timeout
+	assert_float(_instance._sprite.position.y).is_equal_approx(-MonsterInstance.FLY_HEIGHT_PX, 0.001)
+
+
+func test_play_knockback_does_nothing_for_an_ordinary_hit_or_before_walking() -> void:
+	_instance.configure(&"goblin_runner", 0)
+	_instance.play_knockback(0.45)  # never walked: no lane direction
+	_walk_right(_instance)
+	_instance.play_knockback(0.0)  # ordinary hit
+	await get_tree().create_timer(0.05).timeout
+	assert_vector(_instance.get_knock_offset()).is_equal(Vector2.ZERO)
+
+
+func test_play_knockback_is_skipped_under_reduce_motion() -> void:
+	var before: Variant = ProjectSettings.get_setting(ReduceMotion.SETTING_KEY, false)
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, true)
+	_instance.configure(&"goblin_runner", 0)
+	_walk_right(_instance)
+	_instance.play_knockback(0.45)
+	await get_tree().create_timer(0.05).timeout
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, before)
+	assert_vector(_instance.get_knock_offset()).is_equal(Vector2.ZERO)

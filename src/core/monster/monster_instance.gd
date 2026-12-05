@@ -215,7 +215,68 @@ var _heal_tween: Tween = null
 ## Lifts the sprite off its shadow so a flyer reads as airborne at a glance.
 func set_flying(flying: bool) -> void:
 	_flying = flying
-	_sprite.position.y = -FLY_HEIGHT_PX if flying else 0.0
+	_apply_sprite_position()
+
+
+# --- Heavy-hit knockback (Impact pass slice 3, 2026-12-06) --------------------
+# Presentation only: the monster's path position never changes. The sprite and
+# the 3D model are shoved back along the lane (against the way it last walked)
+# and spring back to their true spot. Uses its own channel (_knock_offset), so
+# it never fights the flyer lift or the hit flash. ReduceMotion skips it.
+
+## Shove distance (world units) for the lightest and the heaviest heavy hit.
+const KNOCKBACK_MIN_PX: float = 8.0
+const KNOCKBACK_MAX_PX: float = 14.0
+## Share of the shove per tier (0 STANDARD, 1 ELITE, 2 BOSS): big bodies barely budge.
+const KNOCKBACK_TIER_SCALE: Array[float] = [1.0, 0.6, 0.3]
+const KNOCKBACK_OUT_SECONDS: float = 0.06
+const KNOCKBACK_BACK_SECONDS: float = 0.2
+var _knock_offset: Vector2 = Vector2.ZERO
+var _knock_tween: Tween = null
+## Last non-zero walking direction (unit vector); ZERO until the monster has moved.
+var _heading: Vector2 = Vector2.ZERO
+
+
+## Shove distance for a hit with ImpactFeedback trauma `trauma` on a monster of
+## `tier`: 0 for an ordinary hit, KNOCKBACK_MIN_PX..MAX_PX for heavy ones, scaled by tier.
+## Example: MonsterInstance.knockback_distance(0.45, 0) -> about 12.
+static func knockback_distance(trauma: float, tier: int) -> float:
+	if trauma <= 0.0:
+		return 0.0
+	var t: float = clampf(inverse_lerp(ImpactFeedback.HEAVY_HIT_TRAUMA_MIN,
+			ImpactFeedback.HEAVY_HIT_TRAUMA_MAX + ImpactFeedback.CRIT_TRAUMA_BONUS, trauma), 0.0, 1.0)
+	var tier_scale: float = KNOCKBACK_TIER_SCALE[clampi(tier, 0, KNOCKBACK_TIER_SCALE.size() - 1)]
+	return lerpf(KNOCKBACK_MIN_PX, KNOCKBACK_MAX_PX, t) * tier_scale
+
+
+## Shoves the visible body back along the lane for a heavy hit (see
+## knockback_distance) and springs it back. Does nothing under ReduceMotion,
+## for ordinary hits, or before the monster has walked (no lane direction yet).
+## Example: entity.monster_instance.play_knockback(ImpactFeedback.trauma_for_hit(90.0, 200.0, false))
+func play_knockback(trauma: float) -> void:
+	var distance: float = knockback_distance(trauma, _tier)
+	if distance <= 0.0 or _heading == Vector2.ZERO or ReduceMotion.enabled():
+		return
+	if _knock_tween != null and _knock_tween.is_valid():
+		_knock_tween.kill()
+	var peak: Vector2 = -_heading * distance
+	_knock_tween = create_tween()
+	_knock_tween.tween_method(_set_knock_offset, _knock_offset, peak, KNOCKBACK_OUT_SECONDS) 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_knock_tween.tween_method(_set_knock_offset, peak, Vector2.ZERO, KNOCKBACK_BACK_SECONDS) 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## Current visual knockback offset (world units; ZERO at rest).
+func get_knock_offset() -> Vector2:
+	return _knock_offset
+
+
+func _set_knock_offset(offset: Vector2) -> void:
+	_knock_offset = offset
+	_apply_sprite_position()
+
+
+func _apply_sprite_position() -> void:
+	_sprite.position = Vector2(0.0, -FLY_HEIGHT_PX if _flying else 0.0) + _knock_offset
 
 
 ## Fades the monster while towers cannot see it; full opacity once revealed.
@@ -375,14 +436,17 @@ func is_sheet_animated() -> bool:
 ## moved since the last call; `preparing` (an attack wind-up) shows the
 ## sheet's attack_prepare clip when it has one.
 func advance_animation(delta: float, preparing: bool = false) -> void:
-	if _clips.is_empty() and _model == null:
-		return
 	var moved: Vector2 = global_position - _last_position if _has_last_position else Vector2.ZERO
 	_last_position = global_position
 	_has_last_position = true
+	if moved.length() > WALK_MOVE_EPSILON:
+		_heading = moved.normalized()
+	if _clips.is_empty() and _model == null:
+		return
 	if _model != null:
 		var lift: float = FLY_HEIGHT_PX if _flying else 0.0
-		_model.advance(_scenery.to_world(global_position, _scenery.ground_height(global_position) + lift),
+		var shown: Vector2 = global_position + _knock_offset
+		_model.advance(_scenery.to_world(shown, _scenery.ground_height(shown) + lift),
 				moved, delta, _scenery.get_z_stretch())
 	if _clips.is_empty():
 		return
@@ -418,6 +482,8 @@ func get_current_clip() -> StringName:
 
 func _exit_tree() -> void:
 	_kill_resolve_tween()
+	if _knock_tween != null and _knock_tween.is_valid():
+		_knock_tween.kill()
 
 
 ## The 3D model lives outside this node, so it goes when this node is freed;
