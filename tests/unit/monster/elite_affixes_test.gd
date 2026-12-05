@@ -72,7 +72,7 @@ func test_elite_affix_every_affix_is_reachable() -> void:
 	_res(&"elite", 1)
 	var seen: Dictionary = {}
 	_mm.affix_rng.seed = 7
-	for i: int in 40:
+	for i: int in 80:
 		seen[_mm._roll_affix(_mm._resource_table[&"elite"], false)] = true
 	assert_int(seen.size()).is_equal(MonsterManager.ELITE_AFFIXES.size())
 

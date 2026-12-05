@@ -815,6 +815,18 @@ func _hero_windup_tick(entity: MonsterEntity, delta: float) -> void:
 	ev.source_type = 0
 	ev.source_entity_id = entity.entity_id
 	GEventBus.hero_incoming_damage.emit(ev)
+	if entity.affix == &"vampiric":
+		_vampiric_drain(entity)
+
+
+## Vampiric affix: a hit that lands on the Hero heals the elite by
+## AFFIX_VAMPIRIC_HEAL_FRACTION of its max HP (capped at max) and plays the
+## crimson drain on its body. Whiffs heal nothing.
+func _vampiric_drain(entity: MonsterEntity) -> void:
+	entity.current_hp = minf(entity.scaled_hp,
+			entity.current_hp + entity.scaled_hp * AFFIX_VAMPIRIC_HEAL_FRACTION)
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.play_vampiric_drain()
 
 
 ## ELITE scan: locks the Hero when the cooldown is clear, no wind-up is in flight, and the Hero is
@@ -1116,7 +1128,7 @@ func spawn_monster(monster_id: StringName, spawn_cell: Vector2i, wave_index: int
 ## ELITE spawn (not split children) rolls one. Swift/Fortified scale the
 ## spawn stats; Regenerating heals in Pass 2c; Vengeful hastes nearby
 ## monsters when it dies.
-const ELITE_AFFIXES: Array[StringName] = [&"swift", &"fortified", &"regenerating", &"vengeful", &"shielded", &"splitting"]
+const ELITE_AFFIXES: Array[StringName] = [&"swift", &"fortified", &"regenerating", &"vengeful", &"shielded", &"splitting", &"vampiric"]
 const AFFIX_SWIFT_SPEED_MULT: float = 1.25
 const AFFIX_FORTIFIED_HP_MULT: float = 1.4
 const AFFIX_REGEN_FRACTION_PER_SECOND: float = 0.015
@@ -1132,6 +1144,11 @@ const AFFIX_REWARD_MULT: float = 1.5
 ## Splitting affix: on death the elite breaks into this many smaller copies of
 ## itself, each with this share of its max HP and drawn at this body scale.
 const AFFIX_SPLIT_COUNT: int = 2
+## Vampiric affix: each hit that lands on the Hero heals this share of the
+## elite's max HP. Set against max HP (not the hit's damage) so the drain keeps
+## pace with difficulty HP scaling; 15% of a 280 HP troll is 42, about its
+## 45 damage hit.
+const AFFIX_VAMPIRIC_HEAL_FRACTION: float = 0.15
 const AFFIX_SPLIT_HP_FRACTION: float = 0.3
 const AFFIX_SPLIT_BODY_SCALE: float = 0.7
 ## Internal affix marking a Splitting elite's brood: no ring, no tag, never

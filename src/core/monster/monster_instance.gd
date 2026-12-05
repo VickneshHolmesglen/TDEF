@@ -68,6 +68,7 @@ const AFFIX_COLORS: Dictionary[StringName, Color] = {
 	&"vengeful": Color(1.0, 0.35, 0.3),
 	&"shielded": Color(0.45, 0.65, 1.0),
 	&"splitting": Color(0.95, 0.55, 0.95),
+	&"vampiric": Color(0.85, 0.1, 0.25),
 }
 ## Localised adjective for each affix, shown on the elite's name tag.
 const AFFIX_NAME_KEYS: Dictionary[StringName, String] = {
@@ -77,6 +78,7 @@ const AFFIX_NAME_KEYS: Dictionary[StringName, String] = {
 	&"vengeful": "MONSTER_AFFIX_VENGEFUL",
 	&"shielded": "MONSTER_AFFIX_SHIELDED",
 	&"splitting": "MONSTER_AFFIX_SPLITTING",
+	&"vampiric": "MONSTER_AFFIX_VAMPIRIC",
 }
 const AFFIX_TAG_FONT_SIZE: int = 12
 ## Shield bubble: radius as a share of the sprite's larger half-extent; the
@@ -87,6 +89,10 @@ const SHIELD_BREAK_SECONDS: float = 0.3
 const SPLIT_POP_START: float = 0.3
 const SPLIT_POP_SECONDS: float = 0.22
 const AFFIX_RING_Y_SQUASH: float = 0.45
+## Vampiric drain: crimson drops spiral from a wide ring into the body when a
+## hit on the Hero heals the elite.
+const VAMPIRIC_DRAIN_SECONDS: float = 0.45
+const VAMPIRIC_DRAIN_DROPS: int = 8
 const ELITE_BADGE_COLOR: Color = Color(0.784, 0.847, 0.909)  ## Silver / cold-white — GDD's own #C8D8E8 provisional value
 const BOSS_BADGE_COLOR: Color = Color(0.9, 0.75, 0.2)  ## gold crown
 
@@ -155,6 +161,8 @@ var _shield_fraction: float = 0.0
 var _body_scale: float = 1.0
 ## Break burst: 1 -> 0 while the ring expands and fades.
 var _shield_break_t: float = 0.0
+## Vampiric drain progress, 1 at the start of the drain down to 0.
+var _drain_t: float = 0.0
 var _display_name: String = ""
 var _telegraph_progress: float = 0.0
 var _telegraph_range_cells: int = 0
@@ -330,6 +338,25 @@ func play_shield_break() -> void:
 		queue_redraw(), 1.0, 0.0, SHIELD_BREAK_SECONDS)
 
 
+## Vampiric affix: a landed hit on the Hero heals the elite. Crimson drops
+## spiral in from a wide ring and the body flashes red, so the heal reads.
+## Under Reduce Motion the drops stay put and only fade.
+## Example: `instance.play_vampiric_drain()`
+func play_vampiric_drain() -> void:
+	_drain_t = 1.0
+	queue_redraw()
+	var tween := create_tween()
+	tween.tween_method(func(v: float) -> void:
+		_drain_t = v
+		queue_redraw(), 1.0, 0.0, VAMPIRIC_DRAIN_SECONDS).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_play_body_tint(AFFIX_COLORS[&"vampiric"].lightened(0.3), VAMPIRIC_DRAIN_SECONDS)
+
+
+## Drain progress, 1 when a drain starts down to 0 (0 when idle).
+func get_drain_progress() -> float:
+	return _drain_t
+
+
 ## Draws the whole body (sprite, rings, 3D model) at `body_scale`; a Splitting
 ## elite's brood uses 0.7. `pop` springs it in from 30% of that size (skipped
 ## under Reduce Motion).
@@ -367,13 +394,18 @@ func set_stealth_hidden(hidden: bool) -> void:
 
 ## Brief green pulse when a healer's pulse restores this monster's HP.
 func play_heal_glow() -> void:
+	_play_body_tint(HEAL_GLOW_COLOR, HEAL_GLOW_SECONDS)
+
+
+## Tints the sprite (self_modulate) and the 3D model, fading back to white.
+func _play_body_tint(color: Color, seconds: float) -> void:
 	if _heal_tween != null and _heal_tween.is_valid():
 		_heal_tween.kill()
-	_sprite.self_modulate = HEAL_GLOW_COLOR
+	_sprite.self_modulate = color
 	if _model != null:
-		_model.play_tint(Color(HEAL_GLOW_COLOR, 0.6), HEAL_GLOW_SECONDS)
+		_model.play_tint(Color(color, 0.6), seconds)
 	_heal_tween = create_tween()
-	_heal_tween.tween_property(_sprite, "self_modulate", Color.WHITE, HEAL_GLOW_SECONDS)
+	_heal_tween.tween_property(_sprite, "self_modulate", Color.WHITE, seconds)
 
 
 ## display_name: MonsterResource.display_name — only consulted for BOSS
@@ -721,6 +753,8 @@ func _draw() -> void:
 		_draw_affix_ring()
 	if _shield_fraction > 0.0 or _shield_break_t > 0.0:
 		_draw_shield_bubble()
+	if _drain_t > 0.0:
+		_draw_vampiric_drain()
 	if not _statuses.is_empty():
 		_draw_status_pips()
 	match _tier:
@@ -790,6 +824,14 @@ func _draw_affix_ring() -> void:
 			# A ring cracked into two halves, hinting at the two bodies inside.
 			draw_arc(Vector2.ZERO, r, 0.2, PI - 0.2, 20, color, 4.0, true)
 			draw_arc(Vector2.ZERO, r, PI + 0.2, TAU - 0.2, 20, color, 4.0, true)
+		&"vampiric":
+			# A thin ring with fangs pointing inward.
+			draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, color, 2.0, true)
+			for i: int in 6:
+				var a: float = TAU * float(i) / 6.0
+				var dir := Vector2(cos(a), sin(a))
+				var side := Vector2(-dir.y, dir.x) * r * 0.12
+				draw_colored_polygon(PackedVector2Array([dir * r + side, dir * r - side, dir * r * 0.72]), color)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -807,6 +849,24 @@ func _draw_shield_bubble() -> void:
 	if _shield_break_t > 0.0:
 		var grow: float = 1.0 + (1.0 - _shield_break_t) * 0.6
 		draw_arc(center, r * grow, 0.0, TAU, 40, Color(color.lightened(0.4), _shield_break_t), 4.0 * _shield_break_t + 1.0, true)
+
+
+## Vampiric drain: drops on a ring that shrinks from 1.8x the body into it
+## (and turns), fading out over the last quarter; a static fading ring under
+## Reduce Motion. Each drop has a dark rim so it reads on sand and grass.
+func _draw_vampiric_drain() -> void:
+	var color: Color = AFFIX_COLORS[&"vampiric"]
+	var center: Vector2 = _sprite.position
+	var body: float = maxf(_sprite_half_size.x, _sprite_half_size.y)
+	var still: bool = ReduceMotion.enabled()
+	var r: float = body * (1.1 if still else lerpf(0.2, 1.8, _drain_t))
+	var turn: float = 0.0 if still else (1.0 - _drain_t) * PI * 0.6
+	var alpha: float = minf(1.0, _drain_t * 4.0)
+	for i: int in VAMPIRIC_DRAIN_DROPS:
+		var a: float = TAU * float(i) / float(VAMPIRIC_DRAIN_DROPS) + turn
+		var p: Vector2 = center + Vector2(cos(a), sin(a)) * r
+		draw_circle(p, 6.0, Color(0.1, 0.0, 0.02, alpha * 0.8))
+		draw_circle(p, 4.5, Color(color.lightened(0.2), alpha))
 
 
 ## Name tag for an affixed elite: "<Affix> <name>", or "" without an affix.
