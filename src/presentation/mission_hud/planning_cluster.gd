@@ -545,6 +545,8 @@ func _render_full_breakdown(composition: Array) -> void:
 ## still one host child. The card is bottom-anchored just above Sell and
 ## grows upward, so the status/loot cards above it can grow downward.
 const COMPOSITION_CARD_BOTTOM: float = 616.0
+## Group of the live Next Wave card, so WaveReport can stack above it.
+const NEXT_WAVE_CARD_GROUP: StringName = &"hud_next_wave_card"
 const COMPOSITION_CARD_LEFT: float = 1128.0
 const COMPOSITION_CARD_WIDTH: float = 144.0
 var _composition_card: PanelContainer = null
@@ -553,6 +555,7 @@ var _composition_card: PanelContainer = null
 func _build_composition_card() -> void:
 	_composition_card = MissionHud.make_card("CompositionCard")
 	_composition_card.custom_minimum_size.x = COMPOSITION_CARD_WIDTH
+	_composition_card.add_to_group(NEXT_WAVE_CARD_GROUP)
 	add_child(_composition_card)
 	move_child(_composition_card, _composition_preview_host.get_index())
 	var body := VBoxContainer.new()

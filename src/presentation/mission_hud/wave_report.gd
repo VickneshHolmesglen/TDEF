@@ -12,7 +12,18 @@ extends Control
 ## input (MOUSE_FILTER_IGNORE on the whole subtree). Mounted by MissionHud._ready(),
 ## same as WaveCallout.
 ##
-## Usage: `hud.add_child(WaveReport.new())`
+## Layout: the panel sits in the HUD's right-hand column, right-aligned with
+## the side cards, directly above the Next Wave card and below the status
+## column, so it never covers the lane's spawn end on the left (approved by
+## the user 2026-12-06). Below the Next Wave card is Sell/Ready, so "above"
+## is the only free slot in that column.
+##
+## Usage:
+## [codeblock]
+## var report := WaveReport.new()
+## report.right_column = status_column  # optional: the panel stays below it
+## hud.add_child(report)
+## [/codeblock]
 
 const MAX_ROWS: int = 8
 ## Idle share at or above this is shown in the warning colour.
@@ -22,6 +33,12 @@ const BAR_WIDTH: float = 70.0
 const COLOR_IDLE_WARN: Color = Color(1.0, 0.55, 0.35)
 const COLOR_MUTED: Color = Color(0.75, 0.75, 0.75)
 const COLOR_BAR_BG: Color = Color(1, 1, 1, 0.12)
+## Gap between the panel and its neighbours, and from the screen's right edge
+## (MissionHud.CARD_GAP / PANEL_INSET).
+const STACK_GAP: float = 8.0
+const RIGHT_MARGIN: float = 8.0
+## Bottom of the stack when no Next Wave card is on screen.
+const FALLBACK_BOTTOM: float = PlanningCluster.COMPOSITION_CARD_BOTTOM
 ## World-space offset of a tower's number marker from the tower centre (above
 ## the sprite).
 const MARKER_WORLD_OFFSET: Vector2 = Vector2(0.0, -44.0)
@@ -34,6 +51,12 @@ var _kills: Dictionary[int, int] = {}
 ## Summaries received since the current wave started.
 var _summaries: Array[TowerWaveSummary] = []
 var _wave_number: int = 0
+## The HUD's right-hand status column; the panel's top never rises above its
+## bottom edge. Optional (null: the screen top is the limit).
+var right_column: Control = null
+## Cached Next Wave card (PlanningCluster.NEXT_WAVE_CARD_GROUP); the planning
+## cluster is rebuilt each phase, so this is re-looked-up once it goes stale.
+var _next_wave_card: Control = null
 
 var _panel: PanelContainer
 var _title: Label
@@ -86,9 +109,7 @@ func _build() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = &"Panel"
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	_panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0.0)
-	_panel.position = Vector2(16.0, 0.0)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.06, 0.06, 0.08, 0.82)
 	style.border_color = Color(0.85, 0.7, 0.3, 0.8)
@@ -218,10 +239,37 @@ func _set_shown(shown: bool) -> void:
 	set_process(shown)
 	if shown:
 		_place_markers()
+		layout_panel()
 
 
 func _process(_delta: float) -> void:
 	_place_markers()
+	layout_panel()
+
+
+## Places the panel in the right-hand column above the Next Wave card (see the
+## class doc). Re-run every frame while shown, since the Next Wave card and
+## the status column can change height.
+func layout_panel() -> void:
+	if not is_instance_valid(_next_wave_card) or not _next_wave_card.is_inside_tree():
+		_next_wave_card = get_tree().get_first_node_in_group(PlanningCluster.NEXT_WAVE_CARD_GROUP) as Control
+	var bottom: float = FALLBACK_BOTTOM
+	if _next_wave_card != null and _next_wave_card.is_visible_in_tree():
+		bottom = _next_wave_card.get_global_rect().position.y - STACK_GAP
+	var top_limit: float = STACK_GAP
+	if is_instance_valid(right_column) and right_column.is_visible_in_tree():
+		top_limit = right_column.get_global_rect().end.y + STACK_GAP
+	_panel.reset_size()
+	_panel.position = panel_position(_panel.size, size.x, top_limit, bottom)
+
+
+## Top-left corner for a panel of [param panel_size] right-aligned in an area
+## [param area_width] wide, its bottom at [param bottom], but never above
+## [param top_limit] (a tall report then overlaps downward rather than
+## climbing over the status column).
+## Example: panel_position(Vector2(400, 140), 1280, 262, 517) -> (872, 377).
+static func panel_position(panel_size: Vector2, area_width: float, top_limit: float, bottom: float) -> Vector2:
+	return Vector2(area_width - RIGHT_MARGIN - panel_size.x, maxf(top_limit, bottom - panel_size.y))
 
 
 ## Keeps each number over its tower as the camera pans/zooms.

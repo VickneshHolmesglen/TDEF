@@ -35,3 +35,4 @@ Details for each are in `log.md`.
 30. Mission Select details scroll inside their panel instead of jumping
 31. Inventory bag: an empty tab names the tabs that hold your items
 32. The hero can no longer walk off the map onto the lane entrance
+33. The Wave report now sits on the right above the Next Wave card instead of covering the spawn end

@@ -291,7 +291,9 @@ func _ready() -> void:
 	# Center-screen wave/boss ceremony; self-subscribing, see WaveCallout's doc comment.
 	add_child(WaveCallout.new())
 	# Post-wave tower breakdown (wave-report spec 2026-11-05); self-subscribing like WaveCallout.
-	add_child(WaveReport.new())
+	var wave_report := WaveReport.new()
+	wave_report.right_column = _combat_cluster.get_node_or_null(^"RightColumn") as Control
+	add_child(wave_report)
 	# First-mission coaching card; self-subscribing, shows once per install.
 	add_child(FirstMissionHints.new())
 
