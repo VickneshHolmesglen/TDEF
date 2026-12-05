@@ -1,0 +1,36 @@
+# What the agent has changed
+
+One numbered line per run that changed the game, newest at the bottom.
+Details for each are in `log.md`.
+
+1. Added a rigged 3D model for the Aurora Stag
+2. Added a rigged 3D model for the Duskfang Fox
+3. Added a rigged 3D model for the Glimmer Hare
+4. Added a rigged 3D model for the Mossback Toad
+5. Added a rigged 3D model for the Emberwing Moth
+6. Menagerie screen shows the selected creature in 3D
+7. Habitat creatures roam near the Menagerie in town
+8. Flying monsters are seen from higher up in Mission Select's enemy roster
+9. Town hero no longer walks under the bottom info bar
+10. Inventory 3D hero turns by mouse drag or right stick
+11. Gamepad Left/Right steps through the tower builder's pieces in order
+12. Inventory tower preview shows the picked Foundation's tier
+13. Retry no longer keeps the previous attempt's towers
+14. Mission scenery uses one shadow map instead of four (faster)
+15. Rocks, debris and bank stones draw in batches (faster)
+16. Trees and pines draw as one mesh each (faster)
+17. Ruin rubble draws in batches (faster)
+18. The Gap's old info panel is hidden unless debug controls are on
+19. Menagerie's "no creatures yet" hint is centred
+20. Next Wave card shows the monsters' 3D figures, named on hover
+21. Tower stats card shows perk names in words ("Range Boost")
+22. Pause menu's Settings, Objective and Quit dialogs sit on their own cards
+23. Loadout skill list uses the screen's height; details sit beside it
+24. Forge Craft list dims recipes you can't craft right now
+25. Hero Skill Tree marks buyable nodes [AVAILABLE] instead of [LOCKED]
+26. Tarot Deck card pool scrolls inside its panel
+27. Tarot pool, Forge lists and Inventory tower list keep the same order every launch
+28. Mission toasts show the whole line instead of cutting it off
+29. Menagerie shows creature state and happiness in words; roster cards fit at 720p
+30. Mission Select details scroll inside their panel instead of jumping
+31. Inventory bag: an empty tab names the tabs that hold your items

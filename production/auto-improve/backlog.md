@@ -9,8 +9,22 @@ review them and merge into `main` when you're happy.
 - **Found:** issues the agent noticed and left for a later run.
 - **Needs user:** questions the agent can't decide alone, each with its
   recommendation. Answer by moving the item into Queue with your decision.
+- **Roadmap:** features the agent chose itself after research, each with a
+  design note and slices. Cross one out or move it to Queue to steer.
+
+Everything that changed the game is numbered in `changes.md`.
+
+## Direction
+
+User, 2026-12-06: keep improving and building the game. It still feels
+empty and the gameplay too simple; it needs more "chunkiness". Once the
+Queue is done, research online and build what's missing: gameplay depth,
+content, animations, VFX, anything.
 
 ## Queue
+
+- [ ] Mission HUD, spawn end (1): keep the hero on the grid. Clamp its walk target to grid cells so it never walks out onto the off-grid lane entrance under the top-left build panel. (User approved 2026-12-06.)
+- [ ] Mission HUD, spawn end (2): anchor the Wave N report panel on the right, under the Next Wave card, so it no longer covers the spawn end and the towers built there. (User approved 2026-12-06.)
 
 - [x] Menagerie creatures in 3D (user approved 2026-12-01), one slice per run: (a) model and rig aurora_stag procedurally in a new tools/asset-pipeline/blender/menagerie_model.py, following bestiary.py, and export it to assets/art/units3d/; (b) the other four species (duskfang_fox, emberwing_moth, glimmer_hare, mossback_toad), one per run; (c) show each creature's 3D figure in the Menagerie screen with UnitViewport3D; (d) let owned creatures roam near the Menagerie building in town (reuse TownHeroWalker's pathing). Done: (a) aurora_stag (2026-12-02); (b) duskfang_fox (2026-12-04); (b) glimmer_hare (2026-12-04); (b) mossback_toad (2026-12-04); (b) emberwing_moth (2026-12-04), slice (b) complete. (c) Menagerie screen figure (2026-12-04). (d) creatures roam near the Menagerie in town (2026-12-04). All slices done. Blender: use the MCP if it's up, otherwise run headless with "C:/Program Files/Blender Foundation/Blender 5.1/blender.exe" --background --python <script>.
 - [x] Ashwing Moth reads as a thin line in Mission Select's Enemy Forces roster (seen side-on by the low camera): give flying monsters a higher camera angle in UnitViewport3D's march mode. Done 2026-12-04.
@@ -34,7 +48,7 @@ review them and merge into `main` when you're happy.
 
 ## Needs user
 
-- Mission HUD spawn-end overlap (moved here from Found 2026-12-06; both are layout calls). (1) The top-left build panel covers the off-grid lane entrance left of the spawn, and the hero was seen walking out there at wave start. Recommendation: keep the hero on the grid (clamp its walk target to grid cells) rather than move the panel. (2) The Wave N report panel (left edge, centre-left anchor) covers the spawn end and the towers built there during the intermission. Recommendation: anchor it on the right under the Next Wave card; the numbered tower markers already tie rows to towers, so it does not need to sit near them. Say which (or another layout) and the agent will build it.
+## Roadmap
 
 ## Decisions
 
