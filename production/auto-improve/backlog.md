@@ -26,6 +26,141 @@ content, animations, VFX, anything.
 - [ ] Mission HUD, spawn end (1): keep the hero on the grid. Clamp its walk target to grid cells so it never walks out onto the off-grid lane entrance under the top-left build panel. (User approved 2026-12-06.)
 - [ ] Mission HUD, spawn end (2): anchor the Wave N report panel on the right, under the Next Wave card, so it no longer covers the spawn end and the towers built there. (User approved 2026-12-06.)
 
+Batch added 2026-12-06 (user approved, in this order). Several may already exist in some form: check first; if one does, improve what's there or tick it with a note.
+
+- [ ] Impact pass: hit stop on heavy hits and kills, screen shake scaled by damage, small knockback, damage numbers that pop with a bounce. Unify the existing shake and hit-stop code; respect Reduce Motion.
+- [ ] Elite affixes: any regular monster can roll Shielded, Hasted, Splitting (two smaller ones on death) or Vampiric (heals when it hits the hero), with a visible aura and name tag. Later waves roll more.
+- [ ] Wave start: a spawn portal opens, a "Wave N" banner and horn play, and the first monsters step out of the portal.
+- [ ] Boons between waves: after each wave pick 1 of 3 mission-long boons (e.g. +20% fire tower range, kills drop extra gold). Separate from Tarot.
+- [ ] Boss phases: Goblin Warlord and Rift Sentinel get a second phase at 50% HP (new attack or summon) with a roar, screen flash and phase banner.
+- [ ] New monster roles, one per run: Burrower (tunnels under part of the lane, untargetable there), Saboteur (disables the nearest tower for a few seconds), Shield-bearer (protects the monsters behind it).
+- [ ] Tower targeting modes: First, Last, Strongest, Closest, set from the tower card.
+- [ ] Two new hero skills (e.g. a dash-strike and a placeable ward) with their combo entries.
+- [ ] Mission events: an occasional supply cache for the hero to grab; an ambush group from a second entry point, announced first.
+- [ ] Attack effects per weapon type: muzzle flashes, projectile trails and impact bursts that differ for arrow, cannon, magic and siege towers.
+- [ ] Loot: drops burst out of dying monsters in arcs, bounce, then fly to the hero with a pickup sound.
+- [ ] Tower build animation: base, shaft and crown drop in one by one with dust puffs and a thud; selling plays it in reverse with a coin burst.
+- [ ] Living scenery: birds scatter as monsters pass, grass bends around them, small critters wander the map edges.
+- [ ] Weather and mood per map: embers and ash on the Ashfields, fog on the Mirefen, drifting leaves in the Duskwood, with ambient sound.
+
+Towers
+- [ ] Tower upgrade branches: at tier 3 pick one of two paths (e.g. cannon -> mortar splash or rapid shot).
+- [ ] Overcharge: click a tower to spend a resource for 5 s of double fire rate, with a cooldown and a glowing crown.
+- [ ] Support tower family: boosts neighbours' range or fire rate, no attack of its own.
+- [ ] Path traps: spikes, tar pit (slow) and bear trap (root), placed on lane cells.
+- [ ] In-mission tower veterancy: stars from kills during a mission, small stat gains (separate from Mastery).
+- [ ] Chain shots for magic towers with lightning arcs jumping between targets.
+- [ ] Elemental reactions: two statuses combine for a bonus (burning + oiled explodes, frozen + heavy hit shatters).
+- [ ] Projectiles lead moving targets so fast monsters aren't missed.
+- [ ] Barricade piece: blocks part of the lane until monsters break it.
+- [ ] Build-phase undo: undo the last placement for a full refund; show the sell refund before selling.
+- [ ] Placement preview shows every tower's range and the overlap.
+- [ ] Wave report: damage and kills per tower.
+- [ ] Siege tower: long minimum range, big splash.
+- [ ] Anti-air: towers with a bonus against flyers; some towers can't hit flyers at all.
+
+Monsters
+- [ ] Goblin Mender's heal shows as a visible aura and a priority-target marker.
+- [ ] Status icons over monsters (slowed, burning, shielded, marked).
+- [ ] Swarm wave: 30 tiny Spore Skitterlings at once.
+- [ ] Damage-type resistances on armoured monsters, shown on the Next Wave card.
+- [ ] Thief monster: grabs gold when it reaches the gate and runs back; kill it to get the gold back.
+- [ ] Necromancer: raises fallen monsters once.
+- [ ] Charger: winds up visibly, then sprints in bursts.
+- [ ] Splitter slime family: splits into smaller slimes on death, twice.
+- [ ] Flying carrier: drops monsters mid-lane.
+- [ ] Stealth monster: invisible until near the hero or a detection tower.
+- [ ] Siege monster: attacks towers next to the path.
+- [ ] Walk, attack, hurt and death animation variety for every 3D monster.
+- [ ] Spawn variety: through portals, burrowing up, dropping from the sky.
+- [ ] Rare golden monster: fast, drops bonus loot.
+- [ ] Monster sounds: grunts, footsteps and death sounds per family.
+- [ ] Give each map that reuses the common roster one monster of its own.
+
+Bosses
+- [ ] Boss entrance: short camera pan and a name card.
+- [ ] Boss health bar at the top of the screen with phase markers.
+- [ ] A boss for every map that lacks one, one per run.
+- [ ] Boss attack warnings: red ground markings before slams and charges.
+- [ ] Mini-bosses in mid-campaign waves.
+- [ ] Boss loot chest that bursts open after the kill.
+- [ ] Boss arena moments: the boss smashes a tower or summons adds.
+
+Hero
+- [ ] Dodge roll with brief invulnerability.
+- [ ] Three-hit basic attack combo with distinct animations.
+- [ ] Level-up flourish during missions.
+- [ ] Visible ultimate meter and a flash when the ultimate fires.
+- [ ] Respawn sequence at the gate with a countdown.
+- [ ] Sprint for crossing large maps.
+- [ ] Equipped weapons visible on the 3D hero in missions.
+- [ ] Throwable bombs picked up from caches.
+- [ ] Menagerie companion: one owned creature follows the hero into missions with a small ability.
+- [ ] Combat stances: switch between melee and ranged.
+- [ ] Hold to repair a damaged tower.
+- [ ] Taunt: pull nearby monsters' attention to the hero.
+- [ ] Idle animations and emotes.
+
+Modes and maps
+- [ ] Endless mode per map, tracking your best wave.
+- [ ] Daily challenge: fixed seed and modifiers.
+- [ ] Map hazards: rolling boulders, lava vents, rising water on the Mirefen.
+- [ ] Destructible scenery that opens new build spots.
+- [ ] Branching paths on later maps with a lane switch the player can flip.
+- [ ] Night missions: light only around towers and the hero.
+- [ ] Escort mission: protect a caravan walking the lane.
+- [ ] Two-gate defence mission.
+- [ ] Star rating per mission (e.g. 3 stars for no leaks), shown on Mission Select.
+- [ ] Optional mission objectives (e.g. win with 5 towers or fewer) for bonus rewards.
+- [ ] Hard and Nightmare difficulty per map with modifiers.
+- [ ] Campaign map screen showing the route between missions.
+
+Sanctuary and progression
+- [ ] Villagers walking around the Sanctuary town.
+- [ ] Building reactions: clicking a building plays a small animation and sound.
+- [ ] Bounty board: three rotating bounties with rewards.
+- [ ] Achievements with an in-game list.
+- [ ] Statistics screen: total kills, gold earned, favourite tower.
+- [ ] Trophy display in town for defeated bosses.
+- [ ] Tower blueprints as boss drops.
+- [ ] Rune and socket glow effects on equipment.
+- [ ] Cosmetic tower skins unlocked through Mastery.
+- [ ] Menagerie interactions: feed and pet creatures, with reactions.
+- [ ] Sanctuary time of day that changes as missions are completed.
+- [ ] Lore snippets per map unlocked in the Encyclopedia.
+- [ ] Travelling merchant with rotating stock.
+
+Feel, effects and animation
+- [ ] Damage numbers coloured by damage type, with a bigger pop for crits.
+- [ ] Slow motion on the final kill of a mission.
+- [ ] Victory and defeat screens: banner, effects, loot revealed one item at a time.
+- [ ] Gold counter rolls up and its icon bounces on gain.
+- [ ] Leak feedback: the gate shakes, a red edge flash, crack marks on the gate.
+- [ ] Dust trails behind running monsters.
+- [ ] Rain splashes and ripples on water.
+- [ ] Ripples where monsters and the hero wade.
+- [ ] Tower idle details: flags flutter, crystals spin.
+- [ ] Projectile shadows and fading scorch marks where shots land.
+- [ ] Hero skill effects upgrade: fireball trail, frost nova shatter ring, branching chain lightning.
+- [ ] Button press feedback: scale bounce and click sound.
+- [ ] Camera zoom punch on a boss kill.
+
+Audio
+- [ ] Music that layers up with wave pressure.
+- [ ] A distinct firing sound per tower family.
+- [ ] UI sound set: hover, confirm, cancel, error.
+- [ ] Ambient sound loop per map.
+- [ ] Sanctuary town ambience and building sounds.
+- [ ] Tension cue when the gate is low.
+
+Controls, comfort and accessibility
+- [ ] Game speed 1x / 2x / 3x.
+- [ ] Build while paused; auto-start next wave toggle.
+- [ ] Hotkeys for towers and skills, shown on their buttons.
+- [ ] First-mission tutorial with contextual tips.
+- [ ] Colourblind-friendly option for status and range colours.
+- [ ] Gamepad radial build menu.
+
 - [x] Menagerie creatures in 3D (user approved 2026-12-01), one slice per run: (a) model and rig aurora_stag procedurally in a new tools/asset-pipeline/blender/menagerie_model.py, following bestiary.py, and export it to assets/art/units3d/; (b) the other four species (duskfang_fox, emberwing_moth, glimmer_hare, mossback_toad), one per run; (c) show each creature's 3D figure in the Menagerie screen with UnitViewport3D; (d) let owned creatures roam near the Menagerie building in town (reuse TownHeroWalker's pathing). Done: (a) aurora_stag (2026-12-02); (b) duskfang_fox (2026-12-04); (b) glimmer_hare (2026-12-04); (b) mossback_toad (2026-12-04); (b) emberwing_moth (2026-12-04), slice (b) complete. (c) Menagerie screen figure (2026-12-04). (d) creatures roam near the Menagerie in town (2026-12-04). All slices done. Blender: use the MCP if it's up, otherwise run headless with "C:/Program Files/Blender Foundation/Blender 5.1/blender.exe" --background --python <script>.
 - [x] Ashwing Moth reads as a thin line in Mission Select's Enemy Forces roster (seen side-on by the low camera): give flying monsters a higher camera angle in UnitViewport3D's march mode. Done 2026-12-04.
 - [x] Town hero walks under the bottom info bar at the foot of the gate road: pass the bar's rect (and any other overlay over the town) to TownHeroWalker as a blocker, so the figure stays fully visible. Done 2026-12-04.
