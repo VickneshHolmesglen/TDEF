@@ -13,6 +13,7 @@ Date: 2026-11-04. Status: **built** (overnight autonomy pass). Source idea: rand
 | Regenerating | heals 1.5% of max HP per second (Pass 2c), capped at max | green, thin |
 | Vengeful | on death, hastes every other monster within 2 cells x1.4 for 4 s (drummer refresh-not-stack rule) | red, double |
 | Shielded (added 2026-12-06) | spawns with a one-time ward worth 35% of max HP (`AFFIX_SHIELD_FRACTION`) that soaks direct hits (tower and Hero) before HP; DoT ticks bypass it. A blue bubble round the body with a bright arc that shrinks as the ward drains; it bursts outward when broken | blue, dotted |
+| Splitting (added 2026-12-06) | on death (not breach) breaks into 2 copies of itself where it fell (`AFFIX_SPLIT_COUNT`), each with 30% of its max HP (`AFFIX_SPLIT_HP_FRACTION`), drawn at 0.7 scale and springing in from 30% of that. The brood carries the internal affix `splitling`: no ring, no tag, never splits again, each kill pays x0.25 (`SPLITLING_REWARD_MULT`) | pink, cracked into two halves |
 
 - The ring is a flattened ellipse at the monster's feet, drawn under the sprite like a ground aura. Each affix has its own stroke, so the cue is not colour-only.
 - Not saved; no new events.
@@ -29,6 +30,9 @@ An affixed elite is a harder kill, so it pays more: kill XP and every drop quant
 - Regenerating: burst damage and DoTs; 1.5%/s means a stalled kill, not an unkillable one.
 - Vengeful: kill it away from the pack, or ahead of it (towers with long range, the Hero).
 - Shielded: burning, poison and bleed go straight through the ward; burst breaks it fast.
+- Splitting: kill it early on the lane so the brood has far to walk; splash towers hit both copies.
+
+A Splitting elite pays 1.5 + 2 x 0.25 = 2.0 elite kills in total (vs 1.5 for the other affixes) for 1.6x its HP to chew through. `tools/balance/progression_sim.py` does not model affixes yet; slice 4 (regular monsters roll) must add them.
 
 ## Verification
 

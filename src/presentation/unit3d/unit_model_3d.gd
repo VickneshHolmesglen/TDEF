@@ -59,6 +59,8 @@ var _overlay_tween: Tween = null
 var _meshes: Array[GeometryInstance3D] = []
 var _skeleton: Skeleton3D = null
 var _alpha: float = 1.0
+## Scale set by build(); set_body_scale() multiplies it.
+var _base_scale: Vector3 = Vector3.ONE
 ## Attachment id -> the meshes it added under _skeleton.
 var _attachments: Dictionary[StringName, Array] = {}
 
@@ -77,12 +79,19 @@ static func has_attachment(attachment_id: StringName) -> bool:
 	return ResourceLoader.exists(ATTACHMENT_DIR + String(attachment_id) + ".glb")
 
 
+## Draws the model at `body_scale` x its built size (a Splitting brood: 0.7).
+## Example: `model.set_body_scale(0.7)`
+func set_body_scale(body_scale: float) -> void:
+	scale = _base_scale * body_scale
+
+
 ## Instances the model. size_scale: 1.0 for STANDARD/ELITE; bosses read larger.
 func build(monster_id: StringName, size_scale: float = 1.0) -> void:
 	var scene: PackedScene = load(_path(monster_id)) as PackedScene
 	var root: Node3D = scene.instantiate() as Node3D
 	add_child(root)
-	scale = Vector3.ONE * PX_PER_METRE * size_scale * MODEL_SCALE.get(monster_id, 1.0)
+	_base_scale = Vector3.ONE * PX_PER_METRE * size_scale * MODEL_SCALE.get(monster_id, 1.0)
+	scale = _base_scale
 	for node: Node in root.find_children("*", "GeometryInstance3D", true, false):
 		var mesh := node as GeometryInstance3D
 		mesh.layers = Hd2dScenery.RENDER_LAYER

@@ -241,3 +241,68 @@ func test_elite_affix_name_tag_shows_affix_and_name_for_elites_only() -> void:
 	# Act: clearing the affix hides the tag.
 	elite.monster_instance.set_affix(&"")
 	assert_bool(plate.visible).is_false()
+
+
+func _splitting_elite() -> MonsterEntity:
+	_res(&"elite", 1)
+	var elite: MonsterEntity = _spawn(&"elite", false)
+	elite.affix = &"splitting"
+	elite.lifecycle_state = MonsterEntity.State.ACTIVE
+	return elite
+
+
+func _brood_of(parent: MonsterEntity) -> Array[MonsterEntity]:
+	var brood: Array[MonsterEntity] = []
+	for m: MonsterEntity in _mm.active_monsters:
+		if m != parent and is_instance_valid(m) and m.affix == MonsterManager.AFFIX_SPLITLING:
+			brood.append(m)
+	return brood
+
+
+func test_elite_affix_splitting_death_releases_two_smaller_copies() -> void:
+	# Arrange: 100 HP elite.
+	var elite: MonsterEntity = _splitting_elite()
+	var step: int = elite.path_step_index
+	# Act
+	_mm._apply_status_damage(elite, 1.0e9, &"tower")
+	_mm._spawn_pending_splits()
+	# Assert
+	var brood: Array[MonsterEntity] = _brood_of(elite)
+	assert_int(brood.size()).is_equal(MonsterManager.AFFIX_SPLIT_COUNT)
+	for child: MonsterEntity in brood:
+		assert_str(String(child.resource.monster_id)).is_equal("elite")
+		assert_float(child.scaled_hp).is_equal_approx(100.0 * MonsterManager.AFFIX_SPLIT_HP_FRACTION, 0.0001)
+		assert_float(child.current_hp).is_equal_approx(child.scaled_hp, 0.0001)
+		assert_int(child.path_step_index).is_equal(step)
+		assert_float(child.monster_instance.get_body_scale()).is_equal(MonsterManager.AFFIX_SPLIT_BODY_SCALE)
+		# No ring and no name tag on the brood.
+		assert_bool(MonsterInstance.AFFIX_COLORS.has(child.monster_instance.get_affix())).is_false()
+		assert_bool((child.monster_instance.get_node(^"Nameplate") as Label).visible).is_false()
+
+
+func test_elite_affix_splitting_brood_never_splits_again_and_pays_a_quarter() -> void:
+	# Arrange
+	var elite: MonsterEntity = _splitting_elite()
+	_mm._apply_status_damage(elite, 1.0e9, &"tower")
+	_mm._spawn_pending_splits()
+	var child: MonsterEntity = _brood_of(elite)[0]
+	var before: int = _mm.active_monsters.size()
+	# Act
+	_mm._apply_status_damage(child, 1.0e9, &"tower")
+	_mm._spawn_pending_splits()
+	# Assert
+	assert_int(_mm._pending_splits.size()).is_equal(0)
+	assert_int(_mm.active_monsters.size()).is_less_equal(before)
+	var ev: MonsterDiedEvent = _mm._pending_deaths.back()
+	assert_float(MonsterManager.affix_reward_multiplier(ev.affix)).is_equal(MonsterManager.SPLITLING_REWARD_MULT)
+	assert_float(MonsterManager.affix_reward_multiplier(&"splitting")).is_equal(MonsterManager.AFFIX_REWARD_MULT)
+
+
+func test_elite_affix_splitting_ring_and_tag() -> void:
+	# Arrange
+	var elite: MonsterEntity = _splitting_elite()
+	# Act
+	elite.monster_instance.set_affix(&"splitting")
+	# Assert
+	assert_str(MonsterInstance.affix_tag_text(&"splitting", "Forest Troll")).is_equal("Splitting Forest Troll")
+	assert_bool(MonsterInstance.AFFIX_COLORS.has(&"splitting")).is_true()

@@ -40,3 +40,4 @@ Details for each are in `log.md`.
 35. Damage numbers now pop in with a bounce and an outline, and critical hits pop much bigger and fly higher
 36. Heavy hits and crits now knock monsters back a step along the lane before they recover (big elites and bosses barely budge)
 37. Elite monsters can now roll a Shielded affix: a blue ward soaks your first hits (burns and poisons go straight through) and bursts when broken; every affixed elite now shows its affix in its name, like "Shielded Forest Troll"
+38. Elite monsters can now roll a Splitting affix (pink cracked ring): when killed they burst into two smaller copies of themselves that carry on down the lane

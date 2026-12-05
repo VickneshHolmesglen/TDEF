@@ -67,6 +67,7 @@ const AFFIX_COLORS: Dictionary[StringName, Color] = {
 	&"regenerating": Color(0.45, 0.95, 0.45),
 	&"vengeful": Color(1.0, 0.35, 0.3),
 	&"shielded": Color(0.45, 0.65, 1.0),
+	&"splitting": Color(0.95, 0.55, 0.95),
 }
 ## Localised adjective for each affix, shown on the elite's name tag.
 const AFFIX_NAME_KEYS: Dictionary[StringName, String] = {
@@ -75,12 +76,16 @@ const AFFIX_NAME_KEYS: Dictionary[StringName, String] = {
 	&"regenerating": "MONSTER_AFFIX_REGENERATING",
 	&"vengeful": "MONSTER_AFFIX_VENGEFUL",
 	&"shielded": "MONSTER_AFFIX_SHIELDED",
+	&"splitting": "MONSTER_AFFIX_SPLITTING",
 }
 const AFFIX_TAG_FONT_SIZE: int = 12
 ## Shield bubble: radius as a share of the sprite's larger half-extent; the
 ## bright arc shrinks with the ward that is left (a meter, not just a tint).
 const SHIELD_BUBBLE_RADIUS_SCALE: float = 1.15
 const SHIELD_BREAK_SECONDS: float = 0.3
+## Splitting brood: springs from this share of its body scale to full size.
+const SPLIT_POP_START: float = 0.3
+const SPLIT_POP_SECONDS: float = 0.22
 const AFFIX_RING_Y_SQUASH: float = 0.45
 const ELITE_BADGE_COLOR: Color = Color(0.784, 0.847, 0.909)  ## Silver / cold-white — GDD's own #C8D8E8 provisional value
 const BOSS_BADGE_COLOR: Color = Color(0.9, 0.75, 0.2)  ## gold crown
@@ -147,6 +152,7 @@ var _statuses: Array[StringName] = []
 var _affix: StringName = &""
 ## Shielded affix: ward left, 0..1 (0 hides the bubble).
 var _shield_fraction: float = 0.0
+var _body_scale: float = 1.0
 ## Break burst: 1 -> 0 while the ring expands and fades.
 var _shield_break_t: float = 0.0
 var _display_name: String = ""
@@ -322,6 +328,31 @@ func play_shield_break() -> void:
 	tween.tween_method(func(v: float) -> void:
 		_shield_break_t = v
 		queue_redraw(), 1.0, 0.0, SHIELD_BREAK_SECONDS)
+
+
+## Draws the whole body (sprite, rings, 3D model) at `body_scale`; a Splitting
+## elite's brood uses 0.7. `pop` springs it in from 30% of that size (skipped
+## under Reduce Motion).
+## Example: `instance.set_body_scale(0.7, true)`
+func set_body_scale(body_scale: float, pop: bool = false) -> void:
+	_body_scale = body_scale
+	if pop and not ReduceMotion.enabled():
+		_apply_body_scale(body_scale * SPLIT_POP_START)
+		var tween := create_tween()
+		tween.tween_method(_apply_body_scale, body_scale * SPLIT_POP_START, body_scale,
+				SPLIT_POP_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		_apply_body_scale(body_scale)
+
+
+func get_body_scale() -> float:
+	return _body_scale
+
+
+func _apply_body_scale(value: float) -> void:
+	scale = Vector2(value, value)
+	if _model != null:
+		_model.set_body_scale(value)
 
 
 func get_affix() -> StringName:
@@ -755,6 +786,10 @@ func _draw_affix_ring() -> void:
 			for i: int in 10:
 				var a: float = TAU * float(i) / 10.0
 				draw_circle(Vector2(cos(a), sin(a)) * r, 3.0, color)
+		&"splitting":
+			# A ring cracked into two halves, hinting at the two bodies inside.
+			draw_arc(Vector2.ZERO, r, 0.2, PI - 0.2, 20, color, 4.0, true)
+			draw_arc(Vector2.ZERO, r, PI + 0.2, TAU - 0.2, 20, color, 4.0, true)
 	draw_set_transform(Vector2.ZERO)
 
 

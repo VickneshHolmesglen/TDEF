@@ -295,7 +295,13 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 	if entity.affix == &"vengeful":
 		_vengeful_burst(entity)
 	if entity.resource.is_splitter():
-		_queue_split(entity)
+		_queue_split(entity, entity.resource.split_into_monster_id, entity.resource.split_count)
+	if entity.affix == &"splitting":
+		_queue_split(entity, entity.resource.monster_id, AFFIX_SPLIT_COUNT, {
+			"hp": entity.scaled_hp * AFFIX_SPLIT_HP_FRACTION,
+			"affix": AFFIX_SPLITLING,
+			"body_scale": AFFIX_SPLIT_BODY_SCALE,
+		})
 	if entity.resource.tier == 2:
 		GEventBus.boss_died.emit(entity.entity_id, entity.resource.monster_id,
 				entity.wave_index, &"killed")
@@ -1110,7 +1116,7 @@ func spawn_monster(monster_id: StringName, spawn_cell: Vector2i, wave_index: int
 ## ELITE spawn (not split children) rolls one. Swift/Fortified scale the
 ## spawn stats; Regenerating heals in Pass 2c; Vengeful hastes nearby
 ## monsters when it dies.
-const ELITE_AFFIXES: Array[StringName] = [&"swift", &"fortified", &"regenerating", &"vengeful", &"shielded"]
+const ELITE_AFFIXES: Array[StringName] = [&"swift", &"fortified", &"regenerating", &"vengeful", &"shielded", &"splitting"]
 const AFFIX_SWIFT_SPEED_MULT: float = 1.25
 const AFFIX_FORTIFIED_HP_MULT: float = 1.4
 const AFFIX_REGEN_FRACTION_PER_SECOND: float = 0.015
@@ -1123,14 +1129,29 @@ const AFFIX_SHIELD_FRACTION: float = 0.35
 ## An affixed elite is a harder kill, so it pays more: kill XP and drop
 ## quantity x this (balance check 2026-11-05).
 const AFFIX_REWARD_MULT: float = 1.5
+## Splitting affix: on death the elite breaks into this many smaller copies of
+## itself, each with this share of its max HP and drawn at this body scale.
+const AFFIX_SPLIT_COUNT: int = 2
+const AFFIX_SPLIT_HP_FRACTION: float = 0.3
+const AFFIX_SPLIT_BODY_SCALE: float = 0.7
+## Internal affix marking a Splitting elite's brood: no ring, no tag, never
+## splits again, and each kill pays this share of a normal kill.
+const AFFIX_SPLITLING: StringName = &"splitling"
+const SPLITLING_REWARD_MULT: float = 0.25
 
 ## Affix roll source; seed it in tests for a fixed affix.
 var affix_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
-## Reward multiplier for a kill carrying `affix` (1.0 when none).
+## Reward multiplier for a kill carrying `affix` (1.0 when none, 0.25 for a
+## Splitting elite's brood, 1.5 for a rolled affix).
+## Example: `MonsterManager.affix_reward_multiplier(&"shielded")` -> 1.5
 static func affix_reward_multiplier(affix: StringName) -> float:
-	return 1.0 if affix == &"" else AFFIX_REWARD_MULT
+	if affix == &"":
+		return 1.0
+	if affix == AFFIX_SPLITLING:
+		return SPLITLING_REWARD_MULT
+	return AFFIX_REWARD_MULT
 
 
 ## Rolls an affix for a fresh ELITE spawn (&"" for other tiers / splits).
@@ -1154,6 +1175,10 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	var speed_mult := 1.0 + SPEED_WAVE_GROWTH_RATE * float(wave_index - 1)
 	var scaled_speed := maxf(0.1, res.base_speed * speed_mult * _tarot_speed_scalar)
 	var affix: StringName = _roll_affix(res, not split_origin.is_empty()) if roll_affix else &""
+	if split_origin.has("hp"):
+		# Splitting affix brood: a share of the parent's max HP, not the base.
+		scaled_hp = maxf(1.0, split_origin["hp"] as float)
+		affix = split_origin.get("affix", affix) as StringName
 	if affix == &"swift":
 		scaled_speed *= AFFIX_SWIFT_SPEED_MULT
 	elif affix == &"fortified":
@@ -1209,6 +1234,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	instance.set_affix(affix)
 	if entity.shield_hp > 0.0:
 		instance.set_shield_fraction(1.0)
+	if split_origin.has("body_scale"):
+		instance.set_body_scale(split_origin["body_scale"] as float, true)
 	if res.is_flying():
 		instance.set_flying(true)
 	entity.monster_instance = instance
@@ -1535,18 +1562,22 @@ func _haste_pulse(drummer: MonsterEntity) -> void:
 
 ## Snapshots what a splitter brood needs (the entity is queue_free()d right
 ## after _emit_death()). Never reached by wave-end force clears or breaches,
-## which do not go through _emit_death().
-func _queue_split(entity: MonsterEntity) -> void:
-	_pending_splits.append({
-		"monster_id": entity.resource.split_into_monster_id,
-		"count": entity.resource.split_count,
+## which do not go through _emit_death(). `extra` (Splitting affix) adds the
+## brood's "hp", "affix" and "body_scale" overrides.
+func _queue_split(entity: MonsterEntity, monster_id: StringName, count: int,
+		extra: Dictionary = {}) -> void:
+	var split: Dictionary = {
+		"monster_id": monster_id,
+		"count": count,
 		"position": entity.path_anchor,  # children re-derive their own lane offsets
 		"origin": entity.route_origin,
 		"path": entity.current_path,
 		"step": entity.path_step_index,
 		"wave_index": entity.wave_index,
 		"reward_scalar": entity.spawn_wave_reward_scalar,
-	})
+	}
+	split.merge(extra)
+	_pending_splits.append(split)
 
 
 ## Spawns every queued brood. Children start where the parent fell, spread a
