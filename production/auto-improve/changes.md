@@ -34,3 +34,4 @@ Details for each are in `log.md`.
 29. Menagerie shows creature state and happiness in words; roster cards fit at 720p
 30. Mission Select details scroll inside their panel instead of jumping
 31. Inventory bag: an empty tab names the tabs that hold your items
+32. The hero can no longer walk off the map onto the lane entrance

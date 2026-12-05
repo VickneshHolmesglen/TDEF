@@ -354,6 +354,13 @@ func is_in_bounds(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.x < _grid_cols and cell.y >= 0 and cell.y < _grid_rows
 
 
+## World-space rectangle the grid covers, from the top-left corner of cell (0,0)
+## to the bottom-right corner of the last cell. Empty (size zero) before
+## initialize(). Example: `GGrid.get_world_rect().has_point(hero.global_position)`.
+func get_world_rect() -> Rect2:
+	return Rect2(Vector2.ZERO, Vector2(_grid_cols, _grid_rows) * _cell_size)
+
+
 ## Grid column count. Required by Pathfinding (super_goal_id = cols × rows).
 func get_grid_cols() -> int:
 	return _grid_cols

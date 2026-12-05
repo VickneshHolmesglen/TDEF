@@ -1053,6 +1053,21 @@ func _physics_process(delta: float) -> void:
 func _handle_movement() -> void:
 	velocity = _input_direction.normalized() * get_effective_stat(&"move_speed")
 	move_and_slide()
+	if velocity != Vector2.ZERO:
+		global_position = clamp_to_grid(global_position)
+
+
+## Keeps a walk position on the grid: clamps `pos` into the grid's world rect,
+## inset by the hero's collision radius, so the hero can't walk out onto the
+## off-grid lane entrance (under the build panel) or past any map edge.
+## Returns `pos` unchanged before the grid is initialised.
+## Example: `global_position = clamp_to_grid(global_position)`.
+func clamp_to_grid(pos: Vector2) -> Vector2:
+	var rect: Rect2 = GGrid.get_world_rect()
+	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return pos
+	var inset: float = minf(_tuning().collision_radius, minf(rect.size.x, rect.size.y) * 0.5)
+	return pos.clamp(rect.position + Vector2.ONE * inset, rect.end - Vector2.ONE * inset)
 
 
 ## Rule 28: determines the hero's current grid cell every physics frame via the sole
