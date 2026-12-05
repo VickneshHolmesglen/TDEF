@@ -42,3 +42,4 @@ Details for each are in `log.md`.
 37. Elite monsters can now roll a Shielded affix: a blue ward soaks your first hits (burns and poisons go straight through) and bursts when broken; every affixed elite now shows its affix in its name, like "Shielded Forest Troll"
 38. Elite monsters can now roll a Splitting affix (pink cracked ring): when killed they burst into two smaller copies of themselves that carry on down the lane
 39. Elite monsters can now roll a Vampiric affix (crimson fanged ring): every hit it lands on your hero heals it, shown by crimson drops spiralling into its body
+40. Regular monsters can now roll affixes too: from wave 3 onward a growing share of ordinary monsters (up to 1 in 4 in late waves) spawn Swift, Fortified, Regenerating, Vengeful, Shielded or Splitting, with the same ring, name tag and bigger rewards as affixed elites
