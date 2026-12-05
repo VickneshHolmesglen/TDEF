@@ -237,7 +237,7 @@ func _pass1_damage() -> void:
 		if entity == null or not is_instance_valid(entity) or entity.lifecycle_state == MonsterEntity.State.DEAD:
 			continue
 		var pre_hit_hp: float = entity.current_hp
-		entity.current_hp -= float(dmg.amount) * _vulnerability_multiplier(entity)
+		entity.current_hp -= _absorb_with_shield(entity, float(dmg.amount) * _vulnerability_multiplier(entity))
 		entity.last_hit_source = &"hero" if dmg.source_type == 1 else &"tower"
 		if dmg.source_type == 0 and dmg.source_tower_id >= 0:
 			entity.last_hit_tower_id = dmg.source_tower_id
@@ -583,6 +583,21 @@ func _tick_dot_instances(entity: MonsterEntity, delta: float) -> void:
 ## 1 + the monster's live armor-shred bonus (1.0 when not shredded).
 func _vulnerability_multiplier(entity: MonsterEntity) -> float:
 	return 1.0 + entity.vulnerability_bonus if entity.vulnerability_remaining > 0.0 else 1.0
+
+
+## Shielded affix: drains the ward first and returns what is left for HP.
+## Updates the bubble and plays the break burst when the ward runs out.
+func _absorb_with_shield(entity: MonsterEntity, amount: float) -> float:
+	if entity.shield_hp <= 0.0:
+		return amount
+	var soaked: float = minf(entity.shield_hp, amount)
+	entity.shield_hp -= soaked
+	if entity.monster_instance != null:
+		var full: float = entity.scaled_hp * AFFIX_SHIELD_FRACTION
+		entity.monster_instance.set_shield_fraction(entity.shield_hp / full if full > 0.0 else 0.0)
+		if entity.shield_hp <= 0.0:
+			entity.monster_instance.play_shield_break()
+	return amount - soaked
 
 
 ## Shared by DoT ticks and haemorrhage rupture: subtracts `amount`, attributes
@@ -1095,13 +1110,16 @@ func spawn_monster(monster_id: StringName, spawn_cell: Vector2i, wave_index: int
 ## ELITE spawn (not split children) rolls one. Swift/Fortified scale the
 ## spawn stats; Regenerating heals in Pass 2c; Vengeful hastes nearby
 ## monsters when it dies.
-const ELITE_AFFIXES: Array[StringName] = [&"swift", &"fortified", &"regenerating", &"vengeful"]
+const ELITE_AFFIXES: Array[StringName] = [&"swift", &"fortified", &"regenerating", &"vengeful", &"shielded"]
 const AFFIX_SWIFT_SPEED_MULT: float = 1.25
 const AFFIX_FORTIFIED_HP_MULT: float = 1.4
 const AFFIX_REGEN_FRACTION_PER_SECOND: float = 0.015
 const AFFIX_VENGEFUL_RADIUS_CELLS: int = 2
 const AFFIX_VENGEFUL_HASTE_MULT: float = 1.4
 const AFFIX_VENGEFUL_HASTE_SECONDS: float = 4.0
+## Shielded: a one-time ward worth this share of the elite's max HP that
+## soaks direct hits first. DoT ticks bypass it (the counter).
+const AFFIX_SHIELD_FRACTION: float = 0.35
 ## An affixed elite is a harder kill, so it pays more: kill XP and drop
 ## quantity x this (balance check 2026-11-05).
 const AFFIX_REWARD_MULT: float = 1.5
@@ -1149,6 +1167,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	entity.scaled_hp = scaled_hp
 	entity.scaled_speed = scaled_speed
 	entity.affix = affix
+	if affix == &"shielded":
+		entity.shield_hp = scaled_hp * AFFIX_SHIELD_FRACTION
 	entity.lifecycle_state = MonsterEntity.State.SPAWNING
 	entity.spawn_wave_reward_scalar = wave_reward_scalar
 	entity.wave_index = wave_index
@@ -1187,6 +1207,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	instance.set_scenery(scenery)
 	instance.configure(res.monster_id, res.tier, res.display_name)
 	instance.set_affix(affix)
+	if entity.shield_hp > 0.0:
+		instance.set_shield_fraction(1.0)
 	if res.is_flying():
 		instance.set_flying(true)
 	entity.monster_instance = instance

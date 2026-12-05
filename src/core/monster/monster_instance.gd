@@ -66,7 +66,21 @@ const AFFIX_COLORS: Dictionary[StringName, Color] = {
 	&"fortified": Color(0.75, 0.8, 0.9),
 	&"regenerating": Color(0.45, 0.95, 0.45),
 	&"vengeful": Color(1.0, 0.35, 0.3),
+	&"shielded": Color(0.45, 0.65, 1.0),
 }
+## Localised adjective for each affix, shown on the elite's name tag.
+const AFFIX_NAME_KEYS: Dictionary[StringName, String] = {
+	&"swift": "MONSTER_AFFIX_SWIFT",
+	&"fortified": "MONSTER_AFFIX_FORTIFIED",
+	&"regenerating": "MONSTER_AFFIX_REGENERATING",
+	&"vengeful": "MONSTER_AFFIX_VENGEFUL",
+	&"shielded": "MONSTER_AFFIX_SHIELDED",
+}
+const AFFIX_TAG_FONT_SIZE: int = 12
+## Shield bubble: radius as a share of the sprite's larger half-extent; the
+## bright arc shrinks with the ward that is left (a meter, not just a tint).
+const SHIELD_BUBBLE_RADIUS_SCALE: float = 1.15
+const SHIELD_BREAK_SECONDS: float = 0.3
 const AFFIX_RING_Y_SQUASH: float = 0.45
 const ELITE_BADGE_COLOR: Color = Color(0.784, 0.847, 0.909)  ## Silver / cold-white — GDD's own #C8D8E8 provisional value
 const BOSS_BADGE_COLOR: Color = Color(0.9, 0.75, 0.2)  ## gold crown
@@ -131,6 +145,11 @@ var _telegraph_active: bool = false
 var _statuses: Array[StringName] = []
 ## Elite affix ring at the feet (elite-affixes-2026-11-04.md). &"" = none.
 var _affix: StringName = &""
+## Shielded affix: ward left, 0..1 (0 hides the bubble).
+var _shield_fraction: float = 0.0
+## Break burst: 1 -> 0 while the ring expands and fades.
+var _shield_break_t: float = 0.0
+var _display_name: String = ""
 var _telegraph_progress: float = 0.0
 var _telegraph_range_cells: int = 0
 var _telegraph_center_offset: Vector2 = Vector2.ZERO
@@ -283,7 +302,26 @@ func _apply_sprite_position() -> void:
 ## Elite affix ring (&"" hides it).
 func set_affix(affix: StringName) -> void:
 	_affix = affix
+	_configure_nameplate(_display_name)
+
+
+## Shielded affix: share of the ward left (0..1); 0 hides the bubble.
+func set_shield_fraction(fraction: float) -> void:
+	_shield_fraction = clampf(fraction, 0.0, 1.0)
 	queue_redraw()
+
+
+func get_shield_fraction() -> float:
+	return _shield_fraction
+
+
+## The ward shatters: a blue ring bursts outward and fades.
+func play_shield_break() -> void:
+	_shield_fraction = 0.0
+	var tween := create_tween()
+	tween.tween_method(func(v: float) -> void:
+		_shield_break_t = v
+		queue_redraw(), 1.0, 0.0, SHIELD_BREAK_SECONDS)
 
 
 func get_affix() -> StringName:
@@ -314,6 +352,7 @@ func play_heal_glow() -> void:
 ## sprite empty if no art exists for that id yet.
 func configure(monster_id: StringName, tier: int = 0, display_name: String = "") -> void:
 	_tier = tier
+	_display_name = display_name
 	_configure_model(monster_id, tier)
 	if _configure_sheet(monster_id, tier):
 		_configure_nameplate(display_name)
@@ -377,11 +416,21 @@ func _free_model() -> void:
 	_model = null
 
 
-## BOSS nameplate above the sprite (STANDARD/ELITE get none at MVP).
+## Nameplate above the sprite: the BOSS's name, or an affixed ELITE's tag
+## ("Shielded Goblin Brute") in its affix colour. Others get none.
 func _configure_nameplate(display_name: String) -> void:
+	var text: String = affix_tag_text(_affix, display_name) if _tier == 1 else ""
 	if _tier == 2:
-		_nameplate.text = display_name
+		text = display_name
+	if text != "":
+		_nameplate.text = text
 		_nameplate.visible = true
+		if _tier == 1:
+			var color: Color = AFFIX_COLORS.get(_affix, Color.WHITE)
+			_nameplate.add_theme_color_override(&"font_color", color.lightened(0.25))
+			_nameplate.add_theme_color_override(&"font_outline_color", Color(0.05, 0.05, 0.08))
+			_nameplate.add_theme_constant_override(&"outline_size", 4)
+			_nameplate.add_theme_font_size_override(&"font_size", AFFIX_TAG_FONT_SIZE)
 		# get_minimum_size() (not .size) — recomputes synchronously from font
 		# metrics the instant .text is set; .size can still reflect the
 		# pre-update layout until Godot's next Control layout pass runs,
@@ -639,6 +688,8 @@ func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 func _draw() -> void:
 	if AFFIX_COLORS.has(_affix):
 		_draw_affix_ring()
+	if _shield_fraction > 0.0 or _shield_break_t > 0.0:
+		_draw_shield_bubble()
 	if not _statuses.is_empty():
 		_draw_status_pips()
 	match _tier:
@@ -700,7 +751,35 @@ func _draw_affix_ring() -> void:
 		&"vengeful":
 			draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, color, 2.5, true)
 			draw_arc(Vector2.ZERO, r * 0.75, 0.0, TAU, 40, color, 2.5, true)
+		&"shielded":
+			for i: int in 10:
+				var a: float = TAU * float(i) / 10.0
+				draw_circle(Vector2(cos(a), sin(a)) * r, 3.0, color)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Shielded affix: a faint full bubble round the body plus a bright arc
+## sized by the ward left; on break, a ring that bursts outward and fades.
+func _draw_shield_bubble() -> void:
+	var color: Color = AFFIX_COLORS[&"shielded"]
+	var center: Vector2 = _sprite.position
+	var r: float = maxf(_sprite_half_size.x, _sprite_half_size.y) * SHIELD_BUBBLE_RADIUS_SCALE
+	if _shield_fraction > 0.0:
+		draw_circle(center, r, Color(color, 0.12))
+		draw_arc(center, r, 0.0, TAU, 40, Color(color, 0.3), 1.5, true)
+		var start: float = -PI * 0.5
+		draw_arc(center, r, start, start + TAU * _shield_fraction, 40, Color(color, 0.9), 3.0, true)
+	if _shield_break_t > 0.0:
+		var grow: float = 1.0 + (1.0 - _shield_break_t) * 0.6
+		draw_arc(center, r * grow, 0.0, TAU, 40, Color(color.lightened(0.4), _shield_break_t), 4.0 * _shield_break_t + 1.0, true)
+
+
+## Name tag for an affixed elite: "<Affix> <name>", or "" without an affix.
+static func affix_tag_text(affix: StringName, display_name: String) -> String:
+	if not AFFIX_NAME_KEYS.has(affix):
+		return ""
+	return TranslationServer.translate("MONSTER_AFFIX_NAMEPLATE").format(
+			{"affix": TranslationServer.translate(AFFIX_NAME_KEYS[affix]), "name": display_name})
 
 
 ## A single downward chevron — GDD's own first-listed option.

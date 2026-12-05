@@ -12,9 +12,11 @@ Date: 2026-11-04. Status: **built** (overnight autonomy pass). Source idea: rand
 | Fortified | `scaled_hp` x1.4 at spawn | silver, thick |
 | Regenerating | heals 1.5% of max HP per second (Pass 2c), capped at max | green, thin |
 | Vengeful | on death, hastes every other monster within 2 cells x1.4 for 4 s (drummer refresh-not-stack rule) | red, double |
+| Shielded (added 2026-12-06) | spawns with a one-time ward worth 35% of max HP (`AFFIX_SHIELD_FRACTION`) that soaks direct hits (tower and Hero) before HP; DoT ticks bypass it. A blue bubble round the body with a bright arc that shrinks as the ward drains; it bursts outward when broken | blue, dotted |
 
 - The ring is a flattened ellipse at the monster's feet, drawn under the sprite like a ground aura. Each affix has its own stroke, so the cue is not colour-only.
 - Not saved; no new events.
+- Name tag (added 2026-12-06): an affixed elite shows "<Affix> <name>" (e.g. "Shielded Forest Troll", string `MONSTER_AFFIX_NAMEPLATE`) above it in its affix colour, 12 px with a dark outline. Bosses keep their plain name.
 
 ## Reward (added 2026-11-05)
 
@@ -26,6 +28,7 @@ An affixed elite is a harder kill, so it pays more: kill XP and every drop quant
 - Fortified: armor-shred vulnerability, focus fire, veteran towers.
 - Regenerating: burst damage and DoTs; 1.5%/s means a stalled kill, not an unkillable one.
 - Vengeful: kill it away from the pack, or ahead of it (towers with long range, the Hero).
+- Shielded: burning, poison and bleed go straight through the ward; burst breaks it fast.
 
 ## Verification
 

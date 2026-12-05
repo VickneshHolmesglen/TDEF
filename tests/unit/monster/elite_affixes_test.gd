@@ -153,3 +153,91 @@ func test_elite_affix_death_event_carries_affix_and_reward_multiplier() -> void:
 	assert_str(String(ev.affix)).is_equal("fortified")
 	assert_float(MonsterManager.affix_reward_multiplier(ev.affix)).is_equal(MonsterManager.AFFIX_REWARD_MULT)
 	assert_float(MonsterManager.affix_reward_multiplier(&"")).is_equal(1.0)
+
+
+func _shielded_elite() -> MonsterEntity:
+	_res(&"elite", 1)
+	var elite: MonsterEntity = _spawn(&"elite")
+	# Force the affix through the spawn path's own setup.
+	elite.affix = &"shielded"
+	elite.shield_hp = elite.scaled_hp * MonsterManager.AFFIX_SHIELD_FRACTION
+	elite.monster_instance.set_affix(&"shielded")
+	elite.monster_instance.set_shield_fraction(1.0)
+	elite.lifecycle_state = MonsterEntity.State.ACTIVE
+	return elite
+
+
+func _hit(entity: MonsterEntity, amount: int) -> void:
+	var dmg := MonsterDamageTaken.new()
+	dmg.entity_id = entity.entity_id
+	dmg.amount = amount
+	dmg.source_type = 0
+	_mm._pending_damage.append(dmg)
+	_mm._pass1_damage()
+	_mm._pending_damage.clear()
+
+
+func test_elite_affix_shielded_spawn_gets_ward_of_max_hp_share() -> void:
+	# Arrange
+	_res(&"elite", 1)
+	_mm.affix_rng.seed = 3
+	# Act: roll until a shielded elite spawns.
+	var found: MonsterEntity = null
+	for i: int in 60:
+		var m: MonsterEntity = _spawn(&"elite")
+		if m.affix == &"shielded":
+			found = m
+			break
+	# Assert
+	assert_object(found).is_not_null()
+	assert_float(found.shield_hp).is_equal_approx(found.scaled_hp * MonsterManager.AFFIX_SHIELD_FRACTION, 0.0001)
+	assert_float(found.current_hp).is_equal_approx(found.scaled_hp, 0.0001)
+	assert_float(found.monster_instance.get_shield_fraction()).is_equal(1.0)
+
+
+func test_elite_affix_shielded_direct_hits_drain_ward_before_hp() -> void:
+	# Arrange: 100 HP elite, 35 ward.
+	var elite: MonsterEntity = _shielded_elite()
+	# Act: 20 is fully soaked.
+	_hit(elite, 20)
+	# Assert
+	assert_float(elite.current_hp).is_equal_approx(100.0, 0.0001)
+	assert_float(elite.shield_hp).is_equal_approx(15.0, 0.0001)
+	assert_float(elite.monster_instance.get_shield_fraction()).is_equal_approx(15.0 / 35.0, 0.0001)
+	# Act: 25 breaks the last 15, 10 carries through to HP.
+	_hit(elite, 25)
+	# Assert
+	assert_float(elite.shield_hp).is_equal(0.0)
+	assert_float(elite.current_hp).is_equal_approx(90.0, 0.0001)
+	assert_float(elite.monster_instance.get_shield_fraction()).is_equal(0.0)
+
+
+func test_elite_affix_shielded_dot_ticks_bypass_the_ward() -> void:
+	# Arrange
+	var elite: MonsterEntity = _shielded_elite()
+	# Act
+	_mm._apply_status_damage(elite, 12.0, &"tower")
+	# Assert
+	assert_float(elite.shield_hp).is_equal_approx(35.0, 0.0001)
+	assert_float(elite.current_hp).is_equal_approx(88.0, 0.0001)
+
+
+func test_elite_affix_name_tag_shows_affix_and_name_for_elites_only() -> void:
+	# Arrange
+	_res(&"elite", 1)
+	_res(&"grunt", 0)
+	var elite: MonsterEntity = _spawn(&"elite", false)
+	var grunt: MonsterEntity = _spawn(&"grunt", false)
+	var plate: Label = elite.monster_instance.get_node(^"Nameplate") as Label
+	# Act
+	elite.monster_instance.set_affix(&"shielded")
+	grunt.monster_instance.set_affix(&"shielded")
+	# Assert
+	assert_str(MonsterInstance.affix_tag_text(&"shielded", "Goblin Brute")).is_equal("Shielded Goblin Brute")
+	assert_str(MonsterInstance.affix_tag_text(&"", "Goblin Brute")).is_empty()
+	assert_bool(plate.visible).is_true()
+	assert_str(plate.text).is_equal("Shielded elite")
+	assert_bool((grunt.monster_instance.get_node(^"Nameplate") as Label).visible).is_false()
+	# Act: clearing the affix hides the tag.
+	elite.monster_instance.set_affix(&"")
+	assert_bool(plate.visible).is_false()

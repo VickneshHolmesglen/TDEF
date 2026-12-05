@@ -62,6 +62,9 @@ var last_hit_tower_id: int = -1
 ## Elite affix (design/quick-specs/elite-affixes-2026-11-04.md): one of
 ## MonsterManager.ELITE_AFFIXES rolled at spawn for ELITE tier, else &"".
 var affix: StringName = &""
+## Shielded affix: ward HP left; direct hits drain it before current_hp
+## (DoTs go straight through). 0 = no ward.
+var shield_hp: float = 0.0
 
 ## Forwarded from MonsterSpawnRequest into MonsterDiedEvent for Resource Economy.
 var spawn_wave_reward_scalar: float = 1.0
