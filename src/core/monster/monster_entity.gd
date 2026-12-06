@@ -144,6 +144,9 @@ var burrow_remaining: float = 0.0
 var burrowed: bool = false
 ## Sabotage (2026-12-07): seconds until the next jinx bomb.
 var sabotage_cooldown_remaining: float = 0.0
+## Shield-bearer guard (2026-12-07): share of tower damage blocked this frame
+## (0 = unguarded). Recomputed every frame by MonsterManager._pass2d_shield_guard.
+var guard_reduction: float = 0.0
 ## Haste from a drummer (2026-11-04): seconds left and the multiplier. A new
 ## pulse refreshes the timer and keeps the larger multiplier; hastes never stack.
 var haste_remaining: float = 0.0

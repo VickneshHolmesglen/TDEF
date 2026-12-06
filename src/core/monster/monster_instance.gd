@@ -35,10 +35,11 @@ const MONSTER_TEXTURES: Dictionary[StringName, Texture2D] = {
 	# Sapper and Saboteur (2026-12-07): 2D fallback reuses the runner sprite; missions draw the 3D model.
 	&"goblin_sapper": preload("res://assets/art/monsters/goblin_runner.png"),
 	&"goblin_saboteur": preload("res://assets/art/monsters/goblin_runner.png"),
+	&"goblin_shieldbearer": preload("res://assets/art/monsters/armored_brute.png"),
 }
 ## Ids whose 2D fallback deliberately borrows another monster's sprite (they
 ## only ever show as their 3D model in missions with a scenery profile).
-const BORROWED_SPRITE_IDS: Array[StringName] = [&"goblin_sapper", &"goblin_saboteur"]
+const BORROWED_SPRITE_IDS: Array[StringName] = [&"goblin_sapper", &"goblin_saboteur", &"goblin_shieldbearer"]
 
 ## Target on-screen size (world units, matches MonsterManager.CELL_SIZE=64) for
 ## a sprite's longest edge, by MonsterResource.tier (0=STANDARD/1=ELITE fit one
@@ -127,7 +128,7 @@ const NAMEPLATE_Y_OFFSET: float = 10.0  ## world units above the sprite's own to
 ## Status pips (2026-11-03, design/quick-specs/status-pips-2026-11-03.md): one
 ## small glyph per active status, left to right along the sprite's top-left.
 ## Each status has its own SHAPE as well as colour (readable without colour).
-const STATUS_ORDER: Array[StringName] = [&"burn", &"poison", &"bleed", &"slow", &"stun", &"shred", &"haste"]
+const STATUS_ORDER: Array[StringName] = [&"burn", &"poison", &"bleed", &"slow", &"stun", &"shred", &"haste", &"guard"]
 const STATUS_COLORS: Dictionary[StringName, Color] = {
 	&"burn": Color(1.0, 0.55, 0.15),    # flame triangle
 	&"poison": Color(0.45, 0.85, 0.3),  # drop
@@ -136,6 +137,7 @@ const STATUS_COLORS: Dictionary[StringName, Color] = {
 	&"stun": Color(1.0, 0.9, 0.3),      # star
 	&"shred": Color(0.75, 0.5, 1.0),    # cross
 	&"haste": Color(1.0, 0.45, 0.75),   # up double chevron (2026-11-04, drummer haste)
+	&"guard": Color(0.62, 0.8, 1.0),    # kite shield (2026-12-07, behind a shield-bearer)
 }
 const STATUS_PIP_SIZE: float = 10.0
 const STATUS_PIP_GAP: float = 3.0
@@ -884,6 +886,10 @@ func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 		&"shred":
 			draw_line(c + Vector2(-r * 0.7, -r * 0.7), c + Vector2(r * 0.7, r * 0.7), color, 2.5)
 			draw_line(c + Vector2(r * 0.7, -r * 0.7), c + Vector2(-r * 0.7, r * 0.7), color, 2.5)
+		&"guard":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.75, -r * 0.8), c + Vector2(r * 0.75, -r * 0.8),
+					c + Vector2(r * 0.7, r * 0.1), c + Vector2(0, r), c + Vector2(-r * 0.7, r * 0.1)]), color)
+			draw_line(c + Vector2(0, -r * 0.6), c + Vector2(0, r * 0.6), Color(0.15, 0.25, 0.45), 1.5)
 		&"haste":
 			for dy: float in [-r * 0.45, r * 0.35]:
 				draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, dy + r * 0.35), c + Vector2(0, dy - r * 0.35), c + Vector2(r * 0.7, dy + r * 0.35)]), color, 2.0)

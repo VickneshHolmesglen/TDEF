@@ -230,6 +230,7 @@ func _physics_process(delta: float) -> void:
 	_pass2_boss_logic(delta)
 	_pass2b_hero_attacks(delta)
 	_pass2c_archetype_behaviours(delta)
+	_pass2d_shield_guard()
 	_pass3_movement(delta)
 	_pass3c_visual_sync(delta)
 	_pass4_death_and_absorbed_flush()
@@ -250,7 +251,11 @@ func _pass1_damage() -> void:
 		if entity.burrowed:
 			continue  # underground: a shot or skill already on its way hits dirt
 		var pre_hit_hp: float = entity.current_hp
-		entity.current_hp -= _absorb_with_shield(entity, float(dmg.amount) * _vulnerability_multiplier(entity))
+		var dealt: int = dmg.amount
+		if dmg.source_type == 0 and entity.guard_reduction > 0.0:
+			# Shield-bearer: tower hits on a guarded monster lose the guard share.
+			dealt = roundi(float(dmg.amount) * (1.0 - entity.guard_reduction))
+		entity.current_hp -= _absorb_with_shield(entity, float(dealt) * _vulnerability_multiplier(entity))
 		entity.last_hit_source = &"hero" if dmg.source_type == 1 else &"tower"
 		if dmg.source_type == 0 and dmg.source_tower_id >= 0:
 			entity.last_hit_tower_id = dmg.source_tower_id
@@ -259,7 +264,7 @@ func _pass1_damage() -> void:
 		# comment) -- this is the one place monster_damage_taken's entity_id
 		# still resolves to a live entity with a real global_position, so the
 		# HUD-facing position is sourced from here instead.
-		GEventBus.monster_damage_number_requested.emit(entity.entity_id, entity.global_position, dmg.amount, dmg.is_crit)
+		GEventBus.monster_damage_number_requested.emit(entity.entity_id, entity.global_position, dealt, dmg.is_crit)
 		# Art & Animation Pipeline Upgrade, vertical slice (design/art/
 		# animation-pipeline.md §2 "Monsters: procedural first") -- monster_
 		# instance.gd previously had zero Tween usage at all despite being
@@ -280,7 +285,7 @@ func _pass1_damage() -> void:
 			if entity.resource.tier == 2:
 				GEventBus.boss_hp_changed.emit(entity.entity_id, entity.current_hp, entity.scaled_hp)
 				_check_boss_phase(entity)
-			var absorbed: float = minf(float(dmg.amount), pre_hit_hp)
+			var absorbed: float = minf(float(dealt), pre_hit_hp)
 			_pending_absorbed[entity.entity_id] = (_pending_absorbed.get(entity.entity_id, 0.0) as float) + absorbed
 	_pending_damage.clear()
 
@@ -1079,6 +1084,8 @@ static func status_bits_for(entity: MonsterEntity) -> int:
 		bits |= 32
 	if entity.haste_remaining > 0.0:
 		bits |= 64
+	if entity.guard_reduction > 0.0:
+		bits |= 128
 	return bits
 
 
@@ -1689,6 +1696,58 @@ func _tick_sabotage(entity: MonsterEntity, delta: float) -> void:
 		tower_id = tower_sabotage_sink.call(entity.global_position, res.sabotage_range_cells,
 				res.sabotage_duration_seconds) as int
 	entity.sabotage_cooldown_remaining = res.sabotage_interval_seconds if tower_id >= 0 			else SABOTAGE_RETRY_SECONDS
+
+
+## Shield-bearers guard the ground monsters behind them: every live,
+## unstunned, surfaced bearer gives each other ground monster within
+## guard_radius_cells that has further to walk to the gate its
+## guard_damage_reduction (the largest one wins; guards never stack). Runs
+## every frame before movement; allocation-free.
+func _pass2d_shield_guard() -> void:
+	var any_bearer: bool = false
+	for entity in active_monsters:
+		if not is_instance_valid(entity):
+			continue
+		entity.guard_reduction = 0.0
+		if entity.resource.is_shieldbearer():
+			any_bearer = true
+	if not any_bearer:
+		return
+	for bearer in active_monsters:
+		if not is_instance_valid(bearer) or bearer.lifecycle_state != MonsterEntity.State.ACTIVE:
+			continue
+		var res: MonsterResource = bearer.resource
+		if not res.is_shieldbearer() or bearer.stun_remaining > 0.0 or bearer.burrowed:
+			continue
+		var bearer_left: float = remaining_path_distance(bearer)
+		for other in active_monsters:
+			if other == bearer or not is_instance_valid(other) 					or other.lifecycle_state != MonsterEntity.State.ACTIVE 					or other.resource.is_flying() or other.burrowed:
+				continue
+			if not WorldRange.within(bearer.global_position, other.global_position, res.guard_radius_cells):
+				continue
+			if remaining_path_distance(other) <= bearer_left:
+				continue  # level with or ahead of the shield
+			other.guard_reduction = maxf(other.guard_reduction, res.guard_damage_reduction)
+
+
+## World units a monster still has to walk along its route to the gate: to
+## its next path cell, then one CELL_SIZE per remaining step.
+## Example: a monster on the last cell's approach, 20 px out, returns 20.0.
+func remaining_path_distance(entity: MonsterEntity) -> float:
+	var n: int = entity.current_path.size()
+	var k: int = entity.path_step_index
+	if k >= n:
+		return 0.0
+	return entity.path_anchor.distance_to(_grid.cell_to_world(entity.current_path[k])) 			+ float(n - 1 - k) * CELL_SIZE
+
+
+## Share of tower damage the monster's shield-bearer guard blocks right now
+## (0.0 = unguarded or unknown id). Used by tests and HUD readouts.
+func get_guard_reduction(entity_id: int) -> float:
+	var entity: MonsterEntity = _entity_lookup.get(entity_id) as MonsterEntity
+	if entity == null or not is_instance_valid(entity):
+		return 0.0
+	return entity.guard_reduction
 
 
 func _set_burrowed(entity: MonsterEntity, burrowed: bool) -> void:

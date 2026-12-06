@@ -124,6 +124,12 @@ extends Resource
 @export var sabotage_interval_seconds: float = 0.0
 @export var sabotage_duration_seconds: float = 0.0
 @export var sabotage_range_cells: float = 0.0
+## Shield-bearer (2026-12-07, monster roles): ground monsters within
+## guard_radius_cells that are further back along the lane (behind the
+## shield) take guard_damage_reduction less damage from towers. Hero hits and
+## damage over time ignore the shield; a stunned or buried bearer guards no one.
+@export var guard_radius_cells: float = 0.0
+@export var guard_damage_reduction: float = 0.0
 
 
 ## True when this monster flies (straight-line path, untargetable by BALLISTIC).
@@ -159,6 +165,11 @@ func is_burrower() -> bool:
 ## True when this monster jams nearby towers.
 func is_saboteur() -> bool:
 	return sabotage_interval_seconds > 0.0 and sabotage_duration_seconds > 0.0 and sabotage_range_cells > 0.0
+
+
+## True when this monster shields the monsters marching behind it.
+func is_shieldbearer() -> bool:
+	return guard_radius_cells > 0.0 and guard_damage_reduction > 0.0
 
 
 ## Load-time validation. Called by GameDataRegistry at boot (ADR-0009).
@@ -230,4 +241,8 @@ func validate() -> Array[String]:
 		errors.append("sabotage_* fields must not be negative")
 	if is_saboteur() and sabotage_duration_seconds >= sabotage_interval_seconds:
 		errors.append("sabotage_duration_seconds must be shorter than sabotage_interval_seconds")
+	if guard_radius_cells < 0.0:
+		errors.append("guard_radius_cells must not be negative")
+	if guard_damage_reduction < 0.0 or guard_damage_reduction > 0.9:
+		errors.append("guard_damage_reduction must be in [0.0, 0.9] (got %.2f)" % guard_damage_reduction)
 	return errors

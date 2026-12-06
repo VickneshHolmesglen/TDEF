@@ -850,9 +850,33 @@ def saboteur_extra(arm):
                                     ellipsoid(0.195, -0.44, 0.43, 0.022, 0.022, 0.022, "#c0ff60", glow=True)))
 
 
+def shieldbearer_extra(arm):
+    """Goblin Shieldbearer (guards the monsters behind it, 2026-12-07): a tall
+    planked tower shield held out at its right side (iron rim, steel
+    boss, a blue chevron matching the in-game guard pip) and an iron cap."""
+    on_bone(arm, "head", lambda: (ellipsoid(0.33, 0, 0.79, 0.17, 0.15, 0.09, "#5c5e66"),
+                                  ellipsoid(0.34, 0, 0.765, 0.19, 0.17, 0.018, "#3e4048"),     # cap rim
+                                  prism(0.34, 0, 0.86, 0.02, 0.0, 0.06, "#7a7c84", n=8)))       # spike
+    # The shield faces the goblin's right side (-Y, the camera side when it
+    # walks right), held out from the right fist, so it reads from any angle.
+    rim = [(-0.06, -0.5, 0.06), (0.5, -0.5, 0.06), (0.52, -0.5, 0.66), (0.38, -0.5, 0.82),
+           (0.08, -0.5, 0.82), (-0.08, -0.5, 0.66)]
+    face = [(-0.03, -0.515, 0.09), (0.47, -0.515, 0.09), (0.49, -0.515, 0.645), (0.365, -0.515, 0.785),
+            (0.095, -0.515, 0.785), (-0.05, -0.515, 0.645)]
+    on_bone(arm, "hand.R", lambda: (_solid(poly(rim, "#3e4048"), 0.03),
+                                    _solid(poly(face, "#8a5a30"), 0.02),
+                                    box(0.13, -0.53, 0.09, 0.012, 0.006, 0.69, "#5e3a1e"),     # plank seams
+                                    box(0.29, -0.53, 0.09, 0.012, 0.006, 0.69, "#5e3a1e"),
+                                    _solid(poly([(0.0, -0.535, 0.62), (0.21, -0.535, 0.5), (0.42, -0.535, 0.62),
+                                                 (0.42, -0.535, 0.52), (0.21, -0.535, 0.4), (0.0, -0.535, 0.52)],
+                                                "#5a7ab0"), 0.008),                           # blue chevron
+                                    ellipsoid(0.21, -0.55, 0.25, 0.07, 0.035, 0.07, "#b8b4a8")))   # boss
+
+
 goblin_variant("goblin_drummer", 33.0, 1.25, 0.95, drummer_extra, keep_knife=False)
 goblin_variant("goblin_mender", 105.0, 0.55, 0.95, mender_extra, keep_knife=False)
 goblin_variant("shade_stalker", 268.0, 0.9, 0.72, stalker_extra)
 goblin_variant("goblin_warlord_boss", 82.0, 0.8, 0.72, warlord_extra, keep_knife=False, size=1.9)
 goblin_variant("goblin_sapper", 42.0, 0.7, 0.8, sapper_extra, keep_knife=False)
 goblin_variant("goblin_saboteur", 300.0, 0.45, 0.85, saboteur_extra, keep_knife=False)
+goblin_variant("goblin_shieldbearer", 160.0, 0.35, 0.75, shieldbearer_extra, keep_knife=False, size=1.6)
