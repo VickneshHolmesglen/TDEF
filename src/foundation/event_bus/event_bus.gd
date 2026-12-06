@@ -272,6 +272,19 @@ signal tower_sabotaged(tower_id: int, duration: float, source_position: Vector2)
 ## Tower System must guard against this arriving outside valid phases.
 signal tower_sell_requested(tower_id: int)
 
+## Emitted by the mission scene when the player clicks a placed tower (no
+## blueprint armed), or with tower_id -1 when the click selects nothing.
+## targeting_mode is the tower's current mode. Subscriber: PlanningCluster
+## (shows Sell + the Target button for the selected tower).
+signal tower_inspected(tower_id: int, targeting_mode: String)
+
+## Emitted by the Mission HUD's Target button. TowerSystem advances the tower
+## to its next targeting mode and answers with tower_targeting_mode_changed.
+signal tower_targeting_cycle_requested(tower_id: int)
+
+## Emitted by TowerSystem.set_targeting_mode() after a tower's mode changed.
+signal tower_targeting_mode_changed(tower_id: int, targeting_mode: String)
+
 ## Emitted by Mission HUD's Tower Build Panel when the player selects a
 ## buyable tower entry — the mission scene (owner of the real TowerSystem
 ## reference) tracks this as the pending placement selection and uses it

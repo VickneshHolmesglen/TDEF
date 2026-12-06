@@ -149,6 +149,7 @@ func _ready() -> void:
 	GEventBus.wave_completed.connect(_on_wave_completed)
 	GEventBus.boss_tower_attack_attempted.connect(_on_boss_tower_attack_attempted)
 	GEventBus.tower_sell_requested.connect(_on_tower_sell_requested)
+	GEventBus.tower_targeting_cycle_requested.connect(_on_tower_targeting_cycle_requested)
 	GEventBus.hero_position_changed.connect(_on_hero_position_changed)
 	GEventBus.hero_died.connect(_on_hero_died)
 	GEventBus.grid_initialized.connect(_on_grid_initialized)
@@ -166,6 +167,7 @@ func _exit_tree() -> void:
 	GEventBus.wave_completed.disconnect(_on_wave_completed)
 	GEventBus.boss_tower_attack_attempted.disconnect(_on_boss_tower_attack_attempted)
 	GEventBus.tower_sell_requested.disconnect(_on_tower_sell_requested)
+	GEventBus.tower_targeting_cycle_requested.disconnect(_on_tower_targeting_cycle_requested)
 	GEventBus.hero_position_changed.disconnect(_on_hero_position_changed)
 	GEventBus.hero_died.disconnect(_on_hero_died)
 	GEventBus.grid_initialized.disconnect(_on_grid_initialized)
@@ -225,6 +227,66 @@ func sabotage_nearest_tower(source: Vector2, range_cells: float, duration: float
 func is_tower_sabotaged(tower_id: int) -> bool:
 	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
 	return state != null and state.sabotaged_remaining > 0.0
+
+# ---------------------------------------------------------------------------
+# Player-set targeting (auto-improve 2026-12-07)
+# ---------------------------------------------------------------------------
+
+## Targeting modes the player cycles through from the tower card, in order:
+## First, Last, Strongest, Weakest, Closest. A tower whose blueprint ships
+## another mode (SCATTER, SPAWN_ORDER) keeps it as an extra step in its cycle.
+const PLAYER_TARGETING_MODES: Array[String] = [
+	"CLOSEST_TO_GOAL", "FURTHEST_FROM_GOAL", "HIGHEST_HP", "LOWEST_HP", "CLOSEST_TO_TOWER"]
+
+
+## The targeting modes `tower_id` cycles through (empty for an unknown id):
+## PLAYER_TARGETING_MODES plus the blueprint's own mode if it isn't one of them.
+func targeting_modes_for(tower_id: int) -> Array[String]:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	if state == null:
+		return []
+	var modes: Array[String] = PLAYER_TARGETING_MODES.duplicate()
+	if not modes.has(state.native_targeting_mode) and not state.native_targeting_mode.is_empty():
+		modes.append(state.native_targeting_mode)
+	return modes
+
+
+## The tower's current targeting mode, or "" for an unknown id.
+func get_targeting_mode(tower_id: int) -> String:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return state.focus.targeting_mode if state != null else ""
+
+
+## Sets the tower's targeting mode for this mission (the mission copy of its
+## Focus, never the blueprint). Rejects modes outside targeting_modes_for().
+## Emits tower_targeting_mode_changed. Returns true when applied.
+## Example: _tower_system.set_targeting_mode(3, "HIGHEST_HP")
+func set_targeting_mode(tower_id: int, mode: String) -> bool:
+	if not targeting_modes_for(tower_id).has(mode):
+		return false
+	var state: TowerMissionState = placed_towers[tower_id] as TowerMissionState
+	state.focus.targeting_mode = mode
+	state.scatter_index = 0
+	state.last_scatter_target_id = -1
+	GEventBus.tower_targeting_mode_changed.emit(tower_id, mode)
+	return true
+
+
+## Advances the tower to the next mode in its cycle and returns it ("" for an
+## unknown id). A mode outside the cycle restarts it at First.
+## Example: var mode: String = _tower_system.cycle_targeting_mode(3)
+func cycle_targeting_mode(tower_id: int) -> String:
+	var modes: Array[String] = targeting_modes_for(tower_id)
+	if modes.is_empty():
+		return ""
+	var index: int = modes.find(get_targeting_mode(tower_id))
+	var next: String = modes[(index + 1) % modes.size()]
+	set_targeting_mode(tower_id, next)
+	return next
+
+
+func _on_tower_targeting_cycle_requested(tower_id: int) -> void:
+	cycle_targeting_mode(tower_id)
 
 # ---------------------------------------------------------------------------
 # Placement gate (ADR-0008)
@@ -290,6 +352,7 @@ func place_tower_at(blueprint_id: StringName, center: Vector2) -> bool:
 	state.foundation = data.foundation.duplicate_deep()
 	state.weapon = data.weapon.duplicate_deep()
 	state.focus = data.focus.duplicate_deep()
+	state.native_targeting_mode = state.focus.targeting_mode
 	state.power = data.power.duplicate_deep()
 	# Shaft/Top (new 2026-09-01): data.shaft/data.top are nullable on
 	# TowerBlueprintData (pre-existing static blueprints predate this
@@ -800,6 +863,40 @@ func _find_closest_to_goal_target(state: TowerMissionState) -> int:
 	return best_id
 
 
+## "Last" (player-set): lowest path_step_index (least far along the path)
+## wins. Tiebreak: lowest current_hp, then lowest entity_id.
+func _find_furthest_from_goal_target(state: TowerMissionState) -> int:
+	var best_id: int = -1
+	var best_step: int = 0
+	var best_hp: float = INF
+	for entity_id: int in _candidates_in_range(state):
+		var entry: Dictionary = _monster_cache[entity_id] as Dictionary
+		var step: int = entry.get("path_step_index", 0) as int
+		var hp: float = entry["hp"] as float
+		var better: bool = best_id == -1 or step < best_step \
+				or (step == best_step and hp < best_hp) \
+				or (step == best_step and hp == best_hp and entity_id < best_id)
+		if better:
+			best_step = step
+			best_hp = hp
+			best_id = entity_id
+	return best_id
+
+
+## "Closest" (player-set): the monster nearest the tower's centre wins.
+## Tiebreak: lowest entity_id.
+func _find_closest_to_tower_target(state: TowerMissionState) -> int:
+	var center: Vector2 = _tower_center(state)
+	var best_id: int = -1
+	var best_dist: float = INF
+	for entity_id: int in _candidates_in_range(state):
+		var dist: float = center.distance_squared_to(_monster_position(entity_id))
+		if dist < best_dist or (dist == best_dist and entity_id < best_id):
+			best_dist = dist
+			best_id = entity_id
+	return best_id
+
+
 ## tower.md Rule 15 — SPAWN_ORDER: lowest entity_id among valid candidates.
 ## Fully deterministic on its own; entity_id is a total order, so no
 ## separate tiebreaker chain is needed (Rule 15's own wording).
@@ -887,6 +984,10 @@ func _find_target(state: TowerMissionState) -> int:
 			return _find_spawn_order_target(state)
 		"SCATTER":
 			return _find_scatter_target(state)
+		"FURTHEST_FROM_GOAL":
+			return _find_furthest_from_goal_target(state)
+		"CLOSEST_TO_TOWER":
+			return _find_closest_to_tower_target(state)
 		_:  # CLOSEST_TO_GOAL, and the documented default for any other/empty value
 			return _find_closest_to_goal_target(state)
 

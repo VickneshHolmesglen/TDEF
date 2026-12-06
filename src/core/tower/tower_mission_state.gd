@@ -51,6 +51,11 @@ var damaged: bool = false
 var scatter_index: int = 0
 var last_scatter_target_id: int = -1
 
+## The blueprint's own Focus.targeting_mode at placement. focus.targeting_mode
+## may change when the player picks another mode; this keeps the original in
+## the tower's cycle (TowerSystem.targeting_modes_for).
+var native_targeting_mode: String = ""
+
 ## Support/AURA buff state (TD-tower-008 fix) -- refreshed (overwritten, not
 ## stacked) whenever a Support tower's aura pulse reaches this tower, decayed
 ## by TowerSystem._tick_combat() each frame. 0.0 = no active buff. See

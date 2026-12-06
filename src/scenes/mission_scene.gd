@@ -592,6 +592,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if _selected_blueprint_id == &"":
+			inspect_tower_at(get_global_mouse_position())
 			return
 		var pointer: Vector2 = get_global_mouse_position()
 		var center: Vector2 = _placement_center(pointer)
@@ -634,6 +635,21 @@ func _attempt_placement_at_world(center: Vector2) -> bool:
 	else:
 		_spawn_placement_reject_flash(center, blueprint_id)
 	return placed
+
+
+## Selects the placed tower under `pointer` (world units, height-aware on
+## terrain) and emits tower_inspected with its targeting mode; a click on
+## anything else emits tower_inspected(-1, "") to clear the selection.
+## Returns the selected tower id or -1.
+## Example: inspect_tower_at(get_global_mouse_position())
+func inspect_tower_at(pointer: Vector2) -> int:
+	if _terrain_showing():
+		pointer = _scenery.screen_to_ground(pointer)
+	var tower_id: int = GGrid.get_occupant(GGrid.world_to_cell(pointer))
+	if not _tower_system.placed_towers.has(tower_id):
+		tower_id = -1
+	GEventBus.tower_inspected.emit(tower_id, _tower_system.get_targeting_mode(tower_id))
+	return tower_id
 
 
 ## The Hero's live world position for gridless range checks (Vector2.INF if gone).
