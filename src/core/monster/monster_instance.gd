@@ -32,9 +32,13 @@ const MONSTER_TEXTURES: Dictionary[StringName, Texture2D] = {
 	&"shade_stalker": preload("res://assets/art/monsters/shade_stalker.png"),
 	&"rift_hound": preload("res://assets/art/monsters/rift_hound.png"),
 	&"goblin_drummer": preload("res://assets/art/monsters/goblin_drummer.png"),
-	# Burrower (2026-12-07): 2D fallback reuses the runner sprite; missions draw the 3D model.
+	# Sapper and Saboteur (2026-12-07): 2D fallback reuses the runner sprite; missions draw the 3D model.
 	&"goblin_sapper": preload("res://assets/art/monsters/goblin_runner.png"),
+	&"goblin_saboteur": preload("res://assets/art/monsters/goblin_runner.png"),
 }
+## Ids whose 2D fallback deliberately borrows another monster's sprite (they
+## only ever show as their 3D model in missions with a scenery profile).
+const BORROWED_SPRITE_IDS: Array[StringName] = [&"goblin_sapper", &"goblin_saboteur"]
 
 ## Target on-screen size (world units, matches MonsterManager.CELL_SIZE=64) for
 ## a sprite's longest edge, by MonsterResource.tier (0=STANDARD/1=ELITE fit one

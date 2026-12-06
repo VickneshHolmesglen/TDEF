@@ -177,6 +177,9 @@ func _tick_combat(delta: float) -> void:
 		return
 	for id: int in placed_towers:
 		var state: TowerMissionState = placed_towers[id] as TowerMissionState
+		if state.sabotaged_remaining > 0.0:
+			state.sabotaged_remaining = maxf(0.0, state.sabotaged_remaining - delta)
+			continue
 		state.attack_timer_remaining -= delta
 		if state.attack_timer_remaining <= 0.0:
 			_try_attack(state)
@@ -190,6 +193,38 @@ func _tick_combat(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_tick_combat(delta)
+
+
+## Saboteurs (2026-12-07): jams the nearest tower to `source` whose centre is
+## within range_cells and that isn't already jammed. It stops attacking for
+## `duration` seconds. Emits tower_sabotaged and returns the tower id, or -1
+## when no tower is in reach. MonsterManager calls it via tower_sabotage_sink.
+## Example: _tower_system.sabotage_nearest_tower(monster_pos, 3.0, 3.0)
+func sabotage_nearest_tower(source: Vector2, range_cells: float, duration: float) -> int:
+	var best_id: int = -1
+	var best_dist: float = INF
+	for id: int in placed_towers:
+		var state: TowerMissionState = placed_towers[id] as TowerMissionState
+		if state.sabotaged_remaining > 0.0:
+			continue
+		var centre: Vector2 = _tower_center(state)
+		if not WorldRange.within(source, centre, range_cells):
+			continue
+		var dist: float = source.distance_squared_to(centre)
+		if dist < best_dist:
+			best_dist = dist
+			best_id = id
+	if best_id == -1:
+		return -1
+	(placed_towers[best_id] as TowerMissionState).sabotaged_remaining = duration
+	GEventBus.tower_sabotaged.emit(best_id, duration, source)
+	return best_id
+
+
+## True while the tower is jammed by a saboteur.
+func is_tower_sabotaged(tower_id: int) -> bool:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return state != null and state.sabotaged_remaining > 0.0
 
 # ---------------------------------------------------------------------------
 # Placement gate (ADR-0008)
@@ -1131,6 +1166,7 @@ func _on_wave_completed(_wave_number: int, _enemies_remaining: int, _was_boss_br
 	for id: int in placed_towers:
 		var state: TowerMissionState = placed_towers[id] as TowerMissionState
 		state.current_hp = state.max_hp
+		state.sabotaged_remaining = 0.0
 		var summary := TowerWaveSummary.new()
 		summary.tower_id = id
 		summary.max_hp = state.max_hp

@@ -117,6 +117,13 @@ extends Resource
 @export var burrow_interval_seconds: float = 0.0
 @export var burrow_duration_seconds: float = 0.0
 @export var burrow_speed_multiplier: float = 1.0
+## Sabotage (2026-12-07, monster roles): every sabotage_interval_seconds (also
+## the delay before the first throw) it hurls a jinx bomb at the nearest tower
+## within sabotage_range_cells, which stops attacking for
+## sabotage_duration_seconds. With no tower in reach it keeps looking.
+@export var sabotage_interval_seconds: float = 0.0
+@export var sabotage_duration_seconds: float = 0.0
+@export var sabotage_range_cells: float = 0.0
 
 
 ## True when this monster flies (straight-line path, untargetable by BALLISTIC).
@@ -147,6 +154,11 @@ func is_haster() -> bool:
 ## True when this monster periodically tunnels under the lane.
 func is_burrower() -> bool:
 	return burrow_interval_seconds > 0.0 and burrow_duration_seconds > 0.0
+
+
+## True when this monster jams nearby towers.
+func is_saboteur() -> bool:
+	return sabotage_interval_seconds > 0.0 and sabotage_duration_seconds > 0.0 and sabotage_range_cells > 0.0
 
 
 ## Load-time validation. Called by GameDataRegistry at boot (ADR-0009).
@@ -214,4 +226,8 @@ func validate() -> Array[String]:
 		errors.append("burrow_* durations must not be negative")
 	if burrow_speed_multiplier < 1.0 or burrow_speed_multiplier > 3.0:
 		errors.append("burrow_speed_multiplier must be in [1.0, 3.0] (got %.2f)" % burrow_speed_multiplier)
+	if sabotage_interval_seconds < 0.0 or sabotage_duration_seconds < 0.0 or sabotage_range_cells < 0.0:
+		errors.append("sabotage_* fields must not be negative")
+	if is_saboteur() and sabotage_duration_seconds >= sabotage_interval_seconds:
+		errors.append("sabotage_duration_seconds must be shorter than sabotage_interval_seconds")
 	return errors

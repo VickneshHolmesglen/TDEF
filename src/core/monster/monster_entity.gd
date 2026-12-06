@@ -142,6 +142,8 @@ var dash_remaining: float = 0.0
 var burrow_cooldown_remaining: float = 0.0
 var burrow_remaining: float = 0.0
 var burrowed: bool = false
+## Sabotage (2026-12-07): seconds until the next jinx bomb.
+var sabotage_cooldown_remaining: float = 0.0
 ## Haste from a drummer (2026-11-04): seconds left and the multiplier. A new
 ## pulse refreshes the timer and keeps the larger multiplier; hastes never stack.
 var haste_remaining: float = 0.0

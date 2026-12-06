@@ -117,7 +117,7 @@ monster_id = &"bog_lurker_elite"
 
 [sub_resource type="Resource" id="Resource_hollow_w5_e2"]
 script = ExtResource("3_entry")
-monster_id = &"goblin_runner"
+monster_id = &"goblin_saboteur"
 pre_delay = 1.5
 
 [sub_resource type="Resource" id="Resource_hollow_w5_e3"]
@@ -127,7 +127,7 @@ pre_delay = 3.0
 
 [sub_resource type="Resource" id="Resource_hollow_w5_e4"]
 script = ExtResource("3_entry")
-monster_id = &"goblin_runner"
+monster_id = &"goblin_saboteur"
 pre_delay = 1.5
 
 [sub_resource type="Resource" id="Resource_hollow_w5_e5"]
@@ -137,7 +137,7 @@ pre_delay = 3.0
 
 [sub_resource type="Resource" id="Resource_hollow_w5_e6"]
 script = ExtResource("3_entry")
-monster_id = &"goblin_runner"
+monster_id = &"goblin_saboteur"
 pre_delay = 1.5
 
 [sub_resource type="Resource" id="Resource_hollow_wave_5"]

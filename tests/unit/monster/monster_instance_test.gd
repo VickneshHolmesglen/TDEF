@@ -25,6 +25,8 @@ func test_configure_known_monster_id_sets_sprite_texture() -> void:
 func test_configure_each_known_monster_id_resolves_a_distinct_texture() -> void:
 	var seen: Dictionary = {}
 	for id: StringName in MonsterInstance.MONSTER_TEXTURES:
+		if id in MonsterInstance.BORROWED_SPRITE_IDS:
+			continue
 		_instance.configure(id)
 		var tex := _instance._sprite.texture
 		assert_object(tex).is_not_null()

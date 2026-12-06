@@ -140,6 +140,8 @@ func _ready() -> void:
 	# Burrowers (2026-12-07): nobody targets a monster while it is underground.
 	_tower_system.monster_targetable_source = _monster_manager.is_monster_targetable
 	_hero.monster_targetable_source = _monster_manager.is_monster_targetable
+	# Saboteurs (2026-12-07): they jam the nearest tower in reach.
+	_monster_manager.tower_sabotage_sink = _tower_system.sabotage_nearest_tower
 	# Between-wave boons (wave-boons spec 2026-12-07): towers read the picks;
 	# the HUD's BoonPickPanel finds it via MissionBoons.GROUP_NAME.
 	var mission_boons := MissionBoons.new()
@@ -169,6 +171,7 @@ func _ready() -> void:
 	GEventBus.tower_destroyed.connect(_on_tower_destroyed)
 	GEventBus.tower_projectile_fired.connect(_on_tower_projectile_fired)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
+	GEventBus.tower_sabotaged.connect(_on_tower_sabotaged)
 	GEventBus.tower_aura_pulse.connect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.connect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
@@ -186,6 +189,7 @@ func _exit_tree() -> void:
 	GEventBus.tower_destroyed.disconnect(_on_tower_destroyed)
 	GEventBus.tower_projectile_fired.disconnect(_on_tower_projectile_fired)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
+	GEventBus.tower_sabotaged.disconnect(_on_tower_sabotaged)
 	GEventBus.tower_aura_pulse.disconnect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.disconnect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
@@ -465,6 +469,19 @@ func _on_tower_damaged(tower_id: int, _damage_dealt: float, _current_hp: float, 
 	if tower_vis == null:
 		return
 	tower_vis.play_hit_flash()
+
+
+## Saboteurs (2026-12-07): the jinx bomb arcs from the saboteur onto the
+## tower, then smoke, sparks and a jammed-cog icon sit on it until the jam
+## ends. A child of the tower visual, so selling or losing the tower ends it.
+func _on_tower_sabotaged(tower_id: int, duration: float, source_position: Vector2) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null:
+		return
+	var fx := SabotageEffect.new()
+	fx.name = "SabotageEffect"
+	tower_vis.add_child(fx)
+	fx.setup(source_position - tower_vis.position, duration)
 
 
 ## Shared color resolution for tower-owned VFX (TARGETING glow, ATTACKING

@@ -832,8 +832,27 @@ def sapper_extra(arm):
                                   box(-0.06, 0.2, 0.33, 0.12, 0.09, 0.02, "#4a3420")))   # satchel
 
 
+def saboteur_extra(arm):
+    """Goblin Saboteur (jams towers, 2026-12-07): a dark hood with brass
+    goggles, a bandolier of round black jinx bombs across the chest, and a
+    lit bomb held up in the right fist, fuse glowing green."""
+    on_bone(arm, "head", lambda: (ellipsoid(0.31, 0, 0.77, 0.17, 0.16, 0.1, "#3a2e44"),       # hood
+                                  cone_at((0.2, 0, 0.82), 0.07, 0.16, "#3a2e44", axis=(-1, 0, 0.6), n=8)))
+    for s in (-1, 1):
+        on_bone(arm, "head", lambda s=s: (prism(0.46, s * 0.065, 0.675, 0.032, 0.032, 0.03, "#b08a3a", n=12),
+                                          ellipsoid(0.48, s * 0.065, 0.675, 0.024, 0.024, 0.01, "#a8ff70", glow=True)))
+    on_bone(arm, "head", lambda: limb((0.45, -0.12, 0.69), (0.45, 0.12, 0.69), 0.008, 0.008, "#2a2018"))  # goggle strap
+    on_bone(arm, "chest", lambda: [limb((0.22, -0.14, 0.62), (0.16, 0.16, 0.36), 0.014, 0.014, "#5a3a22")]
+            + [ellipsoid(0.235 - 0.02 * t, -0.11 + 0.24 * t, 0.59 - 0.21 * t, 0.034, 0.034, 0.034, "#1e1826")
+               for t in (0.1, 0.4, 0.7)])                                                     # bandolier of bombs
+    on_bone(arm, "hand.R", lambda: (ellipsoid(0.16, -0.44, 0.3, 0.06, 0.06, 0.06, "#1e1826"),
+                                    limb((0.16, -0.44, 0.36), (0.19, -0.44, 0.42), 0.01, 0.008, "#8a6a40"),
+                                    ellipsoid(0.195, -0.44, 0.43, 0.022, 0.022, 0.022, "#c0ff60", glow=True)))
+
+
 goblin_variant("goblin_drummer", 33.0, 1.25, 0.95, drummer_extra, keep_knife=False)
 goblin_variant("goblin_mender", 105.0, 0.55, 0.95, mender_extra, keep_knife=False)
 goblin_variant("shade_stalker", 268.0, 0.9, 0.72, stalker_extra)
 goblin_variant("goblin_warlord_boss", 82.0, 0.8, 0.72, warlord_extra, keep_knife=False, size=1.9)
 goblin_variant("goblin_sapper", 42.0, 0.7, 0.8, sapper_extra, keep_knife=False)
+goblin_variant("goblin_saboteur", 300.0, 0.45, 0.85, saboteur_extra, keep_knife=False)

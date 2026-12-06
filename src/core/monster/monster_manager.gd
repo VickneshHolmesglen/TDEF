@@ -140,6 +140,13 @@ var _hero_alive: bool = false
 ## position (Vector2.INF when unknown). Injected by MissionScene; when unset,
 ## the Hero is measured from the centre of its cached cell.
 var hero_position_source: Callable = Callable()
+## Saboteurs (2026-12-07): func(source: Vector2, range_cells: float,
+## duration: float) -> int jams the nearest free tower in reach and returns
+## its id, or -1 when none is. Injected by MissionScene
+## (TowerSystem.sabotage_nearest_tower); unset = saboteurs never throw.
+var tower_sabotage_sink: Callable = Callable()
+## Seconds a saboteur waits before looking again when no tower was in reach.
+const SABOTAGE_RETRY_SECONDS: float = 0.5
 
 ## Mission scenery (ADR-0045 creatures): monsters with a 3D model render in it.
 ## null (no scenery, or the flat 2D grid view) keeps every monster 2D. Set by
@@ -1301,6 +1308,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		entity.dash_cooldown_remaining = res.dash_interval_seconds
 	if res.is_burrower():
 		entity.burrow_cooldown_remaining = res.burrow_interval_seconds
+	if res.is_saboteur():
+		entity.sabotage_cooldown_remaining = res.sabotage_interval_seconds
 	if res.is_haster():
 		entity.heal_cooldown_remaining = res.haste_interval_seconds  # drummers reuse the pulse timer
 	if res.tier == 2:
@@ -1635,6 +1644,8 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 					entity.dash_remaining = res.dash_duration_seconds
 		if res.is_burrower():
 			_tick_burrow(entity, delta)
+		if res.is_saboteur():
+			_tick_sabotage(entity, delta)
 		if res.stealthed:
 			var hidden: bool = not is_revealed(entity.global_position, _hero_world_position(),
 					res.stealth_reveal_radius_cells)
@@ -1660,6 +1671,24 @@ func _tick_burrow(entity: MonsterEntity, delta: float) -> void:
 		if entity.burrow_cooldown_remaining <= 0.0:
 			entity.burrow_remaining = res.burrow_duration_seconds
 			_set_burrowed(entity, true)
+
+
+## Sabotage cycle: when the timer runs out the saboteur throws at the nearest
+## free tower in reach (tower_sabotage_sink). A hit restarts the full
+## interval; with nothing in reach it looks again after SABOTAGE_RETRY_SECONDS.
+## A stun holds the timer, and it can't throw while underground.
+func _tick_sabotage(entity: MonsterEntity, delta: float) -> void:
+	if entity.stun_remaining > 0.0 or entity.burrowed:
+		return
+	entity.sabotage_cooldown_remaining -= delta
+	if entity.sabotage_cooldown_remaining > 0.0:
+		return
+	var res: MonsterResource = entity.resource
+	var tower_id: int = -1
+	if tower_sabotage_sink.is_valid():
+		tower_id = tower_sabotage_sink.call(entity.global_position, res.sabotage_range_cells,
+				res.sabotage_duration_seconds) as int
+	entity.sabotage_cooldown_remaining = res.sabotage_interval_seconds if tower_id >= 0 			else SABOTAGE_RETRY_SECONDS
 
 
 func _set_burrowed(entity: MonsterEntity, burrowed: bool) -> void:

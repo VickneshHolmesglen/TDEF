@@ -263,6 +263,10 @@ signal tower_destroyed(
 ## Pipeline Upgrade vertical slice; previously unsubscribed here entirely,
 ## so a damaged tower had zero sprite-level reaction).
 signal tower_damaged(tower_id: int, damage_dealt: float, current_hp: float, max_hp: float)
+## Saboteurs (2026-12-07): a monster at source_position jammed tower_id for
+## duration seconds. Emitted by TowerSystem.sabotage_nearest_tower; MissionScene
+## plays the thrown jinx bomb and the smoke over the tower.
+signal tower_sabotaged(tower_id: int, duration: float, source_position: Vector2)
 
 ## Emitted by Mission HUD when player presses Sell in SCOUT or INTERMISSION.
 ## Tower System must guard against this arriving outside valid phases.
