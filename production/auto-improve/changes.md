@@ -51,3 +51,4 @@ Details for each are in `log.md`.
 46. The Goblin Warlord and the Rift Sentinel now enrage at half health: they swell, roar, call in reinforcements and speed up, with a red flash and an "Enrages!" banner
 47. New monster: the Goblin Sapper digs under the lane, untouchable while it tunnels behind a moving dirt mound, then bursts back out (first seen in the Foothills)
 48. New monster: the Goblin Saboteur throws jinx bombs that jam your nearest tower for a few seconds, wrapping it in sparking smoke (first seen in the Hollow)
+49. New monster: the Goblin Shieldbearer raises a tower shield that halves tower damage to the monsters marching behind it, marked with a blue shield icon (first seen in the Twinpass)
