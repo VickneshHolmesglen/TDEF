@@ -152,16 +152,16 @@ entries = Array[ExtResource("3_entry")]([SubResource("Resource_foothills_w5_e1")
 
 [sub_resource type="Resource" id="Resource_foothills_w6_e1"]
 script = ExtResource("3_entry")
-monster_id = &"goblin_runner"
+monster_id = &"goblin_sapper"
 
 [sub_resource type="Resource" id="Resource_foothills_w6_e2"]
 script = ExtResource("3_entry")
-monster_id = &"goblin_runner"
+monster_id = &"goblin_sapper"
 pre_delay = 2.5
 
 [sub_resource type="Resource" id="Resource_foothills_w6_e3"]
 script = ExtResource("3_entry")
-monster_id = &"goblin_runner"
+monster_id = &"goblin_sapper"
 pre_delay = 2.5
 
 [sub_resource type="Resource" id="Resource_foothills_w6_e4"]

@@ -240,6 +240,8 @@ func _pass1_damage() -> void:
 		# active_monsters, for the same reason.
 		if entity == null or not is_instance_valid(entity) or entity.lifecycle_state == MonsterEntity.State.DEAD:
 			continue
+		if entity.burrowed:
+			continue  # underground: a shot or skill already on its way hits dirt
 		var pre_hit_hp: float = entity.current_hp
 		entity.current_hp -= _absorb_with_shield(entity, float(dmg.amount) * _vulnerability_multiplier(entity))
 		entity.last_hit_source = &"hero" if dmg.source_type == 1 else &"tower"
@@ -526,6 +528,8 @@ func _effective_speed(entity: MonsterEntity) -> float:
 		multiplier *= entity.resource.dash_speed_multiplier
 	if entity.haste_remaining > 0.0:
 		multiplier *= entity.haste_multiplier
+	if entity.burrowed:
+		multiplier *= entity.resource.burrow_speed_multiplier
 	if entity.boss_phase >= 2:
 		multiplier *= entity.resource.phase2_speed_mult
 	# Wading (spec 2026-11-07-3d-terrain §4.3): positional, only while in water;
@@ -1295,6 +1299,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		entity.heal_cooldown_remaining = res.heal_interval_seconds
 	if res.is_dasher():
 		entity.dash_cooldown_remaining = res.dash_interval_seconds
+	if res.is_burrower():
+		entity.burrow_cooldown_remaining = res.burrow_interval_seconds
 	if res.is_haster():
 		entity.heal_cooldown_remaining = res.haste_interval_seconds  # drummers reuse the pulse timer
 	if res.tier == 2:
@@ -1627,6 +1633,8 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 				if entity.dash_cooldown_remaining <= 0.0:
 					entity.dash_cooldown_remaining += res.dash_interval_seconds
 					entity.dash_remaining = res.dash_duration_seconds
+		if res.is_burrower():
+			_tick_burrow(entity, delta)
 		if res.stealthed:
 			var hidden: bool = not is_revealed(entity.global_position, _hero_world_position(),
 					res.stealth_reveal_radius_cells)
@@ -1634,6 +1642,41 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 				entity.stealth_hidden = hidden
 				if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 					entity.monster_instance.set_stealth_hidden(hidden)
+
+
+## Burrow cycle: burrow_interval_seconds on the surface, then
+## burrow_duration_seconds underground. A stun on the surface holds the dig
+## timer. Each change of state goes to the MonsterInstance (mound or emerge).
+func _tick_burrow(entity: MonsterEntity, delta: float) -> void:
+	var res: MonsterResource = entity.resource
+	if entity.burrowed:
+		entity.burrow_remaining -= delta
+		if entity.burrow_remaining <= 0.0:
+			entity.burrow_remaining = 0.0
+			entity.burrow_cooldown_remaining = res.burrow_interval_seconds
+			_set_burrowed(entity, false)
+	elif entity.stun_remaining <= 0.0:
+		entity.burrow_cooldown_remaining -= delta
+		if entity.burrow_cooldown_remaining <= 0.0:
+			entity.burrow_remaining = res.burrow_duration_seconds
+			_set_burrowed(entity, true)
+
+
+func _set_burrowed(entity: MonsterEntity, burrowed: bool) -> void:
+	entity.burrowed = burrowed
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.set_burrowed(burrowed)
+
+
+## False while a monster is underground (burrowed): towers and the Hero skip
+## it. Unknown or freed ids count as targetable, so callers keep their own
+## existence checks. TowerSystem and Hero get this as monster_targetable_source.
+## Example: _monster_manager.is_monster_targetable(entity_id)
+func is_monster_targetable(entity_id: int) -> bool:
+	var entity: MonsterEntity = _entity_lookup.get(entity_id) as MonsterEntity
+	if entity == null or not is_instance_valid(entity):
+		return true
+	return not entity.burrowed
 
 
 ## Restores heal_fraction of max HP to every OTHER live monster within the

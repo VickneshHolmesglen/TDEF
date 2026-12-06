@@ -137,6 +137,11 @@ var stealth_hidden: bool = false
 ## current one (> 0 while dashing).
 var dash_cooldown_remaining: float = 0.0
 var dash_remaining: float = 0.0
+## Burrow (2026-12-07): seconds until the next dig, seconds left underground,
+## and whether it is underground now (untargetable, direct hits miss).
+var burrow_cooldown_remaining: float = 0.0
+var burrow_remaining: float = 0.0
+var burrowed: bool = false
 ## Haste from a drummer (2026-11-04): seconds left and the multiplier. A new
 ## pulse refreshes the timer and keeps the larger multiplier; hastes never stack.
 var haste_remaining: float = 0.0

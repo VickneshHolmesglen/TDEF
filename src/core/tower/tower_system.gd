@@ -462,6 +462,11 @@ func _tower_center(state: TowerMissionState) -> Vector2:
 
 ## Live world position of a cached monster: the injected source when it knows
 ## the id, else the centre of the monster's cached cell.
+## Burrowers (2026-12-07): monster_targetable_source(entity_id) -> bool, false
+## while the monster is underground. Injected by MissionScene; unset = all targetable.
+var monster_targetable_source: Callable = Callable()
+
+
 func _monster_position(entity_id: int) -> Vector2:
 	if monster_position_source.is_valid():
 		var live: Vector2 = monster_position_source.call(entity_id)
@@ -817,6 +822,8 @@ func _candidates_in_range(state: TowerMissionState) -> Array[int]:
 func can_target(state: TowerMissionState, entry: Dictionary, entity_id: int = -1) -> bool:
 	if entry.get("is_flying", false) and state.weapon.projectile_type == "BALLISTIC":
 		return false
+	if entity_id >= 0 and monster_targetable_source.is_valid() 			and not monster_targetable_source.call(entity_id):
+		return false  # burrowed underground
 	if entry.get("stealthed", false):
 		var pos: Vector2 = _monster_position(entity_id) if _monster_cache.has(entity_id) \
 				else _grid.cell_to_world(entry["cell"] as Vector2i)

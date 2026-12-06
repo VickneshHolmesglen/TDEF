@@ -110,6 +110,13 @@ extends Resource
 @export var haste_speed_multiplier: float = 1.0
 @export var haste_duration_seconds: float = 0.0
 @export var haste_interval_seconds: float = 0.0
+## Burrow (2026-12-07, monster roles): seconds on the surface between digs
+## (also the delay before the first dig), seconds spent tunnelling, and the
+## speed multiplier underground. While burrowed the monster is untargetable
+## and direct hits miss it; damage over time already on it keeps ticking.
+@export var burrow_interval_seconds: float = 0.0
+@export var burrow_duration_seconds: float = 0.0
+@export var burrow_speed_multiplier: float = 1.0
 
 
 ## True when this monster flies (straight-line path, untargetable by BALLISTIC).
@@ -135,6 +142,11 @@ func is_dasher() -> bool:
 ## True when this monster hastes nearby allies.
 func is_haster() -> bool:
 	return haste_radius_cells > 0 and haste_speed_multiplier > 1.0 			and haste_duration_seconds > 0.0 and haste_interval_seconds > 0.0
+
+
+## True when this monster periodically tunnels under the lane.
+func is_burrower() -> bool:
+	return burrow_interval_seconds > 0.0 and burrow_duration_seconds > 0.0
 
 
 ## Load-time validation. Called by GameDataRegistry at boot (ADR-0009).
@@ -198,4 +210,8 @@ func validate() -> Array[String]:
 		errors.append("haste_speed_multiplier must be in [1.0, 3.0] (got %.2f)" % haste_speed_multiplier)
 	if haste_radius_cells < 0 or haste_duration_seconds < 0.0 or haste_interval_seconds < 0.0:
 		errors.append("haste_* fields must not be negative")
+	if burrow_interval_seconds < 0.0 or burrow_duration_seconds < 0.0:
+		errors.append("burrow_* durations must not be negative")
+	if burrow_speed_multiplier < 1.0 or burrow_speed_multiplier > 3.0:
+		errors.append("burrow_speed_multiplier must be in [1.0, 3.0] (got %.2f)" % burrow_speed_multiplier)
 	return errors

@@ -817,7 +817,23 @@ def warlord_extra(arm):
                                                 "#a8a49c"), 0.012)))      # cleaver
 
 
+def sapper_extra(arm):
+    """Goblin Sapper (burrower, 2026-12-07): dented miner's helmet with a lit
+    candle lamp, a pickaxe carried upright, a dirt-stained satchel."""
+    on_bone(arm, "head", lambda: (ellipsoid(0.33, 0, 0.79, 0.165, 0.145, 0.085, "#7a6a4a"),
+                                  ellipsoid(0.34, 0, 0.765, 0.2, 0.175, 0.02, "#5a4a30"),     # brim
+                                  prism(0.49, 0, 0.8, 0.035, 0.03, 0.05, "#c8b070", n=10),     # lamp
+                                  ellipsoid(0.52, 0, 0.83, 0.025, 0.025, 0.03, "#ffd070", glow=True)))
+    on_bone(arm, "hand.R", lambda: (limb((0.06, -0.43, 0.02), (0.12, -0.44, 0.72), 0.018, 0.016, "#6a4a2a"),
+                                    cone_at((0.12, -0.44, 0.7), 0.035, 0.26, "#9a968c", axis=(1, 0, -0.25), n=8),
+                                    cone_at((0.12, -0.44, 0.7), 0.03, 0.2, "#9a968c", axis=(-1, 0, -0.35), n=8),
+                                    ellipsoid(0.12, -0.44, 0.7, 0.04, 0.03, 0.035, "#5c5a5e")))   # pickaxe
+    on_bone(arm, "hips", lambda: (box(-0.06, 0.2, 0.2, 0.11, 0.08, 0.13, "#6a4a2a"),
+                                  box(-0.06, 0.2, 0.33, 0.12, 0.09, 0.02, "#4a3420")))   # satchel
+
+
 goblin_variant("goblin_drummer", 33.0, 1.25, 0.95, drummer_extra, keep_knife=False)
 goblin_variant("goblin_mender", 105.0, 0.55, 0.95, mender_extra, keep_knife=False)
 goblin_variant("shade_stalker", 268.0, 0.9, 0.72, stalker_extra)
 goblin_variant("goblin_warlord_boss", 82.0, 0.8, 0.72, warlord_extra, keep_knife=False, size=1.9)
+goblin_variant("goblin_sapper", 42.0, 0.7, 0.8, sapper_extra, keep_knife=False)

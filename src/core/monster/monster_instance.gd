@@ -32,6 +32,8 @@ const MONSTER_TEXTURES: Dictionary[StringName, Texture2D] = {
 	&"shade_stalker": preload("res://assets/art/monsters/shade_stalker.png"),
 	&"rift_hound": preload("res://assets/art/monsters/rift_hound.png"),
 	&"goblin_drummer": preload("res://assets/art/monsters/goblin_drummer.png"),
+	# Burrower (2026-12-07): 2D fallback reuses the runner sprite; missions draw the 3D model.
+	&"goblin_sapper": preload("res://assets/art/monsters/goblin_runner.png"),
 }
 
 ## Target on-screen size (world units, matches MonsterManager.CELL_SIZE=64) for
@@ -400,6 +402,106 @@ func set_stealth_hidden(hidden: bool) -> void:
 		_model.set_alpha(modulate.a)
 
 
+# --- Burrow (2026-12-07, monster roles) ---------------------------------------
+## Seconds the body takes to sink into the ground / pop back out.
+const BURROW_SINK_SECONDS: float = 0.3
+const BURROW_EMERGE_SECONDS: float = 0.28
+## How far (world units) the 3D model sinks below the ground when fully under.
+const BURROW_DEPTH_PX: float = 46.0
+## Dirt-mound size relative to the sprite half-width, and its colours.
+const BURROW_MOUND_WIDTH: float = 0.62
+const BURROW_MOUND_DARK: Color = Color(0.29, 0.2, 0.13)
+const BURROW_MOUND_MID: Color = Color(0.48, 0.34, 0.21)
+const BURROW_MOUND_LIGHT: Color = Color(0.66, 0.5, 0.32)
+## Dirt clods thrown up when it digs in or bursts out.
+const BURROW_PUFF_SECONDS: float = 0.45
+const BURROW_PUFF_CLODS: int = 9
+var _burrowed: bool = false
+## 0 on the surface .. 1 fully underground (tweened).
+var _burrow_t: float = 0.0
+var _burrow_tween: Tween = null
+## Seconds underground, for the mound's crumb wobble.
+var _burrow_time: float = 0.0
+## 1 -> 0 while the dirt puff plays.
+var _puff_t: float = 0.0
+
+
+## Burrower: sinks the body into the ground behind a travelling dirt mound
+## (true) or bursts back out of it (false), throwing up dirt either way.
+## Reduce Motion snaps the sink and skips the clods.
+## Example: entity.monster_instance.set_burrowed(true)
+func set_burrowed(burrowed: bool) -> void:
+	if burrowed == _burrowed:
+		return
+	_burrowed = burrowed
+	_burrow_time = 0.0
+	if _burrow_tween != null and _burrow_tween.is_valid():
+		_burrow_tween.kill()
+	var target: float = 1.0 if burrowed else 0.0
+	if ReduceMotion.enabled():
+		_set_burrow_t(target)
+		return
+	_burrow_tween = create_tween()
+	if burrowed:
+		_burrow_tween.tween_method(_set_burrow_t, _burrow_t, target, BURROW_SINK_SECONDS) 				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	else:
+		_burrow_tween.tween_method(_set_burrow_t, _burrow_t, target, BURROW_EMERGE_SECONDS) 				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var puff := create_tween()
+	puff.tween_method(_set_puff_t, 1.0, 0.0, BURROW_PUFF_SECONDS)
+
+
+## True while the monster is underground (set_burrowed(true)).
+func is_burrowed() -> bool:
+	return _burrowed
+
+
+## 0 on the surface .. 1 fully underground.
+func get_burrow_depth() -> float:
+	return _burrow_t
+
+
+func _set_burrow_t(value: float) -> void:
+	_burrow_t = value
+	_sprite.visible = _model == null and _burrow_t < 0.5
+	if _model != null:
+		_model.set_alpha(clampf((1.0 - _burrow_t) / 0.35, 0.0, 1.0))
+	queue_redraw()
+
+
+func _set_puff_t(value: float) -> void:
+	_puff_t = value
+	queue_redraw()
+
+
+## The travelling dirt mound plus the clods thrown up on a dig or emerge.
+func _draw_burrow() -> void:
+	var feet := Vector2(0.0, _sprite_half_size.y * 0.75)
+	var w: float = _sprite_half_size.x * BURROW_MOUND_WIDTH
+	var grow: float = clampf(_burrow_t, 0.0, 1.0)
+	if grow > 0.0:
+		var bob: float = sin(_burrow_time * 14.0) * 1.5
+		draw_set_transform(feet, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
+		draw_circle(Vector2.ZERO, w * 1.25 * grow, Color(0.0, 0.0, 0.0, 0.25))
+		draw_set_transform(feet + Vector2(0.0, -2.0 + bob * 0.3), 0.0, Vector2(1.0, 0.55))
+		draw_circle(Vector2.ZERO, w * grow, BURROW_MOUND_DARK)
+		draw_circle(Vector2(0.0, -3.0), w * 0.82 * grow, BURROW_MOUND_MID)
+		draw_circle(Vector2(-w * 0.25, -w * 0.4), w * 0.36 * grow, BURROW_MOUND_LIGHT)
+		draw_set_transform(Vector2.ZERO)
+		for i: int in 4:
+			var a: float = float(i) * 1.7 + _burrow_time * 5.0
+			var c := feet + Vector2(cos(a) * w * 0.8, -absf(sin(a * 1.3)) * 6.0 - 2.0) * grow
+			draw_circle(c, 2.2 * grow, BURROW_MOUND_DARK if i % 2 == 0 else BURROW_MOUND_LIGHT)
+	if _puff_t > 0.0 and not ReduceMotion.enabled():
+		var t: float = 1.0 - _puff_t
+		for i: int in BURROW_PUFF_CLODS:
+			var a: float = PI + PI * (float(i) + 0.5) / float(BURROW_PUFF_CLODS)
+			var reach: float = w * (0.6 + 1.3 * t) * (0.8 + 0.4 * float(i % 3) / 2.0)
+			var arc: float = 26.0 * t * (1.0 - t) * 4.0 * (0.6 + 0.4 * float(i % 2))
+			var c := feet + Vector2(cos(a) * reach, sin(a) * reach * 0.35 - arc)
+			var col: Color = BURROW_MOUND_MID if i % 3 else BURROW_MOUND_DARK
+			draw_circle(c, (3.2 - 1.6 * t), Color(col, _puff_t))
+
+
 ## Boss phase 2: swells the body to ENRAGE_SCALE (a springy pop, or instantly
 ## under ReduceMotion), flashes it red and shows the enrage ring from now on.
 func set_enraged() -> void:
@@ -587,8 +689,11 @@ func advance_animation(delta: float, preparing: bool = false) -> void:
 		_heading = moved.normalized()
 	if _clips.is_empty() and _model == null:
 		return
+	if _burrowed:
+		_burrow_time += delta
+		queue_redraw()  # crumb wobble
 	if _model != null:
-		var lift: float = FLY_HEIGHT_PX if _flying else 0.0
+		var lift: float = (FLY_HEIGHT_PX if _flying else 0.0) - BURROW_DEPTH_PX * _burrow_t
 		var shown: Vector2 = global_position + _knock_offset
 		_model.advance(_scenery.to_world(shown, _scenery.ground_height(shown) + lift),
 				moved, delta, _scenery.get_z_stretch())
@@ -781,6 +886,8 @@ func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 
 
 func _draw() -> void:
+	if _burrow_t > 0.0 or _puff_t > 0.0:
+		_draw_burrow()
 	if AFFIX_COLORS.has(_affix):
 		_draw_affix_ring()
 	if _enraged:

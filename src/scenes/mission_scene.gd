@@ -137,6 +137,9 @@ func _ready() -> void:
 	_tower_system.hero_position_source = _hero_world_position
 	_monster_manager.hero_position_source = _hero_world_position
 	_hero.monster_position_source = _monster_manager.get_monster_world_position
+	# Burrowers (2026-12-07): nobody targets a monster while it is underground.
+	_tower_system.monster_targetable_source = _monster_manager.is_monster_targetable
+	_hero.monster_targetable_source = _monster_manager.is_monster_targetable
 	# Between-wave boons (wave-boons spec 2026-12-07): towers read the picks;
 	# the HUD's BoonPickPanel finds it via MissionBoons.GROUP_NAME.
 	var mission_boons := MissionBoons.new()
