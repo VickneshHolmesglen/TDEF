@@ -95,6 +95,10 @@ var boss_attack_cooldown_remaining: float = 0.0
 ## tower_id locked in when the prepare phase starts. -1 = no locked target.
 var boss_locked_target_id: int = -1
 
+## Boss phase (1 or 2). MonsterManager moves a BOSS to 2 once, the first time its
+## HP drops to MonsterResource.phase2_hp_fraction.
+var boss_phase: int = 1
+
 ## Seconds remaining in an in-flight Hero-targeted wind-up (hero-damage spec §4.2).
 ## 0 = no Hero wind-up. A monster has at most one wind-up in flight (tower or Hero);
 ## boss_locked_target_id holds MonsterManager.HERO_TARGET_ID while this is > 0.

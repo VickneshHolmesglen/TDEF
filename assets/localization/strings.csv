@@ -408,6 +408,9 @@ HUD_CALLOUT_FINAL_WAVE,Final Wave
 HUD_CALLOUT_WAVE_CLEARED,Wave Cleared
 HUD_CALLOUT_FORTIFY,Fortify your defenses
 HUD_CALLOUT_BOSS,A champion approaches
+HUD_CALLOUT_BOSS_PHASE,%s Enrages!
+BOSS_PHASE_WARLORD,War Cry: his raiders rush in
+BOSS_PHASE_SENTINEL,Rift Surge: hounds pour through the tear
 MAIN_MENU_RECOVERY_TITLE,Interrupted Mission
 DEFENSE_CARD_REQUIRES,Requires %s
 DEFENSE_CARD_UNLOCKS,Unlocks %s

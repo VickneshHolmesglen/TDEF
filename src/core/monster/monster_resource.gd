@@ -63,6 +63,20 @@ extends Resource
 ## The boss-to-tower wind-up is a separate fixed frame count in MonsterManager.
 @export var hero_attack_windup_seconds: float = 0.0
 
+## Boss phases (2026-12-07, auto-improve "Boss phases"). When a BOSS first drops
+## to phase2_hp_fraction of its max HP it enters phase 2 once: it summons
+## phase2_summon_count of phase2_summon_id around itself, then moves
+## phase2_speed_mult faster and attacks with phase2_attack_interval_mult of its
+## interval. phase2_hp_fraction 0 = no second phase (the default).
+@export_group("Boss Phase")
+@export_range(0.0, 1.0, 0.01) var phase2_hp_fraction: float = 0.0
+@export var phase2_summon_id: StringName = &""
+@export var phase2_summon_count: int = 0
+@export var phase2_speed_mult: float = 1.0
+@export var phase2_attack_interval_mult: float = 1.0
+## Localization key of the phase 2 banner subtitle (e.g. "War Cry").
+@export var phase2_title_key: String = ""
+
 
 ## Archetype behaviours (2026-11-02, enemy-variety pass). All default to "off", so
 ## existing monsters are unchanged. Each one exists to counter a build:

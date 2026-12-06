@@ -413,6 +413,11 @@ signal boss_died(entity_id: int, monster_id: StringName, wave_index: int, cause:
 ## Key subscribers: Mission HUD (BOSS HP bar).
 signal boss_hp_changed(entity_id: int, current_hp: float, max_hp: float)
 
+## A BOSS entered a new phase (boss phases, 2026-12-07): fired once when its HP
+## first drops to MonsterResource.phase2_hp_fraction. phase is the new phase (2).
+## Key subscribers: WaveCallout (banner), Mission HUD (flash), ImpactFeedback, Audio.
+signal boss_phase_changed(entity_id: int, monster_id: StringName, phase: int, world_position: Vector2)
+
 ## BOSS attack cooldown reached 0 and a tower is within boss_attack_range_cells.
 ## wave_id used for staleness rejection by Tower System (Tower GDD Edge Cases).
 ## Key subscribers: Tower System (apply damage directly to tower HP, no mitigation, MVP).

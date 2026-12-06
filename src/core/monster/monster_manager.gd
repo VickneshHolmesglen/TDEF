@@ -270,6 +270,7 @@ func _pass1_damage() -> void:
 		else:
 			if entity.resource.tier == 2:
 				GEventBus.boss_hp_changed.emit(entity.entity_id, entity.current_hp, entity.scaled_hp)
+				_check_boss_phase(entity)
 			var absorbed: float = minf(float(dmg.amount), pre_hit_hp)
 			_pending_absorbed[entity.entity_id] = (_pending_absorbed.get(entity.entity_id, 0.0) as float) + absorbed
 	_pending_damage.clear()
@@ -525,6 +526,8 @@ func _effective_speed(entity: MonsterEntity) -> float:
 		multiplier *= entity.resource.dash_speed_multiplier
 	if entity.haste_remaining > 0.0:
 		multiplier *= entity.haste_multiplier
+	if entity.boss_phase >= 2:
+		multiplier *= entity.resource.phase2_speed_mult
 	# Wading (spec 2026-11-07-3d-terrain §4.3): positional, only while in water;
 	# flyers pass over. Terrain is read from the GGrid autoload, like TowerSystem.
 	if not entity.resource.is_flying() and GGrid.is_water(GGrid.world_to_cell(entity.path_anchor)):
@@ -626,6 +629,7 @@ func _apply_status_damage(entity: MonsterEntity, amount: float, source: StringNa
 		return true
 	if entity.resource.tier == 2:
 		GEventBus.boss_hp_changed.emit(entity.entity_id, entity.current_hp, entity.scaled_hp)
+		_check_boss_phase(entity)
 	var absorbed: float = minf(amount, pre_hp)
 	_pending_absorbed[entity.entity_id] = (_pending_absorbed.get(entity.entity_id, 0.0) as float) + absorbed
 	return false
@@ -645,6 +649,37 @@ func _decay_slow_instances(entity: MonsterEntity, delta: float) -> void:
 # ---------------------------------------------------------------------------
 # Pass 2 — BOSS Logic
 # ---------------------------------------------------------------------------
+
+## Reward share of a phase 2 summon: the adds are the boss's tools, not a second
+## wave, so they pay half of a normal spawn's XP and drops.
+const PHASE_SUMMON_REWARD_MULT: float = 0.5
+
+
+## Seconds between attack sequences: the resource's interval, shortened in phase 2.
+func _attack_interval(entity: MonsterEntity) -> float:
+	if entity.boss_phase >= 2:
+		return entity.resource.base_attack_interval * entity.resource.phase2_attack_interval_mult
+	return entity.resource.base_attack_interval
+
+
+## Boss phases: the first time a living BOSS with a phase 2 drops to
+## phase2_hp_fraction of its max HP it enters phase 2 (enrage via
+## _effective_speed/_attack_interval), summons its adds where it stands and
+## announces it on boss_phase_changed. Runs once per boss.
+func _check_boss_phase(entity: MonsterEntity) -> void:
+	var res: MonsterResource = entity.resource
+	if entity.boss_phase >= 2 or res.phase2_hp_fraction <= 0.0:
+		return
+	if entity.current_hp > entity.scaled_hp * res.phase2_hp_fraction:
+		return
+	entity.boss_phase = 2
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.set_enraged()
+	if res.phase2_summon_id != &"" and res.phase2_summon_count > 0:
+		_queue_split(entity, res.phase2_summon_id, res.phase2_summon_count, {
+			"reward_scalar": entity.spawn_wave_reward_scalar * PHASE_SUMMON_REWARD_MULT,
+		})
+	GEventBus.boss_phase_changed.emit(entity.entity_id, res.monster_id, 2, entity.global_position)
 
 func _pass2_boss_logic(delta: float) -> void:
 	for entity in active_monsters:
@@ -673,7 +708,7 @@ func _pass2_boss_logic(delta: float) -> void:
 						entity.boss_locked_target_id,
 						entity.resource.base_damage,
 						entity.wave_index)
-				entity.boss_attack_cooldown_remaining = entity.resource.base_attack_interval
+				entity.boss_attack_cooldown_remaining = _attack_interval(entity)
 				entity.boss_locked_target_id = -1
 		# Step 3: tick cooldown
 		entity.boss_attack_cooldown_remaining = maxf(0.0, entity.boss_attack_cooldown_remaining - delta)
@@ -806,7 +841,7 @@ func _hero_windup_tick(entity: MonsterEntity, delta: float) -> void:
 		return
 	entity.hero_windup_remaining = 0.0
 	entity.boss_locked_target_id = -1
-	entity.boss_attack_cooldown_remaining = entity.resource.base_attack_interval
+	entity.boss_attack_cooldown_remaining = _attack_interval(entity)
 	var hit: bool = _hero_in_range(entity)
 	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 		entity.monster_instance.play_windup_resolved(hit)
@@ -1655,7 +1690,7 @@ func _haste_pulse(drummer: MonsterEntity) -> void:
 ## Snapshots what a splitter brood needs (the entity is queue_free()d right
 ## after _emit_death()). Never reached by wave-end force clears or breaches,
 ## which do not go through _emit_death(). `extra` (Splitting affix) adds the
-## brood's "hp", "affix" and "body_scale" overrides.
+## brood's "hp", "affix" and "body_scale" overrides; boss phase summons override "reward_scalar".
 func _queue_split(entity: MonsterEntity, monster_id: StringName, count: int,
 		extra: Dictionary = {}) -> void:
 	var split: Dictionary = {
@@ -1668,7 +1703,7 @@ func _queue_split(entity: MonsterEntity, monster_id: StringName, count: int,
 		"wave_index": entity.wave_index,
 		"reward_scalar": entity.spawn_wave_reward_scalar,
 	}
-	split.merge(extra)
+	split.merge(extra, true)
 	_pending_splits.append(split)
 
 

@@ -50,6 +50,9 @@ const KILL_TRAUMA: Array[float] = [0.0, 0.45, 0.9]
 const KILL_HIT_STOP: Array[float] = [0.0, 0.06, 0.18]
 const HERO_BIG_HIT_TRAUMA: float = 0.4
 const HERO_BIG_HIT_STOP: float = 0.04
+## A boss entering phase 2 (its roar): a strong jolt and a beat of freeze.
+const BOSS_PHASE_TRAUMA: float = 0.8
+const BOSS_PHASE_HIT_STOP: float = 0.14
 
 var _camera: Camera2D = null
 var _max_hp_provider: Callable = Callable()
@@ -101,6 +104,7 @@ func _ready() -> void:
 	GEventBus.monster_damage_number_requested.connect(_on_monster_damage_number_requested)
 	GEventBus.monster_died.connect(_on_monster_died)
 	GEventBus.monsters_died_batch.connect(_on_monsters_died_batch)
+	GEventBus.boss_phase_changed.connect(_on_boss_phase_changed)
 
 
 func _exit_tree() -> void:
@@ -110,6 +114,8 @@ func _exit_tree() -> void:
 		GEventBus.monster_died.disconnect(_on_monster_died)
 	if GEventBus.monsters_died_batch.is_connected(_on_monsters_died_batch):
 		GEventBus.monsters_died_batch.disconnect(_on_monsters_died_batch)
+	if GEventBus.boss_phase_changed.is_connected(_on_boss_phase_changed):
+		GEventBus.boss_phase_changed.disconnect(_on_boss_phase_changed)
 	reset()
 
 
@@ -208,3 +214,8 @@ func _on_monster_died(payload: MonsterDiedEvent) -> void:
 func _on_monsters_died_batch(payloads: Array[MonsterDiedEvent]) -> void:
 	for payload: MonsterDiedEvent in payloads:
 		_on_monster_died(payload)
+
+
+func _on_boss_phase_changed(_entity_id: int, _monster_id: StringName, _phase: int, _world_position: Vector2) -> void:
+	shake(BOSS_PHASE_TRAUMA)
+	hit_stop(BOSS_PHASE_HIT_STOP)

@@ -159,6 +159,7 @@ var _affix: StringName = &""
 ## Shielded affix: ward left, 0..1 (0 hides the bubble).
 var _shield_fraction: float = 0.0
 var _body_scale: float = 1.0
+var _enraged: bool = false
 ## Break burst: 1 -> 0 while the ring expands and fades.
 var _shield_break_t: float = 0.0
 ## Vampiric drain progress, 1 at the start of the drain down to 0.
@@ -241,6 +242,13 @@ const FLY_HEIGHT_PX: float = 14.0
 ## Node alpha while a stealthed monster is hidden from towers.
 const STEALTH_HIDDEN_ALPHA: float = 0.35
 const HEAL_GLOW_COLOR: Color = Color(0.55, 1.0, 0.55)
+## Boss phase 2: the body swells by this much, flashes red, and keeps a jagged
+## red ring at its feet for the rest of the fight.
+const ENRAGE_SCALE: float = 1.15
+const ENRAGE_SWELL_SECONDS: float = 0.35
+const ENRAGE_COLOR: Color = Color(1.0, 0.3, 0.2)
+const ENRAGE_FLASH_SECONDS: float = 0.8
+const ENRAGE_RING_SPIKES: int = 14
 const HEAL_GLOW_SECONDS: float = 0.45
 var _heal_tween: Tween = null
 
@@ -390,6 +398,29 @@ func set_stealth_hidden(hidden: bool) -> void:
 	modulate.a = STEALTH_HIDDEN_ALPHA if hidden else 1.0
 	if _model != null:
 		_model.set_alpha(modulate.a)
+
+
+## Boss phase 2: swells the body to ENRAGE_SCALE (a springy pop, or instantly
+## under ReduceMotion), flashes it red and shows the enrage ring from now on.
+func set_enraged() -> void:
+	if _enraged:
+		return
+	_enraged = true
+	var target: float = _body_scale * ENRAGE_SCALE
+	if ReduceMotion.enabled():
+		set_body_scale(target)
+	else:
+		var from: float = _body_scale
+		_body_scale = target
+		var tween := create_tween()
+		tween.tween_method(_apply_body_scale, from, target, ENRAGE_SWELL_SECONDS) 				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_play_body_tint(ENRAGE_COLOR, ENRAGE_FLASH_SECONDS)
+	queue_redraw()
+
+
+## True once set_enraged() has run (boss phase 2).
+func is_enraged() -> bool:
+	return _enraged
 
 
 ## Brief green pulse when a healer's pulse restores this monster's HP.
@@ -752,6 +783,8 @@ func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 func _draw() -> void:
 	if AFFIX_COLORS.has(_affix):
 		_draw_affix_ring()
+	if _enraged:
+		_draw_enrage_ring()
 	if _shield_fraction > 0.0 or _shield_break_t > 0.0:
 		_draw_shield_bubble()
 	if _drain_t > 0.0:
@@ -833,6 +866,20 @@ func _draw_affix_ring() -> void:
 				var dir := Vector2(cos(a), sin(a))
 				var side := Vector2(-dir.y, dir.x) * r * 0.12
 				draw_colored_polygon(PackedVector2Array([dir * r + side, dir * r - side, dir * r * 0.72]), color)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Boss phase 2: a jagged red star-ring at the feet, wider than any affix ring.
+func _draw_enrage_ring() -> void:
+	var r: float = _sprite_half_size.x * 1.05
+	var feet := Vector2(0.0, _sprite_half_size.y * 0.75)
+	draw_set_transform(feet, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
+	var points := PackedVector2Array()
+	for i: int in ENRAGE_RING_SPIKES * 2 + 1:
+		var a: float = TAU * float(i) / float(ENRAGE_RING_SPIKES * 2)
+		points.append(Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.82))
+	draw_polyline(points, ENRAGE_COLOR, 3.0, true)
+	draw_arc(Vector2.ZERO, r * 0.82, 0.0, TAU, 48, Color(ENRAGE_COLOR, 0.35), 6.0, true)
 	draw_set_transform(Vector2.ZERO)
 
 

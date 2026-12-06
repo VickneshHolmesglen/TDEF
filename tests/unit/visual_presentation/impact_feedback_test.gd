@@ -163,3 +163,11 @@ func test_impact_reset_returns_camera_and_speed() -> void:
 	assert_vector(_camera.offset).is_equal(Vector2.ZERO)
 	assert_float(Engine.time_scale).is_equal(1.0)
 	assert_bool(_impact.is_hit_stopped()).is_false()
+
+
+func test_impact_boss_phase_change_shakes_and_stops() -> void:
+	# Act
+	GEventBus.boss_phase_changed.emit(7, &"goblin_warlord_boss", 2, Vector2.ZERO)
+	# Assert
+	assert_float(_impact.get_trauma()).is_equal_approx(ImpactFeedback.BOSS_PHASE_TRAUMA, 0.0001)
+	assert_bool(_impact.is_hit_stopped()).is_true()
