@@ -48,3 +48,5 @@ Details for each are in `log.md`.
 43. After each wave you now pick 1 of 3 boons that last the rest of the mission: sharper, faster, longer-ranged or luckier towers, gold for every kill, or a war chest of gold
 44. Four new boons join the between-wave picks: Honed Edges for non-elemental towers, Elemental Surge for elemental towers, Heroic Might for your hero's damage and Fleet Foot for your hero's speed
 45. Boon cards now come in Common, Rare and Epic with bigger bonuses, you get one free reroll per mission, and the boons you hold show as chips at the bottom of the screen
+46. The Goblin Warlord and the Rift Sentinel now enrage at half health: they swell, roar, call in reinforcements and speed up, with a red flash and an "Enrages!" banner
+47. New monster: the Goblin Sapper digs under the lane, untouchable while it tunnels behind a moving dirt mound, then bursts back out (first seen in the Foothills)
