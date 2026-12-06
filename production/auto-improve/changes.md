@@ -45,3 +45,4 @@ Details for each are in `log.md`.
 40. Regular monsters can now roll affixes too: from wave 3 onward a growing share of ordinary monsters (up to 1 in 4 in late waves) spawn Swift, Fortified, Regenerating, Vengeful, Shielded or Splitting, with the same ring, name tag and bigger rewards as affixed elites
 41. A swirling violet portal now opens at the lane entrance when each wave starts; monsters spring out of it one by one and it closes when the wave ends
 42. Each wave now starts with a deep two-blast war horn instead of the old short jingle
+43. After each wave you now pick 1 of 3 boons that last the rest of the mission: sharper, faster, longer-ranged or luckier towers, gold for every kill, or a war chest of gold
