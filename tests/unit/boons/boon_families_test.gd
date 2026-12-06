@@ -28,6 +28,7 @@ func after_test() -> void:
 func _take(boon_id: StringName) -> void:
 	_boons._pending += 1
 	_boons._offer.assign([boon_id])
+	_boons._offer_rarity.assign([BoonCatalog.COMMON])
 	_boons.pick(0)
 
 
@@ -39,14 +40,14 @@ func test_boon_families_catalog_lists_ten_boons_with_names() -> void:
 
 
 func test_boon_families_honed_edges_only_boosts_towers_without_an_element() -> void:
-	_boons._stacks[&"sharpened_steel"] = 1
-	_boons._stacks[&"honed_edges"] = 2
+	_boons.grant(&"sharpened_steel", BoonCatalog.COMMON, 1)
+	_boons.grant(&"honed_edges", BoonCatalog.COMMON, 2)
 	assert_float(_boons.tower_damage_mult("")).is_equal_approx(1.52, 0.0001)
 	assert_float(_boons.tower_damage_mult("fire")).is_equal_approx(1.12, 0.0001)
 
 
 func test_boon_families_elemental_surge_only_boosts_elemental_towers() -> void:
-	_boons._stacks[&"elemental_surge"] = 1
+	_boons.grant(&"elemental_surge", BoonCatalog.COMMON, 1)
 	assert_float(_boons.tower_damage_mult("frost")).is_equal_approx(1.2, 0.0001)
 	assert_float(_boons.tower_damage_mult("arcane")).is_equal_approx(1.2, 0.0001)
 	assert_float(_boons.tower_damage_mult("")).is_equal_approx(1.0, 0.0001)

@@ -296,6 +296,8 @@ func _ready() -> void:
 	add_child(wave_report)
 	# Between-wave boon choice (wave-boons spec 2026-12-07); self-subscribing.
 	add_child(BoonPickPanel.new())
+	# Boons taken so far, as chips in the same spot while no offer is open.
+	add_child(ActiveBoonsStrip.new())
 	# First-mission coaching card; self-subscribing, shows once per install.
 	add_child(FirstMissionHints.new())
 

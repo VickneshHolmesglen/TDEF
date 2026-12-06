@@ -450,23 +450,29 @@ MONSTER_AFFIX_VAMPIRIC,Vampiric
 HUD_BOON_TITLE,Choose a boon for this mission
 HUD_BOON_TITLE_PENDING,Choose a boon for this mission (%d waiting)
 HUD_BOON_STACKS,(%d/%d)
+HUD_BOON_REROLL,Reroll (%d left)
+HUD_BOON_REROLL_NONE,No rerolls left
+HUD_BOONS_ACTIVE_STACKS,x%d
+BOON_RARITY_COMMON,Common
+BOON_RARITY_RARE,Rare
+BOON_RARITY_EPIC,Epic
 BOON_SHARPENED_STEEL_NAME,Sharpened Steel
-BOON_SHARPENED_STEEL_DESC,All towers deal +12% damage
+BOON_SHARPENED_STEEL_DESC,All towers deal +%s%% damage
 BOON_QUICK_HANDS_NAME,Quick Hands
-BOON_QUICK_HANDS_DESC,All towers attack 10% faster
+BOON_QUICK_HANDS_DESC,All towers attack %s%% faster
 BOON_EAGLE_EYE_NAME,Eagle Eye
-BOON_EAGLE_EYE_DESC,All towers gain +1 range
+BOON_EAGLE_EYE_DESC,All towers gain +%s range
 BOON_KEEN_SIGHT_NAME,Keen Sight
-BOON_KEEN_SIGHT_DESC,All towers gain +5% crit chance
+BOON_KEEN_SIGHT_DESC,All towers gain +%s%% crit chance
 BOON_BOUNTY_NAME,Bounty
-BOON_BOUNTY_DESC,+1 gold for every monster slain
+BOON_BOUNTY_DESC,+%s gold for every monster slain
 BOON_WAR_CHEST_NAME,War Chest
-BOON_WAR_CHEST_DESC,Gain 40 gold now
+BOON_WAR_CHEST_DESC,Gain %s gold now
 BOON_HONED_EDGES_NAME,Honed Edges
-BOON_HONED_EDGES_DESC,Non-elemental towers deal +20% damage
+BOON_HONED_EDGES_DESC,Non-elemental towers deal +%s%% damage
 BOON_ELEMENTAL_SURGE_NAME,Elemental Surge
-BOON_ELEMENTAL_SURGE_DESC,Elemental towers deal +20% damage
+BOON_ELEMENTAL_SURGE_DESC,Elemental towers deal +%s%% damage
 BOON_HEROIC_MIGHT_NAME,Heroic Might
-BOON_HEROIC_MIGHT_DESC,Your hero deals +15% damage
+BOON_HEROIC_MIGHT_DESC,Your hero deals +%s%% damage
 BOON_FLEET_FOOT_NAME,Fleet Foot
-BOON_FLEET_FOOT_DESC,Your hero moves 12% faster
+BOON_FLEET_FOOT_DESC,Your hero moves %s%% faster

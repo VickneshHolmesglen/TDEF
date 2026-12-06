@@ -6,6 +6,9 @@ extends Control
 ## for the rest of the mission. Shown whenever MissionBoons has an open offer
 ## (boon_offer_changed), hidden otherwise. Cards are focusable Buttons, so
 ## mouse, keyboard and gamepad all work. Reduce Motion skips the spring-in.
+## Rare and Epic cards get a tag and a border in the rarity colour, and show
+## their scaled value; a Reroll button under the cards spends the mission's
+## free reroll.
 ##
 ## Mounted by MissionHud._ready(), self-subscribing like WaveReport. Finds the
 ## mission's MissionBoons via its group when a card is clicked.
@@ -15,11 +18,13 @@ extends Control
 ## hud.add_child(BoonPickPanel.new())
 ## [/codeblock]
 
-const CARD_SIZE: Vector2 = Vector2(196.0, 76.0)
+const CARD_SIZE: Vector2 = Vector2(196.0, 84.0)
 ## Gap between the panel's bottom and the screen's bottom edge.
 const BOTTOM_MARGIN: float = 10.0
 const COLOR_DESC: Color = Color(0.86, 0.84, 0.8)
 const COLOR_GOLD: Color = Color(0.95, 0.78, 0.35)
+## Tag + border colour per rarity (Common uses the effect accent, no tag).
+const RARITY_COLORS: Array[Color] = [Color(0.86, 0.84, 0.8), Color(0.45, 0.72, 1.0), Color(0.92, 0.5, 1.0)]
 ## Card accent per boon effect (border + name colour).
 const EFFECT_COLORS: Dictionary[StringName, Color] = {
 	&"tower_damage": Color(0.95, 0.45, 0.35),
@@ -37,6 +42,7 @@ const EFFECT_COLORS: Dictionary[StringName, Color] = {
 var _panel: PanelContainer
 var _title: Label
 var _cards: HBoxContainer
+var _reroll: Button
 var _offer: Array[StringName] = []
 
 
@@ -78,11 +84,28 @@ func _build() -> void:
 	_cards.name = &"Cards"
 	_cards.add_theme_constant_override("separation", 8)
 	body.add_child(_cards)
+	_reroll = Button.new()
+	_reroll.name = &"Reroll"
+	_reroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_reroll.add_theme_font_size_override("font_size", 14)
+	_reroll.pressed.connect(_on_reroll_pressed)
+	body.add_child(_reroll)
 
 
 ## Number of cards currently shown (tests).
 func get_card_count() -> int:
 	return _cards.get_child_count()
+
+
+## Clicks the Reroll button (tests).
+func press_reroll() -> void:
+	if not _reroll.disabled:
+		_reroll.pressed.emit()
+
+
+## Whether the Reroll button can be pressed (tests).
+func can_reroll() -> bool:
+	return not _reroll.disabled
 
 
 ## Clicks card [param index] (tests and gamepad shortcuts).
@@ -100,8 +123,14 @@ func _on_boon_offer_changed(offer: Array[StringName], pending: int) -> void:
 		visible = false
 		return
 	_title.text = tr("HUD_BOON_TITLE") if pending <= 1 else tr("HUD_BOON_TITLE_PENDING") % pending
+	var boons: MissionBoons = MissionBoons.find(get_tree())
+	var rarities: Array[int] = boons.get_offer_rarities() if boons != null else []
 	for i: int in _offer.size():
-		_cards.add_child(_make_card(_offer[i], i))
+		var rarity: int = rarities[i] if i < rarities.size() else BoonCatalog.COMMON
+		_cards.add_child(_make_card(_offer[i], i, rarity))
+	var rerolls: int = boons.get_rerolls_left() if boons != null else 0
+	_reroll.disabled = rerolls <= 0
+	_reroll.text = tr("HUD_BOON_REROLL") % rerolls if rerolls > 0 else tr("HUD_BOON_REROLL_NONE")
 	var was_visible: bool = visible
 	visible = true
 	_layout()
@@ -109,8 +138,9 @@ func _on_boon_offer_changed(offer: Array[StringName], pending: int) -> void:
 		_play_open()
 
 
-func _make_card(boon_id: StringName, index: int) -> Button:
+func _make_card(boon_id: StringName, index: int, rarity: int) -> Button:
 	var accent: Color = EFFECT_COLORS.get(BoonCatalog.effect(boon_id), COLOR_GOLD)
+	var border: Color = accent if rarity == BoonCatalog.COMMON else RARITY_COLORS[rarity]
 	var card := Button.new()
 	card.name = &"Card%d" % index
 	card.custom_minimum_size = CARD_SIZE
@@ -127,13 +157,17 @@ func _make_card(boon_id: StringName, index: int) -> Button:
 	text_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	text_box.add_theme_constant_override("separation", 2)
 	card.add_child(text_box)
+	if rarity != BoonCatalog.COMMON:
+		var tag: Label = _card_label(tr(BoonCatalog.rarity_key(rarity)).to_upper(), 11, RARITY_COLORS[rarity])
+		tag.name = &"Rarity"
+		text_box.add_child(tag)
 	text_box.add_child(_card_label(title, 17, accent.lightened(0.15)))
-	text_box.add_child(_card_label(tr(BoonCatalog.desc_key(boon_id)), 13, COLOR_DESC))
+	text_box.add_child(_card_label(BoonCatalog.describe(boon_id, BoonCatalog.scaled_value(boon_id, rarity)), 13, COLOR_DESC))
 	for state: String in ["normal", "hover", "pressed", "focus"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = Color(0.12, 0.11, 0.1, 0.95) if state == "normal" else Color(0.2, 0.18, 0.14, 0.98)
-		box.border_color = accent if state != "normal" else accent.darkened(0.35)
-		box.set_border_width_all(3 if state != "normal" else 2)
+		box.border_color = border if state != "normal" or rarity != BoonCatalog.COMMON else border.darkened(0.35)
+		box.set_border_width_all(3 if state != "normal" or rarity != BoonCatalog.COMMON else 2)
 		box.set_corner_radius_all(6)
 		box.set_content_margin_all(8)
 		card.add_theme_stylebox_override(state, box)
@@ -156,6 +190,12 @@ func _on_card_pressed(index: int) -> void:
 	var boons: MissionBoons = MissionBoons.find(get_tree())
 	if boons != null:
 		boons.pick(index)
+
+
+func _on_reroll_pressed() -> void:
+	var boons: MissionBoons = MissionBoons.find(get_tree())
+	if boons != null:
+		boons.reroll()
 
 
 ## Bottom-centre, between the Ultimate and Ready buttons.

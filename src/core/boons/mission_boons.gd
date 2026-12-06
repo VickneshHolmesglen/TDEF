@@ -14,8 +14,12 @@ extends Node
 ## Nothing is saved: boons are mission-runtime state, reset on mission_launched.
 ##
 ## Usage:
+## Each offered card has a rarity that scales that pick (BoonCatalog), and
+## the player gets FREE_REROLLS rerolls of the open offer per mission.
+##
 ## [codeblock]
 ## var boons := MissionBoons.find(get_tree())
+## boons.reroll()  # once per mission
 ## boons.pick(0)  # take the first boon of the open offer
 ## var mult: float = boons.damage_mult()
 ## [/codeblock]
@@ -29,6 +33,8 @@ const WAR_CHEST_SOURCE: StringName = &"boon_war_chest"
 const KILL_SOURCE_WAVE_END: String = "wave_end"
 ## Hero effect-modifier key the hero boons are folded under.
 const HERO_MODIFIER_KEY: StringName = &"mission_boons"
+## Free rerolls of the open offer per mission (slice 3).
+const FREE_REROLLS: int = 1
 
 ## The mission's Hero (hero boons). Injected by MissionScene; null in tests
 ## that only cover tower boons.
@@ -36,8 +42,13 @@ var hero: Hero = null
 
 ## boon_id -> stacks taken this mission.
 var _stacks: Dictionary[StringName, int] = {}
+## boon_id -> summed rarity multipliers of its picks (Common 1, Rare 1.5, Epic 2).
+var _power: Dictionary[StringName, float] = {}
 ## The open offer (empty when nothing to pick).
 var _offer: Array[StringName] = []
+## Rarity of each card of the open offer (BoonCatalog.COMMON/RARE/EPIC).
+var _offer_rarity: Array[int] = []
+var _rerolls_left: int = FREE_REROLLS
 ## Offers waiting, the open one included.
 var _pending: int = 0
 var _total_waves: int = 0
@@ -79,7 +90,10 @@ func set_seed(seed_value: int) -> void:
 ## Clears every pick and offer (mission launch / Retry).
 func reset() -> void:
 	_stacks.clear()
+	_power.clear()
 	_offer.clear()
+	_offer_rarity.clear()
+	_rerolls_left = FREE_REROLLS
 	_pending = 0
 	_total_waves = 0
 	_apply_hero_boons()
@@ -99,6 +113,46 @@ func get_offer() -> Array[StringName]:
 	return _offer.duplicate()
 
 
+## Rarities of the open offer's cards, matching get_offer() (a copy).
+func get_offer_rarities() -> Array[int]:
+	return _offer_rarity.duplicate()
+
+
+## Free rerolls left this mission.
+func get_rerolls_left() -> int:
+	return _rerolls_left
+
+
+## Re-rolls the open offer (new boons and rarities), spending a free reroll.
+## Returns false with no open offer or no rerolls left.
+func reroll() -> bool:
+	if _offer.is_empty() or _rerolls_left <= 0:
+		return false
+	_rerolls_left -= 1
+	_roll_offer()
+	_emit_offer()
+	return true
+
+
+## Boons taken this mission, in the order first taken.
+func get_held() -> Array[StringName]:
+	var out: Array[StringName] = []
+	out.assign(_stacks.keys())
+	return out
+
+
+## Total value of [param boon_id] this mission (rarity included).
+## Example: one Rare Sharpened Steel -> 0.18.
+func boon_total(boon_id: StringName) -> float:
+	return BoonCatalog.value(boon_id) * _power.get(boon_id, 0.0)
+
+
+## Adds [param count] stacks of [param boon_id] at [param rarity] (pick() and tests).
+func grant(boon_id: StringName, rarity: int = BoonCatalog.COMMON, count: int = 1) -> void:
+	_stacks[boon_id] = get_stacks(boon_id) + count
+	_power[boon_id] = _power.get(boon_id, 0.0) + BoonCatalog.RARITY_MULT[rarity] * count
+
+
 ## Offers waiting, the open one included.
 func get_pending() -> int:
 	return _pending
@@ -115,11 +169,13 @@ func pick(index: int) -> bool:
 	if index < 0 or index >= _offer.size():
 		return false
 	var boon_id: StringName = _offer[index]
-	_stacks[boon_id] = get_stacks(boon_id) + 1
+	var rarity: int = _offer_rarity[index]
+	grant(boon_id, rarity)
 	_pending -= 1
 	_offer.clear()
+	_offer_rarity.clear()
 	if BoonCatalog.effect(boon_id) == &"gold_now":
-		GEventBus.resources_changed.emit(roundi(BoonCatalog.value(boon_id)), WAR_CHEST_SOURCE)
+		GEventBus.resources_changed.emit(roundi(BoonCatalog.scaled_value(boon_id, rarity)), WAR_CHEST_SOURCE)
 	_apply_hero_boons()
 	GEventBus.boon_picked.emit(boon_id, _stacks[boon_id])
 	if _pending > 0:
@@ -173,9 +229,9 @@ func kill_gold() -> int:
 
 func _total(effect_id: StringName) -> float:
 	var sum: float = 0.0
-	for boon_id: StringName in _stacks:
+	for boon_id: StringName in _power:
 		if BoonCatalog.effect(boon_id) == effect_id:
-			sum += BoonCatalog.value(boon_id) * _stacks[boon_id]
+			sum += boon_total(boon_id)
 	return sum
 
 
@@ -187,8 +243,11 @@ func _roll_offer() -> void:
 		if get_stacks(boon_id) < BoonCatalog.max_stacks(boon_id):
 			pool.append(boon_id)
 	_offer.clear()
+	_offer_rarity.clear()
 	while _offer.size() < OFFER_SIZE and not pool.is_empty():
-		_offer.append(pool.pop_at(_rng.randi_range(0, pool.size() - 1)))
+		var boon_id: StringName = pool.pop_at(_rng.randi_range(0, pool.size() - 1))
+		_offer.append(boon_id)
+		_offer_rarity.append(BoonCatalog.roll_rarity(boon_id, _rng))
 	if _offer.is_empty():
 		_pending = 0
 
@@ -234,6 +293,7 @@ func _on_wave_completed(wave_number: int, _enemies_remaining: int, _was_boss_bre
 func _on_mission_phase_changed(_previous_phase: String, new_phase: String, _timestamp: float) -> void:
 	if new_phase in END_PHASES and _pending > 0:
 		_offer.clear()
+		_offer_rarity.clear()
 		_pending = 0
 		_emit_offer()
 

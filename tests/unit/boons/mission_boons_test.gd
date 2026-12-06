@@ -81,10 +81,10 @@ func test_mission_boons_unpicked_offers_queue_and_open_in_turn() -> void:
 
 func test_mission_boons_stacks_sum_into_tower_bonuses() -> void:
 	# Arrange
-	_boons._stacks[&"sharpened_steel"] = 2
-	_boons._stacks[&"quick_hands"] = 3
-	_boons._stacks[&"eagle_eye"] = 1
-	_boons._stacks[&"keen_sight"] = 2
+	_boons.grant(&"sharpened_steel", BoonCatalog.COMMON, 2)
+	_boons.grant(&"quick_hands", BoonCatalog.COMMON, 3)
+	_boons.grant(&"eagle_eye", BoonCatalog.COMMON, 1)
+	_boons.grant(&"keen_sight", BoonCatalog.COMMON, 2)
 	# Assert
 	assert_float(_boons.damage_mult()).is_equal_approx(1.24, 0.0001)
 	assert_float(_boons.attack_speed_mult()).is_equal_approx(1.3, 0.0001)
@@ -96,7 +96,7 @@ func test_mission_boons_capped_boons_leave_the_pool() -> void:
 	# Arrange: every boon but war_chest at its cap
 	for boon_id: StringName in BoonCatalog.ids():
 		if boon_id != &"war_chest":
-			_boons._stacks[boon_id] = BoonCatalog.max_stacks(boon_id)
+			_boons.grant(boon_id, BoonCatalog.COMMON, BoonCatalog.max_stacks(boon_id))
 	# Act
 	_boons.queue_offer()
 	# Assert
@@ -112,6 +112,7 @@ func test_mission_boons_capped_boons_leave_the_pool() -> void:
 func test_mission_boons_war_chest_pays_forty_gold_on_pick() -> void:
 	# Arrange
 	_boons._offer.assign([&"war_chest"])
+	_boons._offer_rarity.assign([BoonCatalog.COMMON])
 	_boons._pending = 1
 	# Act
 	_boons.pick(0)
@@ -121,7 +122,7 @@ func test_mission_boons_war_chest_pays_forty_gold_on_pick() -> void:
 
 func test_mission_boons_bounty_pays_per_kill_but_not_wave_end_clears() -> void:
 	# Arrange
-	_boons._stacks[&"bounty"] = 2
+	_boons.grant(&"bounty", BoonCatalog.COMMON, 2)
 	# Act
 	_boons._on_monster_died(_death("tower"))
 	_boons._on_monsters_died_batch([_death("hero"), _death("wave_end")] as Array[MonsterDiedEvent])
@@ -148,7 +149,7 @@ func test_mission_boons_mission_end_drops_open_offers() -> void:
 
 func test_mission_boons_launch_resets_picks() -> void:
 	# Arrange
-	_boons._stacks[&"sharpened_steel"] = 2
+	_boons.grant(&"sharpened_steel", BoonCatalog.COMMON, 2)
 	_boons._on_wave_completed(1, 0, false)
 	# Act
 	_boons._on_mission_launched("the_foothills", PackedStringArray(), 1)

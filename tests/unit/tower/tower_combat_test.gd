@@ -530,8 +530,8 @@ func test_zero_aoe_radius_produces_no_splash() -> void:
 func test_tower_boons_damage_and_attack_speed_scale_continuous_fire() -> void:
 	# Arrange: +12% damage, +10% attack speed
 	var boons := MissionBoons.new()
-	boons._stacks[&"sharpened_steel"] = 1
-	boons._stacks[&"quick_hands"] = 1
+	boons.grant(&"sharpened_steel", BoonCatalog.COMMON, 1)
+	boons.grant(&"quick_hands", BoonCatalog.COMMON, 1)
 	_ts.boons = boons
 	var data: TowerBlueprintData = _make_data(35.0, 2.0, 1.0)
 	data.weapon.projectile_type = "BEAM"
@@ -561,7 +561,7 @@ func test_tower_boons_eagle_eye_adds_one_range_cell() -> void:
 	_ts.boons = boons
 	var before: int = _ts._get_effective_range(focus)
 	# Act
-	boons._stacks[&"eagle_eye"] = 1
+	boons.grant(&"eagle_eye", BoonCatalog.COMMON, 1)
 	# Assert
 	assert_int(before).is_equal(4)
 	assert_int(_ts._get_effective_range(focus)).is_equal(5)
