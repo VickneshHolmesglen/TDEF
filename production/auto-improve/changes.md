@@ -50,3 +50,4 @@ Details for each are in `log.md`.
 45. Boon cards now come in Common, Rare and Epic with bigger bonuses, you get one free reroll per mission, and the boons you hold show as chips at the bottom of the screen
 46. The Goblin Warlord and the Rift Sentinel now enrage at half health: they swell, roar, call in reinforcements and speed up, with a red flash and an "Enrages!" banner
 47. New monster: the Goblin Sapper digs under the lane, untouchable while it tunnels behind a moving dirt mound, then bursts back out (first seen in the Foothills)
+48. New monster: the Goblin Saboteur throws jinx bombs that jam your nearest tower for a few seconds, wrapping it in sparking smoke (first seen in the Hollow)
