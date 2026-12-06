@@ -46,3 +46,4 @@ Details for each are in `log.md`.
 41. A swirling violet portal now opens at the lane entrance when each wave starts; monsters spring out of it one by one and it closes when the wave ends
 42. Each wave now starts with a deep two-blast war horn instead of the old short jingle
 43. After each wave you now pick 1 of 3 boons that last the rest of the mission: sharper, faster, longer-ranged or luckier towers, gold for every kill, or a war chest of gold
+44. Four new boons join the between-wave picks: Honed Edges for non-elemental towers, Elemental Surge for elemental towers, Heroic Might for your hero's damage and Fleet Foot for your hero's speed
