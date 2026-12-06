@@ -145,6 +145,10 @@ var hero_position_source: Callable = Callable()
 ## null (no scenery, or the flat 2D grid view) keeps every monster 2D. Set by
 ## MissionScene; applies to monsters spawned afterwards.
 var scenery: Hd2dScenery = null
+## Wave start (2026-12-07): one SpawnPortal per spawn cell, created on the first
+## wave_started. Opens with each wave, flares as each monster steps out, closes
+## on wave_completed.
+var _portals: Dictionary[Vector2i, SpawnPortal] = {}
 ## ADR-0036: F2's unclamped running multiplicative product across all
 ## equipped tarot_speed_scalar_mult cards -- reset to 1.0 on every mission's
 ## (and retry's) wave 1, since MonsterManager is a static MissionScene child,
@@ -1287,6 +1291,12 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	if res.is_flying():
 		instance.set_flying(true)
 	entity.monster_instance = instance
+	# Wave start: a wave spawn steps out of its lane's open portal.
+	if split_origin.is_empty():
+		var portal: SpawnPortal = get_spawn_portal(spawn_cell)
+		if portal != null and portal.is_open():
+			instance.set_body_scale(1.0, true)
+			portal.pulse()
 
 	var path: Array[Vector2i] = []
 	var start_step: int = 0
@@ -1334,6 +1344,7 @@ func _on_wave_started(wave_number: int, _total_waves: int, _wave_difficulty: flo
 	_hero_alive = true
 	_current_wave_index = wave_number
 	_is_wave_active = true
+	_open_portals()
 	if wave_number == 1:
 		_entity_id_counter = 0
 		# ADR-0036: reset the Tarot speed-scalar aggregate on every mission's
@@ -1383,6 +1394,7 @@ func _on_wave_completed(_wave_number: int, _enemies_remaining: int, _was_boss_br
 		ev.wave_reward_scalar = entity.spawn_wave_reward_scalar
 		GEventBus.monster_died.emit(ev)
 	clear_all_entities()
+	_close_portals(false)
 
 
 ## Releases and frees every live monster entity WITHOUT emitting monster_died /
@@ -1422,6 +1434,38 @@ func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _d
 	_pending_deaths.clear()
 	_pending_splits.clear()
 	clear_all_entities()
+	_close_portals(true)
+
+
+## Opens a SpawnPortal on every spawn cell (creating them the first time).
+func _open_portals() -> void:
+	if _grid == null or not _grid.has_method("get_spawn_cells"):
+		return
+	for cell: Vector2i in _grid.get_spawn_cells():
+		var portal: SpawnPortal = _portals.get(cell)
+		if portal == null or not is_instance_valid(portal):
+			portal = SpawnPortal.new()
+			portal.name = "SpawnPortal_%d_%d" % [cell.x, cell.y]
+			add_child(portal)
+			_portals[cell] = portal
+		var at: Vector2 = _grid.cell_to_world(cell)
+		if scenery != null:
+			at.y -= scenery.screen_lift(at)
+		portal.position = at
+		portal.open()
+
+
+## Closes every portal; `instant` skips the closing animation.
+func _close_portals(instant: bool) -> void:
+	for portal: SpawnPortal in _portals.values():
+		if is_instance_valid(portal):
+			portal.close(instant)
+
+
+## The portal on `cell`, or null (no wave has opened one there yet).
+func get_spawn_portal(cell: Vector2i) -> SpawnPortal:
+	var portal: SpawnPortal = _portals.get(cell)
+	return portal if portal != null and is_instance_valid(portal) else null
 
 
 ## Terminal phases (DEFEAT / MISSION_COMPLETE): the Mission Outcome Screen keeps

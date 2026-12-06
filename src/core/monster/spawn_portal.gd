@@ -1,0 +1,153 @@
+class_name SpawnPortal
+extends Node2D
+
+## A swirling rift on the ground at a lane's spawn cell. It opens when a wave
+## starts, flares each time a monster steps out of it, and closes when the wave
+## ends -- so the player sees where every wave comes from.
+##
+## Presentation only: MonsterManager owns one per spawn cell (created lazily on
+## the first wave_started) and calls open()/close()/pulse(). Drawn with _draw()
+## like MonsterInstance's affix rings: a flattened ellipse, so it reads as a
+## hole in the ground under the monsters' feet in the tilted camera.
+## Reduce Motion: the rift still opens and flares, but its swirl stands still.
+##
+## Example:
+##   var portal := SpawnPortal.new()
+##   add_child(portal)
+##   portal.position = grid.cell_to_world(spawn_cell)
+##   portal.open()
+
+## Half-width of the rift in world units (a cell is 64).
+const RADIUS: float = 40.0
+## Vertical squash of the ellipse (matches the tilted ground plane).
+const Y_SQUASH: float = 0.45
+const OPEN_SECONDS: float = 0.45
+const CLOSE_SECONDS: float = 0.35
+const PULSE_SECONDS: float = 0.35
+## Extra size at the peak of a flare.
+const PULSE_GROWTH: float = 0.25
+## Swirl turns per second.
+const SWIRL_SPEED: float = 0.35
+const SWIRL_ARMS: int = 3
+const MOTE_COUNT: int = 6
+## How far motes rise above the rift before fading (world units).
+const MOTE_RISE: float = 34.0
+const COLOR_CORE: Color = Color(0.13, 0.05, 0.2, 0.85)
+const COLOR_RIFT: Color = Color(0.45, 0.2, 0.78, 0.9)
+const COLOR_RIM: Color = Color(0.86, 0.62, 1.0, 1.0)
+const COLOR_OUTLINE: Color = Color(0.1, 0.04, 0.14, 0.9)
+
+var _openness: float = 0.0
+var _pulse: float = 0.0
+var _swirl: float = 0.0
+var _time: float = 0.0
+var _is_open: bool = false
+var _open_tween: Tween = null
+var _pulse_tween: Tween = null
+
+
+func _ready() -> void:
+	visible = false
+	set_process(false)
+
+
+## Opens the rift (springs out from nothing). Safe to call while already open.
+func open() -> void:
+	_is_open = true
+	visible = true
+	set_process(true)
+	_tween_openness(1.0, OPEN_SECONDS, Tween.TRANS_BACK)
+
+
+## Closes the rift, then hides it. `instant` skips the animation (Retry/launch).
+func close(instant: bool = false) -> void:
+	_is_open = false
+	if instant or not visible:
+		_kill(_open_tween)
+		_set_openness(0.0)
+		return
+	_tween_openness(0.0, CLOSE_SECONDS, Tween.TRANS_QUAD)
+
+
+## Flares the rift as a monster steps out of it.
+func pulse() -> void:
+	if not _is_open:
+		return
+	_kill(_pulse_tween)
+	_pulse = 1.0
+	_pulse_tween = create_tween()
+	_pulse_tween.tween_method(_set_pulse, 1.0, 0.0, PULSE_SECONDS) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func is_open() -> bool:
+	return _is_open
+
+
+## 0 closed .. 1 fully open (overshoots a little while springing open).
+func get_openness() -> float:
+	return _openness
+
+
+## 1 right after pulse(), falling to 0.
+func get_pulse() -> float:
+	return _pulse
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	if not ReduceMotion.enabled():
+		_swirl = fmod(_swirl + delta * SWIRL_SPEED * TAU, TAU)
+	queue_redraw()
+
+
+func _tween_openness(target: float, seconds: float, trans: Tween.TransitionType) -> void:
+	_kill(_open_tween)
+	_open_tween = create_tween()
+	_open_tween.tween_method(_set_openness, _openness, target, seconds) \
+			.set_trans(trans).set_ease(Tween.EASE_OUT)
+
+
+func _set_openness(value: float) -> void:
+	_openness = value
+	if value <= 0.0 and not _is_open:
+		visible = false
+		set_process(false)
+	queue_redraw()
+
+
+func _set_pulse(value: float) -> void:
+	_pulse = value
+
+
+func _kill(tween: Tween) -> void:
+	if tween != null and tween.is_valid():
+		tween.kill()
+
+
+func _draw() -> void:
+	if _openness <= 0.0:
+		return
+	var r: float = RADIUS * _openness * (1.0 + PULSE_GROWTH * _pulse)
+	var fade: float = clampf(_openness, 0.0, 1.0)
+	# Rising motes first: in screen space (unsquashed), above the rift.
+	for i: int in MOTE_COUNT:
+		var phase: float = fmod(_time * 0.6 + float(i) / float(MOTE_COUNT), 1.0)
+		var a: float = TAU * float(i) / float(MOTE_COUNT) + float(i) * 1.7
+		var base := Vector2(cos(a) * r * 0.7, sin(a) * r * 0.7 * Y_SQUASH)
+		var p := base + Vector2(0.0, -MOTE_RISE * phase)
+		draw_circle(p, 2.5 * (1.0 - phase) + 1.0, Color(COLOR_RIM, fade * (1.0 - phase)))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, Y_SQUASH))
+	draw_circle(Vector2.ZERO, r + 3.0, Color(COLOR_OUTLINE, COLOR_OUTLINE.a * fade))
+	draw_circle(Vector2.ZERO, r, Color(COLOR_RIFT, COLOR_RIFT.a * fade))
+	draw_circle(Vector2.ZERO, r * 0.62, Color(COLOR_CORE, COLOR_CORE.a * fade))
+	# Swirl arms spiralling into the core.
+	for arm: int in SWIRL_ARMS:
+		var start: float = _swirl + TAU * float(arm) / float(SWIRL_ARMS)
+		draw_arc(Vector2.ZERO, r * 0.82, start, start + PI * 0.55, 12,
+				Color(COLOR_RIM, 0.8 * fade), 3.0, true)
+		draw_arc(Vector2.ZERO, r * 0.45, start + PI * 0.3, start + PI * 0.8, 10,
+				Color(COLOR_RIM, 0.55 * fade), 2.0, true)
+	var rim := COLOR_RIM.lerp(Color.WHITE, _pulse * 0.6)
+	draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(rim, fade), 3.0 + 3.0 * _pulse, true)
+	draw_set_transform(Vector2.ZERO)
