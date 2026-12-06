@@ -14,6 +14,10 @@ extends RefCounted
 ##   tower_crit        +value crit chance on every tower attack
 ##   kill_gold         +value gold per monster killed
 ##   gold_now          +value gold once, on pick
+##   physical_tower_damage  +value damage share for towers with no element
+##   elemental_tower_damage +value damage share for fire/frost/lightning/poison/arcane towers
+##   hero_attack       +value share of the Hero's physical and magic attack
+##   hero_move_speed   +value share of the Hero's move speed
 ##
 ## Usage: BoonCatalog.value(&"sharpened_steel")  # 0.12
 
@@ -24,11 +28,15 @@ const BOONS: Dictionary[StringName, Dictionary] = {
 	&"keen_sight": {&"effect": &"tower_crit", &"value": 0.05, &"max": 2},
 	&"bounty": {&"effect": &"kill_gold", &"value": 1.0, &"max": 2},
 	&"war_chest": {&"effect": &"gold_now", &"value": 40.0, &"max": 2},
+	&"honed_edges": {&"effect": &"physical_tower_damage", &"value": 0.20, &"max": 2},
+	&"elemental_surge": {&"effect": &"elemental_tower_damage", &"value": 0.20, &"max": 2},
+	&"heroic_might": {&"effect": &"hero_attack", &"value": 0.15, &"max": 3},
+	&"fleet_foot": {&"effect": &"hero_move_speed", &"value": 0.12, &"max": 2},
 }
 
 
 ## Every boon id, in table order.
-## Example: BoonCatalog.ids().size() == 6
+## Example: BoonCatalog.ids().size() == 10
 static func ids() -> Array[StringName]:
 	var out: Array[StringName] = []
 	out.assign(BOONS.keys())

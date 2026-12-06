@@ -143,6 +143,7 @@ func _ready() -> void:
 	mission_boons.name = "MissionBoons"
 	_gameplay_root.add_child(mission_boons)
 	_tower_system.boons = mission_boons
+	mission_boons.hero = _hero
 	# Fast-forward (1x/2x/3x); the HUD's speed button finds it via GameSpeed.GROUP_NAME.
 	var game_speed := GameSpeed.new()
 	game_speed.name = "GameSpeed"

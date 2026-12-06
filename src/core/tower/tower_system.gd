@@ -563,7 +563,7 @@ func _try_attack(state: TowerMissionState) -> void:
 	var boss_mult: float = state.foundation.tier_boss_dps_multiplier if entry.get("is_boss", false) else 1.0
 	var aura_mult: float = 1.0 + state.damage_buff_fraction  # TD-tower-008 fix
 	var rank_mult: float = veterancy_multiplier(state.rank)
-	var boon_mult: float = boons.damage_mult() if boons != null else 1.0
+	var boon_mult: float = boons.tower_damage_mult(state.weapon.element) if boons != null else 1.0
 	var damage: float = base_damage * crit_mult * vs_tag_mult * boss_mult * aura_mult * rank_mult * boon_mult
 	var resistance: float = _resolve_element_resistance(state.weapon.element, entry)
 	damage *= 1.0 - resistance

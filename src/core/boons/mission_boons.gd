@@ -7,7 +7,8 @@ extends Node
 ## (nothing is lost); they are dropped when the mission ends.
 ##
 ## Mission-scoped: MissionScene creates one in _ready() and hands it to
-## TowerSystem (tower damage/speed/range/crit). Joins GROUP_NAME so the HUD's
+## TowerSystem (tower damage/speed/range/crit) and is handed the Hero (hero
+## boons go on as one effect modifier under HERO_MODIFIER_KEY). Joins GROUP_NAME so the HUD's
 ## BoonPickPanel can find it (same pattern as GameSpeed). Gold boons pay
 ## through resources_changed, the single gold write path (ADR-0018).
 ## Nothing is saved: boons are mission-runtime state, reset on mission_launched.
@@ -26,6 +27,12 @@ const BOUNTY_SOURCE: StringName = &"boon_bounty"
 const WAR_CHEST_SOURCE: StringName = &"boon_war_chest"
 ## kill_source of wave-end force-clears: not a real kill, pays no bounty.
 const KILL_SOURCE_WAVE_END: String = "wave_end"
+## Hero effect-modifier key the hero boons are folded under.
+const HERO_MODIFIER_KEY: StringName = &"mission_boons"
+
+## The mission's Hero (hero boons). Injected by MissionScene; null in tests
+## that only cover tower boons.
+var hero: Hero = null
 
 ## boon_id -> stacks taken this mission.
 var _stacks: Dictionary[StringName, int] = {}
@@ -51,6 +58,7 @@ func _ready() -> void:
 	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
 	GEventBus.monster_died.connect(_on_monster_died)
 	GEventBus.monsters_died_batch.connect(_on_monsters_died_batch)
+	GEventBus.hero_died.connect(_on_hero_died)
 
 
 func _exit_tree() -> void:
@@ -60,6 +68,7 @@ func _exit_tree() -> void:
 	GEventBus.mission_phase_changed.disconnect(_on_mission_phase_changed)
 	GEventBus.monster_died.disconnect(_on_monster_died)
 	GEventBus.monsters_died_batch.disconnect(_on_monsters_died_batch)
+	GEventBus.hero_died.disconnect(_on_hero_died)
 
 
 ## Seeds the offer roll (tests; a mission seeds randomly in _ready()).
@@ -73,6 +82,7 @@ func reset() -> void:
 	_offer.clear()
 	_pending = 0
 	_total_waves = 0
+	_apply_hero_boons()
 	_emit_offer()
 
 
@@ -110,6 +120,7 @@ func pick(index: int) -> bool:
 	_offer.clear()
 	if BoonCatalog.effect(boon_id) == &"gold_now":
 		GEventBus.resources_changed.emit(roundi(BoonCatalog.value(boon_id)), WAR_CHEST_SOURCE)
+	_apply_hero_boons()
 	GEventBus.boon_picked.emit(boon_id, _stacks[boon_id])
 	if _pending > 0:
 		_roll_offer()
@@ -120,6 +131,24 @@ func pick(index: int) -> bool:
 ## Multiplier on every tower hit's damage. Example: 2 x Sharpened Steel -> 1.24.
 func damage_mult() -> float:
 	return 1.0 + _total(&"tower_damage")
+
+
+## Damage multiplier for a tower whose weapon has [param element] ("" =
+## physical): the global boons plus Honed Edges (physical) or Elemental Surge.
+## Example: Sharpened Steel + Honed Edges -> 1.32 for "", 1.12 for "fire".
+func tower_damage_mult(element: String) -> float:
+	var family: StringName = &"physical_tower_damage" if element == "" else &"elemental_tower_damage"
+	return damage_mult() + _total(family)
+
+
+## Share added to the Hero's physical and magic attack.
+func hero_attack_bonus() -> float:
+	return _total(&"hero_attack")
+
+
+## Share added to the Hero's move speed.
+func hero_move_speed_bonus() -> float:
+	return _total(&"hero_move_speed")
 
 
 ## Multiplier on every tower's attack speed.
@@ -162,6 +191,25 @@ func _roll_offer() -> void:
 		_offer.append(pool.pop_at(_rng.randi_range(0, pool.size() - 1)))
 	if _offer.is_empty():
 		_pending = 0
+
+
+## Folds the hero boons into one Hero effect modifier (cleared when none).
+func _apply_hero_boons() -> void:
+	if hero == null or not is_instance_valid(hero):
+		return
+	var attack: float = hero_attack_bonus()
+	var speed: float = hero_move_speed_bonus()
+	if attack <= 0.0 and speed <= 0.0:
+		hero.clear_effect_modifier(HERO_MODIFIER_KEY)
+		return
+	hero.set_effect_modifier(HERO_MODIFIER_KEY, {
+		&"physical_attack": attack, &"magic_attack": attack, &"move_speed": speed,
+	})
+
+
+## Set effects clear every Hero modifier on death; put the boons back after.
+func _on_hero_died() -> void:
+	_apply_hero_boons.call_deferred()
 
 
 func _emit_offer() -> void:

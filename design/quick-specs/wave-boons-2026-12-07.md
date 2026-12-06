@@ -1,6 +1,6 @@
 # Between-wave boons (quick spec, 2026-12-07)
 
-Status: slice 1 built. Backlog Queue item "Boons between waves".
+Status: slices 1-2 built. Backlog Queue item "Boons between waves".
 
 ## What
 
@@ -45,6 +45,25 @@ gold boons holds roughly +15% mission gold; simulated as a what-if
 (`--gold-rate 0.2875` vs 0.25), Sanctuary gold banked over 40 missions goes
 7,232 -> 7,830 (+8%), and purchases still wait on gold early on, so gold keeps
 pacing the Forge. Taking them costs tower power, so no retune.
+
+## Slice 2: family and hero boons
+
+| Boon | Effect per stack | Max |
+|---|---|---|
+| Honed Edges | towers with no element +20% damage | 2 |
+| Elemental Surge | fire/frost/lightning/poison/arcane towers +20% damage | 2 |
+| Heroic Might | Hero physical and magic attack +15% | 3 |
+| Fleet Foot | Hero move speed +12% | 2 |
+
+Design calls: the "family" split is element vs no element (weapon.element),
+since every tower has one or the other, so the boon is never dead; it adds on
+top of the global damage boons (Sharpened Steel + Honed Edges = x1.32).
+Per-element boons (fire only, etc.) were left out because few blueprints carry
+each element. Hero boons fold into one Hero effect modifier
+(`MissionBoons.HERO_MODIFIER_KEY`), reapplied after hero death because the
+set-effect controller clears every modifier then. Regen and cooldown boons
+were left out: those stats have a 0 base, and effect modifiers are additive
+shares. No gold or XP effect, so no sim run.
 
 ## Slices
 

@@ -462,3 +462,11 @@ BOON_BOUNTY_NAME,Bounty
 BOON_BOUNTY_DESC,+1 gold for every monster slain
 BOON_WAR_CHEST_NAME,War Chest
 BOON_WAR_CHEST_DESC,Gain 40 gold now
+BOON_HONED_EDGES_NAME,Honed Edges
+BOON_HONED_EDGES_DESC,Non-elemental towers deal +20% damage
+BOON_ELEMENTAL_SURGE_NAME,Elemental Surge
+BOON_ELEMENTAL_SURGE_DESC,Elemental towers deal +20% damage
+BOON_HEROIC_MIGHT_NAME,Heroic Might
+BOON_HEROIC_MIGHT_DESC,Your hero deals +15% damage
+BOON_FLEET_FOOT_NAME,Fleet Foot
+BOON_FLEET_FOOT_DESC,Your hero moves 12% faster

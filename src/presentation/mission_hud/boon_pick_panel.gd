@@ -28,6 +28,10 @@ const EFFECT_COLORS: Dictionary[StringName, Color] = {
 	&"tower_crit": Color(0.95, 0.85, 0.4),
 	&"kill_gold": Color(1.0, 0.75, 0.25),
 	&"gold_now": Color(1.0, 0.75, 0.25),
+	&"physical_tower_damage": Color(0.8, 0.8, 0.85),
+	&"elemental_tower_damage": Color(0.75, 0.5, 0.95),
+	&"hero_attack": Color(0.95, 0.6, 0.85),
+	&"hero_move_speed": Color(0.6, 0.95, 0.75),
 }
 
 var _panel: PanelContainer
