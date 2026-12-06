@@ -43,3 +43,4 @@ Details for each are in `log.md`.
 38. Elite monsters can now roll a Splitting affix (pink cracked ring): when killed they burst into two smaller copies of themselves that carry on down the lane
 39. Elite monsters can now roll a Vampiric affix (crimson fanged ring): every hit it lands on your hero heals it, shown by crimson drops spiralling into its body
 40. Regular monsters can now roll affixes too: from wave 3 onward a growing share of ordinary monsters (up to 1 in 4 in late waves) spawn Swift, Fortified, Regenerating, Vengeful, Shielded or Splitting, with the same ring, name tag and bigger rewards as affixed elites
+41. A swirling violet portal now opens at the lane entrance when each wave starts; monsters spring out of it one by one and it closes when the wave ends
