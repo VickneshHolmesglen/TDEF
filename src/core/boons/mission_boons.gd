@@ -1,0 +1,201 @@
+class_name MissionBoons
+extends Node
+
+## Between-wave boons (design/quick-specs/wave-boons-2026-12-07.md): after
+## every wave but the last, the player picks 1 of 3 boons that last for the
+## rest of the mission. Offers queue up if the player doesn't pick right away
+## (nothing is lost); they are dropped when the mission ends.
+##
+## Mission-scoped: MissionScene creates one in _ready() and hands it to
+## TowerSystem (tower damage/speed/range/crit). Joins GROUP_NAME so the HUD's
+## BoonPickPanel can find it (same pattern as GameSpeed). Gold boons pay
+## through resources_changed, the single gold write path (ADR-0018).
+## Nothing is saved: boons are mission-runtime state, reset on mission_launched.
+##
+## Usage:
+## [codeblock]
+## var boons := MissionBoons.find(get_tree())
+## boons.pick(0)  # take the first boon of the open offer
+## var mult: float = boons.damage_mult()
+## [/codeblock]
+
+const GROUP_NAME: StringName = &"mission_boons"
+const OFFER_SIZE: int = 3
+const END_PHASES: Array[String] = ["MISSION_COMPLETE", "DEFEAT", "SANCTUARY"]
+const BOUNTY_SOURCE: StringName = &"boon_bounty"
+const WAR_CHEST_SOURCE: StringName = &"boon_war_chest"
+## kill_source of wave-end force-clears: not a real kill, pays no bounty.
+const KILL_SOURCE_WAVE_END: String = "wave_end"
+
+## boon_id -> stacks taken this mission.
+var _stacks: Dictionary[StringName, int] = {}
+## The open offer (empty when nothing to pick).
+var _offer: Array[StringName] = []
+## Offers waiting, the open one included.
+var _pending: int = 0
+var _total_waves: int = 0
+var _rng := RandomNumberGenerator.new()
+
+
+## The mission's MissionBoons, or null outside a mission.
+static func find(tree: SceneTree) -> MissionBoons:
+	return tree.get_first_node_in_group(GROUP_NAME) as MissionBoons
+
+
+func _ready() -> void:
+	add_to_group(GROUP_NAME)
+	_rng.randomize()
+	GEventBus.mission_launched.connect(_on_mission_launched)
+	GEventBus.wave_started.connect(_on_wave_started)
+	GEventBus.wave_completed.connect(_on_wave_completed)
+	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
+	GEventBus.monster_died.connect(_on_monster_died)
+	GEventBus.monsters_died_batch.connect(_on_monsters_died_batch)
+
+
+func _exit_tree() -> void:
+	GEventBus.mission_launched.disconnect(_on_mission_launched)
+	GEventBus.wave_started.disconnect(_on_wave_started)
+	GEventBus.wave_completed.disconnect(_on_wave_completed)
+	GEventBus.mission_phase_changed.disconnect(_on_mission_phase_changed)
+	GEventBus.monster_died.disconnect(_on_monster_died)
+	GEventBus.monsters_died_batch.disconnect(_on_monsters_died_batch)
+
+
+## Seeds the offer roll (tests; a mission seeds randomly in _ready()).
+func set_seed(seed_value: int) -> void:
+	_rng.seed = seed_value
+
+
+## Clears every pick and offer (mission launch / Retry).
+func reset() -> void:
+	_stacks.clear()
+	_offer.clear()
+	_pending = 0
+	_total_waves = 0
+	_emit_offer()
+
+
+## Queues one offer, as after a cleared wave. Opens it if none is open.
+func queue_offer() -> void:
+	_pending += 1
+	if _offer.is_empty():
+		_roll_offer()
+	_emit_offer()
+
+
+## The open offer's boon ids (a copy; empty when nothing to pick).
+func get_offer() -> Array[StringName]:
+	return _offer.duplicate()
+
+
+## Offers waiting, the open one included.
+func get_pending() -> int:
+	return _pending
+
+
+## Stacks of [param boon_id] taken this mission.
+func get_stacks(boon_id: StringName) -> int:
+	return _stacks.get(boon_id, 0)
+
+
+## Takes boon [param index] of the open offer. Returns false when there is no
+## such choice. Opens the next queued offer, if any.
+func pick(index: int) -> bool:
+	if index < 0 or index >= _offer.size():
+		return false
+	var boon_id: StringName = _offer[index]
+	_stacks[boon_id] = get_stacks(boon_id) + 1
+	_pending -= 1
+	_offer.clear()
+	if BoonCatalog.effect(boon_id) == &"gold_now":
+		GEventBus.resources_changed.emit(roundi(BoonCatalog.value(boon_id)), WAR_CHEST_SOURCE)
+	GEventBus.boon_picked.emit(boon_id, _stacks[boon_id])
+	if _pending > 0:
+		_roll_offer()
+	_emit_offer()
+	return true
+
+
+## Multiplier on every tower hit's damage. Example: 2 x Sharpened Steel -> 1.24.
+func damage_mult() -> float:
+	return 1.0 + _total(&"tower_damage")
+
+
+## Multiplier on every tower's attack speed.
+func attack_speed_mult() -> float:
+	return 1.0 + _total(&"tower_attack_speed")
+
+
+## Cells added to every tower's attack range.
+func range_bonus_cells() -> int:
+	return roundi(_total(&"tower_range"))
+
+
+## Crit chance added to every tower attack.
+func crit_bonus() -> float:
+	return _total(&"tower_crit")
+
+
+## Gold paid per monster killed.
+func kill_gold() -> int:
+	return roundi(_total(&"kill_gold"))
+
+
+func _total(effect_id: StringName) -> float:
+	var sum: float = 0.0
+	for boon_id: StringName in _stacks:
+		if BoonCatalog.effect(boon_id) == effect_id:
+			sum += BoonCatalog.value(boon_id) * _stacks[boon_id]
+	return sum
+
+
+## Rolls OFFER_SIZE distinct boons that aren't at their cap. Fewer remain
+## near the end of a long mission; with none left the queue is dropped.
+func _roll_offer() -> void:
+	var pool: Array[StringName] = []
+	for boon_id: StringName in BoonCatalog.ids():
+		if get_stacks(boon_id) < BoonCatalog.max_stacks(boon_id):
+			pool.append(boon_id)
+	_offer.clear()
+	while _offer.size() < OFFER_SIZE and not pool.is_empty():
+		_offer.append(pool.pop_at(_rng.randi_range(0, pool.size() - 1)))
+	if _offer.is_empty():
+		_pending = 0
+
+
+func _emit_offer() -> void:
+	GEventBus.boon_offer_changed.emit(get_offer(), _pending)
+
+
+func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
+	reset()
+
+
+func _on_wave_started(_wave_number: int, total_waves: int, _wave_difficulty: float) -> void:
+	_total_waves = total_waves
+
+
+## Every wave but the last earns an offer (the last one ends the mission).
+func _on_wave_completed(wave_number: int, _enemies_remaining: int, _was_boss_breached: bool) -> void:
+	if _total_waves > 0 and wave_number >= _total_waves:
+		return
+	queue_offer()
+
+
+func _on_mission_phase_changed(_previous_phase: String, new_phase: String, _timestamp: float) -> void:
+	if new_phase in END_PHASES and _pending > 0:
+		_offer.clear()
+		_pending = 0
+		_emit_offer()
+
+
+func _on_monster_died(payload: MonsterDiedEvent) -> void:
+	var gold: int = kill_gold()
+	if gold > 0 and payload.kill_source != KILL_SOURCE_WAVE_END:
+		GEventBus.resources_changed.emit(gold, BOUNTY_SOURCE)
+
+
+func _on_monsters_died_batch(payloads: Array[MonsterDiedEvent]) -> void:
+	for payload: MonsterDiedEvent in payloads:
+		_on_monster_died(payload)

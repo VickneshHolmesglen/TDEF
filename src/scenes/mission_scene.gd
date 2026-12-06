@@ -137,6 +137,12 @@ func _ready() -> void:
 	_tower_system.hero_position_source = _hero_world_position
 	_monster_manager.hero_position_source = _hero_world_position
 	_hero.monster_position_source = _monster_manager.get_monster_world_position
+	# Between-wave boons (wave-boons spec 2026-12-07): towers read the picks;
+	# the HUD's BoonPickPanel finds it via MissionBoons.GROUP_NAME.
+	var mission_boons := MissionBoons.new()
+	mission_boons.name = "MissionBoons"
+	_gameplay_root.add_child(mission_boons)
+	_tower_system.boons = mission_boons
 	# Fast-forward (1x/2x/3x); the HUD's speed button finds it via GameSpeed.GROUP_NAME.
 	var game_speed := GameSpeed.new()
 	game_speed.name = "GameSpeed"

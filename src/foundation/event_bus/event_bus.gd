@@ -229,6 +229,16 @@ signal tower_placed(payload: TowerPlacedEvent)
 ## Key subscribers: MissionScene (rank chevrons on the TowerInstance).
 signal tower_ranked_up(tower_id: int, rank: int)
 
+## Between-wave boons (design/quick-specs/wave-boons-2026-12-07.md): the
+## mission's open boon offer changed. `offer` = the 3 boon ids to choose
+## from (empty: nothing to pick); `pending` = offers waiting, this one included.
+## Key subscribers: BoonPickPanel (Mission HUD).
+signal boon_offer_changed(offer: Array[StringName], pending: int)
+
+## A boon was picked; `stacks` = how many of it the mission now holds.
+## Key subscribers: BoonPickPanel (toast/strip).
+signal boon_picked(boon_id: StringName, stacks: int)
+
 ## Tower voluntarily removed during SCOUT or INTERMISSION.
 ## Key subscribers: Constellation, Hero (Tower Affinity recalc),
 ##   Pathfinding (dirty-check + deferred rebuild), Mission HUD.

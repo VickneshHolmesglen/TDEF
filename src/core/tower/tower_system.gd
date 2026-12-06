@@ -116,6 +116,16 @@ var _projectile_manager: ProjectileManager = null
 # Lifecycle
 # ---------------------------------------------------------------------------
 
+## Between-wave boons (wave-boons spec 2026-12-07): mission-long damage,
+## attack speed, range and crit bonuses for every tower. Injected by
+## MissionScene; null (no boons) in tests and the_gap.
+var boons: MissionBoons = null
+
+
+func _boon_attack_speed_mult() -> float:
+	return boons.attack_speed_mult() if boons != null else 1.0
+
+
 func _ready() -> void:
 	add_to_group(GROUP_NAME)
 	_grid = GGrid
@@ -170,7 +180,7 @@ func _tick_combat(delta: float) -> void:
 		state.attack_timer_remaining -= delta
 		if state.attack_timer_remaining <= 0.0:
 			_try_attack(state)
-			state.attack_timer_remaining += 1.0 / state.weapon.attack_speed
+			state.attack_timer_remaining += 1.0 / (state.weapon.attack_speed * _boon_attack_speed_mult())
 		if state.damage_buff_remaining > 0.0:
 			state.damage_buff_remaining -= delta
 			if state.damage_buff_remaining <= 0.0:
@@ -475,7 +485,8 @@ func _hero_position() -> Vector2:
 ## Effective range after Shaft's range_bonus_cells, the cone bonus and the
 ## hill bonus (added last, on top of the 8-cell cap: spec 2026-11-07-3d-terrain §4.2).
 func _get_effective_range(focus: FocusComponent, shaft: ShaftComponent = null, terrain_level: int = 0) -> int:
-	var range_bonus: int = (shaft.range_bonus_cells if shaft != null else 0) + terrain_range_bonus(terrain_level)
+	var range_bonus: int = (shaft.range_bonus_cells if shaft != null else 0) + terrain_range_bonus(terrain_level) \
+		+ (boons.range_bonus_cells() if boons != null else 0)
 	if focus.cone_half_angle <= 30.0:
 		return focus.attack_range_cells + range_bonus + 2
 	return focus.attack_range_cells + range_bonus
@@ -545,13 +556,15 @@ func _try_attack(state: TowerMissionState) -> void:
 	var top_crit_damage_bonus: float = state.top.bonus_value if state.top.bonus_type == "crit_damage" else 0.0
 
 	var base_damage: float = (state.weapon.weapon_damage + top_damage_bonus) * state.foundation.tier_dps_multiplier
-	var is_crit: bool = randf() < (state.weapon.crit_chance + top_crit_chance_bonus)
+	var boon_crit: float = boons.crit_bonus() if boons != null else 0.0
+	var is_crit: bool = randf() < (state.weapon.crit_chance + top_crit_chance_bonus + boon_crit)
 	var crit_mult: float = (state.weapon.crit_multiplier + top_crit_damage_bonus) if is_crit else 1.0
 	var vs_tag_mult: float = _resolve_vs_tag_multiplier(state.foundation, entry)
 	var boss_mult: float = state.foundation.tier_boss_dps_multiplier if entry.get("is_boss", false) else 1.0
 	var aura_mult: float = 1.0 + state.damage_buff_fraction  # TD-tower-008 fix
 	var rank_mult: float = veterancy_multiplier(state.rank)
-	var damage: float = base_damage * crit_mult * vs_tag_mult * boss_mult * aura_mult * rank_mult
+	var boon_mult: float = boons.damage_mult() if boons != null else 1.0
+	var damage: float = base_damage * crit_mult * vs_tag_mult * boss_mult * aura_mult * rank_mult * boon_mult
 	var resistance: float = _resolve_element_resistance(state.weapon.element, entry)
 	damage *= 1.0 - resistance
 

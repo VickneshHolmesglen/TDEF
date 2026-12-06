@@ -447,3 +447,18 @@ MONSTER_AFFIX_VENGEFUL,Vengeful
 MONSTER_AFFIX_SHIELDED,Shielded
 MONSTER_AFFIX_SPLITTING,Splitting
 MONSTER_AFFIX_VAMPIRIC,Vampiric
+HUD_BOON_TITLE,Choose a boon for this mission
+HUD_BOON_TITLE_PENDING,Choose a boon for this mission (%d waiting)
+HUD_BOON_STACKS,(%d/%d)
+BOON_SHARPENED_STEEL_NAME,Sharpened Steel
+BOON_SHARPENED_STEEL_DESC,All towers deal +12% damage
+BOON_QUICK_HANDS_NAME,Quick Hands
+BOON_QUICK_HANDS_DESC,All towers attack 10% faster
+BOON_EAGLE_EYE_NAME,Eagle Eye
+BOON_EAGLE_EYE_DESC,All towers gain +1 range
+BOON_KEEN_SIGHT_NAME,Keen Sight
+BOON_KEEN_SIGHT_DESC,All towers gain +5% crit chance
+BOON_BOUNTY_NAME,Bounty
+BOON_BOUNTY_DESC,+1 gold for every monster slain
+BOON_WAR_CHEST_NAME,War Chest
+BOON_WAR_CHEST_DESC,Gain 40 gold now

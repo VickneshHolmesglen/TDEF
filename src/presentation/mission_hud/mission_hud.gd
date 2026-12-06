@@ -294,6 +294,8 @@ func _ready() -> void:
 	var wave_report := WaveReport.new()
 	wave_report.right_column = _combat_cluster.get_node_or_null(^"RightColumn") as Control
 	add_child(wave_report)
+	# Between-wave boon choice (wave-boons spec 2026-12-07); self-subscribing.
+	add_child(BoonPickPanel.new())
 	# First-mission coaching card; self-subscribing, shows once per install.
 	add_child(FirstMissionHints.new())
 
