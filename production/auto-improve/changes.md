@@ -54,3 +54,4 @@ Details for each are in `log.md`.
 49. New monster: the Goblin Shieldbearer raises a tower shield that halves tower damage to the monsters marching behind it, marked with a blue shield icon (first seen in the Twinpass)
 50. Towers can be clicked between waves to choose what they shoot: First, Last, Strongest, Weakest or Closest (the Sell button now shows up too)
 51. Two new hero skills: Dash Strike lunges through monsters with a streak and a stun, and Warding Stone plants a glowing rune stone that zaps and slows nearby monsters for 6 seconds
+52. Supply caches: from wave 2 a crate sometimes drops near the hero mid-wave; walk over it within 20 seconds for bonus gold and a heal, with its own drop and coin-burst sounds
