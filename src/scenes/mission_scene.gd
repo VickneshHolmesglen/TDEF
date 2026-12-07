@@ -172,6 +172,8 @@ func _ready() -> void:
 	GEventBus.tower_projectile_fired.connect(_on_tower_projectile_fired)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.connect(_on_tower_sabotaged)
+	GEventBus.hero_dashed.connect(_on_hero_dashed)
+	GEventBus.hero_ward_planted.connect(_on_hero_ward_planted)
 	GEventBus.tower_aura_pulse.connect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.connect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
@@ -190,6 +192,8 @@ func _exit_tree() -> void:
 	GEventBus.tower_projectile_fired.disconnect(_on_tower_projectile_fired)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.disconnect(_on_tower_sabotaged)
+	GEventBus.hero_dashed.disconnect(_on_hero_dashed)
+	GEventBus.hero_ward_planted.disconnect(_on_hero_ward_planted)
 	GEventBus.tower_aura_pulse.disconnect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.disconnect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
@@ -482,6 +486,24 @@ func _on_tower_sabotaged(tower_id: int, duration: float, source_position: Vector
 	fx.name = "SabotageEffect"
 	tower_vis.add_child(fx)
 	fx.setup(source_position - tower_vis.position, duration)
+
+
+## Dash Strike (2026-12-08): an afterimage streak back along the dash.
+func _on_hero_dashed(from_position: Vector2, to_position: Vector2) -> void:
+	var fx := HeroDashTrail.new()
+	fx.name = "HeroDashTrail"
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = to_position
+	fx.setup(from_position - to_position)
+
+
+## Warding Stone (2026-12-08): the rune stone and its pulse rings.
+func _on_hero_ward_planted(ward_position: Vector2, radius: float, duration: float, pulse_interval: float) -> void:
+	var fx := HeroWardEffect.new()
+	fx.name = "HeroWardEffect"
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = ward_position
+	fx.setup(radius, duration, pulse_interval)
 
 
 ## Shared color resolution for tower-owned VFX (TARGETING glow, ATTACKING

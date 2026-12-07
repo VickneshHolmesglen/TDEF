@@ -361,6 +361,12 @@ func get_world_rect() -> Rect2:
 	return Rect2(Vector2.ZERO, Vector2(_grid_cols, _grid_rows) * _cell_size)
 
 
+## World units per cell side (GridConfig.cell_size; 64 before initialize()).
+## Example: `var reach_px: float = cells * GGrid.get_cell_size()`.
+func get_cell_size() -> float:
+	return _cell_size
+
+
 ## Grid column count. Required by Pathfinding (super_goal_id = cols × rows).
 func get_grid_cols() -> int:
 	return _grid_cols

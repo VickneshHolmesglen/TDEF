@@ -379,6 +379,15 @@ var _effect_additive: Dictionary[StringName, float] = {}
 var _timed_flat_buffs: Dictionary[StringName, Dictionary] = {}
 ## Chain: extra targets must sit within this many cells of the previous one.
 const CHAIN_RADIUS_CELLS: float = 3.0
+## Dash Strike (2026-12-08): every monster within this many cells of the dash
+## line is struck; the dash stops half this far short of its target.
+const DASH_HIT_HALF_WIDTH_CELLS: float = 1.0
+
+## Warding Stone (2026-12-08): live wards from ward-delivery skills, each
+## {&"skill_id": StringName, &"position": Vector2, &"remaining": float,
+## &"pulse_left": float}. Ticked in _process(); cleared on death and when
+## every monster is dropped. Never saved.
+var _wards: Array[Dictionary] = []
 
 ## Set defensive effects spec §3.5: damage-absorbing shields by source key
 ## (SetEffectController owns durations). Absorbed before HP in
@@ -1036,6 +1045,7 @@ static func _fold_stat_entry(stat: StringName, value: float, new_flat: Dictionar
 func _process(delta: float) -> void:
 	_input_direction = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	_advance_model(delta)
+	_tick_wards(delta)
 
 
 ## Rule 26 + Rule 28 + Story-006: movement (physics-integrated, via
@@ -1350,6 +1360,7 @@ func _on_monster_died(payload: MonsterDiedEvent) -> void:
 ## Retry): no XP, just forget them so the hero never targets a ghost id.
 func _on_monsters_cleared() -> void:
 	_monster_cache.clear()
+	_wards.clear()
 
 
 ## Hero Leveling System (2026-09-19): batched deaths (DEATH_BATCH_THRESHOLD
@@ -1552,6 +1563,15 @@ func _tick_timed_flat_buffs(delta: float) -> void:
 ## method reading the wrong skill catalogue entirely (see below) but did not
 ## change this single-target scoping.
 func _resolve_skill_hit(skill_id: StringName) -> void:
+	var definition: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(skill_id)
+	if definition != null and definition.effect_data != null:
+		match definition.effect_data.delivery:
+			"dash":
+				_resolve_dash(definition, skill_id)
+				return
+			"ward":
+				_plant_ward(definition, skill_id)
+				return
 	var target_id: int = _select_target()
 	if target_id == -1:
 		return
@@ -1593,6 +1613,94 @@ func _resolve_chain(skill: SkillDefinitionResource, skill_id: StringName, first_
 		hit.append(best)
 		from_cell = (_monster_cache[best] as Dictionary).get("cell", Vector2i.ZERO)
 		GEventBus.hero_skill_attacked.emit(_build_skill_payload(skill, skill_id, best, skill.effect_data.secondary_value))
+
+
+## Dash Strike (2026-12-08): lunges up to reach_cells toward the priority
+## target, stopping DASH_HIT_HALF_WIDTH_CELLS / 2 short of it (or along the
+## walk input when nothing is in range; no input and no target = no dash),
+## then strikes every targetable monster within DASH_HIT_HALF_WIDTH_CELLS of
+## the travelled line. Walls and towers stop the lunge (move_and_collide).
+func _resolve_dash(skill: SkillDefinitionResource, skill_id: StringName) -> void:
+	var cell: float = GGrid.get_cell_size()
+	var start: Vector2 = global_position
+	var direction: Vector2 = _input_direction.normalized()
+	var travel: float = skill.effect_data.reach_cells * cell
+	var target_id: int = _select_target()
+	if target_id != -1:
+		var to_target: Vector2 = _monster_world_position(target_id, _monster_cache[target_id]["cell"] as Vector2i) - start
+		if to_target.length() > 0.001:
+			direction = to_target.normalized()
+		travel = clampf(to_target.length() - DASH_HIT_HALF_WIDTH_CELLS * cell * 0.5, 0.0, travel)
+	if direction == Vector2.ZERO:
+		return
+	move_and_collide(direction * travel)
+	global_position = clamp_to_grid(global_position)
+	GEventBus.hero_dashed.emit(start, global_position)
+	_strike_monsters(skill, skill_id, func(world_pos: Vector2) -> bool:
+		return Geometry2D.get_closest_point_to_segment(world_pos, start, global_position).distance_to(world_pos) <= DASH_HIT_HALF_WIDTH_CELLS * cell)
+
+
+## Warding Stone (2026-12-08): plants a ward at the hero's feet. It strikes
+## at once, then every zone_pulse_interval s while zone_duration lasts.
+func _plant_ward(skill: SkillDefinitionResource, skill_id: StringName) -> void:
+	var data: HeroSkillEffectResource = skill.effect_data
+	_wards.append({&"skill_id": skill_id, &"position": global_position,
+			&"remaining": data.zone_duration, &"pulse_left": 0.0})
+	GEventBus.hero_ward_planted.emit(global_position, data.reach_cells * GGrid.get_cell_size(),
+			data.zone_duration, data.zone_pulse_interval)
+	_tick_wards(0.0)
+
+
+## Counts every ward down and fires its pulses. Pulses fire from _process (not
+## the physics step) so their hero_skill_attacked emissions are never physics callers.
+func _tick_wards(delta: float) -> void:
+	if _wards.is_empty():
+		return
+	if _phase == HeroPhase.DEAD:
+		_wards.clear()
+		return
+	for i: int in range(_wards.size() - 1, -1, -1):
+		var ward: Dictionary = _wards[i]
+		var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(ward[&"skill_id"])
+		if skill == null or skill.effect_data == null:
+			_wards.remove_at(i)
+			continue
+		var pulse_left: float = float(ward[&"pulse_left"]) - delta
+		var remaining: float = float(ward[&"remaining"]) - delta
+		# remaining - pulse_left is the ward's life left at the moment the pulse
+		# fell due, so a pulse due exactly at expiry still fires (5 pulses for
+		# a 6 s ward at 1.5 s) even when the frame overshoots it.
+		if pulse_left <= 0.0 and remaining - pulse_left >= -0.001:
+			pulse_left += skill.effect_data.zone_pulse_interval
+			var centre: Vector2 = ward[&"position"]
+			var radius: float = skill.effect_data.reach_cells * GGrid.get_cell_size()
+			_strike_monsters(skill, ward[&"skill_id"], func(world_pos: Vector2) -> bool:
+				return centre.distance_to(world_pos) <= radius)
+		if remaining <= 0.0:
+			_wards.remove_at(i)
+			continue
+		ward[&"pulse_left"] = pulse_left
+		ward[&"remaining"] = remaining
+
+
+## Number of wards currently planted (for the HUD and tests).
+func get_ward_count() -> int:
+	return _wards.size()
+
+
+## Emits one full-power skill hit at every targetable monster whose live world
+## position passes `in_area`. Ids are gathered first: a hit can kill a monster
+## and erase it from _monster_cache mid-loop.
+func _strike_monsters(skill: SkillDefinitionResource, skill_id: StringName, in_area: Callable) -> void:
+	var struck: Array[int] = []
+	for entity_id: int in _monster_cache:
+		if not _is_targetable(entity_id):
+			continue
+		if in_area.call(_monster_world_position(entity_id, _monster_cache[entity_id]["cell"] as Vector2i)):
+			struck.append(entity_id)
+	for entity_id: int in struck:
+		if _monster_cache.has(entity_id):
+			GEventBus.hero_skill_attacked.emit(_build_skill_payload(skill, skill_id, entity_id, 1.0))
 
 
 ## One skill hit's payload against `target_id`; `power_scale` scales the skill's

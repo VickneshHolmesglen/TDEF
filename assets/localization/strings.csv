@@ -304,6 +304,8 @@ SKILL_UNLOCK_REQUIRES_NODE,Requires %s %s first
 SKILL_UNLOCK_POINTS,"Costs 1 %s skill point (you have %d), earned by fighting near %s towers"
 SKILL_UNLOCK_LOCKED_OUT,"Locked out: you chose %s at %s %s"
 SKILL_EFFECT_LINE,Effect: %s
+SKILL_DELIVERY_DASH,"Dashes up to %s cells at the target, striking everything on the way."
+SKILL_DELIVERY_WARD,"Plants a ward for %s that strikes everything within %s cells, at once and every %s."
 SKILL_EFFECT_DOT_BURN,Burns for %s%% of the target's HP over %s.
 SKILL_EFFECT_DOT_POISON,Poisons for %s%% of the target's HP over %s.
 SKILL_EFFECT_DOT_BLEED,Adds %d bleed stack(s) - %s%% of the target's HP per stack over %s (up to %d stacks).

@@ -170,6 +170,17 @@ signal hero_skill_activated(skill_id: String, target_position: Vector2)
 ## Key subscribers: Damage & Status (Rule IX / Formula D7 pipeline trigger).
 signal hero_skill_attacked(payload: HeroSkillAttackEvent)
 
+## Dash Strike (2026-12-08): the hero lunged from `from_position` to
+## `to_position` (world space) with a dash-delivery skill.
+## Key subscribers: MissionScene (dash trail effect).
+signal hero_dashed(from_position: Vector2, to_position: Vector2)
+
+## Warding Stone (2026-12-08): the hero planted a ward at `ward_position` that
+## strikes every monster within `radius` world units on placement and every
+## `pulse_interval` s for `duration` s.
+## Key subscribers: MissionScene (ward stone and pulse rings).
+signal hero_ward_planted(ward_position: Vector2, radius: float, duration: float, pulse_interval: float)
+
 ## Emitted by Hero System each second while a skill slot is on cooldown.
 ## Key subscribers: Mission HUD (skill button fill-drain display).
 signal hero_skill_cooldown_updated(skill_slot: int, cooldown_remaining: float, cooldown_max: float)
