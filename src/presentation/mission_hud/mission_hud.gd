@@ -257,6 +257,8 @@ func _ready() -> void:
 	GEventBus.item_removed.connect(_on_item_removed)
 	GEventBus.item_pickup_rejected.connect(_on_item_pickup_rejected)
 	GEventBus.skill_unlocked.connect(_on_skill_unlocked)
+	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
+	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
 	_build_skill_slots()
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_retry_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
@@ -330,6 +332,8 @@ func _exit_tree() -> void:
 	GEventBus.item_removed.disconnect(_on_item_removed)
 	GEventBus.item_pickup_rejected.disconnect(_on_item_pickup_rejected)
 	GEventBus.skill_unlocked.disconnect(_on_skill_unlocked)
+	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
+	GEventBus.supply_cache_collected.disconnect(_on_supply_cache_collected)
 	GEventBus.mission_launched.disconnect(_on_mission_launched_show_combat_cluster)
 
 
@@ -1391,6 +1395,18 @@ func _on_skill_unlocked(skill_id: String, _source_tower_id: int) -> void:
 	var definition: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(StringName(skill_id))
 	var label: String = definition.display_name if definition != null else skill_id
 	_show_toast(tr("HUD_TOAST_SKILL_LEARNED") % label)
+
+
+## Supply caches (2026-12-08): announce the drop and what opening it gave.
+func _on_supply_cache_dropped(_cache_id: int, _world_position: Vector2, _lifetime: float) -> void:
+	_show_toast(tr("HUD_TOAST_SUPPLY_CACHE_DROPPED"))
+
+
+func _on_supply_cache_collected(_cache_id: int, _world_position: Vector2, gold: int, heal: int) -> void:
+	if heal > 0:
+		_show_toast(tr("HUD_TOAST_SUPPLY_CACHE_OPENED") % [gold, heal])
+	else:
+		_show_toast(tr("HUD_TOAST_SUPPLY_CACHE_GOLD") % gold)
 
 
 func _show_toast(text: String) -> void:

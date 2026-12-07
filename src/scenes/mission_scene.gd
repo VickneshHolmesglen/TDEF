@@ -113,6 +113,9 @@ var _tower_visuals: Dictionary = {}  # tower_id(int) -> TowerInstance
 ## ProjectileVisual, placement VFX), kept separate from the static scene nodes.
 var _dynamic_visuals_root: Node2D
 
+## Supply caches (2026-12-08): cache_id -> its SupplyCacheVisual.
+var _supply_cache_visuals: Dictionary[int, SupplyCacheVisual] = {}
+
 
 func _ready() -> void:
 	_dynamic_visuals_root = Node2D.new()
@@ -149,6 +152,14 @@ func _ready() -> void:
 	_gameplay_root.add_child(mission_boons)
 	_tower_system.boons = mission_boons
 	mission_boons.hero = _hero
+	# Mission events slice 1 (2026-12-08): supply caches the hero walks over.
+	var supply_caches := SupplyCaches.new()
+	supply_caches.name = "SupplyCaches"
+	supply_caches.hero_position_source = _hero_world_position
+	supply_caches.hero_heal_sink = _hero.apply_heal
+	supply_caches.hero_max_hp_source = _hero.get_max_hp
+	supply_caches.hero_current_hp_source = _hero.get_current_hp
+	_gameplay_root.add_child(supply_caches)
 	# Fast-forward (1x/2x/3x); the HUD's speed button finds it via GameSpeed.GROUP_NAME.
 	var game_speed := GameSpeed.new()
 	game_speed.name = "GameSpeed"
@@ -174,6 +185,9 @@ func _ready() -> void:
 	GEventBus.tower_sabotaged.connect(_on_tower_sabotaged)
 	GEventBus.hero_dashed.connect(_on_hero_dashed)
 	GEventBus.hero_ward_planted.connect(_on_hero_ward_planted)
+	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
+	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
+	GEventBus.supply_cache_expired.connect(_on_supply_cache_expired)
 	GEventBus.tower_aura_pulse.connect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.connect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
@@ -194,6 +208,9 @@ func _exit_tree() -> void:
 	GEventBus.tower_sabotaged.disconnect(_on_tower_sabotaged)
 	GEventBus.hero_dashed.disconnect(_on_hero_dashed)
 	GEventBus.hero_ward_planted.disconnect(_on_hero_ward_planted)
+	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
+	GEventBus.supply_cache_collected.disconnect(_on_supply_cache_collected)
+	GEventBus.supply_cache_expired.disconnect(_on_supply_cache_expired)
 	GEventBus.tower_aura_pulse.disconnect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.disconnect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
@@ -504,6 +521,30 @@ func _on_hero_ward_planted(ward_position: Vector2, radius: float, duration: floa
 	_dynamic_visuals_root.add_child(fx)
 	fx.global_position = ward_position
 	fx.setup(radius, duration, pulse_interval)
+
+
+## Supply caches (2026-12-08): the crate drops in at the cache.
+func _on_supply_cache_dropped(cache_id: int, world_position: Vector2, lifetime: float) -> void:
+	var fx := SupplyCacheVisual.new()
+	fx.name = "SupplyCache_%d" % cache_id
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
+	fx.setup(lifetime)
+	_supply_cache_visuals[cache_id] = fx
+
+
+func _on_supply_cache_collected(cache_id: int, _world_position: Vector2, gold: int, _heal: int) -> void:
+	var fx: Variant = _supply_cache_visuals.get(cache_id)
+	_supply_cache_visuals.erase(cache_id)
+	if is_instance_valid(fx):
+		(fx as SupplyCacheVisual).open(gold)
+
+
+func _on_supply_cache_expired(cache_id: int) -> void:
+	var fx: Variant = _supply_cache_visuals.get(cache_id)
+	_supply_cache_visuals.erase(cache_id)
+	if is_instance_valid(fx):
+		(fx as SupplyCacheVisual).vanish()
 
 
 ## Shared color resolution for tower-owned VFX (TARGETING glow, ATTACKING

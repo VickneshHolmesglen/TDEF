@@ -181,6 +181,20 @@ signal hero_dashed(from_position: Vector2, to_position: Vector2)
 ## Key subscribers: MissionScene (ward stone and pulse rings).
 signal hero_ward_planted(ward_position: Vector2, radius: float, duration: float, pulse_interval: float)
 
+## Mission events (2026-12-08): a supply cache dropped at `world_position`;
+## it waits `lifetime` s for the hero to walk over it.
+## Key subscribers: MissionScene (crate visual), MissionHud (toast), audio.
+signal supply_cache_dropped(cache_id: int, world_position: Vector2, lifetime: float)
+
+## The hero opened supply cache `cache_id`: `gold` was paid through
+## resources_changed and `heal` HP restored.
+## Key subscribers: MissionScene (burst visual), MissionHud (toast), audio.
+signal supply_cache_collected(cache_id: int, world_position: Vector2, gold: int, heal: int)
+
+## Supply cache `cache_id` ran out of time (or the mission ended) unopened.
+## Key subscribers: MissionScene (crate visual fades out).
+signal supply_cache_expired(cache_id: int)
+
 ## Emitted by Hero System each second while a skill slot is on cooldown.
 ## Key subscribers: Mission HUD (skill button fill-drain display).
 signal hero_skill_cooldown_updated(skill_slot: int, cooldown_remaining: float, cooldown_max: float)

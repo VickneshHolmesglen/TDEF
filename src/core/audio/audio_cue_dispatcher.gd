@@ -286,6 +286,8 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.boss_died, func(_a: int, _b: StringName, _c: int, _d: String) -> void: dispatch_cue(&"boss_died"))
 	_wire(GEventBus.tower_sabotaged, func(tower_id: int, _b: float, _c: Vector2) -> void:
 			_dispatch_spatial(&"tower_sabotaged", _tower_cells.get(tower_id, _hero_cell)))
+	_wire(GEventBus.supply_cache_dropped, func(_a: int, _b: Vector2, _c: float) -> void: dispatch_cue(&"supply_cache_dropped"))
+	_wire(GEventBus.supply_cache_collected, func(_a: int, _b: Vector2, _c: int, _d: int) -> void: dispatch_cue(&"supply_cache_opened"))
 	_wire(GEventBus.boss_phase_changed, func(_a: int, _b: StringName, _c: int, _d: Vector2) -> void: dispatch_cue(&"boss_phase_changed"))
 	_wire(GEventBus.hero_damage_taken, func(_a: int, _b: int) -> void: dispatch_cue(&"hero_damage_taken"))
 	_wire(GEventBus.monster_hero_attack_winding_up, func(_a: int, _b: float) -> void: _dispatch_windup_warning())
