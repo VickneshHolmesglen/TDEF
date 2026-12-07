@@ -101,6 +101,9 @@ var _hero_cell: Vector2i = Vector2i(-1, -1)
 ## When unset (unit fixtures) a monster or the Hero is measured from the centre
 ## of its cached cell.
 var monster_position_source: Callable = Callable()
+## Burrowers (2026-12-07): monster_targetable_source(entity_id) -> bool, false
+## while the monster is underground. Injected by MissionScene; unset = all targetable.
+var monster_targetable_source: Callable = Callable()
 var hero_position_source: Callable = Callable()
 
 ## DI seams — untyped so RefCounted stubs work in unit tests.
@@ -179,6 +182,12 @@ func _tick_combat(delta: float) -> void:
 		return
 	for id: int in placed_towers:
 		var state: TowerMissionState = placed_towers[id] as TowerMissionState
+		# Aura buffs run out on time even while the tower is jammed.
+		if state.damage_buff_remaining > 0.0:
+			state.damage_buff_remaining -= delta
+			if state.damage_buff_remaining <= 0.0:
+				state.damage_buff_remaining = 0.0
+				state.damage_buff_fraction = 0.0
 		if state.sabotaged_remaining > 0.0:
 			state.sabotaged_remaining = maxf(0.0, state.sabotaged_remaining - delta)
 			continue
@@ -186,11 +195,6 @@ func _tick_combat(delta: float) -> void:
 		if state.attack_timer_remaining <= 0.0:
 			_try_attack(state)
 			state.attack_timer_remaining += 1.0 / (state.weapon.attack_speed * _boon_attack_speed_mult())
-		if state.damage_buff_remaining > 0.0:
-			state.damage_buff_remaining -= delta
-			if state.damage_buff_remaining <= 0.0:
-				state.damage_buff_remaining = 0.0
-				state.damage_buff_fraction = 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -560,11 +564,6 @@ func _tower_center(state: TowerMissionState) -> Vector2:
 
 ## Live world position of a cached monster: the injected source when it knows
 ## the id, else the centre of the monster's cached cell.
-## Burrowers (2026-12-07): monster_targetable_source(entity_id) -> bool, false
-## while the monster is underground. Injected by MissionScene; unset = all targetable.
-var monster_targetable_source: Callable = Callable()
-
-
 func _monster_position(entity_id: int) -> Vector2:
 	if monster_position_source.is_valid():
 		var live: Vector2 = monster_position_source.call(entity_id)

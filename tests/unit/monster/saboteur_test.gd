@@ -159,6 +159,23 @@ func test_jammed_tower_holds_its_attack_timer_until_the_jam_ends() -> void:
 	ts.free()
 
 
+func test_tower_system_jammed_tower_aura_buff_still_runs_out() -> void:
+	# Arrange
+	var ts := TowerSystem.new()
+	var state := _tower(ts, 1, Vector2.ZERO)
+	state.sabotaged_remaining = 3.0
+	state.damage_buff_remaining = 0.5
+	state.damage_buff_fraction = 0.2
+	ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	# Act
+	ts._tick_combat(0.6)
+	# Assert
+	assert_float(state.damage_buff_remaining).is_equal(0.0)
+	assert_float(state.damage_buff_fraction).is_equal(0.0)
+	assert_float(state.sabotaged_remaining).is_equal_approx(2.4, 0.0001)
+	ts.free()
+
+
 func test_wave_end_clears_the_jam() -> void:
 	var ts := TowerSystem.new()
 	var state := _tower(ts, 1, Vector2.ZERO)

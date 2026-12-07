@@ -275,7 +275,7 @@ func _pass1_damage() -> void:
 			# Impact pass slice 3: heavy hits (ImpactFeedback's definition) shove
 			# the visible body back along the lane; the path position is untouched.
 			entity.monster_instance.play_knockback(
-					ImpactFeedback.trauma_for_hit(float(dmg.amount), entity.scaled_hp, dmg.is_crit))
+					ImpactFeedback.trauma_for_hit(float(dealt), entity.scaled_hp, dmg.is_crit))
 		if entity.current_hp <= 0.0:
 			entity.current_hp = 0.0
 			entity.lifecycle_state = MonsterEntity.State.DEAD
