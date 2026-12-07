@@ -115,6 +115,8 @@ var _dynamic_visuals_root: Node2D
 
 ## Supply caches (2026-12-08): cache_id -> its SupplyCacheVisual.
 var _supply_cache_visuals: Dictionary[int, SupplyCacheVisual] = {}
+## Ambush groups (2026-12-08): the warning marker of the announced ambush.
+var _ambush_visual: AmbushWarningVisual = null
 
 
 func _ready() -> void:
@@ -160,6 +162,10 @@ func _ready() -> void:
 	supply_caches.hero_max_hp_source = _hero.get_max_hp
 	supply_caches.hero_current_hp_source = _hero.get_current_hp
 	_gameplay_root.add_child(supply_caches)
+	# Mission events slice 2 (2026-12-08): ambush packs from the map edge.
+	var ambush_groups := AmbushGroups.new()
+	ambush_groups.name = "AmbushGroups"
+	_gameplay_root.add_child(ambush_groups)
 	# Fast-forward (1x/2x/3x); the HUD's speed button finds it via GameSpeed.GROUP_NAME.
 	var game_speed := GameSpeed.new()
 	game_speed.name = "GameSpeed"
@@ -188,6 +194,9 @@ func _ready() -> void:
 	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
 	GEventBus.supply_cache_expired.connect(_on_supply_cache_expired)
+	GEventBus.ambush_announced.connect(_on_ambush_announced)
+	GEventBus.ambush_sprung.connect(_on_ambush_sprung)
+	GEventBus.ambush_cancelled.connect(_on_ambush_cancelled)
 	GEventBus.tower_aura_pulse.connect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.connect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
@@ -211,6 +220,9 @@ func _exit_tree() -> void:
 	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.disconnect(_on_supply_cache_collected)
 	GEventBus.supply_cache_expired.disconnect(_on_supply_cache_expired)
+	GEventBus.ambush_announced.disconnect(_on_ambush_announced)
+	GEventBus.ambush_sprung.disconnect(_on_ambush_sprung)
+	GEventBus.ambush_cancelled.disconnect(_on_ambush_cancelled)
 	GEventBus.tower_aura_pulse.disconnect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.disconnect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
@@ -538,6 +550,35 @@ func _on_supply_cache_collected(cache_id: int, _world_position: Vector2, gold: i
 	_supply_cache_visuals.erase(cache_id)
 	if is_instance_valid(fx):
 		(fx as SupplyCacheVisual).open(gold)
+
+
+## Ambush groups (2026-12-08): the warning marker at the map-edge entry.
+func _on_ambush_announced(approach: PackedVector2Array, warning_seconds: float, _pack_size: int) -> void:
+	if approach.is_empty():
+		return
+	if is_instance_valid(_ambush_visual):
+		_ambush_visual.dismiss()
+	var origin: Vector2 = approach[0]
+	var local := PackedVector2Array()
+	for p: Vector2 in approach:
+		local.append(p - origin)
+	_ambush_visual = AmbushWarningVisual.new()
+	_ambush_visual.name = "AmbushWarning"
+	_dynamic_visuals_root.add_child(_ambush_visual)
+	_ambush_visual.global_position = origin - Vector2(0.0, _terrain_lift(origin))
+	_ambush_visual.setup(local, warning_seconds)
+
+
+func _on_ambush_sprung(_entry_position: Vector2, _pack_size: int) -> void:
+	if is_instance_valid(_ambush_visual):
+		_ambush_visual.burst()
+	_ambush_visual = null
+
+
+func _on_ambush_cancelled() -> void:
+	if is_instance_valid(_ambush_visual):
+		_ambush_visual.dismiss()
+	_ambush_visual = null
 
 
 func _on_supply_cache_expired(cache_id: int) -> void:

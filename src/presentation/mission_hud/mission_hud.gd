@@ -259,6 +259,7 @@ func _ready() -> void:
 	GEventBus.skill_unlocked.connect(_on_skill_unlocked)
 	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
+	GEventBus.ambush_announced.connect(_on_ambush_announced)
 	_build_skill_slots()
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_retry_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
@@ -334,6 +335,7 @@ func _exit_tree() -> void:
 	GEventBus.skill_unlocked.disconnect(_on_skill_unlocked)
 	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.disconnect(_on_supply_cache_collected)
+	GEventBus.ambush_announced.disconnect(_on_ambush_announced)
 	GEventBus.mission_launched.disconnect(_on_mission_launched_show_combat_cluster)
 
 
@@ -1407,6 +1409,11 @@ func _on_supply_cache_collected(_cache_id: int, _world_position: Vector2, gold: 
 		_show_toast(tr("HUD_TOAST_SUPPLY_CACHE_OPENED") % [gold, heal])
 	else:
 		_show_toast(tr("HUD_TOAST_SUPPLY_CACHE_GOLD") % gold)
+
+
+## Ambush groups (2026-12-08): warn that a pack is breaking in from the flank.
+func _on_ambush_announced(_approach: PackedVector2Array, _warning_seconds: float, pack_size: int) -> void:
+	_show_toast(tr("HUD_TOAST_AMBUSH_ANNOUNCED") % pack_size)
 
 
 func _show_toast(text: String) -> void:

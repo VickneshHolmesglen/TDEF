@@ -493,3 +493,4 @@ BOON_HEROIC_MIGHT_NAME,Heroic Might
 BOON_HEROIC_MIGHT_DESC,Your hero deals +%s%% damage
 BOON_FLEET_FOOT_NAME,Fleet Foot
 BOON_FLEET_FOOT_DESC,Your hero moves %s%% faster
+HUD_TOAST_AMBUSH_ANNOUNCED,Ambush! %d enemies are breaking in from the flank.

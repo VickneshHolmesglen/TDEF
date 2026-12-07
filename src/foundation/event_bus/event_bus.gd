@@ -195,6 +195,20 @@ signal supply_cache_collected(cache_id: int, world_position: Vector2, gold: int,
 ## Key subscribers: MissionScene (crate visual fades out).
 signal supply_cache_expired(cache_id: int)
 
+## Mission events (2026-12-08): an ambush pack of `pack_size` breaks in from
+## the map edge in `warning_seconds`. `approach` holds the world points of its
+## run, map-edge entry first, the lane cell it joins last.
+## Key subscribers: MissionScene (warning marker), MissionHud (toast), audio.
+signal ambush_announced(approach: PackedVector2Array, warning_seconds: float, pack_size: int)
+
+## The announced ambush pack is breaking in at `entry_position` now.
+## Key subscribers: MissionScene (marker burst), audio.
+signal ambush_sprung(entry_position: Vector2, pack_size: int)
+
+## The announced ambush was called off before it broke in (wave or mission ended).
+## Key subscribers: MissionScene (marker fades out).
+signal ambush_cancelled()
+
 ## Emitted by Hero System each second while a skill slot is on cooldown.
 ## Key subscribers: Mission HUD (skill button fill-drain display).
 signal hero_skill_cooldown_updated(skill_slot: int, cooldown_remaining: float, cooldown_max: float)
