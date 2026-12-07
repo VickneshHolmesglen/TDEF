@@ -33,7 +33,7 @@ func before_test() -> void:
 	_camera = Camera2D.new()
 	_hero_parent.add_child(_camera)
 	_fb = HeroFeedback.new()
-	_fb.setup(_hero, _camera, _provider)
+	_fb.setup(_hero, _provider)
 	add_child(_fb)
 
 

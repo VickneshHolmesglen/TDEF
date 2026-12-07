@@ -284,6 +284,9 @@ func _connect_all_events() -> void:
 			_dispatch_with_variant(variant, &"tower_attacked", distance))
 	_wire(GEventBus.pre_placement_perk_activated, func(_a: int, _b: String) -> void: dispatch_cue(&"pre_placement_perk_activated"))
 	_wire(GEventBus.boss_died, func(_a: int, _b: StringName, _c: int, _d: String) -> void: dispatch_cue(&"boss_died"))
+	_wire(GEventBus.tower_sabotaged, func(tower_id: int, _b: float, _c: Vector2) -> void:
+			_dispatch_spatial(&"tower_sabotaged", _tower_cells.get(tower_id, _hero_cell)))
+	_wire(GEventBus.boss_phase_changed, func(_a: int, _b: StringName, _c: int, _d: Vector2) -> void: dispatch_cue(&"boss_phase_changed"))
 	_wire(GEventBus.hero_damage_taken, func(_a: int, _b: int) -> void: dispatch_cue(&"hero_damage_taken"))
 	_wire(GEventBus.monster_hero_attack_winding_up, func(_a: int, _b: float) -> void: _dispatch_windup_warning())
 	_wire(GEventBus.monster_hero_attack_resolved, func(_a: int, hit: bool) -> void:

@@ -5,7 +5,7 @@ extends RefCounted
 ## key that defaults to false, so it can be flipped by hand, by a test, or by a future settings
 ## screen with no code change. No UI and no persistence yet.
 ##
-## Honored by: the big-hit screen shake (skipped), the low-HP vignette pulse (steady), the
+## Honored by: every screen shake (ImpactFeedback skips it; its hit stop stays), the heavy-hit monster knockback (skipped), the low-HP vignette pulse (steady), the
 ## telegraph pulse (steady tint), and the death shockwave ring (skipped).
 ##
 ## Usage: if ReduceMotion.enabled(): return

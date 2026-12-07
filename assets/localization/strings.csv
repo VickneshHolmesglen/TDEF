@@ -205,6 +205,15 @@ MISSION_SELECT_BROWSE_HINT,Select a mission to choose its difficulty and run mod
 MISSION_SELECT_DIFFICULTY_HEADER,Difficulty
 MISSION_SELECT_MODIFIERS_HEADER,Run Modifiers
 HUD_SELL,Sell
+HUD_TARGET_PREFIX,Target: %s
+HUD_TARGET_TOOLTIP,"Which monster this tower shoots. Click to change."
+TARGETING_CLOSEST_TO_GOAL,First
+TARGETING_FURTHEST_FROM_GOAL,Last
+TARGETING_HIGHEST_HP,Strongest
+TARGETING_LOWEST_HP,Weakest
+TARGETING_CLOSEST_TO_TOWER,Closest
+TARGETING_SCATTER,Scatter
+TARGETING_SPAWN_ORDER,Oldest
 HUD_ULTIMATE,Ultimate
 HUD_RETRY,Retry
 HUD_READY,Ready
@@ -408,6 +417,9 @@ HUD_CALLOUT_FINAL_WAVE,Final Wave
 HUD_CALLOUT_WAVE_CLEARED,Wave Cleared
 HUD_CALLOUT_FORTIFY,Fortify your defenses
 HUD_CALLOUT_BOSS,A champion approaches
+HUD_CALLOUT_BOSS_PHASE,%s Enrages!
+BOSS_PHASE_WARLORD,War Cry: his raiders rush in
+BOSS_PHASE_SENTINEL,Rift Surge: hounds pour through the tear
 MAIN_MENU_RECOVERY_TITLE,Interrupted Mission
 DEFENSE_CARD_REQUIRES,Requires %s
 DEFENSE_CARD_UNLOCKS,Unlocks %s
@@ -439,3 +451,40 @@ FORGE_COST_MATERIAL,Material
 FORGE_COST_COMMON,Common
 FORGE_COST_UNCOMMON,Uncommon
 FORGE_COST_RARE,Rare
+MONSTER_AFFIX_NAMEPLATE,{affix} {name}
+MONSTER_AFFIX_SWIFT,Swift
+MONSTER_AFFIX_FORTIFIED,Fortified
+MONSTER_AFFIX_REGENERATING,Regenerating
+MONSTER_AFFIX_VENGEFUL,Vengeful
+MONSTER_AFFIX_SHIELDED,Shielded
+MONSTER_AFFIX_SPLITTING,Splitting
+MONSTER_AFFIX_VAMPIRIC,Vampiric
+HUD_BOON_TITLE,Choose a boon for this mission
+HUD_BOON_TITLE_PENDING,Choose a boon for this mission (%d waiting)
+HUD_BOON_STACKS,(%d/%d)
+HUD_BOON_REROLL,Reroll (%d left)
+HUD_BOON_REROLL_NONE,No rerolls left
+HUD_BOONS_ACTIVE_STACKS,x%d
+BOON_RARITY_COMMON,Common
+BOON_RARITY_RARE,Rare
+BOON_RARITY_EPIC,Epic
+BOON_SHARPENED_STEEL_NAME,Sharpened Steel
+BOON_SHARPENED_STEEL_DESC,All towers deal +%s%% damage
+BOON_QUICK_HANDS_NAME,Quick Hands
+BOON_QUICK_HANDS_DESC,All towers attack %s%% faster
+BOON_EAGLE_EYE_NAME,Eagle Eye
+BOON_EAGLE_EYE_DESC,All towers gain +%s range
+BOON_KEEN_SIGHT_NAME,Keen Sight
+BOON_KEEN_SIGHT_DESC,All towers gain +%s%% crit chance
+BOON_BOUNTY_NAME,Bounty
+BOON_BOUNTY_DESC,+%s gold for every monster slain
+BOON_WAR_CHEST_NAME,War Chest
+BOON_WAR_CHEST_DESC,Gain %s gold now
+BOON_HONED_EDGES_NAME,Honed Edges
+BOON_HONED_EDGES_DESC,Non-elemental towers deal +%s%% damage
+BOON_ELEMENTAL_SURGE_NAME,Elemental Surge
+BOON_ELEMENTAL_SURGE_DESC,Elemental towers deal +%s%% damage
+BOON_HEROIC_MIGHT_NAME,Heroic Might
+BOON_HEROIC_MIGHT_DESC,Your hero deals +%s%% damage
+BOON_FLEET_FOOT_NAME,Fleet Foot
+BOON_FLEET_FOOT_DESC,Your hero moves %s%% faster

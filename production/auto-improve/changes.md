@@ -34,3 +34,22 @@ Details for each are in `log.md`.
 29. Menagerie shows creature state and happiness in words; roster cards fit at 720p
 30. Mission Select details scroll inside their panel instead of jumping
 31. Inventory bag: an empty tab names the tabs that hold your items
+32. The hero can no longer walk off the map onto the lane entrance
+33. The Wave report now sits on the right above the Next Wave card instead of covering the spawn end
+34. Heavy hits, crits, elite and boss kills and big hits on the hero now punch: the screen shakes by how hard the hit was and the game freezes for a split second
+35. Damage numbers now pop in with a bounce and an outline, and critical hits pop much bigger and fly higher
+36. Heavy hits and crits now knock monsters back a step along the lane before they recover (big elites and bosses barely budge)
+37. Elite monsters can now roll a Shielded affix: a blue ward soaks your first hits (burns and poisons go straight through) and bursts when broken; every affixed elite now shows its affix in its name, like "Shielded Forest Troll"
+38. Elite monsters can now roll a Splitting affix (pink cracked ring): when killed they burst into two smaller copies of themselves that carry on down the lane
+39. Elite monsters can now roll a Vampiric affix (crimson fanged ring): every hit it lands on your hero heals it, shown by crimson drops spiralling into its body
+40. Regular monsters can now roll affixes too: from wave 3 onward a growing share of ordinary monsters (up to 1 in 4 in late waves) spawn Swift, Fortified, Regenerating, Vengeful, Shielded or Splitting, with the same ring, name tag and bigger rewards as affixed elites
+41. A swirling violet portal now opens at the lane entrance when each wave starts; monsters spring out of it one by one and it closes when the wave ends
+42. Each wave now starts with a deep two-blast war horn instead of the old short jingle
+43. After each wave you now pick 1 of 3 boons that last the rest of the mission: sharper, faster, longer-ranged or luckier towers, gold for every kill, or a war chest of gold
+44. Four new boons join the between-wave picks: Honed Edges for non-elemental towers, Elemental Surge for elemental towers, Heroic Might for your hero's damage and Fleet Foot for your hero's speed
+45. Boon cards now come in Common, Rare and Epic with bigger bonuses, you get one free reroll per mission, and the boons you hold show as chips at the bottom of the screen
+46. The Goblin Warlord and the Rift Sentinel now enrage at half health: they swell, roar, call in reinforcements and speed up, with a red flash and an "Enrages!" banner
+47. New monster: the Goblin Sapper digs under the lane, untouchable while it tunnels behind a moving dirt mound, then bursts back out (first seen in the Foothills)
+48. New monster: the Goblin Saboteur throws jinx bombs that jam your nearest tower for a few seconds, wrapping it in sparking smoke (first seen in the Hollow)
+49. New monster: the Goblin Shieldbearer raises a tower shield that halves tower damage to the monsters marching behind it, marked with a blue shield icon (first seen in the Twinpass)
+50. Towers can be clicked between waves to choose what they shoot: First, Last, Strongest, Weakest or Closest (the Sell button now shows up too)

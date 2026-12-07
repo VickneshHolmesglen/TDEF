@@ -29,6 +29,8 @@ signal route_updated(routes: Array)
 ## disappear during PRE_WAVE, not just become non-interactive, so it's a
 ## sibling of NonReadyControls rather than a child of it.
 @onready var _sell_button: Button = $SellButton
+## Cycles the inspected tower's targeting mode (First/Last/Strongest/...).
+@onready var _target_button: Button = $TargetButton
 ## Everything except Ready/Sell — build list, cell overlay/cursor.
 ## During PRE_WAVE, every child of this container becomes non-interactive
 ## (Rule 6) without being destroyed or hidden.
@@ -200,6 +202,8 @@ const SKIP_LABEL: StringName = &"HUD_SKIP_COUNTDOWN"  ## AC-42 — exact copy is
 var _inspected_tower_id: int = -1
 var _is_pre_wave: bool = false
 var _sell_focus_ring: Panel = null
+## The inspected tower's current targeting mode, as the Target button shows it.
+var _inspected_targeting_mode: String = ""
 
 ## Tower Stats Panel (player-requested 2026-08-16, "UI Changes.PNG" blue box):
 ## shows the selected Build Panel tile's full stats while it's armed for
@@ -229,6 +233,11 @@ func _ready() -> void:
 	_ready_button.focus_entered.connect(_update_ready_focus_ring)
 	_ready_button.focus_exited.connect(_update_ready_focus_ring)
 	_sell_button.pressed.connect(_on_sell_pressed)
+	_target_button.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
+	_target_button.tooltip_text = tr(&"HUD_TARGET_TOOLTIP")
+	_target_button.pressed.connect(_on_target_pressed)
+	GEventBus.tower_inspected.connect(_on_tower_inspected)
+	GEventBus.tower_targeting_mode_changed.connect(_on_tower_targeting_mode_changed)
 	_build_sell_focus_ring()
 	_sell_button.focus_entered.connect(_update_sell_focus_ring)
 	_sell_button.focus_exited.connect(_update_sell_focus_ring)
@@ -261,6 +270,10 @@ func _exit_tree() -> void:
 		GEventBus.tower_placement_blocked.disconnect(_on_tower_placement_blocked)
 	if GEventBus.tower_placed.is_connected(_on_tower_placed):
 		GEventBus.tower_placed.disconnect(_on_tower_placed)
+	if GEventBus.tower_inspected.is_connected(_on_tower_inspected):
+		GEventBus.tower_inspected.disconnect(_on_tower_inspected)
+	if GEventBus.tower_targeting_mode_changed.is_connected(_on_tower_targeting_mode_changed):
+		GEventBus.tower_targeting_mode_changed.disconnect(_on_tower_targeting_mode_changed)
 	if _input_mode_tracker != null and _input_mode_tracker.input_mode_changed.is_connected(_update_ready_focus_ring):
 		_input_mode_tracker.input_mode_changed.disconnect(_update_ready_focus_ring)
 	if _input_mode_tracker != null and _input_mode_tracker.input_mode_changed.is_connected(_update_sell_focus_ring):
@@ -545,6 +558,8 @@ func _render_full_breakdown(composition: Array) -> void:
 ## still one host child. The card is bottom-anchored just above Sell and
 ## grows upward, so the status/loot cards above it can grow downward.
 const COMPOSITION_CARD_BOTTOM: float = 616.0
+## Group of the live Next Wave card, so WaveReport can stack above it.
+const NEXT_WAVE_CARD_GROUP: StringName = &"hud_next_wave_card"
 const COMPOSITION_CARD_LEFT: float = 1128.0
 const COMPOSITION_CARD_WIDTH: float = 144.0
 var _composition_card: PanelContainer = null
@@ -553,6 +568,7 @@ var _composition_card: PanelContainer = null
 func _build_composition_card() -> void:
 	_composition_card = MissionHud.make_card("CompositionCard")
 	_composition_card.custom_minimum_size.x = COMPOSITION_CARD_WIDTH
+	_composition_card.add_to_group(NEXT_WAVE_CARD_GROUP)
 	add_child(_composition_card)
 	move_child(_composition_card, _composition_preview_host.get_index())
 	var body := VBoxContainer.new()
@@ -619,6 +635,7 @@ func set_pre_wave_interactivity(is_pre_wave: bool) -> void:
 ## — the two independent axes this AC gates on.
 func _update_sell_button_existence() -> void:
 	_sell_button.visible = not _is_pre_wave and _inspected_tower_id != -1
+	_target_button.visible = _sell_button.visible
 
 
 ## Public setter for the (out-of-scope, assumed-external) Tower Info Panel
@@ -638,6 +655,34 @@ func set_inspected_tower(tower_id: int) -> void:
 func _on_sell_pressed() -> void:
 	GEventBus.tower_sell_requested.emit(_inspected_tower_id)
 	set_inspected_tower(-1)
+
+
+## Selection from the mission scene (a click on a placed tower, -1 = none).
+func _on_tower_inspected(tower_id: int, targeting_mode: String) -> void:
+	_inspected_targeting_mode = targeting_mode
+	set_inspected_tower(tower_id)
+	_refresh_target_button()
+
+
+func _on_target_pressed() -> void:
+	if _inspected_tower_id != -1:
+		GEventBus.tower_targeting_cycle_requested.emit(_inspected_tower_id)
+
+
+func _on_tower_targeting_mode_changed(tower_id: int, targeting_mode: String) -> void:
+	if tower_id != _inspected_tower_id:
+		return
+	_inspected_targeting_mode = targeting_mode
+	_refresh_target_button()
+
+
+## Player-facing name of a targeting mode ("First", "Strongest", ...).
+static func targeting_mode_label(targeting_mode: String) -> String:
+	return TranslationServer.translate(StringName("TARGETING_" + targeting_mode))
+
+
+func _refresh_target_button() -> void:
+	_target_button.text = tr(&"HUD_TARGET_PREFIX") % targeting_mode_label(_inspected_targeting_mode)
 
 
 func _build_sell_focus_ring() -> void:

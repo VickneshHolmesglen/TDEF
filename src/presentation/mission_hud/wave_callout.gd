@@ -25,6 +25,11 @@ const RIBBON_CENTER_Y: float = 0.36
 const TITLE_FONT_SIZE: int = 52
 const SUBTITLE_FONT_SIZE: int = 20
 const BOSS_TIER: int = 2  ## MonsterResource.tier: 0=STANDARD 1=ELITE 2=BOSS
+## Boss phase 2: a red wash over the whole screen that fades out with the roar.
+## Kept well below full opacity (photosensitivity); not motion, so ReduceMotion keeps it.
+const PHASE_FLASH_COLOR: Color = Color(0.85, 0.1, 0.05, 0.32)
+const PHASE_FLASH_SECONDS: float = 0.6
+const PHASE_ACCENT: Color = Color(0.95, 0.25, 0.2)
 
 var _queue: Array[Dictionary] = []
 var _showing: bool = false
@@ -43,6 +48,8 @@ var _rule_bottom: ColorRect
 var _content: VBoxContainer
 var _title: Label
 var _subtitle: Label
+var _phase_flash: ColorRect
+var _flash_tween: Tween = null
 
 
 func _ready() -> void:
@@ -57,6 +64,7 @@ func _ready() -> void:
 	GEventBus.monster_spawned.connect(_on_monster_spawned)
 	GEventBus.monster_breached.connect(_on_monster_breached)
 	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
+	GEventBus.boss_phase_changed.connect(_on_boss_phase_changed)
 
 
 func _exit_tree() -> void:
@@ -65,6 +73,7 @@ func _exit_tree() -> void:
 	GEventBus.monster_spawned.disconnect(_on_monster_spawned)
 	GEventBus.monster_breached.disconnect(_on_monster_breached)
 	GEventBus.mission_phase_changed.disconnect(_on_mission_phase_changed)
+	GEventBus.boss_phase_changed.disconnect(_on_boss_phase_changed)
 
 
 ## Queues a callout. `accent` tints the subtitle and rules (gold for routine beats, warning
@@ -83,6 +92,13 @@ func get_queued_count() -> int:
 
 
 func _build() -> void:
+	_phase_flash = ColorRect.new()
+	_phase_flash.name = &"PhaseFlash"
+	_phase_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_phase_flash.color = Color(PHASE_FLASH_COLOR, 0.0)
+	_phase_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_phase_flash)
+
 	_ribbon = TextureRect.new()
 	_ribbon.name = &"Ribbon"
 	_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -218,6 +234,10 @@ func _clear() -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	_tween = null
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	_flash_tween = null
+	_phase_flash.color.a = 0.0
 	_showing = false
 	visible = false
 
@@ -249,6 +269,34 @@ func _on_monster_spawned(payload: MonsterSpawnedEvent) -> void:
 	if resource == null or resource.tier != BOSS_TIER:
 		return
 	show_callout(resource.display_name, tr("HUD_CALLOUT_BOSS"), ShellChromeStyle.UI_WARNING_ORANGE)
+
+
+## Boss phase 2: red screen wash plus a "<Boss> Enrages!" callout naming the new move.
+func _on_boss_phase_changed(_entity_id: int, monster_id: StringName, _phase: int, _world_position: Vector2) -> void:
+	if _terminal:
+		return
+	var resource: MonsterResource = GGameDataRegistry.get_monster_resource(monster_id)
+	if resource == null:
+		return
+	play_phase_flash()
+	show_callout(tr("HUD_CALLOUT_BOSS_PHASE") % resource.display_name,
+			tr(resource.phase2_title_key) if resource.phase2_title_key != "" else "", PHASE_ACCENT)
+
+
+## Flashes the red phase wash. The callout node stays visible while it fades even
+## when no banner is up. Public for tests.
+func play_phase_flash() -> void:
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	visible = true
+	_phase_flash.color = PHASE_FLASH_COLOR
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(_phase_flash, "color:a", 0.0, PHASE_FLASH_SECONDS) 			.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+
+
+## Test/inspection accessor: current alpha of the phase wash.
+func get_phase_flash_alpha() -> float:
+	return _phase_flash.color.a
 
 
 func _on_mission_phase_changed(_previous_phase: String, new_phase: String, _timestamp: float) -> void:

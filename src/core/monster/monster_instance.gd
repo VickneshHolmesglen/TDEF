@@ -32,7 +32,14 @@ const MONSTER_TEXTURES: Dictionary[StringName, Texture2D] = {
 	&"shade_stalker": preload("res://assets/art/monsters/shade_stalker.png"),
 	&"rift_hound": preload("res://assets/art/monsters/rift_hound.png"),
 	&"goblin_drummer": preload("res://assets/art/monsters/goblin_drummer.png"),
+	# Sapper and Saboteur (2026-12-07): 2D fallback reuses the runner sprite; missions draw the 3D model.
+	&"goblin_sapper": preload("res://assets/art/monsters/goblin_runner.png"),
+	&"goblin_saboteur": preload("res://assets/art/monsters/goblin_runner.png"),
+	&"goblin_shieldbearer": preload("res://assets/art/monsters/armored_brute.png"),
 }
+## Ids whose 2D fallback deliberately borrows another monster's sprite (they
+## only ever show as their 3D model in missions with a scenery profile).
+const BORROWED_SPRITE_IDS: Array[StringName] = [&"goblin_sapper", &"goblin_saboteur", &"goblin_shieldbearer"]
 
 ## Target on-screen size (world units, matches MonsterManager.CELL_SIZE=64) for
 ## a sprite's longest edge, by MonsterResource.tier (0=STANDARD/1=ELITE fit one
@@ -66,8 +73,33 @@ const AFFIX_COLORS: Dictionary[StringName, Color] = {
 	&"fortified": Color(0.75, 0.8, 0.9),
 	&"regenerating": Color(0.45, 0.95, 0.45),
 	&"vengeful": Color(1.0, 0.35, 0.3),
+	&"shielded": Color(0.45, 0.65, 1.0),
+	&"splitting": Color(0.95, 0.55, 0.95),
+	&"vampiric": Color(0.85, 0.1, 0.25),
 }
+## Localised adjective for each affix, shown on the elite's name tag.
+const AFFIX_NAME_KEYS: Dictionary[StringName, String] = {
+	&"swift": "MONSTER_AFFIX_SWIFT",
+	&"fortified": "MONSTER_AFFIX_FORTIFIED",
+	&"regenerating": "MONSTER_AFFIX_REGENERATING",
+	&"vengeful": "MONSTER_AFFIX_VENGEFUL",
+	&"shielded": "MONSTER_AFFIX_SHIELDED",
+	&"splitting": "MONSTER_AFFIX_SPLITTING",
+	&"vampiric": "MONSTER_AFFIX_VAMPIRIC",
+}
+const AFFIX_TAG_FONT_SIZE: int = 12
+## Shield bubble: radius as a share of the sprite's larger half-extent; the
+## bright arc shrinks with the ward that is left (a meter, not just a tint).
+const SHIELD_BUBBLE_RADIUS_SCALE: float = 1.15
+const SHIELD_BREAK_SECONDS: float = 0.3
+## Splitting brood: springs from this share of its body scale to full size.
+const SPLIT_POP_START: float = 0.3
+const SPLIT_POP_SECONDS: float = 0.22
 const AFFIX_RING_Y_SQUASH: float = 0.45
+## Vampiric drain: crimson drops spiral from a wide ring into the body when a
+## hit on the Hero heals the elite.
+const VAMPIRIC_DRAIN_SECONDS: float = 0.45
+const VAMPIRIC_DRAIN_DROPS: int = 8
 const ELITE_BADGE_COLOR: Color = Color(0.784, 0.847, 0.909)  ## Silver / cold-white — GDD's own #C8D8E8 provisional value
 const BOSS_BADGE_COLOR: Color = Color(0.9, 0.75, 0.2)  ## gold crown
 
@@ -96,7 +128,7 @@ const NAMEPLATE_Y_OFFSET: float = 10.0  ## world units above the sprite's own to
 ## Status pips (2026-11-03, design/quick-specs/status-pips-2026-11-03.md): one
 ## small glyph per active status, left to right along the sprite's top-left.
 ## Each status has its own SHAPE as well as colour (readable without colour).
-const STATUS_ORDER: Array[StringName] = [&"burn", &"poison", &"bleed", &"slow", &"stun", &"shred", &"haste"]
+const STATUS_ORDER: Array[StringName] = [&"burn", &"poison", &"bleed", &"slow", &"stun", &"shred", &"haste", &"guard"]
 const STATUS_COLORS: Dictionary[StringName, Color] = {
 	&"burn": Color(1.0, 0.55, 0.15),    # flame triangle
 	&"poison": Color(0.45, 0.85, 0.3),  # drop
@@ -105,6 +137,7 @@ const STATUS_COLORS: Dictionary[StringName, Color] = {
 	&"stun": Color(1.0, 0.9, 0.3),      # star
 	&"shred": Color(0.75, 0.5, 1.0),    # cross
 	&"haste": Color(1.0, 0.45, 0.75),   # up double chevron (2026-11-04, drummer haste)
+	&"guard": Color(0.62, 0.8, 1.0),    # kite shield (2026-12-07, behind a shield-bearer)
 }
 const STATUS_PIP_SIZE: float = 10.0
 const STATUS_PIP_GAP: float = 3.0
@@ -131,6 +164,15 @@ var _telegraph_active: bool = false
 var _statuses: Array[StringName] = []
 ## Elite affix ring at the feet (elite-affixes-2026-11-04.md). &"" = none.
 var _affix: StringName = &""
+## Shielded affix: ward left, 0..1 (0 hides the bubble).
+var _shield_fraction: float = 0.0
+var _body_scale: float = 1.0
+var _enraged: bool = false
+## Break burst: 1 -> 0 while the ring expands and fades.
+var _shield_break_t: float = 0.0
+## Vampiric drain progress, 1 at the start of the drain down to 0.
+var _drain_t: float = 0.0
+var _display_name: String = ""
 var _telegraph_progress: float = 0.0
 var _telegraph_range_cells: int = 0
 var _telegraph_center_offset: Vector2 = Vector2.ZERO
@@ -208,6 +250,13 @@ const FLY_HEIGHT_PX: float = 14.0
 ## Node alpha while a stealthed monster is hidden from towers.
 const STEALTH_HIDDEN_ALPHA: float = 0.35
 const HEAL_GLOW_COLOR: Color = Color(0.55, 1.0, 0.55)
+## Boss phase 2: the body swells by this much, flashes red, and keeps a jagged
+## red ring at its feet for the rest of the fight.
+const ENRAGE_SCALE: float = 1.15
+const ENRAGE_SWELL_SECONDS: float = 0.35
+const ENRAGE_COLOR: Color = Color(1.0, 0.3, 0.2)
+const ENRAGE_FLASH_SECONDS: float = 0.8
+const ENRAGE_RING_SPIKES: int = 14
 const HEAL_GLOW_SECONDS: float = 0.45
 var _heal_tween: Tween = null
 
@@ -215,14 +264,138 @@ var _heal_tween: Tween = null
 ## Lifts the sprite off its shadow so a flyer reads as airborne at a glance.
 func set_flying(flying: bool) -> void:
 	_flying = flying
-	_sprite.position.y = -FLY_HEIGHT_PX if flying else 0.0
+	_apply_sprite_position()
+
+
+# --- Heavy-hit knockback (Impact pass slice 3, 2026-12-06) --------------------
+# Presentation only: the monster's path position never changes. The sprite and
+# the 3D model are shoved back along the lane (against the way it last walked)
+# and spring back to their true spot. Uses its own channel (_knock_offset), so
+# it never fights the flyer lift or the hit flash. ReduceMotion skips it.
+
+## Shove distance (world units) for the lightest and the heaviest heavy hit.
+const KNOCKBACK_MIN_PX: float = 8.0
+const KNOCKBACK_MAX_PX: float = 14.0
+## Share of the shove per tier (0 STANDARD, 1 ELITE, 2 BOSS): big bodies barely budge.
+const KNOCKBACK_TIER_SCALE: Array[float] = [1.0, 0.6, 0.3]
+const KNOCKBACK_OUT_SECONDS: float = 0.06
+const KNOCKBACK_BACK_SECONDS: float = 0.2
+var _knock_offset: Vector2 = Vector2.ZERO
+var _knock_tween: Tween = null
+## Last non-zero walking direction (unit vector); ZERO until the monster has moved.
+var _heading: Vector2 = Vector2.ZERO
+
+
+## Shove distance for a hit with ImpactFeedback trauma `trauma` on a monster of
+## `tier`: 0 for an ordinary hit, KNOCKBACK_MIN_PX..MAX_PX for heavy ones, scaled by tier.
+## Example: MonsterInstance.knockback_distance(0.45, 0) -> about 12.
+static func knockback_distance(trauma: float, tier: int) -> float:
+	if trauma <= 0.0:
+		return 0.0
+	var t: float = clampf(inverse_lerp(ImpactFeedback.HEAVY_HIT_TRAUMA_MIN,
+			ImpactFeedback.HEAVY_HIT_TRAUMA_MAX + ImpactFeedback.CRIT_TRAUMA_BONUS, trauma), 0.0, 1.0)
+	var tier_scale: float = KNOCKBACK_TIER_SCALE[clampi(tier, 0, KNOCKBACK_TIER_SCALE.size() - 1)]
+	return lerpf(KNOCKBACK_MIN_PX, KNOCKBACK_MAX_PX, t) * tier_scale
+
+
+## Shoves the visible body back along the lane for a heavy hit (see
+## knockback_distance) and springs it back. Does nothing under ReduceMotion,
+## for ordinary hits, or before the monster has walked (no lane direction yet).
+## Example: entity.monster_instance.play_knockback(ImpactFeedback.trauma_for_hit(90.0, 200.0, false))
+func play_knockback(trauma: float) -> void:
+	var distance: float = knockback_distance(trauma, _tier)
+	if distance <= 0.0 or _heading == Vector2.ZERO or ReduceMotion.enabled():
+		return
+	if _knock_tween != null and _knock_tween.is_valid():
+		_knock_tween.kill()
+	var peak: Vector2 = -_heading * distance
+	_knock_tween = create_tween()
+	_knock_tween.tween_method(_set_knock_offset, _knock_offset, peak, KNOCKBACK_OUT_SECONDS) 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_knock_tween.tween_method(_set_knock_offset, peak, Vector2.ZERO, KNOCKBACK_BACK_SECONDS) 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## Current visual knockback offset (world units; ZERO at rest).
+func get_knock_offset() -> Vector2:
+	return _knock_offset
+
+
+func _set_knock_offset(offset: Vector2) -> void:
+	_knock_offset = offset
+	_apply_sprite_position()
+
+
+func _apply_sprite_position() -> void:
+	_sprite.position = Vector2(0.0, -FLY_HEIGHT_PX if _flying else 0.0) + _knock_offset
 
 
 ## Fades the monster while towers cannot see it; full opacity once revealed.
 ## Elite affix ring (&"" hides it).
 func set_affix(affix: StringName) -> void:
 	_affix = affix
+	_configure_nameplate(_display_name)
+
+
+## Shielded affix: share of the ward left (0..1); 0 hides the bubble.
+func set_shield_fraction(fraction: float) -> void:
+	_shield_fraction = clampf(fraction, 0.0, 1.0)
 	queue_redraw()
+
+
+func get_shield_fraction() -> float:
+	return _shield_fraction
+
+
+## The ward shatters: a blue ring bursts outward and fades.
+func play_shield_break() -> void:
+	_shield_fraction = 0.0
+	var tween := create_tween()
+	tween.tween_method(func(v: float) -> void:
+		_shield_break_t = v
+		queue_redraw(), 1.0, 0.0, SHIELD_BREAK_SECONDS)
+
+
+## Vampiric affix: a landed hit on the Hero heals the elite. Crimson drops
+## spiral in from a wide ring and the body flashes red, so the heal reads.
+## Under Reduce Motion the drops stay put and only fade.
+## Example: `instance.play_vampiric_drain()`
+func play_vampiric_drain() -> void:
+	_drain_t = 1.0
+	queue_redraw()
+	var tween := create_tween()
+	tween.tween_method(func(v: float) -> void:
+		_drain_t = v
+		queue_redraw(), 1.0, 0.0, VAMPIRIC_DRAIN_SECONDS).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_play_body_tint(AFFIX_COLORS[&"vampiric"].lightened(0.3), VAMPIRIC_DRAIN_SECONDS)
+
+
+## Drain progress, 1 when a drain starts down to 0 (0 when idle).
+func get_drain_progress() -> float:
+	return _drain_t
+
+
+## Draws the whole body (sprite, rings, 3D model) at `body_scale`; a Splitting
+## elite's brood uses 0.7. `pop` springs it in from 30% of that size (skipped
+## under Reduce Motion).
+## Example: `instance.set_body_scale(0.7, true)`
+func set_body_scale(body_scale: float, pop: bool = false) -> void:
+	_body_scale = body_scale
+	if pop and not ReduceMotion.enabled():
+		_apply_body_scale(body_scale * SPLIT_POP_START)
+		var tween := create_tween()
+		tween.tween_method(_apply_body_scale, body_scale * SPLIT_POP_START, body_scale,
+				SPLIT_POP_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		_apply_body_scale(body_scale)
+
+
+func get_body_scale() -> float:
+	return _body_scale
+
+
+func _apply_body_scale(value: float) -> void:
+	scale = Vector2(value, value)
+	if _model != null:
+		_model.set_body_scale(value)
 
 
 func get_affix() -> StringName:
@@ -235,15 +408,143 @@ func set_stealth_hidden(hidden: bool) -> void:
 		_model.set_alpha(modulate.a)
 
 
+# --- Burrow (2026-12-07, monster roles) ---------------------------------------
+## Seconds the body takes to sink into the ground / pop back out.
+const BURROW_SINK_SECONDS: float = 0.3
+const BURROW_EMERGE_SECONDS: float = 0.28
+## How far (world units) the 3D model sinks below the ground when fully under.
+const BURROW_DEPTH_PX: float = 46.0
+## Dirt-mound size relative to the sprite half-width, and its colours.
+const BURROW_MOUND_WIDTH: float = 0.62
+const BURROW_MOUND_DARK: Color = Color(0.29, 0.2, 0.13)
+const BURROW_MOUND_MID: Color = Color(0.48, 0.34, 0.21)
+const BURROW_MOUND_LIGHT: Color = Color(0.66, 0.5, 0.32)
+## Dirt clods thrown up when it digs in or bursts out.
+const BURROW_PUFF_SECONDS: float = 0.45
+const BURROW_PUFF_CLODS: int = 9
+var _burrowed: bool = false
+## 0 on the surface .. 1 fully underground (tweened).
+var _burrow_t: float = 0.0
+var _burrow_tween: Tween = null
+## Seconds underground, for the mound's crumb wobble.
+var _burrow_time: float = 0.0
+## 1 -> 0 while the dirt puff plays.
+var _puff_t: float = 0.0
+
+
+## Burrower: sinks the body into the ground behind a travelling dirt mound
+## (true) or bursts back out of it (false), throwing up dirt either way.
+## Reduce Motion snaps the sink and skips the clods.
+## Example: entity.monster_instance.set_burrowed(true)
+func set_burrowed(burrowed: bool) -> void:
+	if burrowed == _burrowed:
+		return
+	_burrowed = burrowed
+	_burrow_time = 0.0
+	if _burrow_tween != null and _burrow_tween.is_valid():
+		_burrow_tween.kill()
+	var target: float = 1.0 if burrowed else 0.0
+	if ReduceMotion.enabled():
+		_set_burrow_t(target)
+		return
+	_burrow_tween = create_tween()
+	if burrowed:
+		_burrow_tween.tween_method(_set_burrow_t, _burrow_t, target, BURROW_SINK_SECONDS) 				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	else:
+		_burrow_tween.tween_method(_set_burrow_t, _burrow_t, target, BURROW_EMERGE_SECONDS) 				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var puff := create_tween()
+	puff.tween_method(_set_puff_t, 1.0, 0.0, BURROW_PUFF_SECONDS)
+
+
+## True while the monster is underground (set_burrowed(true)).
+func is_burrowed() -> bool:
+	return _burrowed
+
+
+## 0 on the surface .. 1 fully underground.
+func get_burrow_depth() -> float:
+	return _burrow_t
+
+
+func _set_burrow_t(value: float) -> void:
+	_burrow_t = value
+	_sprite.visible = _model == null and _burrow_t < 0.5
+	if _model != null:
+		_model.set_alpha(clampf((1.0 - _burrow_t) / 0.35, 0.0, 1.0))
+	queue_redraw()
+
+
+func _set_puff_t(value: float) -> void:
+	_puff_t = value
+	queue_redraw()
+
+
+## The travelling dirt mound plus the clods thrown up on a dig or emerge.
+func _draw_burrow() -> void:
+	var feet := Vector2(0.0, _sprite_half_size.y * 0.75)
+	var w: float = _sprite_half_size.x * BURROW_MOUND_WIDTH
+	var grow: float = clampf(_burrow_t, 0.0, 1.0)
+	if grow > 0.0:
+		var bob: float = sin(_burrow_time * 14.0) * 1.5
+		draw_set_transform(feet, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
+		draw_circle(Vector2.ZERO, w * 1.25 * grow, Color(0.0, 0.0, 0.0, 0.25))
+		draw_set_transform(feet + Vector2(0.0, -2.0 + bob * 0.3), 0.0, Vector2(1.0, 0.55))
+		draw_circle(Vector2.ZERO, w * grow, BURROW_MOUND_DARK)
+		draw_circle(Vector2(0.0, -3.0), w * 0.82 * grow, BURROW_MOUND_MID)
+		draw_circle(Vector2(-w * 0.25, -w * 0.4), w * 0.36 * grow, BURROW_MOUND_LIGHT)
+		draw_set_transform(Vector2.ZERO)
+		for i: int in 4:
+			var a: float = float(i) * 1.7 + _burrow_time * 5.0
+			var c := feet + Vector2(cos(a) * w * 0.8, -absf(sin(a * 1.3)) * 6.0 - 2.0) * grow
+			draw_circle(c, 2.2 * grow, BURROW_MOUND_DARK if i % 2 == 0 else BURROW_MOUND_LIGHT)
+	if _puff_t > 0.0 and not ReduceMotion.enabled():
+		var t: float = 1.0 - _puff_t
+		for i: int in BURROW_PUFF_CLODS:
+			var a: float = PI + PI * (float(i) + 0.5) / float(BURROW_PUFF_CLODS)
+			var reach: float = w * (0.6 + 1.3 * t) * (0.8 + 0.4 * float(i % 3) / 2.0)
+			var arc: float = 26.0 * t * (1.0 - t) * 4.0 * (0.6 + 0.4 * float(i % 2))
+			var c := feet + Vector2(cos(a) * reach, sin(a) * reach * 0.35 - arc)
+			var col: Color = BURROW_MOUND_MID if i % 3 else BURROW_MOUND_DARK
+			draw_circle(c, (3.2 - 1.6 * t), Color(col, _puff_t))
+
+
+## Boss phase 2: swells the body to ENRAGE_SCALE (a springy pop, or instantly
+## under ReduceMotion), flashes it red and shows the enrage ring from now on.
+func set_enraged() -> void:
+	if _enraged:
+		return
+	_enraged = true
+	var target: float = _body_scale * ENRAGE_SCALE
+	if ReduceMotion.enabled():
+		set_body_scale(target)
+	else:
+		var from: float = _body_scale
+		_body_scale = target
+		var tween := create_tween()
+		tween.tween_method(_apply_body_scale, from, target, ENRAGE_SWELL_SECONDS) 				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_play_body_tint(ENRAGE_COLOR, ENRAGE_FLASH_SECONDS)
+	queue_redraw()
+
+
+## True once set_enraged() has run (boss phase 2).
+func is_enraged() -> bool:
+	return _enraged
+
+
 ## Brief green pulse when a healer's pulse restores this monster's HP.
 func play_heal_glow() -> void:
+	_play_body_tint(HEAL_GLOW_COLOR, HEAL_GLOW_SECONDS)
+
+
+## Tints the sprite (self_modulate) and the 3D model, fading back to white.
+func _play_body_tint(color: Color, seconds: float) -> void:
 	if _heal_tween != null and _heal_tween.is_valid():
 		_heal_tween.kill()
-	_sprite.self_modulate = HEAL_GLOW_COLOR
+	_sprite.self_modulate = color
 	if _model != null:
-		_model.play_tint(Color(HEAL_GLOW_COLOR, 0.6), HEAL_GLOW_SECONDS)
+		_model.play_tint(Color(color, 0.6), seconds)
 	_heal_tween = create_tween()
-	_heal_tween.tween_property(_sprite, "self_modulate", Color.WHITE, HEAL_GLOW_SECONDS)
+	_heal_tween.tween_property(_sprite, "self_modulate", Color.WHITE, seconds)
 
 
 ## display_name: MonsterResource.display_name — only consulted for BOSS
@@ -253,6 +554,7 @@ func play_heal_glow() -> void:
 ## sprite empty if no art exists for that id yet.
 func configure(monster_id: StringName, tier: int = 0, display_name: String = "") -> void:
 	_tier = tier
+	_display_name = display_name
 	_configure_model(monster_id, tier)
 	if _configure_sheet(monster_id, tier):
 		_configure_nameplate(display_name)
@@ -316,11 +618,22 @@ func _free_model() -> void:
 	_model = null
 
 
-## BOSS nameplate above the sprite (STANDARD/ELITE get none at MVP).
+## Nameplate above the sprite: the BOSS's name, or an affixed ELITE's or
+## STANDARD monster's tag ("Shielded Goblin Brute") in its affix colour.
+## Others get none.
 func _configure_nameplate(display_name: String) -> void:
+	var text: String = affix_tag_text(_affix, display_name) if _tier != 2 else ""
 	if _tier == 2:
-		_nameplate.text = display_name
+		text = display_name
+	if text != "":
+		_nameplate.text = text
 		_nameplate.visible = true
+		if _tier != 2:
+			var color: Color = AFFIX_COLORS.get(_affix, Color.WHITE)
+			_nameplate.add_theme_color_override(&"font_color", color.lightened(0.25))
+			_nameplate.add_theme_color_override(&"font_outline_color", Color(0.05, 0.05, 0.08))
+			_nameplate.add_theme_constant_override(&"outline_size", 4)
+			_nameplate.add_theme_font_size_override(&"font_size", AFFIX_TAG_FONT_SIZE)
 		# get_minimum_size() (not .size) — recomputes synchronously from font
 		# metrics the instant .text is set; .size can still reflect the
 		# pre-update layout until Godot's next Control layout pass runs,
@@ -375,14 +688,20 @@ func is_sheet_animated() -> bool:
 ## moved since the last call; `preparing` (an attack wind-up) shows the
 ## sheet's attack_prepare clip when it has one.
 func advance_animation(delta: float, preparing: bool = false) -> void:
-	if _clips.is_empty() and _model == null:
-		return
 	var moved: Vector2 = global_position - _last_position if _has_last_position else Vector2.ZERO
 	_last_position = global_position
 	_has_last_position = true
+	if moved.length() > WALK_MOVE_EPSILON:
+		_heading = moved.normalized()
+	if _clips.is_empty() and _model == null:
+		return
+	if _burrowed:
+		_burrow_time += delta
+		queue_redraw()  # crumb wobble
 	if _model != null:
-		var lift: float = FLY_HEIGHT_PX if _flying else 0.0
-		_model.advance(_scenery.to_world(global_position, _scenery.ground_height(global_position) + lift),
+		var lift: float = (FLY_HEIGHT_PX if _flying else 0.0) - BURROW_DEPTH_PX * _burrow_t
+		var shown: Vector2 = global_position + _knock_offset
+		_model.advance(_scenery.to_world(shown, _scenery.ground_height(shown) + lift),
 				moved, delta, _scenery.get_z_stretch())
 	if _clips.is_empty():
 		return
@@ -418,6 +737,8 @@ func get_current_clip() -> StringName:
 
 func _exit_tree() -> void:
 	_kill_resolve_tween()
+	if _knock_tween != null and _knock_tween.is_valid():
+		_knock_tween.kill()
 
 
 ## The 3D model lives outside this node, so it goes when this node is freed;
@@ -565,14 +886,26 @@ func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 		&"shred":
 			draw_line(c + Vector2(-r * 0.7, -r * 0.7), c + Vector2(r * 0.7, r * 0.7), color, 2.5)
 			draw_line(c + Vector2(r * 0.7, -r * 0.7), c + Vector2(-r * 0.7, r * 0.7), color, 2.5)
+		&"guard":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.75, -r * 0.8), c + Vector2(r * 0.75, -r * 0.8),
+					c + Vector2(r * 0.7, r * 0.1), c + Vector2(0, r), c + Vector2(-r * 0.7, r * 0.1)]), color)
+			draw_line(c + Vector2(0, -r * 0.6), c + Vector2(0, r * 0.6), Color(0.15, 0.25, 0.45), 1.5)
 		&"haste":
 			for dy: float in [-r * 0.45, r * 0.35]:
 				draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, dy + r * 0.35), c + Vector2(0, dy - r * 0.35), c + Vector2(r * 0.7, dy + r * 0.35)]), color, 2.0)
 
 
 func _draw() -> void:
+	if _burrow_t > 0.0 or _puff_t > 0.0:
+		_draw_burrow()
 	if AFFIX_COLORS.has(_affix):
 		_draw_affix_ring()
+	if _enraged:
+		_draw_enrage_ring()
+	if _shield_fraction > 0.0 or _shield_break_t > 0.0:
+		_draw_shield_bubble()
+	if _drain_t > 0.0:
+		_draw_vampiric_drain()
 	if not _statuses.is_empty():
 		_draw_status_pips()
 	match _tier:
@@ -634,7 +967,79 @@ func _draw_affix_ring() -> void:
 		&"vengeful":
 			draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, color, 2.5, true)
 			draw_arc(Vector2.ZERO, r * 0.75, 0.0, TAU, 40, color, 2.5, true)
+		&"shielded":
+			for i: int in 10:
+				var a: float = TAU * float(i) / 10.0
+				draw_circle(Vector2(cos(a), sin(a)) * r, 3.0, color)
+		&"splitting":
+			# A ring cracked into two halves, hinting at the two bodies inside.
+			draw_arc(Vector2.ZERO, r, 0.2, PI - 0.2, 20, color, 4.0, true)
+			draw_arc(Vector2.ZERO, r, PI + 0.2, TAU - 0.2, 20, color, 4.0, true)
+		&"vampiric":
+			# A thin ring with fangs pointing inward.
+			draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, color, 2.0, true)
+			for i: int in 6:
+				var a: float = TAU * float(i) / 6.0
+				var dir := Vector2(cos(a), sin(a))
+				var side := Vector2(-dir.y, dir.x) * r * 0.12
+				draw_colored_polygon(PackedVector2Array([dir * r + side, dir * r - side, dir * r * 0.72]), color)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Boss phase 2: a jagged red star-ring at the feet, wider than any affix ring.
+func _draw_enrage_ring() -> void:
+	var r: float = _sprite_half_size.x * 1.05
+	var feet := Vector2(0.0, _sprite_half_size.y * 0.75)
+	draw_set_transform(feet, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
+	var points := PackedVector2Array()
+	for i: int in ENRAGE_RING_SPIKES * 2 + 1:
+		var a: float = TAU * float(i) / float(ENRAGE_RING_SPIKES * 2)
+		points.append(Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.82))
+	draw_polyline(points, ENRAGE_COLOR, 3.0, true)
+	draw_arc(Vector2.ZERO, r * 0.82, 0.0, TAU, 48, Color(ENRAGE_COLOR, 0.35), 6.0, true)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Shielded affix: a faint full bubble round the body plus a bright arc
+## sized by the ward left; on break, a ring that bursts outward and fades.
+func _draw_shield_bubble() -> void:
+	var color: Color = AFFIX_COLORS[&"shielded"]
+	var center: Vector2 = _sprite.position
+	var r: float = maxf(_sprite_half_size.x, _sprite_half_size.y) * SHIELD_BUBBLE_RADIUS_SCALE
+	if _shield_fraction > 0.0:
+		draw_circle(center, r, Color(color, 0.12))
+		draw_arc(center, r, 0.0, TAU, 40, Color(color, 0.3), 1.5, true)
+		var start: float = -PI * 0.5
+		draw_arc(center, r, start, start + TAU * _shield_fraction, 40, Color(color, 0.9), 3.0, true)
+	if _shield_break_t > 0.0:
+		var grow: float = 1.0 + (1.0 - _shield_break_t) * 0.6
+		draw_arc(center, r * grow, 0.0, TAU, 40, Color(color.lightened(0.4), _shield_break_t), 4.0 * _shield_break_t + 1.0, true)
+
+
+## Vampiric drain: drops on a ring that shrinks from 1.8x the body into it
+## (and turns), fading out over the last quarter; a static fading ring under
+## Reduce Motion. Each drop has a dark rim so it reads on sand and grass.
+func _draw_vampiric_drain() -> void:
+	var color: Color = AFFIX_COLORS[&"vampiric"]
+	var center: Vector2 = _sprite.position
+	var body: float = maxf(_sprite_half_size.x, _sprite_half_size.y)
+	var still: bool = ReduceMotion.enabled()
+	var r: float = body * (1.1 if still else lerpf(0.2, 1.8, _drain_t))
+	var turn: float = 0.0 if still else (1.0 - _drain_t) * PI * 0.6
+	var alpha: float = minf(1.0, _drain_t * 4.0)
+	for i: int in VAMPIRIC_DRAIN_DROPS:
+		var a: float = TAU * float(i) / float(VAMPIRIC_DRAIN_DROPS) + turn
+		var p: Vector2 = center + Vector2(cos(a), sin(a)) * r
+		draw_circle(p, 6.0, Color(0.1, 0.0, 0.02, alpha * 0.8))
+		draw_circle(p, 4.5, Color(color.lightened(0.2), alpha))
+
+
+## Name tag for an affixed elite: "<Affix> <name>", or "" without an affix.
+static func affix_tag_text(affix: StringName, display_name: String) -> String:
+	if not AFFIX_NAME_KEYS.has(affix):
+		return ""
+	return TranslationServer.translate("MONSTER_AFFIX_NAMEPLATE").format(
+			{"affix": TranslationServer.translate(AFFIX_NAME_KEYS[affix]), "name": display_name})
 
 
 ## A single downward chevron — GDD's own first-listed option.

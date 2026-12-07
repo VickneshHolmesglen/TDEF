@@ -30,6 +30,13 @@ offset_bottom = 664.0
 visible = false
 text = "HUD_SELL"
 
+[node name="TargetButton" type="Button" parent="."]
+offset_left = 976.0
+offset_top = 624.0
+offset_right = 1120.0
+offset_bottom = 664.0
+visible = false
+
 [node name="TowerStatsPanel" type="PanelContainer" parent="."]
 position = Vector2(8, 328)
 size = Vector2(144, 190)

@@ -229,6 +229,16 @@ signal tower_placed(payload: TowerPlacedEvent)
 ## Key subscribers: MissionScene (rank chevrons on the TowerInstance).
 signal tower_ranked_up(tower_id: int, rank: int)
 
+## Between-wave boons (design/quick-specs/wave-boons-2026-12-07.md): the
+## mission's open boon offer changed. `offer` = the 3 boon ids to choose
+## from (empty: nothing to pick); `pending` = offers waiting, this one included.
+## Key subscribers: BoonPickPanel (Mission HUD).
+signal boon_offer_changed(offer: Array[StringName], pending: int)
+
+## A boon was picked; `stacks` = how many of it the mission now holds.
+## Key subscribers: BoonPickPanel (toast/strip).
+signal boon_picked(boon_id: StringName, stacks: int)
+
 ## Tower voluntarily removed during SCOUT or INTERMISSION.
 ## Key subscribers: Constellation, Hero (Tower Affinity recalc),
 ##   Pathfinding (dirty-check + deferred rebuild), Mission HUD.
@@ -253,10 +263,27 @@ signal tower_destroyed(
 ## Pipeline Upgrade vertical slice; previously unsubscribed here entirely,
 ## so a damaged tower had zero sprite-level reaction).
 signal tower_damaged(tower_id: int, damage_dealt: float, current_hp: float, max_hp: float)
+## Saboteurs (2026-12-07): a monster at source_position jammed tower_id for
+## duration seconds. Emitted by TowerSystem.sabotage_nearest_tower; MissionScene
+## plays the thrown jinx bomb and the smoke over the tower.
+signal tower_sabotaged(tower_id: int, duration: float, source_position: Vector2)
 
 ## Emitted by Mission HUD when player presses Sell in SCOUT or INTERMISSION.
 ## Tower System must guard against this arriving outside valid phases.
 signal tower_sell_requested(tower_id: int)
+
+## Emitted by the mission scene when the player clicks a placed tower (no
+## blueprint armed), or with tower_id -1 when the click selects nothing.
+## targeting_mode is the tower's current mode. Subscriber: PlanningCluster
+## (shows Sell + the Target button for the selected tower).
+signal tower_inspected(tower_id: int, targeting_mode: String)
+
+## Emitted by the Mission HUD's Target button. TowerSystem advances the tower
+## to its next targeting mode and answers with tower_targeting_mode_changed.
+signal tower_targeting_cycle_requested(tower_id: int)
+
+## Emitted by TowerSystem.set_targeting_mode() after a tower's mode changed.
+signal tower_targeting_mode_changed(tower_id: int, targeting_mode: String)
 
 ## Emitted by Mission HUD's Tower Build Panel when the player selects a
 ## buyable tower entry — the mission scene (owner of the real TowerSystem
@@ -402,6 +429,11 @@ signal boss_died(entity_id: int, monster_id: StringName, wave_index: int, cause:
 ## Each time a BOSS receives monster_damage_taken and survives.
 ## Key subscribers: Mission HUD (BOSS HP bar).
 signal boss_hp_changed(entity_id: int, current_hp: float, max_hp: float)
+
+## A BOSS entered a new phase (boss phases, 2026-12-07): fired once when its HP
+## first drops to MonsterResource.phase2_hp_fraction. phase is the new phase (2).
+## Key subscribers: WaveCallout (banner), Mission HUD (flash), ImpactFeedback, Audio.
+signal boss_phase_changed(entity_id: int, monster_id: StringName, phase: int, world_position: Vector2)
 
 ## BOSS attack cooldown reached 0 and a tower is within boss_attack_range_cells.
 ## wave_id used for staleness rejection by Tower System (Tower GDD Edge Cases).

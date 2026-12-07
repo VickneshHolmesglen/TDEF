@@ -24,7 +24,7 @@ func before_test() -> void:
 	_camera = Camera2D.new()
 	_hero_parent.add_child(_camera)
 	_fb = HeroFeedback.new()
-	_fb.setup(_hero, _camera, func(_id: int) -> Vector2: return Vector2.INF)
+	_fb.setup(_hero, func(_id: int) -> Vector2: return Vector2.INF)
 	add_child(_fb)
 
 

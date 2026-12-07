@@ -8,7 +8,8 @@ extends Node
 ##
 ## Usage:
 ##   var fb := HeroFeedback.new()
-##   fb.setup(_hero, _camera, _monster_manager.get_monster_world_position)
+##   fb.setup(_hero, _monster_manager.get_monster_world_position)
+##   fb.set_impact(impact)  # the mission's ImpactFeedback owns screen shake and hit stop
 ##   _gameplay_root.add_child(fb)
 
 const FRAME_SECONDS: float = 1.0 / 60.0
@@ -24,8 +25,6 @@ const PARTICLE_SPEED_MIN: float = 90.0
 const PARTICLE_SPEED_MAX: float = 160.0
 const FLINCH_FRAMES: int = 3
 const FLINCH_DISTANCE: float = 4.0
-const SHAKE_MAGNITUDE: float = 2.0
-const SHAKE_FRAMES: int = 6
 const FEEDBACK_LAYER: int = 0
 const DEATH_FLASH_FRAMES: int = 4
 const DEATH_FADE_FRAMES: int = 12
@@ -52,14 +51,13 @@ const IDLE_BREATH_FRACTION: float = 0.012
 const IDLE_WEIGHT_SHIFT_SKEW: float = 0.025
 
 var _hero: Node2D = null
-var _camera: Camera2D = null
+var _impact: ImpactFeedback = null
 var _source_position_provider: Callable = Callable()
 var _sprite: Sprite2D = null
 var _sprite_rest_position: Vector2 = Vector2.ZERO
 var _flash_material: ShaderMaterial = null
 var _flash_tween: Tween = null
 var _flinch_tween: Tween = null
-var _shake_tween: Tween = null
 var _last_flash_msec: int = -MIN_FLASH_GAP_MSEC
 var _last_source_entity_id: int = -1
 var _max_hp: float = 0.0
@@ -116,9 +114,8 @@ func can_restart_flash(now_msec: int) -> bool:
 
 ## `source_position_provider(entity_id: int) -> Vector2` returns Vector2.INF for an unknown or
 ## freed monster (MonsterManager.get_monster_world_position).
-func setup(hero: Node2D, camera: Camera2D, source_position_provider: Callable) -> void:
+func setup(hero: Node2D, source_position_provider: Callable) -> void:
 	_hero = hero
-	_camera = camera
 	_source_position_provider = source_position_provider
 	_sprite = hero.get_node_or_null("Sprite2D") as Sprite2D
 	if _sprite != null:
@@ -165,11 +162,9 @@ func _exit_tree() -> void:
 		GEventBus.wave_started.disconnect(_on_wave_started)
 	_kill_tween(_flash_tween)
 	_kill_tween(_flinch_tween)
-	_kill_tween(_shake_tween)
 	_kill_tween(_death_tween)
 	# Killed tweens leave the nodes wherever they stopped: put the cosmetic state back.
-	if _camera != null and is_instance_valid(_camera):
-		_camera.offset = Vector2.ZERO
+	_stop_impact()
 	if _sprite != null and is_instance_valid(_sprite):
 		_sprite.position = _sprite_rest_position
 		_sprite.modulate = Color.WHITE
@@ -197,8 +192,8 @@ func _on_damage_taken(amount: int, _source_type: int) -> void:
 		_play_flash(flash_frames(big))
 	_spawn_particles(direction)
 	_play_flinch(direction)
-	if big and not ReduceMotion.enabled():
-		_play_shake()
+	if big:
+		_play_shake()  # ImpactFeedback skips the shake itself under ReduceMotion
 	_last_source_entity_id = -1
 
 
@@ -338,17 +333,23 @@ func _play_flinch(direction: Vector2) -> void:
 	_flinch_tween.tween_property(_sprite, "position", _sprite_rest_position, step * 0.5)
 
 
-## 2-pixel, 6-frame decaying-sine shake on Camera2D.offset (the boss-death shake's precedent).
+## Big hit: a shake and a short hit stop through the mission's ImpactFeedback.
 func _play_shake() -> void:
-	if _camera == null or not is_instance_valid(_camera):
+	if _impact == null or not is_instance_valid(_impact):
 		return
-	_kill_tween(_shake_tween)
-	_shake_tween = create_tween()
-	for i in range(SHAKE_FRAMES):
-		var decay: float = 1.0 - float(i) / float(SHAKE_FRAMES)
-		var offset := Vector2(sin(float(i) * PI * 0.9) * SHAKE_MAGNITUDE * decay, 0.0)
-		_shake_tween.tween_property(_camera, "offset", offset, FRAME_SECONDS)
-	_shake_tween.tween_property(_camera, "offset", Vector2.ZERO, FRAME_SECONDS)
+	_impact.shake(ImpactFeedback.HERO_BIG_HIT_TRAUMA)
+	_impact.hit_stop(ImpactFeedback.HERO_BIG_HIT_STOP)
+
+
+## Ends any shake/hit stop still running (death, reset, teardown).
+func _stop_impact() -> void:
+	if _impact != null and is_instance_valid(_impact):
+		_impact.reset()
+
+
+## Injects the mission's ImpactFeedback, which owns the camera shake and hit stop.
+func set_impact(impact: ImpactFeedback) -> void:
+	_impact = impact
 
 
 ## Per-frame walk motion; see WALK_* above. Reads the Hero's real velocity
@@ -441,11 +442,9 @@ func _on_hero_died() -> void:
 	_dead = true
 	_kill_tween(_flash_tween)
 	_kill_tween(_flinch_tween)
-	_kill_tween(_shake_tween)
 	stop_idle()
 	_stop_walk()
-	if _camera != null and is_instance_valid(_camera):
-		_camera.offset = Vector2.ZERO
+	_stop_impact()
 	# The vignette freezes at maximum opacity; desaturation eases in over 0.5 s.
 	_apply_screen_fx(VIGNETTE_MAX, 0.0)
 	_death_tween = create_tween()
@@ -507,9 +506,7 @@ func _reset_feedback_state() -> void:
 	_kill_tween(_flash_tween)
 	_pulse_time = 0.0
 	_kill_tween(_flinch_tween)
-	_kill_tween(_shake_tween)
-	if _camera != null and is_instance_valid(_camera):
-		_camera.offset = Vector2.ZERO
+	_stop_impact()
 	if _sprite != null and is_instance_valid(_sprite):
 		_sprite.position = _sprite_rest_position
 	_stop_walk()

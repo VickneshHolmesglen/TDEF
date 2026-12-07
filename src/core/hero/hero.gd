@@ -408,6 +408,9 @@ var _monster_cache: Dictionary = {}
 ## Gridless ranges (option C, 2026-11-04): monster_position_source(entity_id) -> Vector2
 ## (Vector2.INF when unknown), injected by MissionScene. Unset = cached cell centres.
 var monster_position_source: Callable = Callable()
+## Burrowers (2026-12-07): monster_targetable_source(entity_id) -> bool, false
+## while the monster is underground. Injected by MissionScene; unset = all targetable.
+var monster_targetable_source: Callable = Callable()
 
 ## Story-003 (S4-05): auto-attack cadence timer (ADR-0010 Engine Note — Timer node,
 ## not _physics_process). Built and started in _ready().
@@ -1053,6 +1056,21 @@ func _physics_process(delta: float) -> void:
 func _handle_movement() -> void:
 	velocity = _input_direction.normalized() * get_effective_stat(&"move_speed")
 	move_and_slide()
+	if velocity != Vector2.ZERO:
+		global_position = clamp_to_grid(global_position)
+
+
+## Keeps a walk position on the grid: clamps `pos` into the grid's world rect,
+## inset by the hero's collision radius, so the hero can't walk out onto the
+## off-grid lane entrance (under the build panel) or past any map edge.
+## Returns `pos` unchanged before the grid is initialised.
+## Example: `global_position = clamp_to_grid(global_position)`.
+func clamp_to_grid(pos: Vector2) -> Vector2:
+	var rect: Rect2 = GGrid.get_world_rect()
+	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return pos
+	var inset: float = minf(_tuning().collision_radius, minf(rect.size.x, rect.size.y) * 0.5)
+	return pos.clamp(rect.position + Vector2.ONE * inset, rect.end - Vector2.ONE * inset)
 
 
 ## Rule 28: determines the hero's current grid cell every physics frame via the sole
@@ -1260,6 +1278,8 @@ func _select_target() -> int:
 		var world_pos: Vector2 = _monster_world_position(entity_id, entry["cell"] as Vector2i)
 		if global_position.distance_to(world_pos) > attack_range:
 			continue
+		if not _is_targetable(entity_id):
+			continue
 		var step: int = entry["path_step"] as int
 		var hp: float = entry["hp"] as float
 		if step > best_step or (step == best_step and hp < best_hp):
@@ -1267,6 +1287,11 @@ func _select_target() -> int:
 			best_hp = hp
 			best_id = entity_id
 	return best_id
+
+
+## False while the monster is underground (see monster_targetable_source).
+func _is_targetable(entity_id: int) -> bool:
+	return not monster_targetable_source.is_valid() or monster_targetable_source.call(entity_id)
 
 
 ## Live world position of a monster for targeting, falling back to its cached cell's centre.
@@ -1557,7 +1582,7 @@ func _resolve_chain(skill: SkillDefinitionResource, skill_id: StringName, first_
 		var best: int = -1
 		var best_dist: float = CHAIN_RADIUS_CELLS + 0.001
 		for entity_id: int in _monster_cache:
-			if hit.has(entity_id):
+			if hit.has(entity_id) or not _is_targetable(entity_id):
 				continue
 			var d: float = Vector2(((_monster_cache[entity_id] as Dictionary).get("cell", Vector2i.ZERO) as Vector2i) - from_cell).length()
 			if d < best_dist:

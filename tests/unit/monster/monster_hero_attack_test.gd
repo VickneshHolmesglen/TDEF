@@ -411,3 +411,64 @@ func test_visual_sync_drives_the_telegraph_from_the_windup_state() -> void:
 	_mm._pass3c_visual_sync(0.016)
 	assert_bool(elite.monster_instance.is_windup_telegraph_active()).is_false()
 	assert_float(elite.monster_instance.get_resolve_alpha()).is_greater(0.0)
+
+
+# --- Vampiric affix (elite-affixes spec) ------------------------------------
+
+## Starts a wind-up on `elite`, then runs it to its end so the hit resolves.
+func _land_windup(elite: MonsterEntity) -> void:
+	_mm._pass2b_hero_attacks(0.1)
+	_mm._hero_windup_tick(elite, 5.0)
+
+
+func test_vampiric_affix_landed_hit_heals_share_of_max_hp_capped() -> void:
+	# Arrange
+	var elite := _elite()
+	elite.affix = &"vampiric"
+	elite.current_hp = 100.0
+	# Act
+	_land_windup(elite)
+	# Assert: 15% of 500 max HP.
+	assert_int(_spy.count("hero_incoming_damage")).is_equal(1)
+	assert_float(elite.current_hp).is_equal_approx(175.0, 0.001)
+	assert_float(elite.monster_instance.get_drain_progress()).is_greater(0.0)
+	# Act again near full: the heal stops at max HP.
+	elite.current_hp = 480.0
+	elite.boss_attack_cooldown_remaining = 0.0
+	_land_windup(elite)
+	assert_float(elite.current_hp).is_equal_approx(500.0, 0.001)
+
+
+func test_vampiric_affix_whiff_heals_nothing() -> void:
+	# Arrange
+	var elite := _elite()
+	elite.affix = &"vampiric"
+	elite.current_hp = 100.0
+	_mm._pass2b_hero_attacks(0.1)
+	# Act: the Hero steps out of reach before the wind-up ends.
+	_mm._hero_cell = HERO_FAR
+	_mm._hero_windup_tick(elite, 5.0)
+	# Assert
+	assert_int(_spy.count("hero_incoming_damage")).is_equal(0)
+	assert_float(elite.current_hp).is_equal(100.0)
+	assert_float(elite.monster_instance.get_drain_progress()).is_equal(0.0)
+
+
+func test_vampiric_affix_other_affixes_do_not_heal_on_hit() -> void:
+	# Arrange
+	var elite := _elite()
+	elite.affix = &"swift"
+	elite.current_hp = 100.0
+	# Act
+	_land_windup(elite)
+	# Assert
+	assert_int(_spy.count("hero_incoming_damage")).is_equal(1)
+	assert_float(elite.current_hp).is_equal(100.0)
+
+
+func test_vampiric_affix_is_in_the_pool_with_ring_and_tag() -> void:
+	assert_bool(MonsterManager.ELITE_AFFIXES.has(&"vampiric")).is_true()
+	assert_bool(MonsterInstance.AFFIX_COLORS.has(&"vampiric")).is_true()
+	assert_float(MonsterManager.affix_reward_multiplier(&"vampiric")).is_equal(1.5)
+	assert_str(MonsterInstance.affix_tag_text(&"vampiric", "Forest Troll")).contains("Forest Troll")
+	assert_str(MonsterInstance.affix_tag_text(&"vampiric", "Forest Troll")).is_not_equal("")

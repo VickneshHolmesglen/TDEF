@@ -51,6 +51,11 @@ var damaged: bool = false
 var scatter_index: int = 0
 var last_scatter_target_id: int = -1
 
+## The blueprint's own Focus.targeting_mode at placement. focus.targeting_mode
+## may change when the player picks another mode; this keeps the original in
+## the tower's cycle (TowerSystem.targeting_modes_for).
+var native_targeting_mode: String = ""
+
 ## Support/AURA buff state (TD-tower-008 fix) -- refreshed (overwritten, not
 ## stacked) whenever a Support tower's aura pulse reaches this tower, decayed
 ## by TowerSystem._tick_combat() each frame. 0.0 = no active buff. See
@@ -58,6 +63,9 @@ var last_scatter_target_id: int = -1
 ## decay timer at all rather than a simple "reapply forever" flag.
 var damage_buff_fraction: float = 0.0
 var damage_buff_remaining: float = 0.0
+## Saboteurs (2026-12-07): seconds left jammed. A jammed tower doesn't attack
+## and its attack timer holds; cleared at wave end.
+var sabotaged_remaining: float = 0.0
 
 ## tower.md Rule 23 (TowerWaveSummary) -- per-wave engagement counters,
 ## accumulated during WAVE_ACTIVE by TowerSystem._try_attack()/

@@ -117,3 +117,46 @@ func test_second_different_tower_sell_after_first_is_not_blocked() -> void:
 
 	assert_array(received).is_equal([1, 2])
 	GEventBus.tower_sell_requested.disconnect(handler)
+
+
+# ---------------------------------------------------------------------------
+# Target button (player-set targeting, auto-improve 2026-12-07)
+# ---------------------------------------------------------------------------
+
+func test_target_button_shows_with_inspected_tower_and_names_its_mode() -> void:
+	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
+	var cluster: PlanningCluster = _hud._planning_cluster
+	assert_bool(cluster._target_button.visible).is_false()
+
+	GEventBus.tower_inspected.emit(7, "HIGHEST_HP")
+
+	assert_bool(cluster._target_button.visible).is_true()
+	assert_bool(cluster._sell_button.visible).is_true()
+	assert_str(cluster._target_button.text).is_equal("Target: Strongest")
+
+
+func test_target_button_press_requests_cycle_and_follows_mode_change() -> void:
+	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
+	var cluster: PlanningCluster = _hud._planning_cluster
+	GEventBus.tower_inspected.emit(7, "CLOSEST_TO_GOAL")
+	var received := {"tower_id": -99}
+	var handler := func(tower_id: int) -> void: received["tower_id"] = tower_id
+	GEventBus.tower_targeting_cycle_requested.connect(handler)
+
+	cluster._target_button.pressed.emit()
+	GEventBus.tower_targeting_mode_changed.emit(7, "FURTHEST_FROM_GOAL")
+	GEventBus.tower_targeting_mode_changed.emit(8, "LOWEST_HP")  # another tower: ignored
+
+	GEventBus.tower_targeting_cycle_requested.disconnect(handler)
+	assert_int(received["tower_id"]).is_equal(7)
+	assert_str(cluster._target_button.text).is_equal("Target: Last")
+
+
+func test_inspecting_nothing_hides_target_and_sell() -> void:
+	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
+	GEventBus.tower_inspected.emit(7, "CLOSEST_TO_GOAL")
+
+	GEventBus.tower_inspected.emit(-1, "")
+
+	assert_bool(_hud._planning_cluster._target_button.visible).is_false()
+	assert_bool(_hud._planning_cluster._sell_button.visible).is_false()

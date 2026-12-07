@@ -140,11 +140,22 @@ var _hero_alive: bool = false
 ## position (Vector2.INF when unknown). Injected by MissionScene; when unset,
 ## the Hero is measured from the centre of its cached cell.
 var hero_position_source: Callable = Callable()
+## Saboteurs (2026-12-07): func(source: Vector2, range_cells: float,
+## duration: float) -> int jams the nearest free tower in reach and returns
+## its id, or -1 when none is. Injected by MissionScene
+## (TowerSystem.sabotage_nearest_tower); unset = saboteurs never throw.
+var tower_sabotage_sink: Callable = Callable()
+## Seconds a saboteur waits before looking again when no tower was in reach.
+const SABOTAGE_RETRY_SECONDS: float = 0.5
 
 ## Mission scenery (ADR-0045 creatures): monsters with a 3D model render in it.
 ## null (no scenery, or the flat 2D grid view) keeps every monster 2D. Set by
 ## MissionScene; applies to monsters spawned afterwards.
 var scenery: Hd2dScenery = null
+## Wave start (2026-12-07): one SpawnPortal per spawn cell, created on the first
+## wave_started. Opens with each wave, flares as each monster steps out, closes
+## on wave_completed.
+var _portals: Dictionary[Vector2i, SpawnPortal] = {}
 ## ADR-0036: F2's unclamped running multiplicative product across all
 ## equipped tarot_speed_scalar_mult cards -- reset to 1.0 on every mission's
 ## (and retry's) wave 1, since MonsterManager is a static MissionScene child,
@@ -219,6 +230,7 @@ func _physics_process(delta: float) -> void:
 	_pass2_boss_logic(delta)
 	_pass2b_hero_attacks(delta)
 	_pass2c_archetype_behaviours(delta)
+	_pass2d_shield_guard()
 	_pass3_movement(delta)
 	_pass3c_visual_sync(delta)
 	_pass4_death_and_absorbed_flush()
@@ -236,8 +248,14 @@ func _pass1_damage() -> void:
 		# active_monsters, for the same reason.
 		if entity == null or not is_instance_valid(entity) or entity.lifecycle_state == MonsterEntity.State.DEAD:
 			continue
+		if entity.burrowed:
+			continue  # underground: a shot or skill already on its way hits dirt
 		var pre_hit_hp: float = entity.current_hp
-		entity.current_hp -= float(dmg.amount) * _vulnerability_multiplier(entity)
+		var dealt: int = dmg.amount
+		if dmg.source_type == 0 and entity.guard_reduction > 0.0:
+			# Shield-bearer: tower hits on a guarded monster lose the guard share.
+			dealt = roundi(float(dmg.amount) * (1.0 - entity.guard_reduction))
+		entity.current_hp -= _absorb_with_shield(entity, float(dealt) * _vulnerability_multiplier(entity))
 		entity.last_hit_source = &"hero" if dmg.source_type == 1 else &"tower"
 		if dmg.source_type == 0 and dmg.source_tower_id >= 0:
 			entity.last_hit_tower_id = dmg.source_tower_id
@@ -246,7 +264,7 @@ func _pass1_damage() -> void:
 		# comment) -- this is the one place monster_damage_taken's entity_id
 		# still resolves to a live entity with a real global_position, so the
 		# HUD-facing position is sourced from here instead.
-		GEventBus.monster_damage_number_requested.emit(entity.entity_id, entity.global_position, dmg.amount, dmg.is_crit)
+		GEventBus.monster_damage_number_requested.emit(entity.entity_id, entity.global_position, dealt, dmg.is_crit)
 		# Art & Animation Pipeline Upgrade, vertical slice (design/art/
 		# animation-pipeline.md §2 "Monsters: procedural first") -- monster_
 		# instance.gd previously had zero Tween usage at all despite being
@@ -254,6 +272,10 @@ func _pass1_damage() -> void:
 		# closest existing call site to "a monster just took a hit."
 		if entity.monster_instance != null:
 			entity.monster_instance.play_hit_flash()
+			# Impact pass slice 3: heavy hits (ImpactFeedback's definition) shove
+			# the visible body back along the lane; the path position is untouched.
+			entity.monster_instance.play_knockback(
+					ImpactFeedback.trauma_for_hit(float(dmg.amount), entity.scaled_hp, dmg.is_crit))
 		if entity.current_hp <= 0.0:
 			entity.current_hp = 0.0
 			entity.lifecycle_state = MonsterEntity.State.DEAD
@@ -262,7 +284,8 @@ func _pass1_damage() -> void:
 		else:
 			if entity.resource.tier == 2:
 				GEventBus.boss_hp_changed.emit(entity.entity_id, entity.current_hp, entity.scaled_hp)
-			var absorbed: float = minf(float(dmg.amount), pre_hit_hp)
+				_check_boss_phase(entity)
+			var absorbed: float = minf(float(dealt), pre_hit_hp)
 			_pending_absorbed[entity.entity_id] = (_pending_absorbed.get(entity.entity_id, 0.0) as float) + absorbed
 	_pending_damage.clear()
 
@@ -291,7 +314,13 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 	if entity.affix == &"vengeful":
 		_vengeful_burst(entity)
 	if entity.resource.is_splitter():
-		_queue_split(entity)
+		_queue_split(entity, entity.resource.split_into_monster_id, entity.resource.split_count)
+	if entity.affix == &"splitting":
+		_queue_split(entity, entity.resource.monster_id, AFFIX_SPLIT_COUNT, {
+			"hp": entity.scaled_hp * AFFIX_SPLIT_HP_FRACTION,
+			"affix": AFFIX_SPLITLING,
+			"body_scale": AFFIX_SPLIT_BODY_SCALE,
+		})
 	if entity.resource.tier == 2:
 		GEventBus.boss_died.emit(entity.entity_id, entity.resource.monster_id,
 				entity.wave_index, &"killed")
@@ -511,6 +540,10 @@ func _effective_speed(entity: MonsterEntity) -> float:
 		multiplier *= entity.resource.dash_speed_multiplier
 	if entity.haste_remaining > 0.0:
 		multiplier *= entity.haste_multiplier
+	if entity.burrowed:
+		multiplier *= entity.resource.burrow_speed_multiplier
+	if entity.boss_phase >= 2:
+		multiplier *= entity.resource.phase2_speed_mult
 	# Wading (spec 2026-11-07-3d-terrain §4.3): positional, only while in water;
 	# flyers pass over. Terrain is read from the GGrid autoload, like TowerSystem.
 	if not entity.resource.is_flying() and GGrid.is_water(GGrid.world_to_cell(entity.path_anchor)):
@@ -581,6 +614,21 @@ func _vulnerability_multiplier(entity: MonsterEntity) -> float:
 	return 1.0 + entity.vulnerability_bonus if entity.vulnerability_remaining > 0.0 else 1.0
 
 
+## Shielded affix: drains the ward first and returns what is left for HP.
+## Updates the bubble and plays the break burst when the ward runs out.
+func _absorb_with_shield(entity: MonsterEntity, amount: float) -> float:
+	if entity.shield_hp <= 0.0:
+		return amount
+	var soaked: float = minf(entity.shield_hp, amount)
+	entity.shield_hp -= soaked
+	if entity.monster_instance != null:
+		var full: float = entity.scaled_hp * AFFIX_SHIELD_FRACTION
+		entity.monster_instance.set_shield_fraction(entity.shield_hp / full if full > 0.0 else 0.0)
+		if entity.shield_hp <= 0.0:
+			entity.monster_instance.play_shield_break()
+	return amount - soaked
+
+
 ## Shared by DoT ticks and haemorrhage rupture: subtracts `amount`, attributes
 ## the hit to `source`, handles death and boss-bar/absorb bookkeeping.
 ## Returns true if the monster died.
@@ -597,6 +645,7 @@ func _apply_status_damage(entity: MonsterEntity, amount: float, source: StringNa
 		return true
 	if entity.resource.tier == 2:
 		GEventBus.boss_hp_changed.emit(entity.entity_id, entity.current_hp, entity.scaled_hp)
+		_check_boss_phase(entity)
 	var absorbed: float = minf(amount, pre_hp)
 	_pending_absorbed[entity.entity_id] = (_pending_absorbed.get(entity.entity_id, 0.0) as float) + absorbed
 	return false
@@ -616,6 +665,37 @@ func _decay_slow_instances(entity: MonsterEntity, delta: float) -> void:
 # ---------------------------------------------------------------------------
 # Pass 2 — BOSS Logic
 # ---------------------------------------------------------------------------
+
+## Reward share of a phase 2 summon: the adds are the boss's tools, not a second
+## wave, so they pay half of a normal spawn's XP and drops.
+const PHASE_SUMMON_REWARD_MULT: float = 0.5
+
+
+## Seconds between attack sequences: the resource's interval, shortened in phase 2.
+func _attack_interval(entity: MonsterEntity) -> float:
+	if entity.boss_phase >= 2:
+		return entity.resource.base_attack_interval * entity.resource.phase2_attack_interval_mult
+	return entity.resource.base_attack_interval
+
+
+## Boss phases: the first time a living BOSS with a phase 2 drops to
+## phase2_hp_fraction of its max HP it enters phase 2 (enrage via
+## _effective_speed/_attack_interval), summons its adds where it stands and
+## announces it on boss_phase_changed. Runs once per boss.
+func _check_boss_phase(entity: MonsterEntity) -> void:
+	var res: MonsterResource = entity.resource
+	if entity.boss_phase >= 2 or res.phase2_hp_fraction <= 0.0:
+		return
+	if entity.current_hp > entity.scaled_hp * res.phase2_hp_fraction:
+		return
+	entity.boss_phase = 2
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.set_enraged()
+	if res.phase2_summon_id != &"" and res.phase2_summon_count > 0:
+		_queue_split(entity, res.phase2_summon_id, res.phase2_summon_count, {
+			"reward_scalar": entity.spawn_wave_reward_scalar * PHASE_SUMMON_REWARD_MULT,
+		})
+	GEventBus.boss_phase_changed.emit(entity.entity_id, res.monster_id, 2, entity.global_position)
 
 func _pass2_boss_logic(delta: float) -> void:
 	for entity in active_monsters:
@@ -644,7 +724,7 @@ func _pass2_boss_logic(delta: float) -> void:
 						entity.boss_locked_target_id,
 						entity.resource.base_damage,
 						entity.wave_index)
-				entity.boss_attack_cooldown_remaining = entity.resource.base_attack_interval
+				entity.boss_attack_cooldown_remaining = _attack_interval(entity)
 				entity.boss_locked_target_id = -1
 		# Step 3: tick cooldown
 		entity.boss_attack_cooldown_remaining = maxf(0.0, entity.boss_attack_cooldown_remaining - delta)
@@ -727,6 +807,15 @@ func get_monster_world_position(entity_id: int) -> Vector2:
 	return entity.global_position
 
 
+## Max HP (scaled_hp) of a live monster, or 0.0 when the id is unknown or freed. Lets
+## presentation (ImpactFeedback) scale hit feel by the share of HP a hit removed.
+func get_monster_max_hp(entity_id: int) -> float:
+	var entity: MonsterEntity = _entity_lookup.get(entity_id) as MonsterEntity
+	if entity == null or not is_instance_valid(entity):
+		return 0.0
+	return entity.scaled_hp
+
+
 ## World distance from the monster to the Hero (INF when the Hero is not targetable).
 func _hero_distance(entity: MonsterEntity) -> float:
 	var hero: Vector2 = _hero_world_position()
@@ -768,7 +857,7 @@ func _hero_windup_tick(entity: MonsterEntity, delta: float) -> void:
 		return
 	entity.hero_windup_remaining = 0.0
 	entity.boss_locked_target_id = -1
-	entity.boss_attack_cooldown_remaining = entity.resource.base_attack_interval
+	entity.boss_attack_cooldown_remaining = _attack_interval(entity)
 	var hit: bool = _hero_in_range(entity)
 	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 		entity.monster_instance.play_windup_resolved(hit)
@@ -781,6 +870,18 @@ func _hero_windup_tick(entity: MonsterEntity, delta: float) -> void:
 	ev.source_type = 0
 	ev.source_entity_id = entity.entity_id
 	GEventBus.hero_incoming_damage.emit(ev)
+	if entity.affix == &"vampiric":
+		_vampiric_drain(entity)
+
+
+## Vampiric affix: a hit that lands on the Hero heals the elite by
+## AFFIX_VAMPIRIC_HEAL_FRACTION of its max HP (capped at max) and plays the
+## crimson drain on its body. Whiffs heal nothing.
+func _vampiric_drain(entity: MonsterEntity) -> void:
+	entity.current_hp = minf(entity.scaled_hp,
+			entity.current_hp + entity.scaled_hp * AFFIX_VAMPIRIC_HEAL_FRACTION)
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.play_vampiric_drain()
 
 
 ## ELITE scan: locks the Hero when the cooldown is clear, no wind-up is in flight, and the Hero is
@@ -983,6 +1084,8 @@ static func status_bits_for(entity: MonsterEntity) -> int:
 		bits |= 32
 	if entity.haste_remaining > 0.0:
 		bits |= 64
+	if entity.guard_reduction > 0.0:
+		bits |= 128
 	return bits
 
 
@@ -1079,34 +1182,88 @@ func spawn_monster(monster_id: StringName, spawn_cell: Vector2i, wave_index: int
 
 
 ## Elite affixes (design/quick-specs/elite-affixes-2026-11-04.md): every
-## ELITE spawn (not split children) rolls one. Swift/Fortified scale the
+## ELITE spawn (not split children) rolls one; STANDARD spawns roll with a
+## wave-scaled chance (standard_affix_chance). Swift/Fortified scale the
 ## spawn stats; Regenerating heals in Pass 2c; Vengeful hastes nearby
 ## monsters when it dies.
-const ELITE_AFFIXES: Array[StringName] = [&"swift", &"fortified", &"regenerating", &"vengeful"]
+const ELITE_AFFIXES: Array[StringName] = [&"swift", &"fortified", &"regenerating", &"vengeful", &"shielded", &"splitting", &"vampiric"]
 const AFFIX_SWIFT_SPEED_MULT: float = 1.25
 const AFFIX_FORTIFIED_HP_MULT: float = 1.4
 const AFFIX_REGEN_FRACTION_PER_SECOND: float = 0.015
 const AFFIX_VENGEFUL_RADIUS_CELLS: int = 2
 const AFFIX_VENGEFUL_HASTE_MULT: float = 1.4
 const AFFIX_VENGEFUL_HASTE_SECONDS: float = 4.0
+## Shielded: a one-time ward worth this share of the elite's max HP that
+## soaks direct hits first. DoT ticks bypass it (the counter).
+const AFFIX_SHIELD_FRACTION: float = 0.35
 ## An affixed elite is a harder kill, so it pays more: kill XP and drop
 ## quantity x this (balance check 2026-11-05).
 const AFFIX_REWARD_MULT: float = 1.5
+## Splitting affix: on death the elite breaks into this many smaller copies of
+## itself, each with this share of its max HP and drawn at this body scale.
+const AFFIX_SPLIT_COUNT: int = 2
+## Vampiric affix: each hit that lands on the Hero heals this share of the
+## elite's max HP. Set against max HP (not the hit's damage) so the drain keeps
+## pace with difficulty HP scaling; 15% of a 280 HP troll is 42, about its
+## 45 damage hit.
+const AFFIX_VAMPIRIC_HEAL_FRACTION: float = 0.15
+const AFFIX_SPLIT_HP_FRACTION: float = 0.3
+const AFFIX_SPLIT_BODY_SCALE: float = 0.7
+## Internal affix marking a Splitting elite's brood: no ring, no tag, never
+## splits again, and each kill pays this share of a normal kill.
+const AFFIX_SPLITLING: StringName = &"splitling"
+const SPLITLING_REWARD_MULT: float = 0.25
 
 ## Affix roll source; seed it in tests for a fixed affix.
 var affix_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
-## Reward multiplier for a kill carrying `affix` (1.0 when none).
+## Reward multiplier for a kill carrying `affix` (1.0 when none, 0.25 for a
+## Splitting elite's brood, 1.5 for a rolled affix).
+## Example: `MonsterManager.affix_reward_multiplier(&"shielded")` -> 1.5
 static func affix_reward_multiplier(affix: StringName) -> float:
-	return 1.0 if affix == &"" else AFFIX_REWARD_MULT
+	if affix == &"":
+		return 1.0
+	if affix == AFFIX_SPLITLING:
+		return SPLITLING_REWARD_MULT
+	return AFFIX_REWARD_MULT
 
 
-## Rolls an affix for a fresh ELITE spawn (&"" for other tiers / splits).
-func _roll_affix(res: MonsterResource, is_split: bool) -> StringName:
-	if res.tier != 1 or is_split:
+## Regular (STANDARD tier) monsters roll an affix too, with a chance that
+## grows with the wave: 0 through wave STANDARD_AFFIX_FIRST_WAVE - 1, then
+## STANDARD_AFFIX_CHANCE_PER_WAVE more each wave, capped at
+## STANDARD_AFFIX_MAX_CHANCE (wave 3: 4%, wave 5: 12%, wave 8+: 25%).
+## Checked with tools/balance/progression_sim.py (affixed kills pay x1.5).
+const STANDARD_AFFIX_FIRST_WAVE: int = 3
+const STANDARD_AFFIX_CHANCE_PER_WAVE: float = 0.04
+const STANDARD_AFFIX_MAX_CHANCE: float = 0.25
+
+
+## Chance (0..1) that a STANDARD monster spawned in `wave_index` (1-based)
+## rolls an affix.
+## Example: `MonsterManager.standard_affix_chance(5)` -> 0.12
+static func standard_affix_chance(wave_index: int) -> float:
+	var waves_in: int = wave_index - STANDARD_AFFIX_FIRST_WAVE + 1
+	if waves_in <= 0:
+		return 0.0
+	return minf(STANDARD_AFFIX_MAX_CHANCE, STANDARD_AFFIX_CHANCE_PER_WAVE * float(waves_in))
+
+
+## Rolls an affix for a fresh spawn: every ELITE gets one; a STANDARD monster
+## gets one with standard_affix_chance(wave_index); bosses and split children
+## never do. A monster that already splits on death never rolls Splitting, and
+## STANDARD monsters (which never attack the Hero) never roll Vampiric.
+func _roll_affix(res: MonsterResource, is_split: bool, wave_index: int = 1) -> StringName:
+	if is_split or res.tier == 2:
 		return &""
-	return ELITE_AFFIXES[affix_rng.randi_range(0, ELITE_AFFIXES.size() - 1)]
+	if res.tier == 0 and affix_rng.randf() >= standard_affix_chance(wave_index):
+		return &""
+	var pool: Array[StringName] = ELITE_AFFIXES.duplicate()
+	if res.tier == 0:
+		pool.erase(&"vampiric")  # STANDARD monsters never strike the Hero
+	if res.is_splitter():
+		pool.erase(&"splitting")
+	return pool[affix_rng.randi_range(0, pool.size() - 1)]
 
 
 func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
@@ -1122,7 +1279,11 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	# Speed scaling: base_speed × (1 + rate × (wave-1)) × tarot_scalar
 	var speed_mult := 1.0 + SPEED_WAVE_GROWTH_RATE * float(wave_index - 1)
 	var scaled_speed := maxf(0.1, res.base_speed * speed_mult * _tarot_speed_scalar)
-	var affix: StringName = _roll_affix(res, not split_origin.is_empty()) if roll_affix else &""
+	var affix: StringName = _roll_affix(res, not split_origin.is_empty(), wave_index) if roll_affix else &""
+	if split_origin.has("hp"):
+		# Splitting affix brood: a share of the parent's max HP, not the base.
+		scaled_hp = maxf(1.0, split_origin["hp"] as float)
+		affix = split_origin.get("affix", affix) as StringName
 	if affix == &"swift":
 		scaled_speed *= AFFIX_SWIFT_SPEED_MULT
 	elif affix == &"fortified":
@@ -1136,6 +1297,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	entity.scaled_hp = scaled_hp
 	entity.scaled_speed = scaled_speed
 	entity.affix = affix
+	if affix == &"shielded":
+		entity.shield_hp = scaled_hp * AFFIX_SHIELD_FRACTION
 	entity.lifecycle_state = MonsterEntity.State.SPAWNING
 	entity.spawn_wave_reward_scalar = wave_reward_scalar
 	entity.wave_index = wave_index
@@ -1150,6 +1313,10 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		entity.heal_cooldown_remaining = res.heal_interval_seconds
 	if res.is_dasher():
 		entity.dash_cooldown_remaining = res.dash_interval_seconds
+	if res.is_burrower():
+		entity.burrow_cooldown_remaining = res.burrow_interval_seconds
+	if res.is_saboteur():
+		entity.sabotage_cooldown_remaining = res.sabotage_interval_seconds
 	if res.is_haster():
 		entity.heal_cooldown_remaining = res.haste_interval_seconds  # drummers reuse the pulse timer
 	if res.tier == 2:
@@ -1174,9 +1341,19 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	instance.set_scenery(scenery)
 	instance.configure(res.monster_id, res.tier, res.display_name)
 	instance.set_affix(affix)
+	if entity.shield_hp > 0.0:
+		instance.set_shield_fraction(1.0)
+	if split_origin.has("body_scale"):
+		instance.set_body_scale(split_origin["body_scale"] as float, true)
 	if res.is_flying():
 		instance.set_flying(true)
 	entity.monster_instance = instance
+	# Wave start: a wave spawn steps out of its lane's open portal.
+	if split_origin.is_empty():
+		var portal: SpawnPortal = get_spawn_portal(spawn_cell)
+		if portal != null and portal.is_open():
+			instance.set_body_scale(1.0, true)
+			portal.pulse()
 
 	var path: Array[Vector2i] = []
 	var start_step: int = 0
@@ -1224,6 +1401,7 @@ func _on_wave_started(wave_number: int, _total_waves: int, _wave_difficulty: flo
 	_hero_alive = true
 	_current_wave_index = wave_number
 	_is_wave_active = true
+	_open_portals()
 	if wave_number == 1:
 		_entity_id_counter = 0
 		# ADR-0036: reset the Tarot speed-scalar aggregate on every mission's
@@ -1273,6 +1451,7 @@ func _on_wave_completed(_wave_number: int, _enemies_remaining: int, _was_boss_br
 		ev.wave_reward_scalar = entity.spawn_wave_reward_scalar
 		GEventBus.monster_died.emit(ev)
 	clear_all_entities()
+	_close_portals(false)
 
 
 ## Releases and frees every live monster entity WITHOUT emitting monster_died /
@@ -1312,6 +1491,38 @@ func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _d
 	_pending_deaths.clear()
 	_pending_splits.clear()
 	clear_all_entities()
+	_close_portals(true)
+
+
+## Opens a SpawnPortal on every spawn cell (creating them the first time).
+func _open_portals() -> void:
+	if _grid == null or not _grid.has_method("get_spawn_cells"):
+		return
+	for cell: Vector2i in _grid.get_spawn_cells():
+		var portal: SpawnPortal = _portals.get(cell)
+		if portal == null or not is_instance_valid(portal):
+			portal = SpawnPortal.new()
+			portal.name = "SpawnPortal_%d_%d" % [cell.x, cell.y]
+			add_child(portal)
+			_portals[cell] = portal
+		var at: Vector2 = _grid.cell_to_world(cell)
+		if scenery != null:
+			at.y -= scenery.screen_lift(at)
+		portal.position = at
+		portal.open()
+
+
+## Closes every portal; `instant` skips the closing animation.
+func _close_portals(instant: bool) -> void:
+	for portal: SpawnPortal in _portals.values():
+		if is_instance_valid(portal):
+			portal.close(instant)
+
+
+## The portal on `cell`, or null (no wave has opened one there yet).
+func get_spawn_portal(cell: Vector2i) -> SpawnPortal:
+	var portal: SpawnPortal = _portals.get(cell)
+	return portal if portal != null and is_instance_valid(portal) else null
 
 
 ## Terminal phases (DEFEAT / MISSION_COMPLETE): the Mission Outcome Screen keeps
@@ -1438,6 +1649,10 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 				if entity.dash_cooldown_remaining <= 0.0:
 					entity.dash_cooldown_remaining += res.dash_interval_seconds
 					entity.dash_remaining = res.dash_duration_seconds
+		if res.is_burrower():
+			_tick_burrow(entity, delta)
+		if res.is_saboteur():
+			_tick_sabotage(entity, delta)
 		if res.stealthed:
 			var hidden: bool = not is_revealed(entity.global_position, _hero_world_position(),
 					res.stealth_reveal_radius_cells)
@@ -1445,6 +1660,111 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 				entity.stealth_hidden = hidden
 				if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 					entity.monster_instance.set_stealth_hidden(hidden)
+
+
+## Burrow cycle: burrow_interval_seconds on the surface, then
+## burrow_duration_seconds underground. A stun on the surface holds the dig
+## timer. Each change of state goes to the MonsterInstance (mound or emerge).
+func _tick_burrow(entity: MonsterEntity, delta: float) -> void:
+	var res: MonsterResource = entity.resource
+	if entity.burrowed:
+		entity.burrow_remaining -= delta
+		if entity.burrow_remaining <= 0.0:
+			entity.burrow_remaining = 0.0
+			entity.burrow_cooldown_remaining = res.burrow_interval_seconds
+			_set_burrowed(entity, false)
+	elif entity.stun_remaining <= 0.0:
+		entity.burrow_cooldown_remaining -= delta
+		if entity.burrow_cooldown_remaining <= 0.0:
+			entity.burrow_remaining = res.burrow_duration_seconds
+			_set_burrowed(entity, true)
+
+
+## Sabotage cycle: when the timer runs out the saboteur throws at the nearest
+## free tower in reach (tower_sabotage_sink). A hit restarts the full
+## interval; with nothing in reach it looks again after SABOTAGE_RETRY_SECONDS.
+## A stun holds the timer, and it can't throw while underground.
+func _tick_sabotage(entity: MonsterEntity, delta: float) -> void:
+	if entity.stun_remaining > 0.0 or entity.burrowed:
+		return
+	entity.sabotage_cooldown_remaining -= delta
+	if entity.sabotage_cooldown_remaining > 0.0:
+		return
+	var res: MonsterResource = entity.resource
+	var tower_id: int = -1
+	if tower_sabotage_sink.is_valid():
+		tower_id = tower_sabotage_sink.call(entity.global_position, res.sabotage_range_cells,
+				res.sabotage_duration_seconds) as int
+	entity.sabotage_cooldown_remaining = res.sabotage_interval_seconds if tower_id >= 0 			else SABOTAGE_RETRY_SECONDS
+
+
+## Shield-bearers guard the ground monsters behind them: every live,
+## unstunned, surfaced bearer gives each other ground monster within
+## guard_radius_cells that has further to walk to the gate its
+## guard_damage_reduction (the largest one wins; guards never stack). Runs
+## every frame before movement; allocation-free.
+func _pass2d_shield_guard() -> void:
+	var any_bearer: bool = false
+	for entity in active_monsters:
+		if not is_instance_valid(entity):
+			continue
+		entity.guard_reduction = 0.0
+		if entity.resource.is_shieldbearer():
+			any_bearer = true
+	if not any_bearer:
+		return
+	for bearer in active_monsters:
+		if not is_instance_valid(bearer) or bearer.lifecycle_state != MonsterEntity.State.ACTIVE:
+			continue
+		var res: MonsterResource = bearer.resource
+		if not res.is_shieldbearer() or bearer.stun_remaining > 0.0 or bearer.burrowed:
+			continue
+		var bearer_left: float = remaining_path_distance(bearer)
+		for other in active_monsters:
+			if other == bearer or not is_instance_valid(other) 					or other.lifecycle_state != MonsterEntity.State.ACTIVE 					or other.resource.is_flying() or other.burrowed:
+				continue
+			if not WorldRange.within(bearer.global_position, other.global_position, res.guard_radius_cells):
+				continue
+			if remaining_path_distance(other) <= bearer_left:
+				continue  # level with or ahead of the shield
+			other.guard_reduction = maxf(other.guard_reduction, res.guard_damage_reduction)
+
+
+## World units a monster still has to walk along its route to the gate: to
+## its next path cell, then one CELL_SIZE per remaining step.
+## Example: a monster on the last cell's approach, 20 px out, returns 20.0.
+func remaining_path_distance(entity: MonsterEntity) -> float:
+	var n: int = entity.current_path.size()
+	var k: int = entity.path_step_index
+	if k >= n:
+		return 0.0
+	return entity.path_anchor.distance_to(_grid.cell_to_world(entity.current_path[k])) 			+ float(n - 1 - k) * CELL_SIZE
+
+
+## Share of tower damage the monster's shield-bearer guard blocks right now
+## (0.0 = unguarded or unknown id). Used by tests and HUD readouts.
+func get_guard_reduction(entity_id: int) -> float:
+	var entity: MonsterEntity = _entity_lookup.get(entity_id) as MonsterEntity
+	if entity == null or not is_instance_valid(entity):
+		return 0.0
+	return entity.guard_reduction
+
+
+func _set_burrowed(entity: MonsterEntity, burrowed: bool) -> void:
+	entity.burrowed = burrowed
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.set_burrowed(burrowed)
+
+
+## False while a monster is underground (burrowed): towers and the Hero skip
+## it. Unknown or freed ids count as targetable, so callers keep their own
+## existence checks. TowerSystem and Hero get this as monster_targetable_source.
+## Example: _monster_manager.is_monster_targetable(entity_id)
+func is_monster_targetable(entity_id: int) -> bool:
+	var entity: MonsterEntity = _entity_lookup.get(entity_id) as MonsterEntity
+	if entity == null or not is_instance_valid(entity):
+		return true
+	return not entity.burrowed
 
 
 ## Restores heal_fraction of max HP to every OTHER live monster within the
@@ -1500,18 +1820,22 @@ func _haste_pulse(drummer: MonsterEntity) -> void:
 
 ## Snapshots what a splitter brood needs (the entity is queue_free()d right
 ## after _emit_death()). Never reached by wave-end force clears or breaches,
-## which do not go through _emit_death().
-func _queue_split(entity: MonsterEntity) -> void:
-	_pending_splits.append({
-		"monster_id": entity.resource.split_into_monster_id,
-		"count": entity.resource.split_count,
+## which do not go through _emit_death(). `extra` (Splitting affix) adds the
+## brood's "hp", "affix" and "body_scale" overrides; boss phase summons override "reward_scalar".
+func _queue_split(entity: MonsterEntity, monster_id: StringName, count: int,
+		extra: Dictionary = {}) -> void:
+	var split: Dictionary = {
+		"monster_id": monster_id,
+		"count": count,
 		"position": entity.path_anchor,  # children re-derive their own lane offsets
 		"origin": entity.route_origin,
 		"path": entity.current_path,
 		"step": entity.path_step_index,
 		"wave_index": entity.wave_index,
 		"reward_scalar": entity.spawn_wave_reward_scalar,
-	})
+	}
+	split.merge(extra, true)
+	_pending_splits.append(split)
 
 
 ## Spawns every queued brood. Children start where the parent fell, spread a

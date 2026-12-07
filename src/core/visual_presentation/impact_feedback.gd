@@ -1,0 +1,221 @@
+class_name ImpactFeedback
+extends Node
+
+## Mission impact feel: one owner for screen shake and hit stop.
+##
+## Screen shake uses a "trauma" value (0..1): events add trauma, it decays over
+## time, and the camera offset is MAX_SHAKE_OFFSET * trauma^2 sampled from
+## smooth noise. Squaring keeps small hits subtle and makes big ones punchy;
+## stacked hits add up instead of restarting a tween. The offset goes on
+## Camera2D.offset (never .position), so it can't fight whatever frames the
+## camera, and Hd2dScenery follows it every frame.
+##
+## Hit stop briefly drops Engine.time_scale to HIT_STOP_SCALE times the current
+## game speed, then restores the speed GameSpeed reports (1x when there is
+## none). Both run on real time, so a stop never freezes its own recovery.
+##
+## Triggers (subscribed here, presentation only, never changes game state):
+##   heavy monster hits (a hit worth HEAVY_HIT_FRACTION of the monster's max HP,
+##   or a crit), elite and boss kills, and the Hero's big hits (HeroFeedback
+##   calls shake()/hit_stop() through set_impact()).
+## ReduceMotion skips the shake; the hit stop (a pause, not motion) stays.
+##
+## Usage:
+##   var impact := ImpactFeedback.new()
+##   impact.setup(_camera, _monster_manager.get_monster_max_hp)
+##   add_child(impact)
+
+const GROUP_NAME: StringName = &"impact_feedback"
+## Camera offset scale at trauma 1.0, in world units (simplex noise mostly stays
+## within +-0.6, so a boss kill peaks around 6-8 units).
+const MAX_SHAKE_OFFSET: float = 16.0
+## Longest real-time step counted per frame: a hitch (e.g. the frame a boss dies
+## and its loot spawns) must not swallow the whole hit stop and shake.
+const MAX_STEP: float = 1.0 / 30.0
+## Trauma lost per real second.
+const TRAUMA_DECAY: float = 1.6
+## Noise scroll speed (noise units per real second).
+const NOISE_SPEED: float = 60.0
+const HIT_STOP_SCALE: float = 0.05
+## A hit that removes at least this share of the monster's max HP counts as heavy.
+const HEAVY_HIT_FRACTION: float = 0.25
+const HEAVY_HIT_TRAUMA_MIN: float = 0.25
+const HEAVY_HIT_TRAUMA_MAX: float = 0.45
+const CRIT_TRAUMA_BONUS: float = 0.1
+const HEAVY_HIT_STOP: float = 0.03
+## Real seconds before another heavy hit may stop time (a volley of crits must not stall the game).
+const HEAVY_HIT_STOP_GAP: float = 0.25
+## Kill feel per tier (0 STANDARD, 1 ELITE, 2 BOSS). Standard kills are too frequent to shake.
+const KILL_TRAUMA: Array[float] = [0.0, 0.45, 0.9]
+const KILL_HIT_STOP: Array[float] = [0.0, 0.06, 0.18]
+const HERO_BIG_HIT_TRAUMA: float = 0.4
+const HERO_BIG_HIT_STOP: float = 0.04
+## A boss entering phase 2 (its roar): a strong jolt and a beat of freeze.
+const BOSS_PHASE_TRAUMA: float = 0.8
+const BOSS_PHASE_HIT_STOP: float = 0.14
+
+var _camera: Camera2D = null
+var _max_hp_provider: Callable = Callable()
+var _trauma: float = 0.0
+var _noise_time: float = 0.0
+var _noise: FastNoiseLite = null
+var _stop_left: float = 0.0
+var _since_heavy_stop: float = HEAVY_HIT_STOP_GAP
+var _last_usec: int = 0
+
+
+## Returns the mission's ImpactFeedback, or null when none is in the tree.
+static func find(tree: SceneTree) -> ImpactFeedback:
+	if tree == null:
+		return null
+	return tree.get_first_node_in_group(GROUP_NAME) as ImpactFeedback
+
+
+## Trauma for one hit on a monster: 0 for an ordinary hit; scaled by the share of
+## max HP removed for a heavy hit; crits always register and get a bonus.
+static func trauma_for_hit(amount: float, max_hp: float, is_crit: bool) -> float:
+	var fraction: float = amount / max_hp if max_hp > 0.0 else 0.0
+	if fraction < HEAVY_HIT_FRACTION and not is_crit:
+		return 0.0
+	var heavy: float = clampf(remap(fraction, HEAVY_HIT_FRACTION, 1.0, HEAVY_HIT_TRAUMA_MIN, HEAVY_HIT_TRAUMA_MAX),
+			HEAVY_HIT_TRAUMA_MIN, HEAVY_HIT_TRAUMA_MAX) if fraction >= HEAVY_HIT_FRACTION else 0.0
+	return heavy + (CRIT_TRAUMA_BONUS if is_crit else 0.0)
+
+
+## Camera offset magnitude for a trauma value (squared falloff).
+static func shake_offset_for(trauma: float) -> float:
+	var t: float = clampf(trauma, 0.0, 1.0)
+	return MAX_SHAKE_OFFSET * t * t
+
+
+## camera: the mission Camera2D whose offset shakes. max_hp_provider:
+## func(entity_id: int) -> float, the monster's max HP (0 when unknown).
+func setup(camera: Camera2D, max_hp_provider: Callable) -> void:
+	_camera = camera
+	_max_hp_provider = max_hp_provider
+
+
+func _ready() -> void:
+	add_to_group(GROUP_NAME)
+	_noise = FastNoiseLite.new()
+	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	_noise.frequency = 0.5
+	_last_usec = Time.get_ticks_usec()
+	GEventBus.monster_damage_number_requested.connect(_on_monster_damage_number_requested)
+	GEventBus.monster_died.connect(_on_monster_died)
+	GEventBus.monsters_died_batch.connect(_on_monsters_died_batch)
+	GEventBus.boss_phase_changed.connect(_on_boss_phase_changed)
+
+
+func _exit_tree() -> void:
+	if GEventBus.monster_damage_number_requested.is_connected(_on_monster_damage_number_requested):
+		GEventBus.monster_damage_number_requested.disconnect(_on_monster_damage_number_requested)
+	if GEventBus.monster_died.is_connected(_on_monster_died):
+		GEventBus.monster_died.disconnect(_on_monster_died)
+	if GEventBus.monsters_died_batch.is_connected(_on_monsters_died_batch):
+		GEventBus.monsters_died_batch.disconnect(_on_monsters_died_batch)
+	if GEventBus.boss_phase_changed.is_connected(_on_boss_phase_changed):
+		GEventBus.boss_phase_changed.disconnect(_on_boss_phase_changed)
+	reset()
+
+
+func _process(_delta: float) -> void:
+	var now: int = Time.get_ticks_usec()
+	step(float(now - _last_usec) / 1000000.0)
+	_last_usec = now
+
+
+## Adds shake trauma (clamped to 1). Ignored under ReduceMotion.
+func shake(trauma: float) -> void:
+	if trauma <= 0.0 or ReduceMotion.enabled():
+		return
+	_trauma = minf(_trauma + trauma, 1.0)
+
+
+## Slows the game to HIT_STOP_SCALE for `seconds` of real time. A shorter stop
+## never cuts a longer one short.
+func hit_stop(seconds: float) -> void:
+	if seconds <= 0.0:
+		return
+	_stop_left = maxf(_stop_left, seconds)
+	Engine.time_scale = _base_scale() * HIT_STOP_SCALE
+
+
+## Advances shake and hit stop by `real_delta` real seconds (capped at MAX_STEP).
+## Called every frame; tests call it directly for deterministic stepping.
+func step(real_delta: float) -> void:
+	real_delta = minf(real_delta, MAX_STEP)
+	_since_heavy_stop += real_delta
+	if _stop_left > 0.0:
+		_stop_left -= real_delta
+		if _stop_left <= 0.0:
+			_stop_left = 0.0
+			Engine.time_scale = _base_scale()
+	if _trauma > 0.0:
+		_trauma = maxf(_trauma - TRAUMA_DECAY * real_delta, 0.0)
+		_noise_time += NOISE_SPEED * real_delta
+	_apply_offset()
+
+
+## Current shake trauma (0..1).
+func get_trauma() -> float:
+	return _trauma
+
+
+## True while a hit stop is slowing the game.
+func is_hit_stopped() -> bool:
+	return _stop_left > 0.0
+
+
+## Ends any shake and hit stop at once and puts the camera and game speed back.
+func reset() -> void:
+	_trauma = 0.0
+	if _stop_left > 0.0:
+		_stop_left = 0.0
+		Engine.time_scale = _base_scale()
+	_apply_offset()
+
+
+func _apply_offset() -> void:
+	if _camera == null or not is_instance_valid(_camera):
+		return
+	if _trauma <= 0.0 or _noise == null:
+		_camera.offset = Vector2.ZERO
+		return
+	var magnitude: float = shake_offset_for(_trauma)
+	_camera.offset = Vector2(_noise.get_noise_2d(_noise_time, 0.0), _noise.get_noise_2d(0.0, _noise_time + 100.0)) * magnitude
+
+
+## The speed to restore after a stop: GameSpeed's setting, or 1x without one.
+func _base_scale() -> float:
+	if not is_inside_tree():
+		return 1.0
+	var speed: GameSpeed = GameSpeed.find(get_tree())
+	return speed.get_multiplier() if speed != null else 1.0
+
+
+func _on_monster_damage_number_requested(entity_id: int, _world_position: Vector2, amount: int, is_crit: bool) -> void:
+	var max_hp: float = float(_max_hp_provider.call(entity_id)) if _max_hp_provider.is_valid() else 0.0
+	var trauma: float = trauma_for_hit(float(amount), max_hp, is_crit)
+	if trauma <= 0.0:
+		return
+	shake(trauma)
+	if _since_heavy_stop >= HEAVY_HIT_STOP_GAP:
+		_since_heavy_stop = 0.0
+		hit_stop(HEAVY_HIT_STOP)
+
+
+func _on_monster_died(payload: MonsterDiedEvent) -> void:
+	var tier: int = clampi(payload.tier, 0, KILL_TRAUMA.size() - 1)
+	shake(KILL_TRAUMA[tier])
+	hit_stop(KILL_HIT_STOP[tier])
+
+
+func _on_monsters_died_batch(payloads: Array[MonsterDiedEvent]) -> void:
+	for payload: MonsterDiedEvent in payloads:
+		_on_monster_died(payload)
+
+
+func _on_boss_phase_changed(_entity_id: int, _monster_id: StringName, _phase: int, _world_position: Vector2) -> void:
+	shake(BOSS_PHASE_TRAUMA)
+	hit_stop(BOSS_PHASE_HIT_STOP)

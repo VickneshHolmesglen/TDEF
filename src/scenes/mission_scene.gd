@@ -52,15 +52,6 @@ const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/Placeme
 const TowerDestroyVFXScene: PackedScene = preload("res://src/scenes/TowerDestroyVFX.tscn")
 const MonsterDeathVFXScene: PackedScene = preload("res://src/scenes/MonsterDeathVFX.tscn")
 
-## design/monster.md "Death VFX" BOSS row: "screen micro-shake (0.1-0.15s,
-## low amplitude)." Camera2D.offset (not .position) is used specifically
-## because it's independent of whatever is actually driving camera position
-## — the shake can never fight with or permanently displace the camera's
-## real tracked position, it always resets to Vector2.ZERO when done.
-const BOSS_DEATH_SHAKE_DURATION: float = 0.12
-const BOSS_DEATH_SHAKE_MAGNITUDE: float = 6.0  ## world units
-const BOSS_DEATH_SHAKE_STEPS: int = 4
-
 ## design/gdd/tower.md "Archetype projectile color language": Support =
 ## "Warm gold / pale light." Support towers never fire a projectile (Rule
 ## 5a), so this never lived in ProjectileVisual's own ARCHETYPE_COLORS —
@@ -132,7 +123,13 @@ func _ready() -> void:
 	# Wind-up presentation spec §3: Hero-side combat feedback (flash, vignette, death sequence).
 	var hero_feedback := HeroFeedback.new()
 	hero_feedback.name = "HeroFeedback"
-	hero_feedback.setup(_hero, _camera, _monster_manager.get_monster_world_position)
+	hero_feedback.setup(_hero, _monster_manager.get_monster_world_position)
+	# Impact pass: one owner for screen shake and hit stop (heavy hits, elite/boss kills, Hero big hits).
+	var impact := ImpactFeedback.new()
+	impact.name = "ImpactFeedback"
+	impact.setup(_camera, _monster_manager.get_monster_max_hp)
+	_gameplay_root.add_child(impact)
+	hero_feedback.set_impact(impact)
 	_gameplay_root.add_child(hero_feedback)
 	# Gridless ranges (option C, ADR-0005 amendment 2026-11-04): range, splash,
 	# aura and reveal checks measure true positions, not cell centres.
@@ -140,6 +137,18 @@ func _ready() -> void:
 	_tower_system.hero_position_source = _hero_world_position
 	_monster_manager.hero_position_source = _hero_world_position
 	_hero.monster_position_source = _monster_manager.get_monster_world_position
+	# Burrowers (2026-12-07): nobody targets a monster while it is underground.
+	_tower_system.monster_targetable_source = _monster_manager.is_monster_targetable
+	_hero.monster_targetable_source = _monster_manager.is_monster_targetable
+	# Saboteurs (2026-12-07): they jam the nearest tower in reach.
+	_monster_manager.tower_sabotage_sink = _tower_system.sabotage_nearest_tower
+	# Between-wave boons (wave-boons spec 2026-12-07): towers read the picks;
+	# the HUD's BoonPickPanel finds it via MissionBoons.GROUP_NAME.
+	var mission_boons := MissionBoons.new()
+	mission_boons.name = "MissionBoons"
+	_gameplay_root.add_child(mission_boons)
+	_tower_system.boons = mission_boons
+	mission_boons.hero = _hero
 	# Fast-forward (1x/2x/3x); the HUD's speed button finds it via GameSpeed.GROUP_NAME.
 	var game_speed := GameSpeed.new()
 	game_speed.name = "GameSpeed"
@@ -162,6 +171,7 @@ func _ready() -> void:
 	GEventBus.tower_destroyed.connect(_on_tower_destroyed)
 	GEventBus.tower_projectile_fired.connect(_on_tower_projectile_fired)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
+	GEventBus.tower_sabotaged.connect(_on_tower_sabotaged)
 	GEventBus.tower_aura_pulse.connect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.connect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
@@ -179,6 +189,7 @@ func _exit_tree() -> void:
 	GEventBus.tower_destroyed.disconnect(_on_tower_destroyed)
 	GEventBus.tower_projectile_fired.disconnect(_on_tower_projectile_fired)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
+	GEventBus.tower_sabotaged.disconnect(_on_tower_sabotaged)
 	GEventBus.tower_aura_pulse.disconnect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.disconnect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
@@ -460,6 +471,19 @@ func _on_tower_damaged(tower_id: int, _damage_dealt: float, _current_hp: float, 
 	tower_vis.play_hit_flash()
 
 
+## Saboteurs (2026-12-07): the jinx bomb arcs from the saboteur onto the
+## tower, then smoke, sparks and a jammed-cog icon sit on it until the jam
+## ends. A child of the tower visual, so selling or losing the tower ends it.
+func _on_tower_sabotaged(tower_id: int, duration: float, source_position: Vector2) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null:
+		return
+	var fx := SabotageEffect.new()
+	fx.name = "SabotageEffect"
+	tower_vis.add_child(fx)
+	fx.setup(source_position - tower_vis.position, duration)
+
+
 ## Shared color resolution for tower-owned VFX (TARGETING glow, ATTACKING
 ## punch) — matches ProjectileVisual's own ARCHETYPE_COLORS/ELEMENT_COLORS
 ## exactly (referenced directly, not duplicated) so a tower's own visual
@@ -532,18 +556,7 @@ func _spawn_monster_death_vfx(payload: MonsterDiedEvent) -> void:
 	_dynamic_visuals_root.add_child(vfx)
 	vfx.global_position = payload.world_position
 	vfx.configure(payload.monster_id, payload.tier)
-	if payload.tier == 2:
-		_shake_camera_for_boss_death()
-
-
-func _shake_camera_for_boss_death() -> void:
-	var shake_tween := create_tween()
-	var step_duration: float = BOSS_DEATH_SHAKE_DURATION / float(BOSS_DEATH_SHAKE_STEPS)
-	for i in range(BOSS_DEATH_SHAKE_STEPS):
-		var jitter := Vector2(randf_range(-BOSS_DEATH_SHAKE_MAGNITUDE, BOSS_DEATH_SHAKE_MAGNITUDE),
-				randf_range(-BOSS_DEATH_SHAKE_MAGNITUDE, BOSS_DEATH_SHAKE_MAGNITUDE))
-		shake_tween.tween_property(_camera, "offset", jitter, step_duration)
-	shake_tween.tween_property(_camera, "offset", Vector2.ZERO, step_duration)
+	# Boss/elite kill shake and hit stop live in ImpactFeedback.
 
 
 func _on_tower_blueprint_selected(blueprint_id: StringName) -> void:
@@ -579,6 +592,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if _selected_blueprint_id == &"":
+			inspect_tower_at(get_global_mouse_position())
 			return
 		var pointer: Vector2 = get_global_mouse_position()
 		var center: Vector2 = _placement_center(pointer)
@@ -621,6 +635,21 @@ func _attempt_placement_at_world(center: Vector2) -> bool:
 	else:
 		_spawn_placement_reject_flash(center, blueprint_id)
 	return placed
+
+
+## Selects the placed tower under `pointer` (world units, height-aware on
+## terrain) and emits tower_inspected with its targeting mode; a click on
+## anything else emits tower_inspected(-1, "") to clear the selection.
+## Returns the selected tower id or -1.
+## Example: inspect_tower_at(get_global_mouse_position())
+func inspect_tower_at(pointer: Vector2) -> int:
+	if _terrain_showing():
+		pointer = _scenery.screen_to_ground(pointer)
+	var tower_id: int = GGrid.get_occupant(GGrid.world_to_cell(pointer))
+	if not _tower_system.placed_towers.has(tower_id):
+		tower_id = -1
+	GEventBus.tower_inspected.emit(tower_id, _tower_system.get_targeting_mode(tower_id))
+	return tower_id
 
 
 ## The Hero's live world position for gridless range checks (Vector2.INF if gone).

@@ -62,6 +62,9 @@ var last_hit_tower_id: int = -1
 ## Elite affix (design/quick-specs/elite-affixes-2026-11-04.md): one of
 ## MonsterManager.ELITE_AFFIXES rolled at spawn for ELITE tier, else &"".
 var affix: StringName = &""
+## Shielded affix: ward HP left; direct hits drain it before current_hp
+## (DoTs go straight through). 0 = no ward.
+var shield_hp: float = 0.0
 
 ## Forwarded from MonsterSpawnRequest into MonsterDiedEvent for Resource Economy.
 var spawn_wave_reward_scalar: float = 1.0
@@ -91,6 +94,10 @@ var boss_attack_cooldown_remaining: float = 0.0
 
 ## tower_id locked in when the prepare phase starts. -1 = no locked target.
 var boss_locked_target_id: int = -1
+
+## Boss phase (1 or 2). MonsterManager moves a BOSS to 2 once, the first time its
+## HP drops to MonsterResource.phase2_hp_fraction.
+var boss_phase: int = 1
 
 ## Seconds remaining in an in-flight Hero-targeted wind-up (hero-damage spec §4.2).
 ## 0 = no Hero wind-up. A monster has at most one wind-up in flight (tower or Hero);
@@ -130,6 +137,16 @@ var stealth_hidden: bool = false
 ## current one (> 0 while dashing).
 var dash_cooldown_remaining: float = 0.0
 var dash_remaining: float = 0.0
+## Burrow (2026-12-07): seconds until the next dig, seconds left underground,
+## and whether it is underground now (untargetable, direct hits miss).
+var burrow_cooldown_remaining: float = 0.0
+var burrow_remaining: float = 0.0
+var burrowed: bool = false
+## Sabotage (2026-12-07): seconds until the next jinx bomb.
+var sabotage_cooldown_remaining: float = 0.0
+## Shield-bearer guard (2026-12-07): share of tower damage blocked this frame
+## (0 = unguarded). Recomputed every frame by MonsterManager._pass2d_shield_guard.
+var guard_reduction: float = 0.0
 ## Haste from a drummer (2026-11-04): seconds left and the multiplier. A new
 ## pulse refreshes the timer and keeps the larger multiplier; hastes never stack.
 var haste_remaining: float = 0.0

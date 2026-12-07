@@ -817,7 +817,66 @@ def warlord_extra(arm):
                                                 "#a8a49c"), 0.012)))      # cleaver
 
 
+def sapper_extra(arm):
+    """Goblin Sapper (burrower, 2026-12-07): dented miner's helmet with a lit
+    candle lamp, a pickaxe carried upright, a dirt-stained satchel."""
+    on_bone(arm, "head", lambda: (ellipsoid(0.33, 0, 0.79, 0.165, 0.145, 0.085, "#7a6a4a"),
+                                  ellipsoid(0.34, 0, 0.765, 0.2, 0.175, 0.02, "#5a4a30"),     # brim
+                                  prism(0.49, 0, 0.8, 0.035, 0.03, 0.05, "#c8b070", n=10),     # lamp
+                                  ellipsoid(0.52, 0, 0.83, 0.025, 0.025, 0.03, "#ffd070", glow=True)))
+    on_bone(arm, "hand.R", lambda: (limb((0.06, -0.43, 0.02), (0.12, -0.44, 0.72), 0.018, 0.016, "#6a4a2a"),
+                                    cone_at((0.12, -0.44, 0.7), 0.035, 0.26, "#9a968c", axis=(1, 0, -0.25), n=8),
+                                    cone_at((0.12, -0.44, 0.7), 0.03, 0.2, "#9a968c", axis=(-1, 0, -0.35), n=8),
+                                    ellipsoid(0.12, -0.44, 0.7, 0.04, 0.03, 0.035, "#5c5a5e")))   # pickaxe
+    on_bone(arm, "hips", lambda: (box(-0.06, 0.2, 0.2, 0.11, 0.08, 0.13, "#6a4a2a"),
+                                  box(-0.06, 0.2, 0.33, 0.12, 0.09, 0.02, "#4a3420")))   # satchel
+
+
+def saboteur_extra(arm):
+    """Goblin Saboteur (jams towers, 2026-12-07): a dark hood with brass
+    goggles, a bandolier of round black jinx bombs across the chest, and a
+    lit bomb held up in the right fist, fuse glowing green."""
+    on_bone(arm, "head", lambda: (ellipsoid(0.31, 0, 0.77, 0.17, 0.16, 0.1, "#3a2e44"),       # hood
+                                  cone_at((0.2, 0, 0.82), 0.07, 0.16, "#3a2e44", axis=(-1, 0, 0.6), n=8)))
+    for s in (-1, 1):
+        on_bone(arm, "head", lambda s=s: (prism(0.46, s * 0.065, 0.675, 0.032, 0.032, 0.03, "#b08a3a", n=12),
+                                          ellipsoid(0.48, s * 0.065, 0.675, 0.024, 0.024, 0.01, "#a8ff70", glow=True)))
+    on_bone(arm, "head", lambda: limb((0.45, -0.12, 0.69), (0.45, 0.12, 0.69), 0.008, 0.008, "#2a2018"))  # goggle strap
+    on_bone(arm, "chest", lambda: [limb((0.22, -0.14, 0.62), (0.16, 0.16, 0.36), 0.014, 0.014, "#5a3a22")]
+            + [ellipsoid(0.235 - 0.02 * t, -0.11 + 0.24 * t, 0.59 - 0.21 * t, 0.034, 0.034, 0.034, "#1e1826")
+               for t in (0.1, 0.4, 0.7)])                                                     # bandolier of bombs
+    on_bone(arm, "hand.R", lambda: (ellipsoid(0.16, -0.44, 0.3, 0.06, 0.06, 0.06, "#1e1826"),
+                                    limb((0.16, -0.44, 0.36), (0.19, -0.44, 0.42), 0.01, 0.008, "#8a6a40"),
+                                    ellipsoid(0.195, -0.44, 0.43, 0.022, 0.022, 0.022, "#c0ff60", glow=True)))
+
+
+def shieldbearer_extra(arm):
+    """Goblin Shieldbearer (guards the monsters behind it, 2026-12-07): a tall
+    planked tower shield held out at its right side (iron rim, steel
+    boss, a blue chevron matching the in-game guard pip) and an iron cap."""
+    on_bone(arm, "head", lambda: (ellipsoid(0.33, 0, 0.79, 0.17, 0.15, 0.09, "#5c5e66"),
+                                  ellipsoid(0.34, 0, 0.765, 0.19, 0.17, 0.018, "#3e4048"),     # cap rim
+                                  prism(0.34, 0, 0.86, 0.02, 0.0, 0.06, "#7a7c84", n=8)))       # spike
+    # The shield faces the goblin's right side (-Y, the camera side when it
+    # walks right), held out from the right fist, so it reads from any angle.
+    rim = [(-0.06, -0.5, 0.06), (0.5, -0.5, 0.06), (0.52, -0.5, 0.66), (0.38, -0.5, 0.82),
+           (0.08, -0.5, 0.82), (-0.08, -0.5, 0.66)]
+    face = [(-0.03, -0.515, 0.09), (0.47, -0.515, 0.09), (0.49, -0.515, 0.645), (0.365, -0.515, 0.785),
+            (0.095, -0.515, 0.785), (-0.05, -0.515, 0.645)]
+    on_bone(arm, "hand.R", lambda: (_solid(poly(rim, "#3e4048"), 0.03),
+                                    _solid(poly(face, "#8a5a30"), 0.02),
+                                    box(0.13, -0.53, 0.09, 0.012, 0.006, 0.69, "#5e3a1e"),     # plank seams
+                                    box(0.29, -0.53, 0.09, 0.012, 0.006, 0.69, "#5e3a1e"),
+                                    _solid(poly([(0.0, -0.535, 0.62), (0.21, -0.535, 0.5), (0.42, -0.535, 0.62),
+                                                 (0.42, -0.535, 0.52), (0.21, -0.535, 0.4), (0.0, -0.535, 0.52)],
+                                                "#5a7ab0"), 0.008),                           # blue chevron
+                                    ellipsoid(0.21, -0.55, 0.25, 0.07, 0.035, 0.07, "#b8b4a8")))   # boss
+
+
 goblin_variant("goblin_drummer", 33.0, 1.25, 0.95, drummer_extra, keep_knife=False)
 goblin_variant("goblin_mender", 105.0, 0.55, 0.95, mender_extra, keep_knife=False)
 goblin_variant("shade_stalker", 268.0, 0.9, 0.72, stalker_extra)
 goblin_variant("goblin_warlord_boss", 82.0, 0.8, 0.72, warlord_extra, keep_knife=False, size=1.9)
+goblin_variant("goblin_sapper", 42.0, 0.7, 0.8, sapper_extra, keep_knife=False)
+goblin_variant("goblin_saboteur", 300.0, 0.45, 0.85, saboteur_extra, keep_knife=False)
+goblin_variant("goblin_shieldbearer", 160.0, 0.35, 0.75, shieldbearer_extra, keep_knife=False, size=1.6)

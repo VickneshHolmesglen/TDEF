@@ -521,3 +521,48 @@ func test_zero_aoe_radius_produces_no_splash() -> void:
 
 	var damage_by_target: Dictionary = _collect_damage_by_target()
 	assert_int(damage_by_target.size()).is_equal(1)
+
+
+# ---------------------------------------------------------------------------
+# Between-wave boons (design/quick-specs/wave-boons-2026-12-07.md)
+# ---------------------------------------------------------------------------
+
+func test_tower_boons_damage_and_attack_speed_scale_continuous_fire() -> void:
+	# Arrange: +12% damage, +10% attack speed
+	var boons := MissionBoons.new()
+	boons.grant(&"sharpened_steel", BoonCatalog.COMMON, 1)
+	boons.grant(&"quick_hands", BoonCatalog.COMMON, 1)
+	_ts.boons = boons
+	var data: TowerBlueprintData = _make_data(35.0, 2.0, 1.0)
+	data.weapon.projectile_type = "BEAM"
+	_place(_ts, data, Vector2i(8, 6))
+	_ts._monster_cache[1] = {"cell": Vector2i(10, 6), "hp": 9999.0, "is_armored": false}
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	# Act: 10 s
+	for _i: int in range(600):
+		_ts._tick_combat(DELTA)
+	await get_tree().process_frame
+	# Assert: 22 attacks (2.2/s from t=0) x 39.2 = 862.4
+	var emissions: Array = _spy.emissions.get("tower_attacked", []) as Array
+	var total_damage: float = 0.0
+	for emission: Array in emissions:
+		total_damage += emission[2] as float
+	assert_int(emissions.size()).is_equal(22)
+	assert_float(total_damage).is_between(862.0, 863.0)
+	boons.free()
+
+
+func test_tower_boons_eagle_eye_adds_one_range_cell() -> void:
+	# Arrange
+	var focus := FocusComponent.new()
+	focus.attack_range_cells = 4
+	focus.cone_half_angle = 180.0
+	var boons := MissionBoons.new()
+	_ts.boons = boons
+	var before: int = _ts._get_effective_range(focus)
+	# Act
+	boons.grant(&"eagle_eye", BoonCatalog.COMMON, 1)
+	# Assert
+	assert_int(before).is_equal(4)
+	assert_int(_ts._get_effective_range(focus)).is_equal(5)
+	boons.free()

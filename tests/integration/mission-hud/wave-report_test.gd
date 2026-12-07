@@ -173,3 +173,44 @@ func test_wave_report_sold_tower_keeps_row_but_loses_marker() -> void:
 	# Assert
 	assert_int(_report._rows.get_child_count()).is_equal(1)
 	assert_bool(_report._marker_items.is_empty()).is_true()
+
+
+func test_wave_report_panel_position_right_aligned_above_bottom_and_clamped_to_top() -> void:
+	# Arrange
+	var panel_size := Vector2(400.0, 140.0)
+	# Act
+	var free_fit: Vector2 = WaveReport.panel_position(panel_size, 1280.0, 262.0, 517.0)
+	var clamped: Vector2 = WaveReport.panel_position(Vector2(400.0, 300.0), 1280.0, 262.0, 517.0)
+	# Assert
+	assert_vector(free_fit).is_equal(Vector2(1280.0 - WaveReport.RIGHT_MARGIN - 400.0, 377.0))
+	assert_float(clamped.y).is_equal(262.0)
+
+
+func test_wave_report_sits_right_between_status_column_and_next_wave_card() -> void:
+	# Arrange: a status column at the top right and a Next Wave card lower down,
+	# laid out like the 720p mission HUD.
+	_report.size = Vector2(1280.0, 720.0)
+	var column := Control.new()
+	column.position = Vector2(1128.0, 8.0)
+	column.size = Vector2(144.0, 246.0)
+	add_child(column)
+	var card := Control.new()
+	card.position = Vector2(1128.0, 525.0)
+	card.size = Vector2(144.0, 91.0)
+	card.add_to_group(PlanningCluster.NEXT_WAVE_CARD_GROUP)
+	add_child(card)
+	_report.right_column = column
+	_place(1, "weap_arrow", "ranged")
+	_report._on_tower_wave_summary(_summary(1, 50.0, 5, 1))
+	# Act
+	_report.show_report()
+	await await_idle_frame()
+	_report.layout_panel()
+	# Assert: right edge at the screen inset, bottom just above the card, below the column, never on the left half.
+	var rect: Rect2 = (_report.get_node("Panel") as Control).get_global_rect()
+	assert_float(rect.end.x).is_equal_approx(1280.0 - WaveReport.RIGHT_MARGIN, 0.5)
+	assert_float(rect.end.y).is_equal_approx(525.0 - WaveReport.STACK_GAP, 0.5)
+	assert_bool(rect.position.y >= 254.0 + WaveReport.STACK_GAP - 0.5).is_true()
+	assert_bool(rect.position.x > 640.0).is_true()
+	column.free()
+	card.free()

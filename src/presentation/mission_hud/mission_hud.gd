@@ -291,7 +291,13 @@ func _ready() -> void:
 	# Center-screen wave/boss ceremony; self-subscribing, see WaveCallout's doc comment.
 	add_child(WaveCallout.new())
 	# Post-wave tower breakdown (wave-report spec 2026-11-05); self-subscribing like WaveCallout.
-	add_child(WaveReport.new())
+	var wave_report := WaveReport.new()
+	wave_report.right_column = _combat_cluster.get_node_or_null(^"RightColumn") as Control
+	add_child(wave_report)
+	# Between-wave boon choice (wave-boons spec 2026-12-07); self-subscribing.
+	add_child(BoonPickPanel.new())
+	# Boons taken so far, as chips in the same spot while no offer is open.
+	add_child(ActiveBoonsStrip.new())
 	# First-mission coaching card; self-subscribing, shows once per install.
 	add_child(FirstMissionHints.new())
 
@@ -1015,9 +1021,8 @@ func _breach_flash_rect_for(edge: StringName) -> ColorRect:
 	return null
 
 
-## AC-62: floating damage number, spawned as a transient fading Label —
-## the same fire-and-forget ColorRect-pulse pattern _fire_boss_confirmation_pulse()
-## already established for this cluster.
+## AC-62: floating damage number, spawned as a transient Label by
+## DamageNumberPop (pop-and-bounce, frees itself).
 ##
 ## RESOLVED 2026-08-16 (player-reported: numbers were popping up top-right
 ## near the boss bar instead of on the monster): the KNOWN GAP this handler
@@ -1032,20 +1037,9 @@ func _breach_flash_rect_for(edge: StringName) -> ColorRect:
 func _on_monster_damage_number_requested(_entity_id: int, world_position: Vector2, amount: int, is_crit: bool) -> void:
 	if _terminal:
 		return
-	var number := Label.new()
-	var text: String = str(amount)
-	if is_crit:
-		text += "!"
-	number.text = text
-	number.modulate = Color(1.0, 0.3, 0.3) if is_crit else Color(1.0, 1.0, 1.0)
 	var screen_pos: Vector2 = get_viewport().get_canvas_transform() * world_position
-	number.position = screen_pos + Vector2(randf_range(-8.0, 8.0), -16.0)  # slight jitter so a burst doesn't fully overlap
-	_damage_number_host.add_child(number)
-	var tween: Tween = create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(number, "position:y", number.position.y - 24.0, 0.6)
-	tween.tween_property(number, "modulate:a", 0.0, 0.6)
-	tween.chain().tween_callback(number.queue_free)
+	# Impact pass slice 2 (2026-12-06): pops in with a bounce, crits bigger.
+	DamageNumberPop.spawn(_damage_number_host, screen_pos, amount, is_crit)
 
 
 ## AC-63 (PC-4, wave half).
