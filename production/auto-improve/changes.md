@@ -60,3 +60,4 @@ Details for each are in `log.md`.
 55. A tower jammed by a Goblin Saboteur is now obvious: it turns smoky violet, a bigger smoke cloud crackles on its crown, a slashed-cog badge counts down the jam above it and a green ring pulses at its foot
 56. A Goblin Shieldbearer now shows its guard on the map: a blue shield wall arcs in front of it (bright while it protects someone, cracked while stunned) and dashed blue lines link it to every monster sheltering behind it
 57. The tower you click to sell or retarget is now marked: a gold ring with turning ticks circles its foot and a gold arrow bobs over its crown
+58. The first mission, The Gap, is now a calm first run: no supply crates drop and no ambush packs break in from the map edge (every later map keeps them)
