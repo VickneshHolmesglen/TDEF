@@ -147,6 +147,11 @@ var sabotage_cooldown_remaining: float = 0.0
 ## Shield-bearer guard (2026-12-07): share of tower damage blocked this frame
 ## (0 = unguarded). Recomputed every frame by MonsterManager._pass2d_shield_guard.
 var guard_reduction: float = 0.0
+## Shield-bearer guard visuals (2026-12-09): the bearer whose guard this
+## monster takes (null = unguarded), and, on a bearer, how many monsters it
+## guards this frame. Both recomputed with guard_reduction.
+var guard_source: MonsterEntity = null
+var guarding_count: int = 0
 ## Haste from a drummer (2026-11-04): seconds left and the multiplier. A new
 ## pulse refreshes the timer and keeps the larger multiplier; hastes never stack.
 var haste_remaining: float = 0.0

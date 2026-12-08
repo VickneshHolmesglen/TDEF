@@ -139,6 +139,21 @@ const STATUS_COLORS: Dictionary[StringName, Color] = {
 	&"haste": Color(1.0, 0.45, 0.75),   # up double chevron (2026-11-04, drummer haste)
 	&"guard": Color(0.62, 0.8, 1.0),    # kite shield (2026-12-07, behind a shield-bearer)
 }
+## Shield-bearer guard on the map (2026-12-09, Queue "Shield-bearer guard
+## reads only as small pips"): a bearer draws a curved shield wall in front of
+## it along its heading; each monster it guards draws a dashed link back to
+## it. Levels for set_guard_wall: off (dead/buried), down (stunned, dim and
+## broken), idle (no one behind it), guarding (bright, gently pulsing).
+const GUARD_WALL_OFF: int = 0
+const GUARD_WALL_DOWN: int = 1
+const GUARD_WALL_IDLE: int = 2
+const GUARD_WALL_GUARDING: int = 3
+## Wall radius as a share of the sprite's half-width, and its half-span.
+const GUARD_WALL_RADIUS_SCALE: float = 1.3
+const GUARD_WALL_HALF_SPAN: float = deg_to_rad(62.0)
+const GUARD_WALL_WIDTH: float = 7.0
+const GUARD_LINK_WIDTH: float = 2.5
+const GUARD_LINK_DASH: float = 7.0
 const STATUS_PIP_SIZE: float = 10.0
 const STATUS_PIP_GAP: float = 3.0
 
@@ -162,6 +177,9 @@ var _hit_flash_material: ShaderMaterial = null
 var _hit_flash_tween: Tween = null
 var _telegraph_active: bool = false
 var _statuses: Array[StringName] = []
+var _guard_wall: int = GUARD_WALL_OFF
+var _guard_link: Vector2 = Vector2.ZERO
+var _guard_time: float = 0.0
 ## Elite affix ring at the feet (elite-affixes-2026-11-04.md). &"" = none.
 var _affix: StringName = &""
 ## Shielded affix: ward left, 0..1 (0 hides the bubble).
@@ -735,6 +753,9 @@ func advance_animation(delta: float, preparing: bool = false) -> void:
 	_has_last_position = true
 	if moved.length() > WALK_MOVE_EPSILON:
 		_heading = moved.normalized()
+	if _guard_wall != GUARD_WALL_OFF:
+		_guard_time += delta
+		queue_redraw()  # follows the heading; pulses while guarding
 	if _clips.is_empty() and _model == null:
 		return
 	if _burrowed:
@@ -887,6 +908,91 @@ func get_statuses() -> Array[StringName]:
 	return _statuses
 
 
+## Shield-bearer: shows its shield wall at `level` (GUARD_WALL_* constants).
+## MonsterManager calls this every visual-sync pass; redraws only on change.
+## Example: set_guard_wall(GUARD_WALL_GUARDING) while monsters walk behind it.
+func set_guard_wall(level: int) -> void:
+	if level == _guard_wall:
+		return
+	_guard_wall = level
+	queue_redraw()
+
+
+func get_guard_wall() -> int:
+	return _guard_wall
+
+
+## Guarded monster: local offset to the bearer shielding it (ZERO hides the
+## link). Redraws only when the offset moves by more than half a pixel.
+## Example: set_guard_link(to_local(bearer_instance.global_position)).
+func set_guard_link(offset: Vector2) -> void:
+	if offset.distance_squared_to(_guard_link) < 0.25 and (offset == Vector2.ZERO) == (_guard_link == Vector2.ZERO):
+		return
+	_guard_link = offset
+	queue_redraw()
+
+
+func get_guard_link() -> Vector2:
+	return _guard_link
+
+
+## Shield wall: a thick curved band in front of the bearer (its heading, or
+## to the right before it has moved) with a pale rim and three rivets. Bright
+## and pulsing while it guards someone, faint with no one behind it, dim and
+## split in the middle while stunned.
+func _draw_guard_wall() -> void:
+	var color: Color = STATUS_COLORS[&"guard"]
+	var facing: Vector2 = _heading if _heading != Vector2.ZERO else Vector2.RIGHT
+	var mid: float = facing.angle()
+	var center: Vector2 = _sprite.position
+	var r: float = _sprite_half_size.x * GUARD_WALL_RADIUS_SCALE
+	var alpha: float = 0.45
+	var width: float = GUARD_WALL_WIDTH
+	match _guard_wall:
+		GUARD_WALL_DOWN:
+			alpha = 0.3
+		GUARD_WALL_GUARDING:
+			alpha = 0.95
+			if not ReduceMotion.enabled():
+				width += 1.5 * sin(_guard_time * 5.0)
+	var a0: float = mid - GUARD_WALL_HALF_SPAN
+	var a1: float = mid + GUARD_WALL_HALF_SPAN
+	if _guard_wall == GUARD_WALL_GUARDING:
+		draw_arc(center, r + 3.0, a0, a1, 24, Color(color, 0.25), width + 8.0, true)  # soft glow
+	if _guard_wall == GUARD_WALL_DOWN:
+		var gap: float = deg_to_rad(14.0)
+		draw_arc(center, r, a0, mid - gap, 12, Color(0.05, 0.1, 0.2, alpha), width + 3.0, true)
+		draw_arc(center, r, mid + gap, a1, 12, Color(0.05, 0.1, 0.2, alpha), width + 3.0, true)
+		draw_arc(center, r, a0, mid - gap, 12, Color(color, alpha), width, true)
+		draw_arc(center, r, mid + gap, a1, 12, Color(color, alpha), width, true)
+		return
+	draw_arc(center, r, a0, a1, 24, Color(0.05, 0.1, 0.2, alpha * 0.8), width + 3.0, true)  # dark edge
+	draw_arc(center, r, a0, a1, 24, Color(color, alpha), width, true)
+	draw_arc(center, r + width * 0.5 - 1.0, a0, a1, 24, Color(color.lightened(0.5), alpha), 1.5, true)
+	for k: int in 3:
+		var a: float = mid + GUARD_WALL_HALF_SPAN * 0.6 * float(k - 1)
+		draw_circle(center + Vector2(cos(a), sin(a)) * r, 1.8, Color(0.15, 0.25, 0.45, alpha))
+
+
+## Guard link: a dashed pale-blue line with a dark underlay from this
+## monster to the edge of the bearer shielding it, with a small shield glyph
+## at the bearer end, so "kill the bearer first" reads at a glance.
+func _draw_guard_link() -> void:
+	var color: Color = STATUS_COLORS[&"guard"]
+	var from: Vector2 = _sprite.position
+	var to: Vector2 = _sprite.position + _guard_link
+	var length: float = from.distance_to(to)
+	var gap: float = _sprite_half_size.x * 0.6
+	if length <= gap * 2.0:
+		return
+	var dir: Vector2 = (to - from) / length
+	from += dir * gap
+	to -= dir * gap
+	draw_dashed_line(from, to, Color(0.05, 0.1, 0.2, 0.45), GUARD_LINK_WIDTH + 2.0, GUARD_LINK_DASH, true, true)
+	draw_dashed_line(from, to, Color(color, 0.8), GUARD_LINK_WIDTH, GUARD_LINK_DASH, true, true)
+	draw_circle(to, 3.0, Color(color, 0.9))
+
+
 ## STATUS_ORDER ids for a bitmask (bit i = STATUS_ORDER[i]).
 ## Example: statuses_from_bits(0b10001) == [&"burn", &"stun"]
 static func statuses_from_bits(bits: int) -> Array[StringName]:
@@ -940,6 +1046,10 @@ func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 func _draw() -> void:
 	if _burrow_t > 0.0 or _puff_t > 0.0:
 		_draw_burrow()
+	if _guard_link != Vector2.ZERO:
+		_draw_guard_link()
+	if _guard_wall != GUARD_WALL_OFF:
+		_draw_guard_wall()
 	if AFFIX_COLORS.has(_affix):
 		_draw_affix_ring()
 	if _enraged:

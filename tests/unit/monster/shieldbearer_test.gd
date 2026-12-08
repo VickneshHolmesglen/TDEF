@@ -173,3 +173,49 @@ func test_guard_validation_rejects_bad_values() -> void:
 	res.guard_damage_reduction = 0.5
 	res.guard_radius_cells = -1.0
 	assert_array(res.validate()).is_not_empty()
+
+
+## 2026-12-09: the guard reads on the map, not only as a pip.
+func test_shield_guard_records_source_and_count() -> void:
+	# Arrange
+	var bearer := _spawn_at(_bearer_res(), 200.0)
+	var behind := _spawn_at(_runner_res(), 120.0)
+	var ahead := _spawn_at(_runner_res(), 260.0)
+	# Act
+	_mm._pass2d_shield_guard()
+	# Assert
+	assert_object(behind.guard_source).is_same(bearer)
+	assert_object(ahead.guard_source).is_null()
+	assert_int(bearer.guarding_count).is_equal(1)
+
+
+func test_shield_guard_visuals_show_wall_and_link_then_clear() -> void:
+	# Arrange
+	var bearer := _spawn_at(_bearer_res(), 200.0)
+	var behind := _spawn_at(_runner_res(), 120.0)
+	# Act
+	_mm._pass2d_shield_guard()
+	_mm._sync_guard_visuals(bearer)
+	_mm._sync_guard_visuals(behind)
+	# Assert: bright wall on the bearer, link from the guarded runner to it.
+	assert_int(bearer.monster_instance.get_guard_wall()).is_equal(MonsterInstance.GUARD_WALL_GUARDING)
+	assert_float(behind.monster_instance.get_guard_link().x).is_equal_approx(80.0, 0.01)
+	assert_float(behind.monster_instance.get_guard_link().y).is_equal_approx(0.0, 0.01)
+	# A stunned bearer drops its wall to "down" and the link goes.
+	bearer.stun_remaining = 1.0
+	_mm._pass2d_shield_guard()
+	_mm._sync_guard_visuals(bearer)
+	_mm._sync_guard_visuals(behind)
+	assert_int(bearer.monster_instance.get_guard_wall()).is_equal(MonsterInstance.GUARD_WALL_DOWN)
+	assert_bool(behind.monster_instance.get_guard_link() == Vector2.ZERO).is_true()
+	# With no one behind it the wall is idle; dead it is off.
+	bearer.stun_remaining = 0.0
+	behind.global_position = Vector2(300.0, 0.0)
+	behind.path_anchor = Vector2(300.0, 0.0)
+	behind.path_step_index = 4
+	_mm._pass2d_shield_guard()
+	_mm._sync_guard_visuals(bearer)
+	assert_int(bearer.monster_instance.get_guard_wall()).is_equal(MonsterInstance.GUARD_WALL_IDLE)
+	bearer.lifecycle_state = MonsterEntity.State.DEAD
+	_mm._sync_guard_visuals(bearer)
+	assert_int(bearer.monster_instance.get_guard_wall()).is_equal(MonsterInstance.GUARD_WALL_OFF)
