@@ -61,3 +61,4 @@ Details for each are in `log.md`.
 56. A Goblin Shieldbearer now shows its guard on the map: a blue shield wall arcs in front of it (bright while it protects someone, cracked while stunned) and dashed blue lines link it to every monster sheltering behind it
 57. The tower you click to sell or retarget is now marked: a gold ring with turning ticks circles its foot and a gold arrow bobs over its crown
 58. The first mission, The Gap, is now a calm first run: no supply crates drop and no ambush packs break in from the map edge (every later map keeps them)
+59. Every tower type now fires with its own look: archers loose arrows with a twang and splinters, cannons lob iron balls that land in a burst of dust, magic towers launch glowing orbs that flare in rune rings, and siege towers hurl big shot on a high arc that hits with a shockwave and flying debris
