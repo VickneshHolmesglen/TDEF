@@ -113,6 +113,11 @@ var _tower_visuals: Dictionary = {}  # tower_id(int) -> TowerInstance
 ## ProjectileVisual, placement VFX), kept separate from the static scene nodes.
 var _dynamic_visuals_root: Node2D
 
+## Supply caches (2026-12-08): cache_id -> its SupplyCacheVisual.
+var _supply_cache_visuals: Dictionary[int, SupplyCacheVisual] = {}
+## Ambush groups (2026-12-08): the warning marker of the announced ambush.
+var _ambush_visual: AmbushWarningVisual = null
+
 
 func _ready() -> void:
 	_dynamic_visuals_root = Node2D.new()
@@ -149,6 +154,18 @@ func _ready() -> void:
 	_gameplay_root.add_child(mission_boons)
 	_tower_system.boons = mission_boons
 	mission_boons.hero = _hero
+	# Mission events slice 1 (2026-12-08): supply caches the hero walks over.
+	var supply_caches := SupplyCaches.new()
+	supply_caches.name = "SupplyCaches"
+	supply_caches.hero_position_source = _hero_world_position
+	supply_caches.hero_heal_sink = _hero.apply_heal
+	supply_caches.hero_max_hp_source = _hero.get_max_hp
+	supply_caches.hero_current_hp_source = _hero.get_current_hp
+	_gameplay_root.add_child(supply_caches)
+	# Mission events slice 2 (2026-12-08): ambush packs from the map edge.
+	var ambush_groups := AmbushGroups.new()
+	ambush_groups.name = "AmbushGroups"
+	_gameplay_root.add_child(ambush_groups)
 	# Fast-forward (1x/2x/3x); the HUD's speed button finds it via GameSpeed.GROUP_NAME.
 	var game_speed := GameSpeed.new()
 	game_speed.name = "GameSpeed"
@@ -172,6 +189,14 @@ func _ready() -> void:
 	GEventBus.tower_projectile_fired.connect(_on_tower_projectile_fired)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.connect(_on_tower_sabotaged)
+	GEventBus.hero_dashed.connect(_on_hero_dashed)
+	GEventBus.hero_ward_planted.connect(_on_hero_ward_planted)
+	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
+	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
+	GEventBus.supply_cache_expired.connect(_on_supply_cache_expired)
+	GEventBus.ambush_announced.connect(_on_ambush_announced)
+	GEventBus.ambush_sprung.connect(_on_ambush_sprung)
+	GEventBus.ambush_cancelled.connect(_on_ambush_cancelled)
 	GEventBus.tower_aura_pulse.connect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.connect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
@@ -190,6 +215,14 @@ func _exit_tree() -> void:
 	GEventBus.tower_projectile_fired.disconnect(_on_tower_projectile_fired)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.disconnect(_on_tower_sabotaged)
+	GEventBus.hero_dashed.disconnect(_on_hero_dashed)
+	GEventBus.hero_ward_planted.disconnect(_on_hero_ward_planted)
+	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
+	GEventBus.supply_cache_collected.disconnect(_on_supply_cache_collected)
+	GEventBus.supply_cache_expired.disconnect(_on_supply_cache_expired)
+	GEventBus.ambush_announced.disconnect(_on_ambush_announced)
+	GEventBus.ambush_sprung.disconnect(_on_ambush_sprung)
+	GEventBus.ambush_cancelled.disconnect(_on_ambush_cancelled)
 	GEventBus.tower_aura_pulse.disconnect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.disconnect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
@@ -482,6 +515,77 @@ func _on_tower_sabotaged(tower_id: int, duration: float, source_position: Vector
 	fx.name = "SabotageEffect"
 	tower_vis.add_child(fx)
 	fx.setup(source_position - tower_vis.position, duration)
+
+
+## Dash Strike (2026-12-08): an afterimage streak back along the dash.
+func _on_hero_dashed(from_position: Vector2, to_position: Vector2) -> void:
+	var fx := HeroDashTrail.new()
+	fx.name = "HeroDashTrail"
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = to_position
+	fx.setup(from_position - to_position)
+
+
+## Warding Stone (2026-12-08): the rune stone and its pulse rings.
+func _on_hero_ward_planted(ward_position: Vector2, radius: float, duration: float, pulse_interval: float) -> void:
+	var fx := HeroWardEffect.new()
+	fx.name = "HeroWardEffect"
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = ward_position
+	fx.setup(radius, duration, pulse_interval)
+
+
+## Supply caches (2026-12-08): the crate drops in at the cache.
+func _on_supply_cache_dropped(cache_id: int, world_position: Vector2, lifetime: float) -> void:
+	var fx := SupplyCacheVisual.new()
+	fx.name = "SupplyCache_%d" % cache_id
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
+	fx.setup(lifetime)
+	_supply_cache_visuals[cache_id] = fx
+
+
+func _on_supply_cache_collected(cache_id: int, _world_position: Vector2, gold: int, _heal: int) -> void:
+	var fx: Variant = _supply_cache_visuals.get(cache_id)
+	_supply_cache_visuals.erase(cache_id)
+	if is_instance_valid(fx):
+		(fx as SupplyCacheVisual).open(gold)
+
+
+## Ambush groups (2026-12-08): the warning marker at the map-edge entry.
+func _on_ambush_announced(approach: PackedVector2Array, warning_seconds: float, _pack_size: int) -> void:
+	if approach.is_empty():
+		return
+	if is_instance_valid(_ambush_visual):
+		_ambush_visual.dismiss()
+	var origin: Vector2 = approach[0]
+	var local := PackedVector2Array()
+	for p: Vector2 in approach:
+		local.append(p - origin)
+	_ambush_visual = AmbushWarningVisual.new()
+	_ambush_visual.name = "AmbushWarning"
+	_dynamic_visuals_root.add_child(_ambush_visual)
+	_ambush_visual.global_position = origin - Vector2(0.0, _terrain_lift(origin))
+	_ambush_visual.setup(local, warning_seconds)
+
+
+func _on_ambush_sprung(_entry_position: Vector2, _pack_size: int) -> void:
+	if is_instance_valid(_ambush_visual):
+		_ambush_visual.burst()
+	_ambush_visual = null
+
+
+func _on_ambush_cancelled() -> void:
+	if is_instance_valid(_ambush_visual):
+		_ambush_visual.dismiss()
+	_ambush_visual = null
+
+
+func _on_supply_cache_expired(cache_id: int) -> void:
+	var fx: Variant = _supply_cache_visuals.get(cache_id)
+	_supply_cache_visuals.erase(cache_id)
+	if is_instance_valid(fx):
+		(fx as SupplyCacheVisual).vanish()
 
 
 ## Shared color resolution for tower-owned VFX (TARGETING glow, ATTACKING

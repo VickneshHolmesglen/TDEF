@@ -28,8 +28,21 @@ extends Resource
 @export var damage_type: String = ""
 
 ## melee_arc | projectile_pierce | projectile_spread | beam | aoe_zone |
-## self_buff | totem | channel
+## self_buff | totem | channel | dash | ward
+## dash (2026-12-08): the hero lunges up to reach_cells toward its priority
+## target (or along its walk input when nothing is in range) and strikes every
+## monster along the line. ward (2026-12-08): the hero plants a ward at its
+## feet that lasts zone_duration s and strikes every monster within reach_cells
+## of it on placement and every zone_pulse_interval s after. Resolved by Hero.
 @export var delivery: String = ""
+
+## dash: how far the hero lunges, in cells. ward: the ward's radius, in cells.
+## Only read for the dash and ward deliveries.
+@export var reach_cells: float = 0.0
+## ward: seconds the ward stays planted.
+@export var zone_duration: float = 0.0
+## ward: seconds between the ward's strikes.
+@export var zone_pulse_interval: float = 0.0
 
 ## Per-skill scalar, [0.5, 3.0]. Catalogue/identity copy — see class doc
 ## comment for why this duplicates SkillResource's own field of the same name.
@@ -83,7 +96,7 @@ const SECONDARY_PARAM_RULES: Dictionary = {
 
 const VALID_DAMAGE_TYPES: Array[String] = ["", "physical", "fire", "ice", "poison", "lightning", "arcane"]
 const VALID_DELIVERIES: Array[String] = [
-	"melee_arc", "projectile_pierce", "projectile_spread", "beam", "aoe_zone", "self_buff", "totem", "channel",
+	"melee_arc", "projectile_pierce", "projectile_spread", "beam", "aoe_zone", "self_buff", "totem", "channel", "dash", "ward",
 ]
 const VALID_SECONDARY_EFFECTS: Array[String] = [
 	"slow", "knockback", "armor_shred", "dot_burn", "dot_poison", "dot_bleed", "dot_haemorrhage",
@@ -130,6 +143,10 @@ func validate() -> Array[String]:
 		errors.append("delivery must be one of %s (got '%s')" % [VALID_DELIVERIES, delivery])
 	if skill_power_coefficient < 0.5 or skill_power_coefficient > 3.0:
 		errors.append("skill_power_coefficient must be in [0.5, 3.0] (got %.2f)" % skill_power_coefficient)
+	if (delivery == "dash" or delivery == "ward") and reach_cells <= 0.0:
+		errors.append("reach_cells must be > 0 for delivery %s (got %s)" % [delivery, reach_cells])
+	if delivery == "ward" and (zone_duration <= 0.0 or zone_pulse_interval <= 0.0):
+		errors.append("zone_duration and zone_pulse_interval must be > 0 for delivery ward")
 	if not VALID_SECONDARY_EFFECTS.has(secondary_effect):
 		errors.append("secondary_effect must be one of %s (got '%s')" % [VALID_SECONDARY_EFFECTS, secondary_effect])
 	if secondary_effect == "dot_bleed" or secondary_effect == "dot_haemorrhage":

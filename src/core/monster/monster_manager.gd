@@ -1181,6 +1181,28 @@ func spawn_monster(monster_id: StringName, spawn_cell: Vector2i, wave_index: int
 			spawn_cell, wave_index, difficulty_tier, wave_reward_scalar, {}, roll_affix)
 
 
+## Mission events (2026-12-08): spawns a monster at `route[0]` that walks
+## `route` to the gate instead of a spawn cell's lane (an ambush pack breaking
+## in from the map edge). Same wave scaling as spawn_monster, no affix roll,
+## and it springs in from a small size. Returns null on an unknown id, an
+## empty route or the active cap.
+## Example: `manager.spawn_on_route(&"goblin_runner", route, 4, 1)`
+func spawn_on_route(monster_id: StringName, route: Array[Vector2i], wave_index: int,
+		difficulty_tier: int, wave_reward_scalar: float = 1.0) -> MonsterEntity:
+	if not _resource_table.has(monster_id) or route.is_empty():
+		push_warning("[MonsterManager] spawn_on_route: unknown monster '%s' or empty route." % monster_id)
+		return null
+	if active_monsters.size() >= MAX_ACTIVE_MONSTERS:
+		return null
+	var start: Vector2 = _grid.cell_to_world(route[0])
+	var entity: MonsterEntity = _spawn_entity(_resource_table[monster_id] as MonsterResource,
+			route[0], wave_index, difficulty_tier, wave_reward_scalar,
+			{"position": start, "origin": start, "path": route.duplicate(), "step": 0})
+	if entity != null and entity.monster_instance != null:
+		entity.monster_instance.set_body_scale(1.0, true)
+	return entity
+
+
 ## Elite affixes (design/quick-specs/elite-affixes-2026-11-04.md): every
 ## ELITE spawn (not split children) rolls one; STANDARD spawns roll with a
 ## wave-scaled chance (standard_affix_chance). Swift/Fortified scale the

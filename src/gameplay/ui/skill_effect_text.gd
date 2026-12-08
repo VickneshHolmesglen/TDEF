@@ -43,6 +43,21 @@ static func describe_effect(data: HeroSkillEffectResource) -> String:
 	return ""
 
 
+## One sentence for deliveries that work differently from a plain strike
+## (dash, ward), or "" for every other delivery.
+## Example: `SkillEffectText.describe_delivery(dash_data)`
+##   -> "Dashes up to 4 cells at the target, striking everything on the way."
+static func describe_delivery(data: HeroSkillEffectResource) -> String:
+	if data == null:
+		return ""
+	match data.delivery:
+		"dash":
+			return _t("SKILL_DELIVERY_DASH") % _num(data.reach_cells)
+		"ward":
+			return _t("SKILL_DELIVERY_WARD") % [_secs(data.zone_duration), _num(data.reach_cells), _secs(data.zone_pulse_interval)]
+	return ""
+
+
 ## "Ice · Cooldown 4s · Power x1.2" (damage type, cooldown, power coefficient).
 static func describe_stats(skill: SkillDefinitionResource) -> String:
 	if skill == null or skill.effect_data == null:
@@ -58,6 +73,9 @@ static func describe_skill(skill: SkillDefinitionResource) -> String:
 		return ""
 	var lines: Array[String] = [skill.display_name if not skill.display_name.is_empty() else String(skill.skill_id),
 		describe_stats(skill)]
+	var delivery: String = describe_delivery(skill.effect_data)
+	if not delivery.is_empty():
+		lines.append(delivery)
 	var effect: String = describe_effect(skill.effect_data)
 	if not effect.is_empty():
 		lines.append(_t("SKILL_EFFECT_LINE") % effect)

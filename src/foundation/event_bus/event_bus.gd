@@ -170,6 +170,45 @@ signal hero_skill_activated(skill_id: String, target_position: Vector2)
 ## Key subscribers: Damage & Status (Rule IX / Formula D7 pipeline trigger).
 signal hero_skill_attacked(payload: HeroSkillAttackEvent)
 
+## Dash Strike (2026-12-08): the hero lunged from `from_position` to
+## `to_position` (world space) with a dash-delivery skill.
+## Key subscribers: MissionScene (dash trail effect).
+signal hero_dashed(from_position: Vector2, to_position: Vector2)
+
+## Warding Stone (2026-12-08): the hero planted a ward at `ward_position` that
+## strikes every monster within `radius` world units on placement and every
+## `pulse_interval` s for `duration` s.
+## Key subscribers: MissionScene (ward stone and pulse rings).
+signal hero_ward_planted(ward_position: Vector2, radius: float, duration: float, pulse_interval: float)
+
+## Mission events (2026-12-08): a supply cache dropped at `world_position`;
+## it waits `lifetime` s for the hero to walk over it.
+## Key subscribers: MissionScene (crate visual), MissionHud (toast), audio.
+signal supply_cache_dropped(cache_id: int, world_position: Vector2, lifetime: float)
+
+## The hero opened supply cache `cache_id`: `gold` was paid through
+## resources_changed and `heal` HP restored.
+## Key subscribers: MissionScene (burst visual), MissionHud (toast), audio.
+signal supply_cache_collected(cache_id: int, world_position: Vector2, gold: int, heal: int)
+
+## Supply cache `cache_id` ran out of time (or the mission ended) unopened.
+## Key subscribers: MissionScene (crate visual fades out).
+signal supply_cache_expired(cache_id: int)
+
+## Mission events (2026-12-08): an ambush pack of `pack_size` breaks in from
+## the map edge in `warning_seconds`. `approach` holds the world points of its
+## run, map-edge entry first, the lane cell it joins last.
+## Key subscribers: MissionScene (warning marker), MissionHud (toast), audio.
+signal ambush_announced(approach: PackedVector2Array, warning_seconds: float, pack_size: int)
+
+## The announced ambush pack is breaking in at `entry_position` now.
+## Key subscribers: MissionScene (marker burst), audio.
+signal ambush_sprung(entry_position: Vector2, pack_size: int)
+
+## The announced ambush was called off before it broke in (wave or mission ended).
+## Key subscribers: MissionScene (marker fades out).
+signal ambush_cancelled()
+
 ## Emitted by Hero System each second while a skill slot is on cooldown.
 ## Key subscribers: Mission HUD (skill button fill-drain display).
 signal hero_skill_cooldown_updated(skill_slot: int, cooldown_remaining: float, cooldown_max: float)
