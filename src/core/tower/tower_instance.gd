@@ -361,6 +361,8 @@ var _ground_shadow: GroundShadow = null
 var _aim_target: Node2D = null
 ## Saboteur jams currently holding this tower's jam tint (see set_jammed()).
 var _jam_holds: int = 0
+## Selected-tower ring (see set_selected), null while not selected.
+var _selection_ring: TowerSelectionRing = null
 var _aim_hold: float = 0.0
 ## True while following _aim_target. A flag, not `_aim_target != null`: a
 ## freed monster reference compares equal to null, which would skip the
@@ -453,6 +455,29 @@ func set_jammed(jammed: bool) -> void:
 ## True while at least one jam holds the tint.
 func is_jammed() -> bool:
 	return _jam_holds > 0
+
+
+## Selected-tower highlight (2026-12-09): shows or clears the gold ring at
+## the tower's foot (TowerSelectionRing) for the tower the Sell / Target
+## buttons act on. Idempotent; the ring draws behind the 2D sprites.
+## Example: tower_vis.set_selected(tower_id == inspected_id)
+func set_selected(selected: bool) -> void:
+	if selected == is_selected():
+		return
+	if not selected:
+		_selection_ring.queue_free()
+		_selection_ring = null
+		return
+	_selection_ring = TowerSelectionRing.new()
+	_selection_ring.name = "SelectionRing"
+	_selection_ring.crown_y = SabotageEffect.crown_y_for(self)
+	add_child(_selection_ring)
+	move_child(_selection_ring, 0)
+
+
+## True while the selection ring shows.
+func is_selected() -> bool:
+	return _selection_ring != null and is_instance_valid(_selection_ring)
 
 
 ## The 3D model, or null when this tower renders in 2D.
@@ -839,6 +864,7 @@ func set_idle_ambient(element: String) -> void:
 ## ambient particles (if any) are children of this node and are freed
 ## along with it automatically, no separate cleanup needed.
 func play_remove_animation() -> void:
+	set_selected(false)
 	if _model != null and is_instance_valid(_model):
 		set_process(false)
 		modulate.a = 0.0  # 2D overlays (badges, particles) vanish with the model

@@ -189,6 +189,7 @@ func _ready() -> void:
 	GEventBus.tower_projectile_fired.connect(_on_tower_projectile_fired)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.connect(_on_tower_sabotaged)
+	GEventBus.tower_inspected.connect(_on_tower_inspected)
 	GEventBus.hero_dashed.connect(_on_hero_dashed)
 	GEventBus.hero_ward_planted.connect(_on_hero_ward_planted)
 	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
@@ -215,6 +216,7 @@ func _exit_tree() -> void:
 	GEventBus.tower_projectile_fired.disconnect(_on_tower_projectile_fired)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.disconnect(_on_tower_sabotaged)
+	GEventBus.tower_inspected.disconnect(_on_tower_inspected)
 	GEventBus.hero_dashed.disconnect(_on_hero_dashed)
 	GEventBus.hero_ward_planted.disconnect(_on_hero_ward_planted)
 	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
@@ -754,6 +756,15 @@ func inspect_tower_at(pointer: Vector2) -> int:
 		tower_id = -1
 	GEventBus.tower_inspected.emit(tower_id, _tower_system.get_targeting_mode(tower_id))
 	return tower_id
+
+
+## Selected-tower highlight (2026-12-09): the tower picked by a click shows
+## a gold ring at its foot; every other tower's ring clears (-1 clears all).
+func _on_tower_inspected(tower_id: int, _targeting_mode: String) -> void:
+	for id: int in _tower_visuals:
+		var vis: TowerInstance = _tower_visuals[id] as TowerInstance
+		if vis != null and is_instance_valid(vis):
+			vis.set_selected(id == tower_id)
 
 
 ## The Hero's live world position for gridless range checks (Vector2.INF if gone).
