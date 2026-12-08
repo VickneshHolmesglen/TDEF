@@ -414,8 +414,20 @@ const BURROW_SINK_SECONDS: float = 0.3
 const BURROW_EMERGE_SECONDS: float = 0.28
 ## How far (world units) the 3D model sinks below the ground when fully under.
 const BURROW_DEPTH_PX: float = 46.0
-## Dirt-mound size relative to the sprite half-width, and its colours.
-const BURROW_MOUND_WIDTH: float = 0.62
+## Dirt-mound size relative to the sprite half-width (never smaller than
+## BURROW_MOUND_MIN_RADIUS_PX, so it reads at the default mission zoom), and
+## its colours.
+const BURROW_MOUND_WIDTH: float = 1.05
+const BURROW_MOUND_MIN_RADIUS_PX: float = 20.0
+## Vertical squash of the mound dome (1 = round, lower = flatter).
+const BURROW_MOUND_SQUASH: float = 0.72
+const BURROW_MOUND_RIM: Color = Color(0.16, 0.1, 0.06, 0.9)
+## Furrow of churned dirt left behind the mound: patch count and spacing
+## (in mound radii).
+const BURROW_FURROW_PATCHES: int = 5
+const BURROW_FURROW_SPACING: float = 0.75
+## Tremor ring pulsing out from the mound: seconds per pulse.
+const BURROW_TREMOR_SECONDS: float = 0.7
 const BURROW_MOUND_DARK: Color = Color(0.29, 0.2, 0.13)
 const BURROW_MOUND_MID: Color = Color(0.48, 0.34, 0.21)
 const BURROW_MOUND_LIGHT: Color = Color(0.66, 0.5, 0.32)
@@ -479,33 +491,63 @@ func _set_puff_t(value: float) -> void:
 	queue_redraw()
 
 
+## Radius (px) of the travelling dirt mound for a sprite of `half_width`:
+## scales with the monster but never drops below BURROW_MOUND_MIN_RADIUS_PX.
+## Example: MonsterInstance.burrow_mound_radius(16.0) -> 20.0
+static func burrow_mound_radius(half_width: float) -> float:
+	return maxf(half_width * BURROW_MOUND_WIDTH, BURROW_MOUND_MIN_RADIUS_PX)
+
+
 ## The travelling dirt mound plus the clods thrown up on a dig or emerge.
+## Underground it draws, back to front: a furrow of churned dirt trailing
+## behind along the heading, a pulsing tremor ring, the shadowed dome with a
+## dark rim, and crumbs bouncing off the top.
 func _draw_burrow() -> void:
 	var feet := Vector2(0.0, _sprite_half_size.y * 0.75)
-	var w: float = _sprite_half_size.x * BURROW_MOUND_WIDTH
+	var w: float = burrow_mound_radius(_sprite_half_size.x)
 	var grow: float = clampf(_burrow_t, 0.0, 1.0)
+	var still: bool = ReduceMotion.enabled()
 	if grow > 0.0:
-		var bob: float = sin(_burrow_time * 14.0) * 1.5
+		var bob: float = 0.0 if still else sin(_burrow_time * 14.0) * 1.5
+		# Furrow: churned patches behind the mound, fading and shrinking.
+		var back: Vector2 = -_heading if _heading != Vector2.ZERO else Vector2.LEFT
+		for i: int in BURROW_FURROW_PATCHES:
+			var k: float = float(i + 1)
+			var fade: float = 1.0 - k / float(BURROW_FURROW_PATCHES + 1)
+			var at: Vector2 = feet + back * w * BURROW_FURROW_SPACING * k * Vector2(1.0, AFFIX_RING_Y_SQUASH)
+			var r: float = w * (0.62 - 0.07 * k) * grow
+			draw_set_transform(at, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
+			draw_circle(Vector2.ZERO, r, Color(BURROW_MOUND_DARK, 0.75 * fade))
+			draw_circle(Vector2(-r * 0.2, -r * 0.25), r * 0.55, Color(BURROW_MOUND_MID, 0.7 * fade))
+		# Tremor ring: grows and fades once per BURROW_TREMOR_SECONDS.
 		draw_set_transform(feet, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
-		draw_circle(Vector2.ZERO, w * 1.25 * grow, Color(0.0, 0.0, 0.0, 0.25))
-		draw_set_transform(feet + Vector2(0.0, -2.0 + bob * 0.3), 0.0, Vector2(1.0, 0.55))
+		if not still:
+			var p: float = fmod(_burrow_time, BURROW_TREMOR_SECONDS) / BURROW_TREMOR_SECONDS
+			draw_arc(Vector2.ZERO, w * (1.1 + 0.9 * p) * grow, 0.0, TAU, 32,
+					Color(BURROW_MOUND_LIGHT, 0.55 * (1.0 - p)), 2.5)
+		draw_circle(Vector2.ZERO, w * 1.3 * grow, Color(0.0, 0.0, 0.0, 0.3))
+		# Dome with a dark rim so it stands off the painted ground.
+		draw_set_transform(feet + Vector2(0.0, -3.0 + bob * 0.3), 0.0, Vector2(1.0, BURROW_MOUND_SQUASH))
+		draw_circle(Vector2.ZERO, w * 1.08 * grow, BURROW_MOUND_RIM)
 		draw_circle(Vector2.ZERO, w * grow, BURROW_MOUND_DARK)
-		draw_circle(Vector2(0.0, -3.0), w * 0.82 * grow, BURROW_MOUND_MID)
-		draw_circle(Vector2(-w * 0.25, -w * 0.4), w * 0.36 * grow, BURROW_MOUND_LIGHT)
+		draw_circle(Vector2(0.0, -w * 0.12), w * 0.8 * grow, BURROW_MOUND_MID)
+		draw_circle(Vector2(-w * 0.28, -w * 0.38), w * 0.38 * grow, BURROW_MOUND_LIGHT)
+		draw_circle(Vector2(w * 0.3, -w * 0.15), w * 0.2 * grow, BURROW_MOUND_LIGHT)
 		draw_set_transform(Vector2.ZERO)
-		for i: int in 4:
+		for i: int in 6:
 			var a: float = float(i) * 1.7 + _burrow_time * 5.0
-			var c := feet + Vector2(cos(a) * w * 0.8, -absf(sin(a * 1.3)) * 6.0 - 2.0) * grow
-			draw_circle(c, 2.2 * grow, BURROW_MOUND_DARK if i % 2 == 0 else BURROW_MOUND_LIGHT)
-	if _puff_t > 0.0 and not ReduceMotion.enabled():
+			var c := feet + Vector2(cos(a) * w * 0.8,
+					-absf(sin(a * 1.3)) * w * 0.5 - w * 0.4) * grow
+			draw_circle(c, 3.2 * grow, BURROW_MOUND_DARK if i % 2 == 0 else BURROW_MOUND_LIGHT)
+	if _puff_t > 0.0 and not still:
 		var t: float = 1.0 - _puff_t
 		for i: int in BURROW_PUFF_CLODS:
 			var a: float = PI + PI * (float(i) + 0.5) / float(BURROW_PUFF_CLODS)
 			var reach: float = w * (0.6 + 1.3 * t) * (0.8 + 0.4 * float(i % 3) / 2.0)
-			var arc: float = 26.0 * t * (1.0 - t) * 4.0 * (0.6 + 0.4 * float(i % 2))
+			var arc: float = 34.0 * t * (1.0 - t) * 4.0 * (0.6 + 0.4 * float(i % 2))
 			var c := feet + Vector2(cos(a) * reach, sin(a) * reach * 0.35 - arc)
 			var col: Color = BURROW_MOUND_MID if i % 3 else BURROW_MOUND_DARK
-			draw_circle(c, (3.2 - 1.6 * t), Color(col, _puff_t))
+			draw_circle(c, (4.5 - 2.2 * t), Color(col, _puff_t))
 
 
 ## Boss phase 2: swells the body to ENRAGE_SCALE (a springy pop, or instantly
