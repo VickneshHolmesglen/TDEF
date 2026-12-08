@@ -43,6 +43,7 @@ Readability batch added 2026-12-08 (user approved, from the follow-ups of the 20
 - [ ] Saboteur jam effect reads too small at the default zoom: make a jammed tower obvious at a glance (bigger smoke and jammed-cog icon, maybe a tint on the crown).
 - [ ] Shield-bearer guard reads only as small pips: show it on the map too, e.g. a shield-wall arc in front of the bearer or faint link lines to the monsters it guards, so "kill the bearer first" is clear.
 - [ ] The selected tower has no highlight: give the tower picked by a click (Sell / Target buttons) a visible selection ring or outline, cleared when the selection clears.
+- [ ] Mission events off in The Gap: no supply caches and no ambush packs in the first mission (the_gap), so a brand-new player gets a calm first run. All other maps keep them. (User approved 2026-12-08.)
 
 - [ ] Attack effects per weapon type: muzzle flashes, projectile trails and impact bursts that differ for arrow, cannon, magic and siege towers.
 - [ ] Loot: drops burst out of dying monsters in arcs, bounce, then fly to the hero with a pickup sound.
