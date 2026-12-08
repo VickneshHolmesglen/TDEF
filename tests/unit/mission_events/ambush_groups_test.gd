@@ -286,3 +286,20 @@ func test_monster_manager_spawn_on_route_walks_the_given_route() -> void:
 		e.free()
 	remove_child(mm)
 	mm.free()
+
+
+func test_ambush_never_rolls_in_the_gap_and_returns_elsewhere() -> void:
+	# Arrange: the first mission turns mission events off (user, 2026-12-08)
+	_ambush._on_mission_launched("the_gap", PackedStringArray(), 1)
+
+	# Act + Assert: even past the pity count, no ambush
+	for wave: int in range(AmbushGroups.FIRST_WAVE, AmbushGroups.FIRST_WAVE + 8):
+		assert_bool(_ambush.roll(wave)).is_false()
+	assert_int(_ambush.get_state()).is_equal(AmbushGroups.State.IDLE)
+
+	# Another map turns them back on
+	_ambush._on_mission_launched("the_foothills", PackedStringArray(), 1)
+	var rolled: bool = false
+	for wave: int in range(AmbushGroups.FIRST_WAVE, AmbushGroups.FIRST_WAVE + AmbushGroups.PITY_MISSES + 1):
+		rolled = rolled or _ambush.roll(wave)
+	assert_bool(rolled).is_true()

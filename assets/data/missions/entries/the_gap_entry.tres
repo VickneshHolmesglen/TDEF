@@ -209,4 +209,5 @@ grid_config = SubResource("Resource_grid_gap")
 campaign_order = 1
 wave_config_path = "res://assets/data/waves/the_gap_waves.tres"
 base_wave_count = 8
+mission_events = false
 icon_path = "res://assets/art/ui/mission_card_the_gap.png"

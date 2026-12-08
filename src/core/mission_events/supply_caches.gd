@@ -55,6 +55,9 @@ var hero_max_hp_source: Callable
 ## Returns the hero's current HP; when set, the heal is capped at the HP
 ## missing so the toast never claims HP the hero couldn't take.
 var hero_current_hp_source: Callable
+## False on maps whose MissionEntry turns mission events off (the_gap):
+## roll_drop never drops. Set on mission_launched.
+var events_enabled: bool = true
 ## The grid caches land on; defaults to the GGrid autoload.
 var grid: Grid = null
 
@@ -111,10 +114,10 @@ func clear_caches() -> void:
 
 
 ## Rolls the drop for the start of `wave_number`. Returns the new cache's id,
-## or -1 when nothing dropped (too early, one already out, a missed roll, or
-## no open cell).
+## or -1 when nothing dropped (events off on this map, too early, one already
+## out, a missed roll, or no open cell).
 func roll_drop(wave_number: int) -> int:
-	if wave_number < FIRST_WAVE or not _caches.is_empty():
+	if not events_enabled or wave_number < FIRST_WAVE or not _caches.is_empty():
 		return -1
 	if _misses < PITY_MISSES and _rng.randf() >= DROP_CHANCE:
 		_misses += 1
@@ -228,8 +231,9 @@ func _hero_position() -> Vector2:
 	return hero_position_source.call() if hero_position_source.is_valid() else Vector2.ZERO
 
 
-func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
+func _on_mission_launched(mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
 	reset()
+	events_enabled = MissionEntry.events_enabled_for(GGameDataRegistry.get_mission_entry(mission_id))
 
 
 func _on_wave_started(wave_number: int, _total_waves: int, _wave_difficulty: float) -> void:

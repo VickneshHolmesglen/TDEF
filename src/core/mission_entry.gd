@@ -45,6 +45,9 @@ extends Resource
 ## Terrain character (spec 2026-11-07-3d-terrain §5.1): hills and rivers
 ## generated with the path every launch. null = flat and dry.
 @export var terrain_profile: TerrainProfile = null
+## Mission events (supply caches, ambush packs) roll on this map. Off on
+## the_gap so a brand-new player's first run stays calm (user, 2026-12-08).
+@export var mission_events: bool = true
 ## design/gdd/mission-select.md "Mission list presentation": "a small flat
 ## environment-motif icon (silhouette-level, not a diorama render)" shown per
 ## card. Optional at load time (null renders as no icon, not an error) since
@@ -71,6 +74,13 @@ var _icon_loaded: bool = false
 
 
 ## Load-time validation. Called by GameDataRegistry at boot (ADR-0009 pattern).
+## Whether mission events roll on `mission_id`'s map. Unknown missions (tests,
+## generated maps) keep them on.
+## Example: MissionEntry.events_enabled_for(GGameDataRegistry.get_mission_entry("the_gap")) == false
+static func events_enabled_for(entry: MissionEntry) -> bool:
+	return entry == null or entry.mission_events
+
+
 func validate() -> Array[String]:
 	var errors: Array[String] = []
 	if mission_id == "":
