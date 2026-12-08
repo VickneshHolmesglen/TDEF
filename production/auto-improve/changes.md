@@ -58,3 +58,4 @@ Details for each are in `log.md`.
 53. Ambushes: from wave 3 a war drum and a red warning marker sometimes announce a small pack about to break out of the treeline; it charges across open ground and joins the middle of the lane
 54. A burrowing Goblin Sapper is now easy to spot: a bigger dirt mound with a dark rim, a furrow of churned dirt behind it and a pulsing tremor ring
 55. A tower jammed by a Goblin Saboteur is now obvious: it turns smoky violet, a bigger smoke cloud crackles on its crown, a slashed-cog badge counts down the jam above it and a green ring pulses at its foot
+56. A Goblin Shieldbearer now shows its guard on the map: a blue shield wall arcs in front of it (bright while it protects someone, cracked while stunned) and dashed blue lines link it to every monster sheltering behind it
