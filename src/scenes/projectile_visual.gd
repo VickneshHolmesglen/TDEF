@@ -94,6 +94,12 @@ const ELEMENT_TRAIL_CONFIGS: Dictionary[String, Dictionary] = {
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 const ArmoredHitSparkVFXScene: PackedScene = preload("res://src/scenes/ArmoredHitSparkVFX.tscn")
 
+## Attack effects per weapon type (2026-12-08): head colours drawn in _draw().
+const ARROW_SHAFT_COLOR: Color = Color(0.55, 0.4, 0.24)
+const ARROW_TIP_COLOR: Color = Color(0.88, 0.9, 0.95)
+const SHOT_COLOR: Color = Color(0.16, 0.15, 0.17)
+const SHOT_SHINE_COLOR: Color = Color(0.62, 0.6, 0.62)
+
 
 var _projectile_type: String = "BALLISTIC"
 var _target_entity: Node2D = null   ## weak by convention — validity checked every frame, never assumed
@@ -105,6 +111,10 @@ var _color: Color = Color.WHITE
 var _aoe_radius: float = 0.0   ## world units; 0 = no detonation ring (BALLISTIC single-target or non-BALLISTIC)
 var _element: String = ""      ## forwarded to the AoE ring for its own per-element particle burst
 var _is_armored: bool = false  ## design/gdd/monster.md "Armored Hit Effect" — spawns a spark on arrival
+var _style: StringName = AttackStyle.CANNON  ## AttackStyle look: head, arc, trail and impact burst
+var _lob: float = 0.0          ## world px the BALLISTIC arc rises at mid-flight (screen-up)
+var _heading: Vector2 = Vector2.RIGHT  ## current travel direction, for the arrow head and impact burst
+var _dissipated: bool = false  ## HOMING target died mid-flight: fade out, no impact burst
 
 @onready var _line: Line2D = $Line2D
 @onready var _trail_particles: CPUParticles2D = $TrailParticles2D
@@ -123,8 +133,14 @@ var _is_armored: bool = false  ## design/gdd/monster.md "Armored Hit Effect" —
 ## System — this node never reads monster state directly, matching D&S's
 ## own "never reads monster state directly" convention). Hero hits never
 ## set this — see ArmoredHitSparkVFX's own doc comment for why.
+## style: AttackStyle look (arrow/cannon/magic/siege); empty resolves it from
+## the archetype as a tier-1 weapon.
+## Example: p.configure("physical", "BALLISTIC", from, monster, 0.0, "", false, AttackStyle.CANNON)
 func configure(archetype: String, projectile_type: String, start_pos: Vector2, target: Node2D,
-		aoe_radius: float = 0.0, element: String = "", is_armored: bool = false) -> void:
+		aoe_radius: float = 0.0, element: String = "", is_armored: bool = false,
+		style: StringName = &"") -> void:
+	_style = style if style != &"" else AttackStyle.resolve(archetype, 1)
+	var look: Dictionary = AttackStyle.params(_style)
 	_projectile_type = projectile_type
 	_start_position = start_pos
 	global_position = start_pos
@@ -138,14 +154,19 @@ func configure(archetype: String, projectile_type: String, start_pos: Vector2, t
 		_color = ELEMENT_COLORS[element]
 	else:
 		_color = ARCHETYPE_COLORS.get(archetype, Color.WHITE)
-	_line.default_color = _color
+	_line.default_color = _color if _style == AttackStyle.MAGIC else look["trail_color"] as Color
+	if is_instance_valid(target) and target.global_position != start_pos:
+		_heading = (target.global_position - start_pos).normalized()
+	z_index = 4
 
 	if projectile_type == "BEAM":
 		_flight_duration = BEAM_DURATION
 		_line.width = 5.0
 	else:
 		_flight_duration = maxf(_start_position.distance_to(_target_last_known) / FLIGHT_SPEED, 0.05)
-		_line.width = 3.0
+		_line.width = look["trail_width"] as float
+		if projectile_type == "BALLISTIC":
+			_lob = look["lob"] as float
 		if ELEMENT_TRAIL_CONFIGS.has(element):
 			_start_trail_particles(ELEMENT_TRAIL_CONFIGS[element] as Dictionary)
 	PixelVfx.style_line(_line)
@@ -182,6 +203,7 @@ func _start_trail_particles(config: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	_elapsed += delta
+	var before: Vector2 = global_position
 	match _projectile_type:
 		"BEAM":
 			_update_beam()
@@ -189,12 +211,55 @@ func _process(delta: float) -> void:
 			_update_homing()
 		_:
 			_update_ballistic()
+	var moved: Vector2 = global_position - before
+	if moved.length_squared() > 0.01:
+		_heading = moved.normalized()
+	queue_redraw()
 	if _elapsed >= _flight_duration:
+		if not _dissipated:
+			_spawn_impact_burst()
 		if _projectile_type == "BALLISTIC" and _aoe_radius > 0.0:
 			_spawn_aoe_ring()
 		if _is_armored:
 			_spawn_armored_spark()
 		queue_free()
+
+
+## Projectile head per AttackStyle: an arrow shaft with a steel tip, a dark
+## iron ball (bigger for siege), or a glowing orb in the element colour.
+## Beams have no head.
+func _draw() -> void:
+	if _projectile_type == "BEAM" or _dissipated:
+		return
+	var size: float = AttackStyle.params(_style)["head"] as float
+	match _style:
+		AttackStyle.ARROW:
+			var tail: Vector2 = -_heading * size
+			draw_line(tail, Vector2.ZERO, ARROW_SHAFT_COLOR, 2.0)
+			var side: Vector2 = _heading.orthogonal() * 2.5
+			draw_colored_polygon(PackedVector2Array([_heading * 4.0, side, -side]), ARROW_TIP_COLOR)
+			draw_line(tail, tail - _heading * 3.0 + side, ARROW_TIP_COLOR, 1.5)
+			draw_line(tail, tail - _heading * 3.0 - side, ARROW_TIP_COLOR, 1.5)
+		AttackStyle.MAGIC:
+			draw_circle(Vector2.ZERO, size * 1.6, Color(_color, 0.3))
+			draw_circle(Vector2.ZERO, size, Color(_color, 0.85))
+			draw_circle(Vector2.ZERO, size * 0.45, Color(1.0, 1.0, 1.0, 0.95))
+		_:
+			draw_circle(Vector2.ZERO, size, SHOT_COLOR)
+			draw_circle(Vector2(-size, -size) * 0.35, size * 0.35, SHOT_SHINE_COLOR)
+
+
+## Attack effects per weapon type: the style's impact burst where the shot
+## lands (the target's live position for HOMING, the aim point for BALLISTIC).
+func _spawn_impact_burst() -> void:
+	var parent: Node = get_parent()
+	if parent == null:
+		return
+	var burst := AttackBurstVfx.new()
+	burst.name = "ImpactBurst"
+	parent.add_child(burst)
+	burst.global_position = global_position
+	burst.setup(_style, AttackBurstVfx.Kind.IMPACT, _color, _heading)
 
 
 ## design/gdd/tower.md "AoE Detonation": plays on every BALLISTIC AoE arrival,
@@ -258,10 +323,18 @@ func _update_beam() -> void:
 ## continues to the last-known position, it does not re-track a moving target).
 func _update_ballistic() -> void:
 	var t: float = clampf(_elapsed / _flight_duration, 0.0, 1.0)
-	global_position = _start_position.lerp(_target_last_known, t)
-	var tail_t: float = maxf(t - TAIL_FRACTION, 0.0)
-	var tail_pos: Vector2 = to_local(_start_position.lerp(_target_last_known, tail_t))
+	global_position = ballistic_point(t)
+	var tail_t: float = maxf(t - TAIL_FRACTION * (2.0 if _lob > 0.0 else 1.0), 0.0)
+	var tail_pos: Vector2 = to_local(ballistic_point(tail_t))
 	_line.points = _tail_points(tail_pos, Vector2.ZERO)
+
+
+## Point along the BALLISTIC flight at progress t (0..1): a straight line to
+## the aim point, raised screen-up by the style's lob so cannon and siege shot
+## visibly arcs. Lands exactly on the aim point at t = 1.
+## Example: ballistic_point(0.5) is the top of the arc.
+func ballistic_point(t: float) -> Vector2:
+	return _start_position.lerp(_target_last_known, t) + Vector2.UP * sin(t * PI) * _lob
 
 
 ## Curved flight path that tracks the live target each frame. If the target
@@ -271,6 +344,7 @@ func _update_ballistic() -> void:
 func _update_homing() -> void:
 	if not is_instance_valid(_target_entity):
 		_flight_duration = minf(_flight_duration, _elapsed + 0.2)
+		_dissipated = true
 		return
 	_target_last_known = _target_entity.global_position
 

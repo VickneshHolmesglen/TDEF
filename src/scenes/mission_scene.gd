@@ -47,6 +47,9 @@ const CELL_SIZE: float = 64.0
 
 const TowerInstanceScene: PackedScene = preload("res://src/core/tower/TowerInstance.tscn")
 const ProjectileVisualScene: PackedScene = preload("res://src/scenes/ProjectileVisual.tscn")
+## Attack effects (2026-12-08): muzzle height as a fraction of the tower's
+## on-screen half-height above its centre (1.0 = the very top).
+const MUZZLE_HEIGHT_FRACTION: float = 0.7
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/PlacementRejectFlash.tscn")
 const TowerDestroyVFXScene: PackedScene = preload("res://src/scenes/TowerDestroyVFX.tscn")
@@ -479,11 +482,23 @@ func _on_tower_projectile_fired(tower_id: int, target_monster_id: int, is_armore
 	var target: MonsterEntity = _monster_manager._entity_lookup.get(target_monster_id) as MonsterEntity
 	if target == null:
 		return
+	# Attack effects per weapon type (2026-12-08): the shot leaves the crown
+	# (upper part of the tower's on-screen bounds) with a style muzzle flash.
+	var style: StringName = AttackStyle.resolve(state.foundation.archetype, state.foundation.tier,
+			state.weapon.component_id)
+	var muzzle: Vector2 = tower_vis.global_position + Vector2(0.0,
+			tower_vis.get_layered_visual_bounds().position.y * MUZZLE_HEIGHT_FRACTION * tower_vis.scale.y)
 	var projectile: ProjectileVisual = ProjectileVisualScene.instantiate()
 	_dynamic_visuals_root.add_child(projectile)
 	var aoe_radius_world: float = WorldRange.radius_px(state.weapon.aoe_radius_cells) if state.weapon.aoe_radius_cells > 0 else 0.0
 	projectile.configure(state.foundation.archetype, state.weapon.projectile_type,
-			tower_vis.global_position, target, aoe_radius_world, state.weapon.element, is_armored)
+			muzzle, target, aoe_radius_world, state.weapon.element, is_armored, style)
+	var flash := AttackBurstVfx.new()
+	flash.name = "MuzzleFlash"
+	_dynamic_visuals_root.add_child(flash)
+	flash.global_position = muzzle
+	flash.setup(style, AttackBurstVfx.Kind.MUZZLE, _resolve_tower_color(state.foundation.archetype, state.weapon.element),
+			target.global_position - muzzle)
 
 	# design/gdd/tower.md "Tower TARGETING/ATTACKING States" — both fire from
 	# this same event; see TowerInstance's own TARGETING consts for why they
