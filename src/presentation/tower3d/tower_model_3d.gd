@@ -19,6 +19,8 @@ const IDLE_SPEED_VARIATION: float = 0.2
 const PUNCH_SCALE: float = 1.12
 const PUNCH_DURATION: float = 0.15
 const HIT_FLASH_DURATION: float = 0.18
+## Overlay colour of a jammed tower: the jinx smoke's grey-violet, half strength.
+const JAM_TINT: Color = Color(0.42, 0.3, 0.55, 0.5)
 const REMOVE_DURATION: float = 0.4
 const RANK_POP_DURATION: float = 0.3
 ## Pennant pole stands on the base's top ring, left of the shaft: the right
@@ -36,6 +38,8 @@ var _spin: Node3D = null
 var _motion: TowerCrownMotion = null
 var _aim: TowerAim = null
 var _flash_overlay: StandardMaterial3D = null
+var _jam_overlay: StandardMaterial3D = null
+var _jammed: bool = false
 var _punch_tween: Tween = null
 var _flash_tween: Tween = null
 ## Anchor points (kit units, this node's space) found at build time.
@@ -200,7 +204,32 @@ func play_hit_flash() -> void:
 	_flash_overlay.albedo_color = Color(1, 1, 1, 0.8)
 	_flash_tween = create_tween()
 	_flash_tween.tween_property(_flash_overlay, "albedo_color:a", 0.0, HIT_FLASH_DURATION)
-	_flash_tween.tween_callback(_set_flash_overlay.bind(null))
+	_flash_tween.tween_callback(_restore_overlay)
+
+
+## Saboteur jam (2026-12-09): holds a smoky violet wash over the whole tower
+## while it is jammed, so a silent tower reads as disabled at a glance. A hit
+## flash still shows on top and hands the overlay back to the wash after.
+## Example: model.set_jammed(true)
+func set_jammed(jammed: bool) -> void:
+	_jammed = jammed
+	if jammed and _jam_overlay == null:
+		_jam_overlay = StandardMaterial3D.new()
+		_jam_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_jam_overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_jam_overlay.albedo_color = JAM_TINT
+	if _flash_tween != null and _flash_tween.is_valid():
+		return
+	_restore_overlay()
+
+
+## True while set_jammed(true) holds the jam wash.
+func is_jammed() -> bool:
+	return _jammed
+
+
+func _restore_overlay() -> void:
+	_set_flash_overlay(_jam_overlay if _jammed else null)
 
 
 func _set_flash_overlay(overlay: Material) -> void:

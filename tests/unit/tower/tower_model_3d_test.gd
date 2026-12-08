@@ -181,3 +181,33 @@ func test_painted_style_keeps_glow() -> void:
 	var m: ShaderMaterial = TowerModel3D._painted_for(src)
 	assert_float(m.get_shader_parameter(&"emission_energy")).is_equal(2.0)
 	assert_object(m.get_shader_parameter(&"emission_color")).is_equal(Color(1, 0.5, 0))
+
+
+func _overlays(model: TowerModel3D) -> Array[Material]:
+	var out: Array[Material] = []
+	for mesh: Node in model.find_children("*", "GeometryInstance3D", true, false):
+		out.append((mesh as GeometryInstance3D).material_overlay)
+	return out
+
+
+func test_tower_model_set_jammed_holds_tint_overlay_then_clears() -> void:
+	_model.build(&"octagon", &"siege", 1, 1.0, 7)
+	_model.set_jammed(true)
+	assert_bool(_model.is_jammed()).is_true()
+	for overlay: Material in _overlays(_model):
+		assert_object(overlay).is_not_null()
+		assert_float((overlay as StandardMaterial3D).albedo_color.a).is_equal(TowerModel3D.JAM_TINT.a)
+	_model.set_jammed(false)
+	for overlay: Material in _overlays(_model):
+		assert_object(overlay).is_null()
+
+
+func test_tower_model_hit_flash_hands_overlay_back_to_jam_tint() -> void:
+	_model.build(&"octagon", &"siege", 1, 1.0, 7)
+	_model.set_jammed(true)
+	_model.play_hit_flash()
+	await get_tree().create_timer(TowerModel3D.HIT_FLASH_DURATION + 0.1).timeout
+	var overlays: Array[Material] = _overlays(_model)
+	assert_bool(overlays.is_empty()).is_false()
+	for overlay: Material in overlays:
+		assert_float((overlay as StandardMaterial3D).albedo_color.a).is_equal(TowerModel3D.JAM_TINT.a)
