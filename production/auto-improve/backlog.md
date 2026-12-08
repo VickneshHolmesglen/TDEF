@@ -40,7 +40,7 @@ Batch added 2026-12-06 (user approved, in this order). Several may already exist
 Readability batch added 2026-12-08 (user approved, from the follow-ups of the 2026-12-07 runs). Check each at the default mission zoom in a real window.
 
 - [x] Burrow mound reads too small at the default zoom: make the Goblin Sapper's travelling dirt mound bigger and clearer, so a burrowed monster is obvious. Done 2026-12-09: the mound is now 1.05x the sprite half-width with a 20 px floor (was 0.62x), a taller dome with a dark rim, two highlights, a 5-patch furrow of churned dirt trailing behind along its heading, a tremor ring pulsing out every 0.7 s (off under Reduce Motion), bigger crumbs and a bigger dig/emerge clod spray (`MonsterInstance.burrow_mound_radius`, `_draw_burrow`).
-- [ ] Saboteur jam effect reads too small at the default zoom: make a jammed tower obvious at a glance (bigger smoke and jammed-cog icon, maybe a tint on the crown).
+- [x] Saboteur jam effect reads too small at the default zoom: make a jammed tower obvious at a glance (bigger smoke and jammed-cog icon, maybe a tint on the crown). Done 2026-12-09: the whole tower takes a smoky violet wash while jammed (`TowerModel3D.set_jammed` overlay, which a hit flash hands back to; 2D fallback modulate; counted holds in `TowerInstance.set_jammed`). The smoke cloud is about 1.5x bigger (9 puffs, ring 22 px) with 5 longer sparks. The jam icon is a 19 px badge (was 11.5) with a thick red slash and a red arc that runs down with the jam, and it bobs. A jinx-green ring pulses at the tower's foot. The crown height comes from the 3D tower's on-screen height (`SabotageEffect.crown_y_for`). Reduce Motion: no pulse or bob.
 - [ ] Shield-bearer guard reads only as small pips: show it on the map too, e.g. a shield-wall arc in front of the bearer or faint link lines to the monsters it guards, so "kill the bearer first" is clear.
 - [ ] The selected tower has no highlight: give the tower picked by a click (Sell / Target buttons) a visible selection ring or outline, cleared when the selection clears.
 - [ ] Mission events off in The Gap: no supply caches and no ambush packs in the first mission (the_gap), so a brand-new player gets a calm first run. All other maps keep them. (User approved 2026-12-08.)
@@ -185,6 +185,8 @@ Controls, comfort and accessibility
 - [x] Build the equipment-set defensive effects as specified in docs/superpowers/specs/2026-10-06-equipment-set-defensive-effects-design.md (user approved as written 2026-12-01): Troll@2 on_kill_heal, Brute@4 on_hurt_shield, Reinforced@2 low_hp_state, plus the Hero get_current_hp/apply_heal/absorb layer. Split into runs: hero layer first, then one set effect per run. Done 2026-12-05: already built (2026-10-06, reviewed 2026-11-03): Hero get_current_hp/apply_heal/shield layer, Troll@2 Troll Blood, Brute@4 Iron Hide, Reinforced@2 Last Stand all ship with the spec's values; equipment and HUD set-effect tests green.
 
 ## Found
+
+- A jammed tower on the top row of the map pushes its jam badge off-screen (the badge floats ~100 px above the tower's ground point). Clamp the badge inside the viewport, or drop it beside the crown when there is no room above.
 
 - Ambush entries can sit under the HUD side columns (seen once at the top-right, beside the status panel). Prefer entries outside the HUD rects, or nudge the marker badge inward.
 
