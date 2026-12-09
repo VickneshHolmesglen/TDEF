@@ -191,6 +191,16 @@ signal supply_cache_dropped(cache_id: int, world_position: Vector2, lifetime: fl
 ## Key subscribers: MissionScene (burst visual), MissionHud (toast), audio.
 signal supply_cache_collected(cache_id: int, world_position: Vector2, gold: int, heal: int)
 
+## Loot (2026-12-10): a kill dropped `quantity` of `material_id` at
+## `world_position`. Fires right after the matching materials_earned (the
+## material is already granted); presentation only.
+## Key subscribers: MissionScene (loot burst that flies to the hero).
+signal loot_dropped(world_position: Vector2, material_id: StringName, quantity: int)
+
+## A loot gem from a loot_dropped burst reached the hero (cosmetic).
+## Key subscribers: audio (pickup chime).
+signal loot_picked_up(material_id: StringName)
+
 ## Supply cache `cache_id` ran out of time (or the mission ended) unopened.
 ## Key subscribers: MissionScene (crate visual fades out).
 signal supply_cache_expired(cache_id: int)

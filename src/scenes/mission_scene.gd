@@ -115,6 +115,8 @@ var _tower_visuals: Dictionary = {}  # tower_id(int) -> TowerInstance
 ## Container for every dynamically spawned 2D visual (TowerInstance,
 ## ProjectileVisual, placement VFX), kept separate from the static scene nodes.
 var _dynamic_visuals_root: Node2D
+## Loot gems aim this far above the hero's feet (chest height on screen).
+const LOOT_TARGET_CHEST_PX: float = 22.0
 
 ## Supply caches (2026-12-08): cache_id -> its SupplyCacheVisual.
 var _supply_cache_visuals: Dictionary[int, SupplyCacheVisual] = {}
@@ -198,6 +200,7 @@ func _ready() -> void:
 	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
 	GEventBus.supply_cache_expired.connect(_on_supply_cache_expired)
+	GEventBus.loot_dropped.connect(_on_loot_dropped)
 	GEventBus.ambush_announced.connect(_on_ambush_announced)
 	GEventBus.ambush_sprung.connect(_on_ambush_sprung)
 	GEventBus.ambush_cancelled.connect(_on_ambush_cancelled)
@@ -225,6 +228,7 @@ func _exit_tree() -> void:
 	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.disconnect(_on_supply_cache_collected)
 	GEventBus.supply_cache_expired.disconnect(_on_supply_cache_expired)
+	GEventBus.loot_dropped.disconnect(_on_loot_dropped)
 	GEventBus.ambush_announced.disconnect(_on_ambush_announced)
 	GEventBus.ambush_sprung.disconnect(_on_ambush_sprung)
 	GEventBus.ambush_cancelled.disconnect(_on_ambush_cancelled)
@@ -560,6 +564,24 @@ func _on_supply_cache_dropped(cache_id: int, world_position: Vector2, lifetime: 
 	fx.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
 	fx.setup(lifetime)
 	_supply_cache_visuals[cache_id] = fx
+
+
+## Loot (2026-12-10): a kill's drop bursts out of the corpse and flies to
+## the hero (cosmetic; the material is already granted).
+func _on_loot_dropped(world_position: Vector2, material_id: StringName, quantity: int) -> void:
+	var fx := LootBurst.new()
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
+	fx.setup(material_id, quantity, loot_target_point)
+
+
+## Where loot gems fly to: the hero's chest on screen (terrain lift included),
+## or Vector2.INF while the hero is down or missing.
+func loot_target_point() -> Vector2:
+	if not is_instance_valid(_hero) or _hero.get_current_hp() <= 0.0:
+		return Vector2.INF
+	var feet: Vector2 = _hero.global_position
+	return feet - Vector2(0.0, _terrain_lift(feet) + LOOT_TARGET_CHEST_PX)
 
 
 func _on_supply_cache_collected(cache_id: int, _world_position: Vector2, gold: int, _heal: int) -> void:
