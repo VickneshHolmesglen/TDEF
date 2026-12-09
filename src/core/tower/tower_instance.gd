@@ -217,6 +217,33 @@ const IDLE_AMBIENT_CONFIGS: Dictionary[String, Dictionary] = {
 	},
 }
 
+## Tower build animation (2026-12-10): the 3D model's base, shaft and crown
+## drop in one by one; each landing kicks up dust at the foot
+## (TowerBuildDust, the base hardest) and plays a thud (tower_piece_landed).
+## The 2D fallback just gets the base's dust and thud. Reduce Motion: the
+## model appears at once with a single landing.
+## Example: vis.configure(...); vis.play_build_animation()
+func play_build_animation() -> void:
+	if _model != null and is_instance_valid(_model):
+		if not _model.piece_landed.is_connected(_on_piece_landed):
+			_model.piece_landed.connect(_on_piece_landed)
+		_model.play_build(ReduceMotion.enabled())
+		return
+	_on_piece_landed(0)
+
+
+## Dust strength per landed piece: base, shaft, crown.
+const BUILD_DUST_STRENGTH: Array[float] = [1.0, 0.72, 0.55]
+
+
+func _on_piece_landed(index: int) -> void:
+	var dust := TowerBuildDust.new()
+	dust.name = "BuildDust_%d" % index
+	add_child(dust)
+	dust.setup(BUILD_DUST_STRENGTH[clampi(index, 0, BUILD_DUST_STRENGTH.size() - 1)], get_instance_id() + index)
+	GEventBus.tower_piece_landed.emit(index)
+
+
 ## design/gdd/tower.md "Tower Voluntarily Removed" Visual/Audio Requirements:
 ## "Smooth dissolve or retract animation (~0.3–0.5s)."
 const REMOVE_DURATION: float = 0.4  ## seconds

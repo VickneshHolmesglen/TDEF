@@ -117,6 +117,10 @@ var _tower_visuals: Dictionary = {}  # tower_id(int) -> TowerInstance
 var _dynamic_visuals_root: Node2D
 ## Loot gems aim this far above the hero's feet (chest height on screen).
 const LOOT_TARGET_CHEST_PX: float = 22.0
+## Sell coins burst from about the middle of the tower.
+const SELL_COIN_START_HEIGHT_PX: float = 40.0
+## Refund of the sale about to be announced by tower_removed, or -1.
+var _pending_sell_refund: int = -1
 
 ## Supply caches (2026-12-08): cache_id -> its SupplyCacheVisual.
 var _supply_cache_visuals: Dictionary[int, SupplyCacheVisual] = {}
@@ -190,6 +194,7 @@ func _ready() -> void:
 	GEventBus.tower_blueprint_selected.connect(_on_tower_blueprint_selected)
 	GEventBus.tower_placed.connect(_on_tower_placed)
 	GEventBus.tower_removed.connect(_on_tower_removed)
+	GEventBus.resources_changed.connect(_on_resources_changed_for_sell)
 	GEventBus.tower_destroyed.connect(_on_tower_destroyed)
 	GEventBus.tower_projectile_fired.connect(_on_tower_projectile_fired)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
@@ -218,6 +223,7 @@ func _exit_tree() -> void:
 	GEventBus.tower_blueprint_selected.disconnect(_on_tower_blueprint_selected)
 	GEventBus.tower_placed.disconnect(_on_tower_placed)
 	GEventBus.tower_removed.disconnect(_on_tower_removed)
+	GEventBus.resources_changed.disconnect(_on_resources_changed_for_sell)
 	GEventBus.tower_destroyed.disconnect(_on_tower_destroyed)
 	GEventBus.tower_projectile_fired.disconnect(_on_tower_projectile_fired)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
@@ -405,6 +411,7 @@ func _on_tower_placed(payload: TowerPlacedEvent) -> void:
 		vis.element = state.weapon.element
 		vis.set_idle_ambient(state.weapon.element)
 	_tower_visuals[payload.tower_id] = vis
+	vis.play_build_animation()
 	_spawn_placement_confirm_ripple(vis.position, payload.footprint)
 
 
@@ -427,11 +434,30 @@ func _spawn_placement_confirm_ripple(world_position: Vector2, footprint: Vector2
 ## no flash — TowerInstance animates and frees itself; see
 ## play_remove_animation()'s own doc comment.
 func _on_tower_removed(tower_id: int, _grid_position: Vector2i, _archetype: String, _constellation_eligibility_tag: String) -> void:
+	var refund: int = _pending_sell_refund
+	_pending_sell_refund = -1
 	var vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
 	if vis == null:
 		return
 	_tower_visuals.erase(tower_id)
+	if refund >= 0:
+		_spawn_sell_coins(vis, refund)
 	vis.play_remove_animation()
+
+
+## Sell (2026-12-10): TowerSystem.sell_tower emits resources_changed(refund,
+## &"tower_sold") right before tower_removed; the refund is held for the coin
+## burst. Removals without it (mission reset) get no coins.
+func _on_resources_changed_for_sell(gold: int, source: StringName) -> void:
+	if source == &"tower_sold":
+		_pending_sell_refund = gold
+
+
+func _spawn_sell_coins(vis: TowerInstance, refund: int) -> void:
+	var fx := CoinBurst.new()
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = vis.global_position
+	fx.setup(refund, SELL_COIN_START_HEIGHT_PX, vis.get_instance_id())
 
 
 ## design/gdd/tower.md "Tower DESTROYED (Terminal)": the sudden/violent

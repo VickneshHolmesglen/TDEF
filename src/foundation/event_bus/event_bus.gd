@@ -201,6 +201,11 @@ signal loot_dropped(world_position: Vector2, material_id: StringName, quantity: 
 ## Key subscribers: audio (pickup chime).
 signal loot_picked_up(material_id: StringName)
 
+## Tower build animation (2026-12-10): a placed tower's piece landed
+## (0 base, 1 shaft, 2 crown). Cosmetic.
+## Key subscribers: audio (build thud).
+signal tower_piece_landed(piece_index: int)
+
 ## Supply cache `cache_id` ran out of time (or the mission ended) unopened.
 ## Key subscribers: MissionScene (crate visual fades out).
 signal supply_cache_expired(cache_id: int)
