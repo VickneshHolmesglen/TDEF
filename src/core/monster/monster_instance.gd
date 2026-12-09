@@ -139,6 +139,21 @@ const STATUS_COLORS: Dictionary[StringName, Color] = {
 	&"haste": Color(1.0, 0.45, 0.75),   # up double chevron (2026-11-04, drummer haste)
 	&"guard": Color(0.62, 0.8, 1.0),    # kite shield (2026-12-07, behind a shield-bearer)
 }
+## Shield-bearer guard on the map (2026-12-09, Queue "Shield-bearer guard
+## reads only as small pips"): a bearer draws a curved shield wall in front of
+## it along its heading; each monster it guards draws a dashed link back to
+## it. Levels for set_guard_wall: off (dead/buried), down (stunned, dim and
+## broken), idle (no one behind it), guarding (bright, gently pulsing).
+const GUARD_WALL_OFF: int = 0
+const GUARD_WALL_DOWN: int = 1
+const GUARD_WALL_IDLE: int = 2
+const GUARD_WALL_GUARDING: int = 3
+## Wall radius as a share of the sprite's half-width, and its half-span.
+const GUARD_WALL_RADIUS_SCALE: float = 1.3
+const GUARD_WALL_HALF_SPAN: float = deg_to_rad(62.0)
+const GUARD_WALL_WIDTH: float = 7.0
+const GUARD_LINK_WIDTH: float = 2.5
+const GUARD_LINK_DASH: float = 7.0
 const STATUS_PIP_SIZE: float = 10.0
 const STATUS_PIP_GAP: float = 3.0
 
@@ -162,6 +177,9 @@ var _hit_flash_material: ShaderMaterial = null
 var _hit_flash_tween: Tween = null
 var _telegraph_active: bool = false
 var _statuses: Array[StringName] = []
+var _guard_wall: int = GUARD_WALL_OFF
+var _guard_link: Vector2 = Vector2.ZERO
+var _guard_time: float = 0.0
 ## Elite affix ring at the feet (elite-affixes-2026-11-04.md). &"" = none.
 var _affix: StringName = &""
 ## Shielded affix: ward left, 0..1 (0 hides the bubble).
@@ -414,8 +432,20 @@ const BURROW_SINK_SECONDS: float = 0.3
 const BURROW_EMERGE_SECONDS: float = 0.28
 ## How far (world units) the 3D model sinks below the ground when fully under.
 const BURROW_DEPTH_PX: float = 46.0
-## Dirt-mound size relative to the sprite half-width, and its colours.
-const BURROW_MOUND_WIDTH: float = 0.62
+## Dirt-mound size relative to the sprite half-width (never smaller than
+## BURROW_MOUND_MIN_RADIUS_PX, so it reads at the default mission zoom), and
+## its colours.
+const BURROW_MOUND_WIDTH: float = 1.05
+const BURROW_MOUND_MIN_RADIUS_PX: float = 20.0
+## Vertical squash of the mound dome (1 = round, lower = flatter).
+const BURROW_MOUND_SQUASH: float = 0.72
+const BURROW_MOUND_RIM: Color = Color(0.16, 0.1, 0.06, 0.9)
+## Furrow of churned dirt left behind the mound: patch count and spacing
+## (in mound radii).
+const BURROW_FURROW_PATCHES: int = 5
+const BURROW_FURROW_SPACING: float = 0.75
+## Tremor ring pulsing out from the mound: seconds per pulse.
+const BURROW_TREMOR_SECONDS: float = 0.7
 const BURROW_MOUND_DARK: Color = Color(0.29, 0.2, 0.13)
 const BURROW_MOUND_MID: Color = Color(0.48, 0.34, 0.21)
 const BURROW_MOUND_LIGHT: Color = Color(0.66, 0.5, 0.32)
@@ -479,33 +509,63 @@ func _set_puff_t(value: float) -> void:
 	queue_redraw()
 
 
+## Radius (px) of the travelling dirt mound for a sprite of `half_width`:
+## scales with the monster but never drops below BURROW_MOUND_MIN_RADIUS_PX.
+## Example: MonsterInstance.burrow_mound_radius(16.0) -> 20.0
+static func burrow_mound_radius(half_width: float) -> float:
+	return maxf(half_width * BURROW_MOUND_WIDTH, BURROW_MOUND_MIN_RADIUS_PX)
+
+
 ## The travelling dirt mound plus the clods thrown up on a dig or emerge.
+## Underground it draws, back to front: a furrow of churned dirt trailing
+## behind along the heading, a pulsing tremor ring, the shadowed dome with a
+## dark rim, and crumbs bouncing off the top.
 func _draw_burrow() -> void:
 	var feet := Vector2(0.0, _sprite_half_size.y * 0.75)
-	var w: float = _sprite_half_size.x * BURROW_MOUND_WIDTH
+	var w: float = burrow_mound_radius(_sprite_half_size.x)
 	var grow: float = clampf(_burrow_t, 0.0, 1.0)
+	var still: bool = ReduceMotion.enabled()
 	if grow > 0.0:
-		var bob: float = sin(_burrow_time * 14.0) * 1.5
+		var bob: float = 0.0 if still else sin(_burrow_time * 14.0) * 1.5
+		# Furrow: churned patches behind the mound, fading and shrinking.
+		var back: Vector2 = -_heading if _heading != Vector2.ZERO else Vector2.LEFT
+		for i: int in BURROW_FURROW_PATCHES:
+			var k: float = float(i + 1)
+			var fade: float = 1.0 - k / float(BURROW_FURROW_PATCHES + 1)
+			var at: Vector2 = feet + back * w * BURROW_FURROW_SPACING * k * Vector2(1.0, AFFIX_RING_Y_SQUASH)
+			var r: float = w * (0.62 - 0.07 * k) * grow
+			draw_set_transform(at, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
+			draw_circle(Vector2.ZERO, r, Color(BURROW_MOUND_DARK, 0.75 * fade))
+			draw_circle(Vector2(-r * 0.2, -r * 0.25), r * 0.55, Color(BURROW_MOUND_MID, 0.7 * fade))
+		# Tremor ring: grows and fades once per BURROW_TREMOR_SECONDS.
 		draw_set_transform(feet, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
-		draw_circle(Vector2.ZERO, w * 1.25 * grow, Color(0.0, 0.0, 0.0, 0.25))
-		draw_set_transform(feet + Vector2(0.0, -2.0 + bob * 0.3), 0.0, Vector2(1.0, 0.55))
+		if not still:
+			var p: float = fmod(_burrow_time, BURROW_TREMOR_SECONDS) / BURROW_TREMOR_SECONDS
+			draw_arc(Vector2.ZERO, w * (1.1 + 0.9 * p) * grow, 0.0, TAU, 32,
+					Color(BURROW_MOUND_LIGHT, 0.55 * (1.0 - p)), 2.5)
+		draw_circle(Vector2.ZERO, w * 1.3 * grow, Color(0.0, 0.0, 0.0, 0.3))
+		# Dome with a dark rim so it stands off the painted ground.
+		draw_set_transform(feet + Vector2(0.0, -3.0 + bob * 0.3), 0.0, Vector2(1.0, BURROW_MOUND_SQUASH))
+		draw_circle(Vector2.ZERO, w * 1.08 * grow, BURROW_MOUND_RIM)
 		draw_circle(Vector2.ZERO, w * grow, BURROW_MOUND_DARK)
-		draw_circle(Vector2(0.0, -3.0), w * 0.82 * grow, BURROW_MOUND_MID)
-		draw_circle(Vector2(-w * 0.25, -w * 0.4), w * 0.36 * grow, BURROW_MOUND_LIGHT)
+		draw_circle(Vector2(0.0, -w * 0.12), w * 0.8 * grow, BURROW_MOUND_MID)
+		draw_circle(Vector2(-w * 0.28, -w * 0.38), w * 0.38 * grow, BURROW_MOUND_LIGHT)
+		draw_circle(Vector2(w * 0.3, -w * 0.15), w * 0.2 * grow, BURROW_MOUND_LIGHT)
 		draw_set_transform(Vector2.ZERO)
-		for i: int in 4:
+		for i: int in 6:
 			var a: float = float(i) * 1.7 + _burrow_time * 5.0
-			var c := feet + Vector2(cos(a) * w * 0.8, -absf(sin(a * 1.3)) * 6.0 - 2.0) * grow
-			draw_circle(c, 2.2 * grow, BURROW_MOUND_DARK if i % 2 == 0 else BURROW_MOUND_LIGHT)
-	if _puff_t > 0.0 and not ReduceMotion.enabled():
+			var c := feet + Vector2(cos(a) * w * 0.8,
+					-absf(sin(a * 1.3)) * w * 0.5 - w * 0.4) * grow
+			draw_circle(c, 3.2 * grow, BURROW_MOUND_DARK if i % 2 == 0 else BURROW_MOUND_LIGHT)
+	if _puff_t > 0.0 and not still:
 		var t: float = 1.0 - _puff_t
 		for i: int in BURROW_PUFF_CLODS:
 			var a: float = PI + PI * (float(i) + 0.5) / float(BURROW_PUFF_CLODS)
 			var reach: float = w * (0.6 + 1.3 * t) * (0.8 + 0.4 * float(i % 3) / 2.0)
-			var arc: float = 26.0 * t * (1.0 - t) * 4.0 * (0.6 + 0.4 * float(i % 2))
+			var arc: float = 34.0 * t * (1.0 - t) * 4.0 * (0.6 + 0.4 * float(i % 2))
 			var c := feet + Vector2(cos(a) * reach, sin(a) * reach * 0.35 - arc)
 			var col: Color = BURROW_MOUND_MID if i % 3 else BURROW_MOUND_DARK
-			draw_circle(c, (3.2 - 1.6 * t), Color(col, _puff_t))
+			draw_circle(c, (4.5 - 2.2 * t), Color(col, _puff_t))
 
 
 ## Boss phase 2: swells the body to ENRAGE_SCALE (a springy pop, or instantly
@@ -693,6 +753,9 @@ func advance_animation(delta: float, preparing: bool = false) -> void:
 	_has_last_position = true
 	if moved.length() > WALK_MOVE_EPSILON:
 		_heading = moved.normalized()
+	if _guard_wall != GUARD_WALL_OFF:
+		_guard_time += delta
+		queue_redraw()  # follows the heading; pulses while guarding
 	if _clips.is_empty() and _model == null:
 		return
 	if _burrowed:
@@ -845,6 +908,91 @@ func get_statuses() -> Array[StringName]:
 	return _statuses
 
 
+## Shield-bearer: shows its shield wall at `level` (GUARD_WALL_* constants).
+## MonsterManager calls this every visual-sync pass; redraws only on change.
+## Example: set_guard_wall(GUARD_WALL_GUARDING) while monsters walk behind it.
+func set_guard_wall(level: int) -> void:
+	if level == _guard_wall:
+		return
+	_guard_wall = level
+	queue_redraw()
+
+
+func get_guard_wall() -> int:
+	return _guard_wall
+
+
+## Guarded monster: local offset to the bearer shielding it (ZERO hides the
+## link). Redraws only when the offset moves by more than half a pixel.
+## Example: set_guard_link(to_local(bearer_instance.global_position)).
+func set_guard_link(offset: Vector2) -> void:
+	if offset.distance_squared_to(_guard_link) < 0.25 and (offset == Vector2.ZERO) == (_guard_link == Vector2.ZERO):
+		return
+	_guard_link = offset
+	queue_redraw()
+
+
+func get_guard_link() -> Vector2:
+	return _guard_link
+
+
+## Shield wall: a thick curved band in front of the bearer (its heading, or
+## to the right before it has moved) with a pale rim and three rivets. Bright
+## and pulsing while it guards someone, faint with no one behind it, dim and
+## split in the middle while stunned.
+func _draw_guard_wall() -> void:
+	var color: Color = STATUS_COLORS[&"guard"]
+	var facing: Vector2 = _heading if _heading != Vector2.ZERO else Vector2.RIGHT
+	var mid: float = facing.angle()
+	var center: Vector2 = _sprite.position
+	var r: float = _sprite_half_size.x * GUARD_WALL_RADIUS_SCALE
+	var alpha: float = 0.45
+	var width: float = GUARD_WALL_WIDTH
+	match _guard_wall:
+		GUARD_WALL_DOWN:
+			alpha = 0.3
+		GUARD_WALL_GUARDING:
+			alpha = 0.95
+			if not ReduceMotion.enabled():
+				width += 1.5 * sin(_guard_time * 5.0)
+	var a0: float = mid - GUARD_WALL_HALF_SPAN
+	var a1: float = mid + GUARD_WALL_HALF_SPAN
+	if _guard_wall == GUARD_WALL_GUARDING:
+		draw_arc(center, r + 3.0, a0, a1, 24, Color(color, 0.25), width + 8.0, true)  # soft glow
+	if _guard_wall == GUARD_WALL_DOWN:
+		var gap: float = deg_to_rad(14.0)
+		draw_arc(center, r, a0, mid - gap, 12, Color(0.05, 0.1, 0.2, alpha), width + 3.0, true)
+		draw_arc(center, r, mid + gap, a1, 12, Color(0.05, 0.1, 0.2, alpha), width + 3.0, true)
+		draw_arc(center, r, a0, mid - gap, 12, Color(color, alpha), width, true)
+		draw_arc(center, r, mid + gap, a1, 12, Color(color, alpha), width, true)
+		return
+	draw_arc(center, r, a0, a1, 24, Color(0.05, 0.1, 0.2, alpha * 0.8), width + 3.0, true)  # dark edge
+	draw_arc(center, r, a0, a1, 24, Color(color, alpha), width, true)
+	draw_arc(center, r + width * 0.5 - 1.0, a0, a1, 24, Color(color.lightened(0.5), alpha), 1.5, true)
+	for k: int in 3:
+		var a: float = mid + GUARD_WALL_HALF_SPAN * 0.6 * float(k - 1)
+		draw_circle(center + Vector2(cos(a), sin(a)) * r, 1.8, Color(0.15, 0.25, 0.45, alpha))
+
+
+## Guard link: a dashed pale-blue line with a dark underlay from this
+## monster to the edge of the bearer shielding it, with a small shield glyph
+## at the bearer end, so "kill the bearer first" reads at a glance.
+func _draw_guard_link() -> void:
+	var color: Color = STATUS_COLORS[&"guard"]
+	var from: Vector2 = _sprite.position
+	var to: Vector2 = _sprite.position + _guard_link
+	var length: float = from.distance_to(to)
+	var gap: float = _sprite_half_size.x * 0.6
+	if length <= gap * 2.0:
+		return
+	var dir: Vector2 = (to - from) / length
+	from += dir * gap
+	to -= dir * gap
+	draw_dashed_line(from, to, Color(0.05, 0.1, 0.2, 0.45), GUARD_LINK_WIDTH + 2.0, GUARD_LINK_DASH, true, true)
+	draw_dashed_line(from, to, Color(color, 0.8), GUARD_LINK_WIDTH, GUARD_LINK_DASH, true, true)
+	draw_circle(to, 3.0, Color(color, 0.9))
+
+
 ## STATUS_ORDER ids for a bitmask (bit i = STATUS_ORDER[i]).
 ## Example: statuses_from_bits(0b10001) == [&"burn", &"stun"]
 static func statuses_from_bits(bits: int) -> Array[StringName]:
@@ -898,6 +1046,10 @@ func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 func _draw() -> void:
 	if _burrow_t > 0.0 or _puff_t > 0.0:
 		_draw_burrow()
+	if _guard_link != Vector2.ZERO:
+		_draw_guard_link()
+	if _guard_wall != GUARD_WALL_OFF:
+		_draw_guard_wall()
 	if AFFIX_COLORS.has(_affix):
 		_draw_affix_ring()
 	if _enraged:

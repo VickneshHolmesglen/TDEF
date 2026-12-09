@@ -56,3 +56,9 @@ Details for each are in `log.md`.
 51. Two new hero skills: Dash Strike lunges through monsters with a streak and a stun, and Warding Stone plants a glowing rune stone that zaps and slows nearby monsters for 6 seconds
 52. Supply caches: from wave 2 a crate sometimes drops near the hero mid-wave; walk over it within 20 seconds for bonus gold and a heal, with its own drop and coin-burst sounds
 53. Ambushes: from wave 3 a war drum and a red warning marker sometimes announce a small pack about to break out of the treeline; it charges across open ground and joins the middle of the lane
+54. A burrowing Goblin Sapper is now easy to spot: a bigger dirt mound with a dark rim, a furrow of churned dirt behind it and a pulsing tremor ring
+55. A tower jammed by a Goblin Saboteur is now obvious: it turns smoky violet, a bigger smoke cloud crackles on its crown, a slashed-cog badge counts down the jam above it and a green ring pulses at its foot
+56. A Goblin Shieldbearer now shows its guard on the map: a blue shield wall arcs in front of it (bright while it protects someone, cracked while stunned) and dashed blue lines link it to every monster sheltering behind it
+57. The tower you click to sell or retarget is now marked: a gold ring with turning ticks circles its foot and a gold arrow bobs over its crown
+58. The first mission, The Gap, is now a calm first run: no supply crates drop and no ambush packs break in from the map edge (every later map keeps them)
+59. Every tower type now fires with its own look: archers loose arrows with a twang and splinters, cannons lob iron balls that land in a burst of dust, magic towers launch glowing orbs that flare in rune rings, and siege towers hurl big shot on a high arc that hits with a shockwave and flying debris

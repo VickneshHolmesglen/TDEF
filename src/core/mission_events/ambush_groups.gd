@@ -71,6 +71,10 @@ var lane_source: Callable
 ## for each pack member. Default: MonsterManager.spawn_on_route.
 var spawn_sink: Callable
 
+## False on maps whose MissionEntry turns mission events off (the_gap):
+## roll never starts an ambush. Set on mission_launched.
+var events_enabled: bool = true
+
 var _state: State = State.IDLE
 var _timer: float = 0.0
 var _misses: int = 0
@@ -220,9 +224,10 @@ func get_route() -> Array[Vector2i]:
 
 
 ## Rolls the ambush for the start of `wave_number`. Returns true when one is
-## now pending (announced ANNOUNCE_DELAY s later).
+## now pending (announced ANNOUNCE_DELAY s later). Never on a map whose
+## MissionEntry turns mission events off.
 func roll(wave_number: int) -> bool:
-	if wave_number < FIRST_WAVE or _state != State.IDLE:
+	if not events_enabled or wave_number < FIRST_WAVE or _state != State.IDLE:
 		return false
 	if _misses < PITY_MISSES and _rng.randf() >= CHANCE:
 		_misses += 1
@@ -318,9 +323,10 @@ func _default_spawn(monster_id: StringName, route: Array[Vector2i], wave_index: 
 		manager.spawn_on_route(monster_id, route, wave_index, difficulty_tier, reward_scalar)
 
 
-func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
+func _on_mission_launched(mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
 	cancel()
 	_misses = 0
+	events_enabled = MissionEntry.events_enabled_for(GGameDataRegistry.get_mission_entry(mission_id))
 	_pack_monster_id = &""
 
 

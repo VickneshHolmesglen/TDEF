@@ -1,0 +1,78 @@
+class_name AttackStyle
+extends RefCounted
+
+## Attack effects per weapon type (2026-12-08). Sorts a tower's shot into one
+## of four looks that ProjectileVisual and AttackBurstVfx draw differently:
+##   * arrow:  a thin shaft with a pale streak, a small twang flash, splinters
+##   * cannon: a dark iron ball lobbed in an arc, a smoke-ring muzzle blast,
+##             a dust burst with flying grit
+##   * magic:  a glowing orb in the element colour, a rune ring that opens at
+##             the crown, a bright flare with sparks
+##   * siege:  a big shot on a high arc, a heavy blast, a shockwave and debris
+## Purely cosmetic: nothing here touches damage or flight timing.
+
+const ARROW: StringName = &"arrow"
+const CANNON: StringName = &"cannon"
+const MAGIC: StringName = &"magic"
+const SIEGE: StringName = &"siege"
+
+## Physical weapon families that loose arrows rather than shot. Weapon ids
+## look like "weap_<family>_t<tier>" (e.g. "weap_archer_t1").
+const ARROW_FAMILIES: PackedStringArray = ["archer"]
+
+## Per-style look, in world px and seconds. Burst radii are sized to read at
+## the default mission zoom (about 0.6 screen px per world px).
+## lob: arc height at mid-flight (BALLISTIC only). head: projectile head size.
+## trail_width / trail_color: the flight tail (magic keeps its element colour,
+## so its trail_color is unused). muzzle / impact: burst radius.
+## debris: chunks thrown by the impact. smoke: puffs in the muzzle/impact.
+## life: burst lifetime. flash: burst core colour (magic uses the element).
+const PARAMS: Dictionary[StringName, Dictionary] = {
+	ARROW: {
+		"lob": 6.0, "head": 16.0, "trail_width": 2.0, "trail_color": Color(0.95, 0.92, 0.8, 0.7),
+		"muzzle": 10.0, "impact": 14.0, "debris": 4, "smoke": 0, "life": 0.22,
+		"flash": Color(1.0, 0.97, 0.85),
+	},
+	CANNON: {
+		"lob": 30.0, "head": 6.0, "trail_width": 3.0, "trail_color": Color(0.55, 0.53, 0.5, 0.55),
+		"muzzle": 19.0, "impact": 24.0, "debris": 6, "smoke": 3, "life": 0.4,
+		"flash": Color(1.0, 0.78, 0.35),
+	},
+	MAGIC: {
+		"lob": 0.0, "head": 7.5, "trail_width": 3.0, "trail_color": Color.WHITE,
+		"muzzle": 16.0, "impact": 22.0, "debris": 6, "smoke": 0, "life": 0.32,
+		"flash": Color.WHITE,
+	},
+	SIEGE: {
+		"lob": 55.0, "head": 9.5, "trail_width": 5.0, "trail_color": Color(0.45, 0.42, 0.4, 0.6),
+		"muzzle": 28.0, "impact": 38.0, "debris": 9, "smoke": 5, "life": 0.55,
+		"flash": Color(1.0, 0.7, 0.3),
+	},
+}
+
+
+## Returns the look for a tower's shot. Elemental weapons are always magic;
+## any other tier-4 weapon is siege (matching TowerSystem's is_siege); ranged
+## weapons and the arrow families are arrows; every other physical weapon
+## fires cannon shot.
+## Example: AttackStyle.resolve("physical", 2, "weap_bulwark_t2") -> &"cannon"
+static func resolve(archetype: String, tier: int, weapon_id: String = "") -> StringName:
+	if archetype == "elemental":
+		return MAGIC
+	if tier >= 4:
+		return SIEGE
+	if archetype == "ranged" or ARROW_FAMILIES.has(_family(weapon_id)):
+		return ARROW
+	return CANNON
+
+
+## The PARAMS entry for a style; unknown styles fall back to cannon.
+## Example: AttackStyle.params(AttackStyle.SIEGE)["lob"] -> 55.0
+static func params(style: StringName) -> Dictionary:
+	return PARAMS.get(style, PARAMS[CANNON])
+
+
+## "weap_archer_t1" -> "archer"; anything else -> "".
+static func _family(weapon_id: String) -> String:
+	var parts: PackedStringArray = weapon_id.split("_")
+	return parts[1] if parts.size() >= 3 and parts[0] == "weap" else ""

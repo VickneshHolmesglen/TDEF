@@ -346,6 +346,8 @@ var _hit_flash_tween: Tween = null
 ## it is set and every piece of this tower has a model, _model renders the
 ## tower in the scenery world and the 2D layer sprites stay hidden.
 var _scenery: Hd2dScenery = null
+## 2D-fallback tint of a jammed tower (see set_jammed()).
+const JAM_MODULATE: Color = Color(0.72, 0.62, 0.86)
 var _model: TowerModel3D = null
 ## The tower's gameplay spot on the flat 2D map (its square centre). On a
 ## hill the node itself sits higher on screen by the scenery's screen lift,
@@ -357,6 +359,10 @@ var _ground_shadow: GroundShadow = null
 ## Monster the crown is tracking between shots, and how long it may keep
 ## tracking without a new shot (see play_targeting_orientation()).
 var _aim_target: Node2D = null
+## Saboteur jams currently holding this tower's jam tint (see set_jammed()).
+var _jam_holds: int = 0
+## Selected-tower ring (see set_selected), null while not selected.
+var _selection_ring: TowerSelectionRing = null
 var _aim_hold: float = 0.0
 ## True while following _aim_target. A flag, not `_aim_target != null`: a
 ## freed monster reference compares equal to null, which would skip the
@@ -431,6 +437,49 @@ func _model_world_position() -> Vector3:
 	return _scenery.to_world(g, _scenery.ground_height(g))
 
 
+## Saboteur jam (2026-12-09): tints the tower smoky violet while a jam
+## holds it. Counted, so overlapping jam effects each release their own hold.
+## The 3D model gets an overlay wash; the 2D fallback a modulate tint (a
+## jammed tower never attacks, so the attack punch can't overwrite it).
+## Example: tower_vis.set_jammed(true) ... tower_vis.set_jammed(false)
+func set_jammed(jammed: bool) -> void:
+	_jam_holds = maxi(_jam_holds + (1 if jammed else -1), 0)
+	var on: bool = _jam_holds > 0
+	if _model != null and is_instance_valid(_model):
+		_model.set_jammed(on)
+		return
+	var active_visual: Node2D = _layer_root if _layer_root.visible else _sprite
+	active_visual.modulate = JAM_MODULATE if on else Color.WHITE
+
+
+## True while at least one jam holds the tint.
+func is_jammed() -> bool:
+	return _jam_holds > 0
+
+
+## Selected-tower highlight (2026-12-09): shows or clears the gold ring at
+## the tower's foot (TowerSelectionRing) for the tower the Sell / Target
+## buttons act on. Idempotent; the ring draws behind the 2D sprites.
+## Example: tower_vis.set_selected(tower_id == inspected_id)
+func set_selected(selected: bool) -> void:
+	if selected == is_selected():
+		return
+	if not selected:
+		_selection_ring.queue_free()
+		_selection_ring = null
+		return
+	_selection_ring = TowerSelectionRing.new()
+	_selection_ring.name = "SelectionRing"
+	_selection_ring.crown_y = SabotageEffect.crown_y_for(self)
+	add_child(_selection_ring)
+	move_child(_selection_ring, 0)
+
+
+## True while the selection ring shows.
+func is_selected() -> bool:
+	return _selection_ring != null and is_instance_valid(_selection_ring)
+
+
 ## The 3D model, or null when this tower renders in 2D.
 func get_model_3d() -> TowerModel3D:
 	return _model
@@ -470,6 +519,7 @@ func _try_build_model(archetype: String, foundation_component_id: String, weapon
 	_model.position = _model_world_position()
 	_model.set_painted_style(_scenery.profile != null and _scenery.profile.art_style == "painted")
 	_model.set_rank(_rank, false)
+	_model.set_jammed(_jam_holds > 0)
 	_visual_root.visible = false
 	if _ground_shadow != null:
 		_ground_shadow.visible = false  # the 3D model casts a real shadow
@@ -814,6 +864,7 @@ func set_idle_ambient(element: String) -> void:
 ## ambient particles (if any) are children of this node and are freed
 ## along with it automatically, no separate cleanup needed.
 func play_remove_animation() -> void:
+	set_selected(false)
 	if _model != null and is_instance_valid(_model):
 		set_process(false)
 		modulate.a = 0.0  # 2D overlays (badges, particles) vanish with the model

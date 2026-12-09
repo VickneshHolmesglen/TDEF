@@ -47,6 +47,9 @@ const CELL_SIZE: float = 64.0
 
 const TowerInstanceScene: PackedScene = preload("res://src/core/tower/TowerInstance.tscn")
 const ProjectileVisualScene: PackedScene = preload("res://src/scenes/ProjectileVisual.tscn")
+## Attack effects (2026-12-08): muzzle height as a fraction of the tower's
+## on-screen half-height above its centre (1.0 = the very top).
+const MUZZLE_HEIGHT_FRACTION: float = 0.7
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/PlacementRejectFlash.tscn")
 const TowerDestroyVFXScene: PackedScene = preload("res://src/scenes/TowerDestroyVFX.tscn")
@@ -189,6 +192,7 @@ func _ready() -> void:
 	GEventBus.tower_projectile_fired.connect(_on_tower_projectile_fired)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.connect(_on_tower_sabotaged)
+	GEventBus.tower_inspected.connect(_on_tower_inspected)
 	GEventBus.hero_dashed.connect(_on_hero_dashed)
 	GEventBus.hero_ward_planted.connect(_on_hero_ward_planted)
 	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
@@ -215,6 +219,7 @@ func _exit_tree() -> void:
 	GEventBus.tower_projectile_fired.disconnect(_on_tower_projectile_fired)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.disconnect(_on_tower_sabotaged)
+	GEventBus.tower_inspected.disconnect(_on_tower_inspected)
 	GEventBus.hero_dashed.disconnect(_on_hero_dashed)
 	GEventBus.hero_ward_planted.disconnect(_on_hero_ward_planted)
 	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
@@ -477,11 +482,23 @@ func _on_tower_projectile_fired(tower_id: int, target_monster_id: int, is_armore
 	var target: MonsterEntity = _monster_manager._entity_lookup.get(target_monster_id) as MonsterEntity
 	if target == null:
 		return
+	# Attack effects per weapon type (2026-12-08): the shot leaves the crown
+	# (upper part of the tower's on-screen bounds) with a style muzzle flash.
+	var style: StringName = AttackStyle.resolve(state.foundation.archetype, state.foundation.tier,
+			state.weapon.component_id)
+	var muzzle: Vector2 = tower_vis.global_position + Vector2(0.0,
+			tower_vis.get_layered_visual_bounds().position.y * MUZZLE_HEIGHT_FRACTION * tower_vis.scale.y)
 	var projectile: ProjectileVisual = ProjectileVisualScene.instantiate()
 	_dynamic_visuals_root.add_child(projectile)
 	var aoe_radius_world: float = WorldRange.radius_px(state.weapon.aoe_radius_cells) if state.weapon.aoe_radius_cells > 0 else 0.0
 	projectile.configure(state.foundation.archetype, state.weapon.projectile_type,
-			tower_vis.global_position, target, aoe_radius_world, state.weapon.element, is_armored)
+			muzzle, target, aoe_radius_world, state.weapon.element, is_armored, style)
+	var flash := AttackBurstVfx.new()
+	flash.name = "MuzzleFlash"
+	_dynamic_visuals_root.add_child(flash)
+	flash.global_position = muzzle
+	flash.setup(style, AttackBurstVfx.Kind.MUZZLE, _resolve_tower_color(state.foundation.archetype, state.weapon.element),
+			target.global_position - muzzle)
 
 	# design/gdd/tower.md "Tower TARGETING/ATTACKING States" — both fire from
 	# this same event; see TowerInstance's own TARGETING consts for why they
@@ -754,6 +771,15 @@ func inspect_tower_at(pointer: Vector2) -> int:
 		tower_id = -1
 	GEventBus.tower_inspected.emit(tower_id, _tower_system.get_targeting_mode(tower_id))
 	return tower_id
+
+
+## Selected-tower highlight (2026-12-09): the tower picked by a click shows
+## a gold ring at its foot; every other tower's ring clears (-1 clears all).
+func _on_tower_inspected(tower_id: int, _targeting_mode: String) -> void:
+	for id: int in _tower_visuals:
+		var vis: TowerInstance = _tower_visuals[id] as TowerInstance
+		if vis != null and is_instance_valid(vis):
+			vis.set_selected(id == tower_id)
 
 
 ## The Hero's live world position for gridless range checks (Vector2.INF if gone).

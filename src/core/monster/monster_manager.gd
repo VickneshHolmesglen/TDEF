@@ -1106,6 +1106,7 @@ func _pass3c_visual_sync(delta: float) -> void:
 			if bits != entity.status_bits:
 				entity.status_bits = bits
 				entity.monster_instance.set_statuses(MonsterInstance.statuses_from_bits(bits))
+			_sync_guard_visuals(entity)
 
 
 ## Wind-up presentation spec §4.1: feeds the monster's 2D visual from the wind-up state each frame
@@ -1731,6 +1732,8 @@ func _pass2d_shield_guard() -> void:
 		if not is_instance_valid(entity):
 			continue
 		entity.guard_reduction = 0.0
+		entity.guard_source = null
+		entity.guarding_count = 0
 		if entity.resource.is_shieldbearer():
 			any_bearer = true
 	if not any_bearer:
@@ -1749,7 +1752,33 @@ func _pass2d_shield_guard() -> void:
 				continue
 			if remaining_path_distance(other) <= bearer_left:
 				continue  # level with or ahead of the shield
-			other.guard_reduction = maxf(other.guard_reduction, res.guard_damage_reduction)
+			bearer.guarding_count += 1
+			if res.guard_damage_reduction > other.guard_reduction:
+				other.guard_reduction = res.guard_damage_reduction
+				other.guard_source = bearer
+
+
+## Shield-bearer guard on the map (2026-12-09): a bearer shows its shield
+## wall (dim when stunned or with no one behind it, bright while guarding);
+## a guarded monster shows a link line to the bearer that shields it.
+## Called from _pass3c_visual_sync; allocation-free.
+func _sync_guard_visuals(entity: MonsterEntity) -> void:
+	var inst: MonsterInstance = entity.monster_instance
+	if entity.resource.is_shieldbearer():
+		var level: int = MonsterInstance.GUARD_WALL_OFF
+		if entity.lifecycle_state == MonsterEntity.State.ACTIVE and not entity.burrowed:
+			if entity.stun_remaining > 0.0:
+				level = MonsterInstance.GUARD_WALL_DOWN
+			elif entity.guarding_count > 0:
+				level = MonsterInstance.GUARD_WALL_GUARDING
+			else:
+				level = MonsterInstance.GUARD_WALL_IDLE
+		inst.set_guard_wall(level)
+	var source: MonsterEntity = entity.guard_source
+	if source != null and is_instance_valid(source) and source.monster_instance != null 			and is_instance_valid(source.monster_instance):
+		inst.set_guard_link(inst.to_local(source.monster_instance.global_position))
+	else:
+		inst.set_guard_link(Vector2.ZERO)
 
 
 ## World units a monster still has to walk along its route to the gate: to

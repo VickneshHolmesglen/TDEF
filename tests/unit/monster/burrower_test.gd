@@ -176,3 +176,13 @@ func test_instance_sinks_and_resurfaces() -> void:
 	assert_bool(inst.is_burrowed()).is_false()
 	await await_millis(int(MonsterInstance.BURROW_EMERGE_SECONDS * 1000.0) + 150)
 	assert_float(inst.get_burrow_depth()).is_equal_approx(0.0, 0.01)
+
+
+func test_burrow_mound_radius_has_a_readable_floor_and_scales_up() -> void:
+	# Small sprites still get a mound big enough to read at mission zoom.
+	assert_float(MonsterInstance.burrow_mound_radius(4.0)) \
+			.is_equal(MonsterInstance.BURROW_MOUND_MIN_RADIUS_PX)
+	# Larger sprites scale past the floor.
+	var big: float = 40.0
+	assert_float(MonsterInstance.burrow_mound_radius(big)) \
+			.is_equal_approx(big * MonsterInstance.BURROW_MOUND_WIDTH, 0.001)

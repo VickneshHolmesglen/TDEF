@@ -226,3 +226,51 @@ func test_jinx_bomb_cue_is_mapped() -> void:
 		if entry.event_name == &"tower_sabotaged":
 			stream = entry.stream
 	assert_object(stream).is_not_null()
+
+
+func test_sabotage_effect_tints_tower_while_jammed_and_releases_it() -> void:
+	var tower: TowerInstance = load("res://src/core/tower/TowerInstance.tscn").instantiate() as TowerInstance
+	add_child(tower)
+	var fx := SabotageEffect.new()
+	tower.add_child(fx)
+	fx.setup(Vector2(-120, 30), 1.0)
+	assert_bool(tower.is_jammed()).is_false()
+	fx._process(SabotageEffect.FLIGHT_SECONDS + 0.05)
+	assert_bool(tower.is_jammed()).is_true()
+	fx._process(1.0)
+	assert_bool(tower.is_jammed()).is_false()
+	await get_tree().process_frame
+	tower.free()
+
+
+func test_sabotage_effect_stop_releases_the_tower_tint() -> void:
+	var tower: TowerInstance = load("res://src/core/tower/TowerInstance.tscn").instantiate() as TowerInstance
+	add_child(tower)
+	var fx := SabotageEffect.new()
+	tower.add_child(fx)
+	fx.setup(Vector2.ZERO, 2.0)
+	fx._process(SabotageEffect.FLIGHT_SECONDS + 0.05)
+	fx.stop()
+	assert_bool(tower.is_jammed()).is_false()
+	await get_tree().process_frame
+	tower.free()
+
+
+func test_tower_instance_jam_holds_are_counted() -> void:
+	var tower: TowerInstance = load("res://src/core/tower/TowerInstance.tscn").instantiate() as TowerInstance
+	add_child(tower)
+	tower.set_jammed(true)
+	tower.set_jammed(true)
+	tower.set_jammed(false)
+	assert_bool(tower.is_jammed()).is_true()
+	tower.set_jammed(false)
+	tower.set_jammed(false)
+	assert_bool(tower.is_jammed()).is_false()
+	tower.free()
+
+
+func test_sabotage_effect_crown_height_defaults_without_a_3d_tower() -> void:
+	assert_float(SabotageEffect.crown_y_for(null)).is_equal(SabotageEffect.CROWN_Y)
+	var plain := Node2D.new()
+	assert_float(SabotageEffect.crown_y_for(plain)).is_equal(SabotageEffect.CROWN_Y)
+	plain.free()

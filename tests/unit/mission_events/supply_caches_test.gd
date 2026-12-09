@@ -214,3 +214,40 @@ func test_supply_caches_full_hp_hero_gets_gold_only() -> void:
 	assert_array(_healed).is_empty()
 	assert_array(_collected).contains_exactly([[cache_id, 14, 0]])
 	assert_array(_gold_events).contains_exactly([[14, SupplyCaches.GOLD_SOURCE]])
+
+
+func test_supply_caches_never_drop_in_the_gap() -> void:
+	# Arrange: the first mission turns mission events off (user, 2026-12-08)
+	_caches._on_mission_launched("the_gap", PackedStringArray(), 1)
+
+	# Act
+	for wave: int in [2, 3, 4, 5, 6]:
+		GEventBus.wave_started.emit(wave, 8, 1.0)
+
+	# Assert
+	assert_bool(_caches.events_enabled).is_false()
+	assert_int(_dropped.size()).is_equal(0)
+
+
+func test_supply_caches_drop_again_on_other_maps() -> void:
+	# Arrange: a the_gap run first, then a later map
+	_caches._on_mission_launched("the_gap", PackedStringArray(), 1)
+	_caches._on_mission_launched("the_foothills", PackedStringArray(), 1)
+
+	# Act
+	for wave: int in [2, 3, 4]:
+		GEventBus.wave_started.emit(wave, 8, 1.0)
+
+	# Assert
+	assert_bool(_caches.events_enabled).is_true()
+	assert_int(_dropped.size()).is_equal(1)
+
+
+func test_only_the_gap_turns_mission_events_off() -> void:
+	var entries: Dictionary[String, MissionEntry] = GGameDataRegistry.get_all_mission_entries()
+	assert_bool(entries.has("the_gap")).is_true()
+	for mission_id: String in entries:
+		assert_bool(MissionEntry.events_enabled_for(entries[mission_id])) \
+				.override_failure_message("mission events on %s" % mission_id) \
+				.is_equal(mission_id != "the_gap")
+	assert_bool(MissionEntry.events_enabled_for(null)).is_true()
