@@ -126,6 +126,8 @@ var _pending_sell_refund: int = -1
 var _supply_cache_visuals: Dictionary[int, SupplyCacheVisual] = {}
 ## Ambush groups (2026-12-08): the warning marker of the announced ambush.
 var _ambush_visual: AmbushWarningVisual = null
+## Living scenery (2026-12-10): flocks of birds perched beside the lane.
+var _scenery_birds: SceneryBirds = null
 
 
 func _ready() -> void:
@@ -280,6 +282,7 @@ func _on_grid_initialized(cols: int, rows: int, cell_size: float) -> void:
 	_camera.position = map_size / 2.0
 	_camera.zoom = Vector2(fit, fit)
 	_build_scenery(cols, rows, cell_size)
+	_spawn_scenery_birds()
 
 
 ## ADR-0042 HD-2D scenery: 3D ground/grass/trees/props for the current
@@ -599,6 +602,34 @@ func _on_loot_dropped(world_position: Vector2, material_id: StringName, quantity
 	_dynamic_visuals_root.add_child(fx)
 	fx.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
 	fx.setup(material_id, quantity, loot_target_point)
+
+
+## Living scenery (2026-12-10): a fresh set of bird flocks per grid
+## (retry or new mission), perched beside the lane, scattered by monsters
+## and the hero.
+func _spawn_scenery_birds() -> void:
+	if _dynamic_visuals_root == null:
+		return
+	if is_instance_valid(_scenery_birds):
+		_scenery_birds.queue_free()
+	_scenery_birds = SceneryBirds.new()
+	_scenery_birds.name = "SceneryBirds"
+	_scenery_birds.threat_source = _bird_threat_positions
+	_scenery_birds.lift_source = _terrain_lift
+	_dynamic_visuals_root.add_child(_scenery_birds)
+	_scenery_birds.setup(GGrid)
+
+
+## What birds flee from: every live monster and the hero (flat-map points).
+func _bird_threat_positions() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for entity: MonsterEntity in _monster_manager.active_monsters:
+		if is_instance_valid(entity):
+			out.append(entity.global_position)
+	var hero: Vector2 = _hero_world_position()
+	if hero != Vector2.INF:
+		out.append(hero)
+	return out
 
 
 ## Where loot gems fly to: the hero's chest on screen (terrain lift included),

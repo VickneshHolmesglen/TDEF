@@ -206,6 +206,11 @@ signal loot_picked_up(material_id: StringName)
 ## Key subscribers: audio (build thud).
 signal tower_piece_landed(piece_index: int)
 
+## Living scenery (2026-12-10): a perched flock of birds burst up at
+## `world_position` (its perch) because a monster or the hero came close.
+## Cosmetic. Key subscribers: audio (wing flutter and chirps).
+signal birds_scattered(world_position: Vector2)
+
 ## Supply cache `cache_id` ran out of time (or the mission ended) unopened.
 ## Key subscribers: MissionScene (crate visual fades out).
 signal supply_cache_expired(cache_id: int)
