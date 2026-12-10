@@ -67,3 +67,4 @@ Details for each are in `log.md`.
 62. Small flocks of birds now peck and hop on the grass beside the lane, and burst up and fly away with a flutter and chirps when monsters or the hero come close, returning a little later
 63. Grass tufts now bend and flatten as the hero and monsters walk through them, then spring back up once they've passed
 64. Rabbits and frogs now hop about near the map edges and riverbanks, darting away and ducking out of sight when monsters or the hero come close, then popping back up a little later
+65. Glowing embers now rise and grey ash drifts down over the Ashfields
