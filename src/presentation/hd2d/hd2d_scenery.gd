@@ -181,6 +181,40 @@ func get_z_stretch() -> float:
 	return _z_stretch
 
 
+## Grass bend (living scenery, 2026-12-11): the painted tuft materials whose
+## blades lean away from monsters and the hero (painted_prop.gdshader benders).
+const GRASS_BEND_MATERIALS: Array[String] = ["painted:tuft", "painted:lane_tuft"]
+## Most pushers the shader reads (its MAX_BENDERS); extra points are ignored.
+const MAX_GRASS_BENDERS: int = 24
+## Reach of each pusher in cells: tufts closer than this lean away.
+const GRASS_BEND_RADIUS_CELLS: float = 1.2
+
+
+## Pushes the painted grass away from `points` (flat-map positions, most
+## important first; at most MAX_GRASS_BENDERS are used). Call every frame;
+## an empty array lets the grass stand back up. No-op on non-painted maps.
+func set_grass_benders(points: PackedVector2Array) -> void:
+	var packed: PackedVector4Array = grass_bender_uniforms(points)
+	for key: String in GRASS_BEND_MATERIALS:
+		var mat := _material_cache.get(key) as ShaderMaterial
+		if mat == null:
+			continue
+		mat.set_shader_parameter(&"bender_count", packed.size())
+		if not packed.is_empty():
+			mat.set_shader_parameter(&"benders", packed)
+
+
+## The shader's bender array for `points`: (world x, world z, radius, 0) each,
+## capped at MAX_GRASS_BENDERS.
+func grass_bender_uniforms(points: PackedVector2Array) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	var radius: float = _cell * GRASS_BEND_RADIUS_CELLS
+	for i: int in mini(points.size(), MAX_GRASS_BENDERS):
+		var w: Vector3 = to_world(points[i]) if not is_inside_tree() else to_global(to_world(points[i]))
+		out.append(Vector4(w.x, w.z, radius, 0.0))
+	return out
+
+
 ## 2D map position -> scenery world position (ground stretched, see class doc).
 ## `height` is absolute (2D px above flat ground); see _on_ground() for props.
 func to_world(p2d: Vector2, height: float = 0.0) -> Vector3:

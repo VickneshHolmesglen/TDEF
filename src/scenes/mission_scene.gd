@@ -614,21 +614,22 @@ func _spawn_scenery_birds() -> void:
 		_scenery_birds.queue_free()
 	_scenery_birds = SceneryBirds.new()
 	_scenery_birds.name = "SceneryBirds"
-	_scenery_birds.threat_source = _bird_threat_positions
+	_scenery_birds.threat_source = _scenery_pusher_positions
 	_scenery_birds.lift_source = _terrain_lift
 	_dynamic_visuals_root.add_child(_scenery_birds)
 	_scenery_birds.setup(GGrid)
 
 
-## What birds flee from: every live monster and the hero (flat-map points).
-func _bird_threat_positions() -> PackedVector2Array:
+## What birds flee from and grass bends away from: the hero first (so it
+## always bends grass), then every live monster (flat-map points).
+func _scenery_pusher_positions() -> PackedVector2Array:
 	var out := PackedVector2Array()
-	for entity: MonsterEntity in _monster_manager.active_monsters:
-		if is_instance_valid(entity):
-			out.append(entity.global_position)
 	var hero: Vector2 = _hero_world_position()
 	if hero != Vector2.INF:
 		out.append(hero)
+	for entity: MonsterEntity in _monster_manager.active_monsters:
+		if is_instance_valid(entity):
+			out.append(entity.global_position)
 	return out
 
 
@@ -773,6 +774,8 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(_hero):
 		return
 	_hero.set_visual_lift(_terrain_lift(_hero.global_position))
+	if _scenery != null and _scenery.visible:
+		_scenery.set_grass_benders(_scenery_pusher_positions())
 
 
 ## Screen lift of the terrain at flat-map point `p` (ADR-0044); 0 when no

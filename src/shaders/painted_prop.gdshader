@@ -11,6 +11,14 @@ uniform float grad_height = 60.0;
 // true: the gradient runs over world height above the instance's origin (kit
 // props of any mesh scale, batched or not); false: over local mesh height.
 uniform bool world_gradient = false;
+// Grass bend (living scenery, 2026-12-11): up to MAX_BENDERS world points
+// (x, z, radius, unused) push the blades away. Only tuft materials get any;
+// bender_count = 0 leaves every other prop untouched.
+const int MAX_BENDERS = 24;
+uniform int bender_count = 0;
+uniform vec4 benders[MAX_BENDERS];
+// Sideways lean of a blade tip at full contact, as a share of its height.
+uniform float bend_strength = 0.9;
 
 varying float h01;
 varying vec3 tint;
@@ -19,6 +27,27 @@ void vertex() {
 	float y = world_gradient ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).y - MODEL_MATRIX[3].y : VERTEX.y;
 	h01 = clamp((y - grad_bottom) / grad_height, 0.0, 1.0);
 	tint = COLOR.rgb;
+	if (bender_count > 0) {
+		vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec2 base = MODEL_MATRIX[3].xz;
+		vec2 push = vec2(0.0);
+		for (int i = 0; i < min(bender_count, MAX_BENDERS); i++) {
+			vec2 away = base - benders[i].xy;
+			float d = length(away);
+			float f = 1.0 - smoothstep(benders[i].z * 0.25, benders[i].z, d);
+			push += (d > 0.001 ? away / d : vec2(0.0, 1.0)) * f;
+		}
+		float amount = min(length(push), 1.0);
+		if (amount > 0.0) {
+			// Shear: the base stays put, the tip leans and dips the most.
+			float rise = max(world.y - MODEL_MATRIX[3].y, 0.0);
+			vec2 lean = normalize(push) * amount * bend_strength * rise;
+			vec3 offset = vec3(lean.x, -amount * 0.4 * rise, lean.y);
+			VERTEX += inverse(mat3(MODEL_MATRIX)) * offset;
+			// Pressed blades turn a touch darker, like trampled grass.
+			tint *= 1.0 - 0.18 * amount;
+		}
+	}
 }
 
 void fragment() {
