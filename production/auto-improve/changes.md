@@ -66,3 +66,4 @@ Details for each are in `log.md`.
 61. Towers now build up piece by piece: the base, shaft and crown drop in one after another, each landing with a thud and a puff of dust, and a sold tower lifts apart crown-first in a burst of spinning gold coins
 62. Small flocks of birds now peck and hop on the grass beside the lane, and burst up and fly away with a flutter and chirps when monsters or the hero come close, returning a little later
 63. Grass tufts now bend and flatten as the hero and monsters walk through them, then spring back up once they've passed
+64. Rabbits and frogs now hop about near the map edges and riverbanks, darting away and ducking out of sight when monsters or the hero come close, then popping back up a little later

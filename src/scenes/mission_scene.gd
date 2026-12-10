@@ -128,6 +128,8 @@ var _supply_cache_visuals: Dictionary[int, SupplyCacheVisual] = {}
 var _ambush_visual: AmbushWarningVisual = null
 ## Living scenery (2026-12-10): flocks of birds perched beside the lane.
 var _scenery_birds: SceneryBirds = null
+## Living scenery (2026-12-11): rabbits and frogs near the map edges.
+var _scenery_critters: SceneryCritters = null
 
 
 func _ready() -> void:
@@ -605,8 +607,9 @@ func _on_loot_dropped(world_position: Vector2, material_id: StringName, quantity
 
 
 ## Living scenery (2026-12-10): a fresh set of bird flocks per grid
-## (retry or new mission), perched beside the lane, scattered by monsters
-## and the hero.
+## (retry or new mission), perched beside the lane, and (2026-12-11) rabbits
+## and frogs near the map edges and riverbanks. Both flee monsters and the
+## hero.
 func _spawn_scenery_birds() -> void:
 	if _dynamic_visuals_root == null:
 		return
@@ -618,9 +621,17 @@ func _spawn_scenery_birds() -> void:
 	_scenery_birds.lift_source = _terrain_lift
 	_dynamic_visuals_root.add_child(_scenery_birds)
 	_scenery_birds.setup(GGrid)
+	if is_instance_valid(_scenery_critters):
+		_scenery_critters.queue_free()
+	_scenery_critters = SceneryCritters.new()
+	_scenery_critters.name = "SceneryCritters"
+	_scenery_critters.threat_source = _scenery_pusher_positions
+	_scenery_critters.lift_source = _terrain_lift
+	_dynamic_visuals_root.add_child(_scenery_critters)
+	_scenery_critters.setup(GGrid)
 
 
-## What birds flee from and grass bends away from: the hero first (so it
+## What birds and critters flee from and grass bends away from: the hero first (so it
 ## always bends grass), then every live monster (flat-map points).
 func _scenery_pusher_positions() -> PackedVector2Array:
 	var out := PackedVector2Array()
