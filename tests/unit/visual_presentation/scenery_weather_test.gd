@@ -6,6 +6,7 @@ extends GdUnitTestSuite
 
 const GAP_PROFILE := "res://assets/data/hd2d/the_gap_scenery.tres"
 const ASHFIELDS_PROFILE := "res://assets/data/hd2d/the_ashfields_scenery.tres"
+const MIREFEN_PROFILE := "res://assets/data/hd2d/the_mirefen_scenery.tres"
 const SURFACE_TEST := "res://tests/unit/visual_presentation/terrain_surface_test.gd"
 
 var _scenery: Hd2dScenery
@@ -91,3 +92,37 @@ func test_weather_rebuild_does_not_duplicate_layers() -> void:
 		if String(child.name).begins_with("WeatherEmbers"):
 			count += 1
 	assert_int(count).is_equal(1)
+
+
+func test_weather_mirefen_profile_ships_fog() -> void:
+	# Arrange / Act
+	var profile := load(MIREFEN_PROFILE) as Hd2dSceneryProfile
+	# Assert
+	assert_str(profile.weather).is_equal("fog")
+
+
+func test_weather_fog_builds_low_drifting_banks_and_wisps() -> void:
+	# Arrange / Act
+	_make(MIREFEN_PROFILE)
+	# Assert
+	var banks := _layer("WeatherFog")
+	var wisps := _layer("WeatherFogWisps")
+	assert_object(banks).is_not_null()
+	assert_object(wisps).is_not_null()
+	assert_int(banks.amount).is_equal(Hd2dScenery.WEATHER_FOG_BANKS)
+	assert_int(wisps.amount).is_equal(Hd2dScenery.WEATHER_FOG_WISPS)
+	assert_int(banks.layers).is_equal(Hd2dScenery.RENDER_LAYER)
+	# Fog creeps sideways, neither rising nor falling.
+	var drift: Vector3 = (banks.process_material as ParticleProcessMaterial).direction
+	assert_float(drift.y).is_equal(0.0)
+	assert_float(drift.x).is_greater(0.0)
+	# Banks are wide and flat, and lie lower than the wisps.
+	var size: Vector2 = (banks.draw_pass_1 as QuadMesh).size
+	assert_float(size.x).is_greater(size.y * 2.0)
+	assert_float(banks.position.y).is_less(wisps.position.y)
+	# Thin enough to see monsters through: peak alpha stays low.
+	var ramp := ((banks.process_material as ParticleProcessMaterial).color_ramp as GradientTexture1D).gradient
+	for i: int in ramp.get_point_count():
+		assert_float(ramp.get_color(i).a).is_less_equal(0.25)
+	# Fog never builds the ember layers.
+	assert_object(_layer("WeatherEmbers")).is_null()

@@ -1599,6 +1599,10 @@ func _build_motes() -> void:
 const WEATHER_EMBERS := 70
 ## Ash flakes drifting down per 1.0 of `weather_density`.
 const WEATHER_ASH := 110
+## Low fog banks per 1.0 of `weather_density` (Mirefen).
+const WEATHER_FOG_BANKS := 24
+## Thin fog wisps per 1.0 of `weather_density`, drifting faster over the banks.
+const WEATHER_FOG_WISPS := 36
 
 
 ## Per-map weather (profile.weather), drawn in every art style. Soft round
@@ -1611,6 +1615,9 @@ func _build_weather() -> void:
 		"embers":
 			_build_embers()
 			_build_ash()
+		"fog":
+			_build_fog_banks()
+			_build_fog_wisps()
 
 
 ## Glowing sparks lifting off the whole map on a hot updraft, swirling,
@@ -1665,6 +1672,58 @@ func _build_ash() -> void:
 	ash.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 170.0)
 
 
+## Wide, faint fog banks lying low over the whole map and creeping slowly
+## sideways, fading in and out so the mist never pops. Kept thin (peak alpha
+## 0.2) so monsters and towers stay readable through overlapping banks.
+func _build_fog_banks() -> void:
+	var amount: int = maxi(1, roundi(WEATHER_FOG_BANKS * profile.weather_density))
+	var banks := _weather_particles("WeatherFog", amount, 28.0, 0.0, 1.0)
+	(banks.draw_pass_1 as QuadMesh).size = Vector2(_cell * 5.0, _cell * 1.8)
+	_use_fog_texture(banks)
+	var pm := banks.process_material as ParticleProcessMaterial
+	pm.emission_box_extents.y = 4.0
+	pm.direction = Vector3(1.0, 0.0, 0.2)
+	pm.spread = 25.0
+	pm.initial_velocity_min = 3.0
+	pm.initial_velocity_max = 7.0
+	pm.turbulence_noise_strength = 1.0
+	pm.turbulence_noise_scale = 8.0
+	pm.turbulence_influence_min = 0.01
+	pm.turbulence_influence_max = 0.03
+	pm.scale_min = 0.75
+	pm.scale_max = 1.5
+	pm.scale_curve = _curve_texture([Vector2(0.0, 0.8), Vector2(0.5, 1.0), Vector2(1.0, 1.15)])
+	var mist := Color(0.8, 0.86, 0.78, 0.24)
+	pm.color_ramp = _gradient_texture([0.0, 0.25, 0.75, 1.0], [
+		Color(mist, 0.0), mist, mist, Color(mist, 0.0)])
+	banks.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 12.0)
+
+
+## Thin mist wisps drifting a little faster just above the banks, so the
+## fog visibly moves.
+func _build_fog_wisps() -> void:
+	var amount: int = maxi(1, roundi(WEATHER_FOG_WISPS * profile.weather_density))
+	var wisps := _weather_particles("WeatherFogWisps", amount, 14.0, 0.0, 1.0)
+	(wisps.draw_pass_1 as QuadMesh).size = Vector2(_cell * 2.4, _cell * 0.7)
+	_use_fog_texture(wisps)
+	var pm := wisps.process_material as ParticleProcessMaterial
+	pm.emission_box_extents.y = 8.0
+	pm.direction = Vector3(1.0, 0.0, 0.1)
+	pm.spread = 15.0
+	pm.initial_velocity_min = 8.0
+	pm.initial_velocity_max = 14.0
+	pm.turbulence_noise_strength = 2.0
+	pm.turbulence_noise_scale = 6.0
+	pm.turbulence_influence_min = 0.02
+	pm.turbulence_influence_max = 0.06
+	pm.scale_min = 0.7
+	pm.scale_max = 1.3
+	var wisp := Color(0.88, 0.92, 0.86, 0.2)
+	pm.color_ramp = _gradient_texture([0.0, 0.3, 0.7, 1.0], [
+		Color(wisp, 0.0), wisp, wisp, Color(wisp, 0.0)])
+	wisps.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 26.0)
+
+
 ## A weather particle layer covering the whole map (plus a two-cell margin):
 ## a box emitter, no gravity, pre-warmed so the weather is already there on
 ## the first frame, drawn as soft round dots.
@@ -1683,6 +1742,19 @@ func _weather_particles(node_name: String, amount: int, lifetime: float, glow: f
 	var mat := (gp.draw_pass_1 as QuadMesh).material as StandardMaterial3D
 	mat.albedo_texture = _soft_dot_texture()
 	return gp
+
+
+## Swaps a weather layer's dot for a fog puff: dense only at the very
+## centre and fading smoothly all the way out, so banks have no visible rim.
+func _use_fog_texture(gp: GPUParticles3D) -> void:
+	var t := GradientTexture2D.new()
+	t.width = 64
+	t.height = 64
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.gradient = _gradient([0.0, 0.3, 0.6, 1.0], [Color.WHITE, Color(1, 1, 1, 0.7), Color(1, 1, 1, 0.25), Color(1, 1, 1, 0.0)])
+	((gp.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_texture = t
 
 
 ## A white radial dot fading to clear at its rim (shared by weather layers).
