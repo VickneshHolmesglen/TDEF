@@ -7,6 +7,7 @@ extends GdUnitTestSuite
 const GAP_PROFILE := "res://assets/data/hd2d/the_gap_scenery.tres"
 const ASHFIELDS_PROFILE := "res://assets/data/hd2d/the_ashfields_scenery.tres"
 const MIREFEN_PROFILE := "res://assets/data/hd2d/the_mirefen_scenery.tres"
+const DUSKWOOD_PROFILE := "res://assets/data/hd2d/the_duskwood_scenery.tres"
 const SURFACE_TEST := "res://tests/unit/visual_presentation/terrain_surface_test.gd"
 
 var _scenery: Hd2dScenery
@@ -125,4 +126,34 @@ func test_weather_fog_builds_low_drifting_banks_and_wisps() -> void:
 	for i: int in ramp.get_point_count():
 		assert_float(ramp.get_color(i).a).is_less_equal(0.25)
 	# Fog never builds the ember layers.
+	assert_object(_layer("WeatherEmbers")).is_null()
+
+
+func test_weather_duskwood_profile_ships_leaves() -> void:
+	# Arrange / Act
+	var profile := load(DUSKWOOD_PROFILE) as Hd2dSceneryProfile
+	# Assert
+	assert_str(profile.weather).is_equal("leaves")
+
+
+func test_weather_leaves_fall_spin_and_vary_in_colour() -> void:
+	# Arrange / Act
+	_make(DUSKWOOD_PROFILE)
+	# Assert
+	var leaves := _layer("WeatherLeaves")
+	assert_object(leaves).is_not_null()
+	assert_int(leaves.amount).is_equal(Hd2dScenery.WEATHER_LEAVES)
+	assert_int(leaves.layers).is_equal(Hd2dScenery.RENDER_LAYER)
+	var pm := leaves.process_material as ParticleProcessMaterial
+	assert_float(pm.direction.y).is_less(0.0)
+	assert_float(pm.angular_velocity_max).is_greater(0.0)
+	assert_object(pm.color_initial_ramp).is_not_null()
+	# A leaf-shaped texture: opaque at the centre, clear at the tips.
+	var tex := ((leaves.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_texture
+	assert_object(tex).is_instanceof(ImageTexture)
+	var img := tex.get_image()
+	assert_float(img.get_pixel(16, 4).a).is_greater(0.5)
+	assert_float(img.get_pixel(0, 0).a).is_equal(0.0)
+	# Leaves never build the fog or ember layers.
+	assert_object(_layer("WeatherFog")).is_null()
 	assert_object(_layer("WeatherEmbers")).is_null()

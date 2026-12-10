@@ -1603,6 +1603,8 @@ const WEATHER_ASH := 110
 const WEATHER_FOG_BANKS := 24
 ## Thin fog wisps per 1.0 of `weather_density`, drifting faster over the banks.
 const WEATHER_FOG_WISPS := 36
+## Falling leaves per 1.0 of `weather_density` (Duskwood).
+const WEATHER_LEAVES := 55
 
 
 ## Per-map weather (profile.weather), drawn in every art style. Soft round
@@ -1618,6 +1620,8 @@ func _build_weather() -> void:
 		"fog":
 			_build_fog_banks()
 			_build_fog_wisps()
+		"leaves":
+			_build_leaves()
 
 
 ## Glowing sparks lifting off the whole map on a hot updraft, swirling,
@@ -1722,6 +1726,64 @@ func _build_fog_wisps() -> void:
 	pm.color_ramp = _gradient_texture([0.0, 0.3, 0.7, 1.0], [
 		Color(wisp, 0.0), wisp, wisp, Color(wisp, 0.0)])
 	wisps.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 26.0)
+
+
+## Leaves drifting down through the whole map on a light breeze, spinning
+## and fluttering side to side, each a random autumn shade (amber, rust,
+## olive, gold) so they read against the Duskwood's dusky greens. They fade
+## out as they reach the ground.
+func _build_leaves() -> void:
+	var amount: int = maxi(1, roundi(WEATHER_LEAVES * profile.weather_density))
+	var leaves := _weather_particles("WeatherLeaves", amount, 14.0, 0.0, 1.0)
+	(leaves.draw_pass_1 as QuadMesh).size = Vector2(18.0, 10.0)
+	((leaves.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_texture = _leaf_texture()
+	var pm := leaves.process_material as ParticleProcessMaterial
+	pm.emission_box_extents.y = 150.0
+	pm.direction = Vector3(0.55, -1.0, 0.15)
+	pm.spread = 25.0
+	pm.initial_velocity_min = 10.0
+	pm.initial_velocity_max = 18.0
+	pm.turbulence_noise_strength = 5.0
+	pm.turbulence_noise_scale = 4.0
+	pm.turbulence_influence_min = 0.08
+	pm.turbulence_influence_max = 0.22
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
+	pm.angular_velocity_min = -110.0
+	pm.angular_velocity_max = 110.0
+	pm.scale_min = 0.8
+	pm.scale_max = 1.35
+	pm.color_initial_ramp = _gradient_texture([0.0, 0.3, 0.55, 0.8, 1.0], [
+		Color(0.95, 0.52, 0.1), Color(0.85, 0.28, 0.08), Color(0.55, 0.62, 0.16),
+		Color(1.0, 0.76, 0.18), Color(0.72, 0.16, 0.08)])
+	pm.color_ramp = _gradient_texture([0.0, 0.08, 0.85, 1.0], [
+		Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.95), Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.0)])
+	leaves.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 160.0)
+
+
+## A white leaf shape (pointed oval with a darker midrib and soft edge),
+## tinted per particle by the colour ramp. Built once and shared.
+static var _leaf_tex: ImageTexture
+
+
+static func _leaf_texture() -> ImageTexture:
+	if _leaf_tex != null:
+		return _leaf_tex
+	var w := 32
+	var h := 18
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y: int in h:
+		for x: int in w:
+			var u: float = (x + 0.5) / w * 2.0 - 1.0
+			var v: float = absf((y + 0.5) / h * 2.0 - 1.0)
+			var half: float = pow(maxf(0.0, 1.0 - u * u), 0.75)
+			var edge: float = clampf((half - v) * 6.0, 0.0, 1.0)
+			if edge <= 0.0:
+				continue
+			var shade: float = 0.72 if v < 0.12 and absf(u) < 0.85 else 1.0 - v * 0.15
+			img.set_pixel(x, y, Color(shade, shade, shade, edge))
+	_leaf_tex = ImageTexture.create_from_image(img)
+	return _leaf_tex
 
 
 ## A weather particle layer covering the whole map (plus a two-cell margin):
