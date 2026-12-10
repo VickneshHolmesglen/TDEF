@@ -144,6 +144,7 @@ func build(cols: int, rows: int, cell_size: float, cells: Dictionary) -> void:
 	else:
 		_build_clouds()
 		_build_motes()
+	_build_weather()
 	# Last, once every material is final: one draw per kit model and skin.
 	_batch_kit_props()
 
@@ -1592,6 +1593,108 @@ func _build_motes() -> void:
 	motes.position = to_world(map * 0.5, 50.0)
 	var pad := ext + Vector3(60, 60, 60)
 	motes.visibility_aabb = AABB(-pad, pad * 2.0)
+
+
+## Embers rising per 1.0 of `weather_density` (Ashfields).
+const WEATHER_EMBERS := 70
+## Ash flakes drifting down per 1.0 of `weather_density`.
+const WEATHER_ASH := 110
+
+
+## Per-map weather (profile.weather), drawn in every art style. Soft round
+## particles rather than the hd2d motes' square pixels, so they suit the
+## painted look too. Unknown or not-yet-built kinds draw nothing.
+func _build_weather() -> void:
+	if profile.weather_density <= 0.0:
+		return
+	match profile.weather:
+		"embers":
+			_build_embers()
+			_build_ash()
+
+
+## Glowing sparks lifting off the whole map on a hot updraft, swirling,
+## cooling from white-gold to deep red and winking out.
+func _build_embers() -> void:
+	var amount: int = maxi(1, roundi(WEATHER_EMBERS * profile.weather_density))
+	var embers := _weather_particles("WeatherEmbers", amount, 4.5, 2.5, 7.5)
+	var pm := embers.process_material as ParticleProcessMaterial
+	pm.emission_box_extents.y = 15.0
+	pm.direction = Vector3(0.35, 1.0, 0.0)
+	pm.spread = 25.0
+	pm.initial_velocity_min = 18.0
+	pm.initial_velocity_max = 42.0
+	pm.turbulence_noise_strength = 4.0
+	pm.turbulence_noise_scale = 3.0
+	pm.turbulence_influence_min = 0.08
+	pm.turbulence_influence_max = 0.2
+	pm.scale_min = 0.6
+	pm.scale_max = 1.3
+	pm.scale_curve = _curve_texture([Vector2(0.0, 1.0), Vector2(0.6, 0.85), Vector2(1.0, 0.2)])
+	pm.color_ramp = _gradient_texture([0.0, 0.08, 0.35, 0.75, 1.0], [
+		Color(1.0, 0.95, 0.6, 0.0), Color(1.0, 0.92, 0.55, 1.0),
+		Color(1.0, 0.55, 0.15, 0.95), Color(0.85, 0.22, 0.06, 0.7),
+		Color(0.5, 0.1, 0.04, 0.0)])
+	embers.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 10.0)
+
+
+## Grey ash flakes falling slowly across the map on the wind, tumbling.
+func _build_ash() -> void:
+	var amount: int = maxi(1, roundi(WEATHER_ASH * profile.weather_density))
+	var ash := _weather_particles("WeatherAsh", amount, 12.0, 0.0, 8.0)
+	(ash.draw_pass_1 as QuadMesh).size = Vector2(8.0, 5.5)
+	var pm := ash.process_material as ParticleProcessMaterial
+	pm.emission_box_extents.y = 160.0
+	pm.direction = Vector3(0.6, -1.0, 0.0)
+	pm.spread = 20.0
+	pm.initial_velocity_min = 12.0
+	pm.initial_velocity_max = 22.0
+	pm.turbulence_noise_strength = 3.0
+	pm.turbulence_noise_scale = 5.0
+	pm.turbulence_influence_min = 0.03
+	pm.turbulence_influence_max = 0.09
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
+	pm.angular_velocity_min = -60.0
+	pm.angular_velocity_max = 60.0
+	pm.scale_min = 0.7
+	pm.scale_max = 1.4
+	var grey := Color(0.62, 0.6, 0.58, 0.85)
+	pm.color_ramp = _gradient_texture([0.0, 0.1, 0.85, 1.0], [
+		Color(grey, 0.0), grey, Color(0.5, 0.48, 0.46, 0.75), Color(0.5, 0.48, 0.46, 0.0)])
+	ash.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 170.0)
+
+
+## A weather particle layer covering the whole map (plus a two-cell margin):
+## a box emitter, no gravity, pre-warmed so the weather is already there on
+## the first frame, drawn as soft round dots.
+func _weather_particles(node_name: String, amount: int, lifetime: float, glow: float, size_px: float) -> GPUParticles3D:
+	var gp := _particles(node_name, amount, lifetime, glow, size_px)
+	var map := Vector2(_cols, _rows) * _cell
+	var ext := Vector3(map.x * 0.5 + _cell * 2.0, 1.0, (map.y * 0.5 + _cell * 2.0) * _z_stretch)
+	var pm := gp.process_material as ParticleProcessMaterial
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = ext
+	pm.gravity = Vector3.ZERO
+	pm.turbulence_enabled = true
+	gp.preprocess = lifetime
+	var pad := Vector3(ext.x + 120.0, 400.0, ext.z + 120.0)
+	gp.visibility_aabb = AABB(-pad, pad * 2.0)
+	var mat := (gp.draw_pass_1 as QuadMesh).material as StandardMaterial3D
+	mat.albedo_texture = _soft_dot_texture()
+	return gp
+
+
+## A white radial dot fading to clear at its rim (shared by weather layers).
+static func _soft_dot_texture() -> GradientTexture2D:
+	var t := GradientTexture2D.new()
+	t.width = 32
+	t.height = 32
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.gradient = _gradient([0.0, 0.55, 1.0], [Color.WHITE, Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.0)])
+	return t
 
 
 ## A scenery-owned GPUParticles3D drawing square billboards `size_px` wide,

@@ -112,6 +112,7 @@ cloud_shadow_strength = 0.34
 cloud_shadow_speed_px = 12.0
 motes_amount = 100
 mote_color = Color(1, 0.55, 0.2, 0.9)
+weather = "embers"
 haze_strength = 0.14
 haze_color = Color(0.3, 0.24, 0.2, 1)
 bloom = 0.3

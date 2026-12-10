@@ -147,6 +147,13 @@ extends Resource
 @export var mote_size_px: float = 2.5
 ## > 0 makes motes emissive (fireflies, spores) at this energy.
 @export var mote_glow: float = 0.0
+## Per-map weather drawn over the whole map, in every art style (2026-12-11):
+## "embers" = glowing sparks rising off the ground plus grey ash drifting
+## down (Ashfields). "fog" and "leaves" are reserved for later slices and
+## draw nothing yet.
+@export_enum("none", "embers", "fog", "leaves") var weather: String = "none"
+## Scales the weather's particle counts (1 = the tuned default).
+@export_range(0.0, 3.0) var weather_density: float = 1.0
 ## Haze toward the top of the screen (depth fog); 0 = off.
 @export_range(0.0, 1.0) var haze_strength: float = 0.0
 @export var haze_color: Color = Color(0.7, 0.78, 0.9)

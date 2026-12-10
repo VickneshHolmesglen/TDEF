@@ -1,0 +1,93 @@
+extends GdUnitTestSuite
+
+## Weather and mood per map, slice 1 (2026-12-11): Hd2dScenery builds the
+## profile's weather layers (Ashfields: rising embers + falling ash) in
+## every art style, scaled by weather_density.
+
+const GAP_PROFILE := "res://assets/data/hd2d/the_gap_scenery.tres"
+const ASHFIELDS_PROFILE := "res://assets/data/hd2d/the_ashfields_scenery.tres"
+const SURFACE_TEST := "res://tests/unit/visual_presentation/terrain_surface_test.gd"
+
+var _scenery: Hd2dScenery
+
+
+func _make(profile_path: String, weather: String = "", density: float = -1.0) -> void:
+	var cfg: GridConfig = load(SURFACE_TEST)._config()
+	_scenery = auto_free(Hd2dScenery.new())
+	var profile: Hd2dSceneryProfile = (load(profile_path) as Hd2dSceneryProfile).duplicate()
+	if weather != "":
+		profile.weather = weather
+	if density >= 0.0:
+		profile.weather_density = density
+	_scenery.profile = profile
+	add_child(_scenery)
+	_scenery.build(cfg.cols, cfg.rows, cfg.cell_size, cfg.cells)
+
+
+func _layer(node_name: String) -> GPUParticles3D:
+	return _scenery.find_child(node_name, false, false) as GPUParticles3D
+
+
+func test_weather_ashfields_profile_ships_embers() -> void:
+	# Arrange / Act
+	var profile := load(ASHFIELDS_PROFILE) as Hd2dSceneryProfile
+	# Assert
+	assert_str(profile.weather).is_equal("embers")
+	assert_str(profile.art_style).is_equal("painted")
+
+
+func test_weather_embers_builds_ember_and_ash_layers_in_painted_style() -> void:
+	# Arrange / Act
+	_make(ASHFIELDS_PROFILE)
+	# Assert
+	var embers := _layer("WeatherEmbers")
+	var ash := _layer("WeatherAsh")
+	assert_object(embers).is_not_null()
+	assert_object(ash).is_not_null()
+	assert_int(embers.amount).is_equal(Hd2dScenery.WEATHER_EMBERS)
+	assert_int(ash.amount).is_equal(Hd2dScenery.WEATHER_ASH)
+	assert_int(embers.layers).is_equal(Hd2dScenery.RENDER_LAYER)
+	# Embers rise, ash falls.
+	var up: Vector3 = (embers.process_material as ParticleProcessMaterial).direction
+	var down: Vector3 = (ash.process_material as ParticleProcessMaterial).direction
+	assert_float(up.y).is_greater(0.0)
+	assert_float(down.y).is_less(0.0)
+
+
+func test_weather_density_scales_particle_counts() -> void:
+	# Arrange / Act
+	_make(ASHFIELDS_PROFILE, "", 0.5)
+	# Assert
+	assert_int(_layer("WeatherEmbers").amount).is_equal(roundi(Hd2dScenery.WEATHER_EMBERS * 0.5))
+	assert_int(_layer("WeatherAsh").amount).is_equal(roundi(Hd2dScenery.WEATHER_ASH * 0.5))
+
+
+func test_weather_zero_density_builds_nothing() -> void:
+	# Arrange / Act
+	_make(ASHFIELDS_PROFILE, "", 0.0)
+	# Assert
+	assert_object(_layer("WeatherEmbers")).is_null()
+	assert_object(_layer("WeatherAsh")).is_null()
+
+
+func test_weather_none_on_the_gap_builds_no_layers() -> void:
+	# Arrange / Act
+	_make(GAP_PROFILE)
+	# Assert
+	assert_str(_scenery.profile.weather).is_equal("none")
+	assert_object(_layer("WeatherEmbers")).is_null()
+	assert_object(_layer("WeatherAsh")).is_null()
+
+
+func test_weather_rebuild_does_not_duplicate_layers() -> void:
+	# Arrange
+	_make(GAP_PROFILE, "embers")
+	var cfg: GridConfig = load(SURFACE_TEST)._config()
+	# Act
+	_scenery.build(cfg.cols, cfg.rows, cfg.cell_size, cfg.cells)
+	# Assert
+	var count := 0
+	for child: Node in _scenery.get_children():
+		if String(child.name).begins_with("WeatherEmbers"):
+			count += 1
+	assert_int(count).is_equal(1)
