@@ -64,3 +64,4 @@ Details for each are in `log.md`.
 59. Every tower type now fires with its own look: archers loose arrows with a twang and splinters, cannons lob iron balls that land in a burst of dust, magic towers launch glowing orbs that flare in rune rings, and siege towers hurl big shot on a high arc that hits with a shockwave and flying debris
 60. Loot now bursts out of defeated monsters: coloured gems arc up, bounce and glint on the ground, then stream to the hero and chime as they're picked up
 61. Towers now build up piece by piece: the base, shaft and crown drop in one after another, each landing with a thud and a puff of dust, and a sold tower lifts apart crown-first in a burst of spinning gold coins
+62. Small flocks of birds now peck and hop on the grass beside the lane, and burst up and fly away with a flutter and chirps when monsters or the hero come close, returning a little later
