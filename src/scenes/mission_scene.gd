@@ -217,6 +217,8 @@ func _ready() -> void:
 	GEventBus.pre_placement_perk_activated.connect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
 	GEventBus.tower_specialized.connect(_on_tower_specialized)
+	GEventBus.tower_overcharged.connect(_on_tower_overcharged)
+	GEventBus.tower_overcharge_denied.connect(_on_tower_overcharge_denied)
 	GEventBus.monster_died.connect(_on_monster_died)
 	GEventBus.monsters_died_batch.connect(_on_monsters_died_batch)
 
@@ -247,6 +249,8 @@ func _exit_tree() -> void:
 	GEventBus.pre_placement_perk_activated.disconnect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
 	GEventBus.tower_specialized.disconnect(_on_tower_specialized)
+	GEventBus.tower_overcharged.disconnect(_on_tower_overcharged)
+	GEventBus.tower_overcharge_denied.disconnect(_on_tower_overcharge_denied)
 	GEventBus.monster_died.disconnect(_on_monster_died)
 	GEventBus.monsters_died_batch.disconnect(_on_monsters_died_batch)
 
@@ -815,7 +819,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if _selected_blueprint_id == &"":
-			inspect_tower_at(get_global_mouse_position())
+			if _tower_system.is_wave_active():
+				overcharge_tower_at(get_global_mouse_position())
+			else:
+				inspect_tower_at(get_global_mouse_position())
 			return
 		var pointer: Vector2 = get_global_mouse_position()
 		var center: Vector2 = _placement_center(pointer)
@@ -867,16 +874,60 @@ func _attempt_placement_at_world(center: Vector2) -> bool:
 ## Returns the selected tower id or -1.
 ## Example: inspect_tower_at(get_global_mouse_position())
 func inspect_tower_at(pointer: Vector2) -> int:
-	if _terrain_showing():
-		pointer = _scenery.screen_to_ground(pointer)
-	var tower_id: int = GGrid.get_occupant(GGrid.world_to_cell(pointer))
-	if not _tower_system.placed_towers.has(tower_id):
-		tower_id = -1
+	var tower_id: int = _tower_id_at(pointer)
 	GEventBus.tower_inspected.emit(tower_id, _tower_system.get_targeting_mode(tower_id))
 	GEventBus.tower_specialization_offered.emit(tower_id,
 			_tower_system.specialization_paths_for(tower_id), _tower_system.specialization_cost(tower_id),
 			_tower_system.get_specialization(tower_id))
 	return tower_id
+
+
+## The placed tower under `pointer` (world units, height-aware on terrain), or -1.
+func _tower_id_at(pointer: Vector2) -> int:
+	if _terrain_showing():
+		pointer = _scenery.screen_to_ground(pointer)
+	var tower_id: int = GGrid.get_occupant(GGrid.world_to_cell(pointer))
+	return tower_id if _tower_system.placed_towers.has(tower_id) else -1
+
+
+## Overcharge (2026-12-12): during a wave a click on a placed tower
+## overcharges it (TowerSystem.overcharge_tower). Returns the result, or
+## TowerSystem.OVERCHARGE_UNKNOWN when no tower is under the pointer.
+## Example: overcharge_tower_at(get_global_mouse_position())
+func overcharge_tower_at(pointer: Vector2) -> StringName:
+	var tower_id: int = _tower_id_at(pointer)
+	if tower_id == -1:
+		return TowerSystem.OVERCHARGE_UNKNOWN
+	return _tower_system.overcharge_tower(tower_id)
+
+
+func _on_tower_overcharged(tower_id: int, duration: float) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null:
+		return
+	tower_vis.play_overcharge(duration)
+	TowerOverchargeGlow.spawn_note(tower_vis, _overcharge_note_spot(tower_vis),
+			tr("OVERCHARGE_NOTE_ACTIVE"), TowerOverchargeGlow.CORE_COLOR)
+
+
+## A refused overcharge says why over the tower ("Ready in 12s", "Need 4g").
+func _on_tower_overcharge_denied(tower_id: int, reason: StringName, cooldown_left: float, cost: int) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null:
+		return
+	var text: String = ""
+	match reason:
+		TowerSystem.OVERCHARGE_COOLING:
+			text = tr("OVERCHARGE_NOTE_COOLING") % ceili(cooldown_left)
+		TowerSystem.OVERCHARGE_NO_GOLD:
+			text = tr("OVERCHARGE_NOTE_NO_GOLD") % cost
+		_:
+			return
+	TowerOverchargeGlow.spawn_note(tower_vis, _overcharge_note_spot(tower_vis), text, Color(1.0, 0.62, 0.5))
+
+
+func _overcharge_note_spot(tower_vis: TowerInstance) -> Vector2:
+	return Vector2(0.0, SabotageEffect.crown_y_for(tower_vis) - TowerOverchargeGlow.RING_RADIUS - 4.0)
 
 
 ## Selected-tower highlight (2026-12-09): the tower picked by a click shows

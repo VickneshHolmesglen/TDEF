@@ -357,6 +357,17 @@ signal tower_specialization_requested(tower_id: int, path: StringName)
 ## Emitted by TowerSystem.specialize_tower() once a tower took a branch.
 signal tower_specialized(tower_id: int, path: StringName)
 
+## Emitted by TowerSystem.overcharge_tower() when a tower starts firing at
+## double rate for `duration` seconds. Subscribers: MissionScene (crown glow),
+## AudioCueDispatcher.
+signal tower_overcharged(tower_id: int, duration: float)
+
+## Emitted by TowerSystem.overcharge_tower() when it refuses: `reason` is
+## TowerSystem.OVERCHARGE_NOT_IN_WAVE / _COOLING / _NO_GOLD, with the seconds
+## of cooldown left and the gold price. Subscribers: MissionScene (a short
+## note over the tower), AudioCueDispatcher (denied sound).
+signal tower_overcharge_denied(tower_id: int, reason: StringName, cooldown_left: float, cost: int)
+
 ## Emitted by Mission HUD's Tower Build Panel when the player selects a
 ## buyable tower entry — the mission scene (owner of the real TowerSystem
 ## reference) tracks this as the pending placement selection and uses it

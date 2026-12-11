@@ -69,6 +69,10 @@ var damage_buff_remaining: float = 0.0
 ## Saboteurs (2026-12-07): seconds left jammed. A jammed tower doesn't attack
 ## and its attack timer holds; cleared at wave end.
 var sabotaged_remaining: float = 0.0
+## Overcharge (2026-12-12): seconds left at double fire rate, and seconds
+## until the player may overcharge this tower again. Both clear at wave end.
+var overcharge_remaining: float = 0.0
+var overcharge_cooldown: float = 0.0
 
 ## tower.md Rule 23 (TowerWaveSummary) -- per-wave engagement counters,
 ## accumulated during WAVE_ACTIVE by TowerSystem._try_attack()/

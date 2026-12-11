@@ -531,6 +531,31 @@ func set_specialization(path: StringName, animate: bool = false) -> void:
 		play_attack_punch(TowerSpecialization.color_of(path))
 
 
+## Overcharge (2026-12-12): a glowing crown for `duration` seconds
+## (TowerOverchargeGlow) and a gold punch. A new overcharge replaces any glow
+## still showing.
+## Example: tower_vis.play_overcharge(5.0)
+func play_overcharge(duration: float) -> void:
+	var old: TowerOverchargeGlow = get_overcharge_glow()
+	if old != null:
+		old.free()
+	var glow := TowerOverchargeGlow.new()
+	glow.name = "OverchargeGlow"
+	glow.setup(duration)
+	glow.position = Vector2(0.0, SabotageEffect.crown_y_for(self))
+	glow.z_index = 2
+	add_child(glow)
+	play_attack_punch(TowerOverchargeGlow.HALO_COLOR)
+
+
+## The crown glow while overcharged, else null.
+func get_overcharge_glow() -> TowerOverchargeGlow:
+	var glow: TowerOverchargeGlow = get_node_or_null(^"OverchargeGlow") as TowerOverchargeGlow
+	if glow == null or glow.is_queued_for_deletion():
+		return null
+	return glow
+
+
 ## The branch the emblem shows (&"" when none).
 func get_specialization() -> StringName:
 	if _branch_emblem == null or not is_instance_valid(_branch_emblem) or _branch_emblem.is_queued_for_deletion():

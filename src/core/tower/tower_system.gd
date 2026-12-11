@@ -190,13 +190,19 @@ func _tick_combat(delta: float) -> void:
 			if state.damage_buff_remaining <= 0.0:
 				state.damage_buff_remaining = 0.0
 				state.damage_buff_fraction = 0.0
+		# Overcharge runs out on time even while the tower is jammed.
+		if state.overcharge_cooldown > 0.0:
+			state.overcharge_cooldown = maxf(0.0, state.overcharge_cooldown - delta)
+		if state.overcharge_remaining > 0.0:
+			state.overcharge_remaining = maxf(0.0, state.overcharge_remaining - delta)
 		if state.sabotaged_remaining > 0.0:
 			state.sabotaged_remaining = maxf(0.0, state.sabotaged_remaining - delta)
 			continue
 		state.attack_timer_remaining -= delta
 		if state.attack_timer_remaining <= 0.0:
 			_try_attack(state)
-			state.attack_timer_remaining += 1.0 / (state.weapon.attack_speed * _boon_attack_speed_mult())
+			state.attack_timer_remaining += 1.0 / (state.weapon.attack_speed * _boon_attack_speed_mult()
+					* _overcharge_mult(state))
 
 
 func _physics_process(delta: float) -> void:
@@ -346,6 +352,87 @@ func specialize_tower(tower_id: int, path: StringName) -> bool:
 
 func _on_tower_specialization_requested(tower_id: int, path: StringName) -> void:
 	specialize_tower(tower_id, path)
+
+# ---------------------------------------------------------------------------
+# Overcharge (backlog 2026-12-12)
+# ---------------------------------------------------------------------------
+
+## Seconds an overcharge lasts.
+const OVERCHARGE_DURATION: float = 5.0
+## Fire-rate multiplier while overcharged.
+const OVERCHARGE_ATTACK_SPEED_MULT: float = 2.0
+## Seconds from activation until the tower can be overcharged again.
+const OVERCHARGE_COOLDOWN: float = 20.0
+## Gold price: this share of the tower's paid price, at least OVERCHARGE_MIN_COST.
+const OVERCHARGE_COST_FRACTION: float = 0.25
+const OVERCHARGE_MIN_COST: int = 3
+## overcharge_tower() results.
+const OVERCHARGE_OK: StringName = &"ok"
+const OVERCHARGE_NOT_IN_WAVE: StringName = &"not_in_wave"
+const OVERCHARGE_COOLING: StringName = &"cooling"
+const OVERCHARGE_NO_GOLD: StringName = &"no_gold"
+const OVERCHARGE_UNKNOWN: StringName = &"unknown"
+
+
+func _overcharge_mult(state: TowerMissionState) -> float:
+	return OVERCHARGE_ATTACK_SPEED_MULT if state.overcharge_remaining > 0.0 else 1.0
+
+
+## True while a wave is being fought (towers attack, Overcharge works).
+func is_wave_active() -> bool:
+	return _current_phase == Phase.WAVE_ACTIVE
+
+
+## Gold to overcharge `tower_id` (0 for an unknown id).
+## Example: _tower_system.overcharge_cost(3) -> 4 for a 13-gold archer
+func overcharge_cost(tower_id: int) -> int:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	if state == null:
+		return 0
+	return maxi(OVERCHARGE_MIN_COST, ceili(state.placement_cost * OVERCHARGE_COST_FRACTION))
+
+
+## Seconds until `tower_id` can be overcharged again (0 = ready / unknown).
+func overcharge_cooldown_remaining(tower_id: int) -> float:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return state.overcharge_cooldown if state != null else 0.0
+
+
+## True while `tower_id` fires at the overcharged rate.
+func is_overcharged(tower_id: int) -> bool:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return state != null and state.overcharge_remaining > 0.0
+
+
+## Overcharges the tower: OVERCHARGE_DURATION seconds of double fire rate for
+## overcharge_cost() gold, only during a wave and off cooldown. The pending
+## shot comes in at the new rate at once. Emits resources_changed
+## (-cost, &"tower_overcharged") and tower_overcharged on success,
+## tower_overcharge_denied otherwise. Returns one of the OVERCHARGE_* results.
+## Example: if _tower_system.overcharge_tower(3) == TowerSystem.OVERCHARGE_OK: ...
+func overcharge_tower(tower_id: int) -> StringName:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	var result: StringName = OVERCHARGE_OK
+	if state == null:
+		return OVERCHARGE_UNKNOWN
+	if _current_phase != Phase.WAVE_ACTIVE:
+		result = OVERCHARGE_NOT_IN_WAVE
+	elif state.overcharge_cooldown > 0.0:
+		result = OVERCHARGE_COOLING
+	elif not GMissionEconomy.can_afford(overcharge_cost(tower_id)):
+		result = OVERCHARGE_NO_GOLD
+	if result != OVERCHARGE_OK:
+		GEventBus.tower_overcharge_denied.emit(tower_id, result, state.overcharge_cooldown,
+				overcharge_cost(tower_id))
+		return result
+	var cost: int = overcharge_cost(tower_id)
+	state.overcharge_remaining = OVERCHARGE_DURATION
+	state.overcharge_cooldown = OVERCHARGE_COOLDOWN
+	if state.attack_timer_remaining > 0.0:
+		state.attack_timer_remaining /= OVERCHARGE_ATTACK_SPEED_MULT
+	GEventBus.resources_changed.emit(-cost, &"tower_overcharged")
+	GEventBus.tower_overcharged.emit(tower_id, OVERCHARGE_DURATION)
+	return result
 
 # ---------------------------------------------------------------------------
 # Placement gate (ADR-0008)
@@ -1322,6 +1409,8 @@ func _on_wave_completed(_wave_number: int, _enemies_remaining: int, _was_boss_br
 		var state: TowerMissionState = placed_towers[id] as TowerMissionState
 		state.current_hp = state.max_hp
 		state.sabotaged_remaining = 0.0
+		state.overcharge_remaining = 0.0
+		state.overcharge_cooldown = 0.0
 		var summary := TowerWaveSummary.new()
 		summary.tower_id = id
 		summary.max_hp = state.max_hp
