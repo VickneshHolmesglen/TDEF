@@ -1605,6 +1605,16 @@ const WEATHER_FOG_BANKS := 24
 const WEATHER_FOG_WISPS := 36
 ## Falling leaves per 1.0 of `weather_density` (Duskwood).
 const WEATHER_LEAVES := 55
+## Ambient sound loop per weather kind (weather slice 4, 2026-12-12), synthesized
+## by tools/audio/synth_weather_ambience.py. Plays on the Ambient bus over the
+## shared wind bed for as long as this scenery exists.
+const WEATHER_AMBIENCE: Dictionary[String, String] = {
+	"embers": "res://assets/audio/ambient/weather_embers.ogg",
+	"fog": "res://assets/audio/ambient/weather_fog.ogg",
+	"leaves": "res://assets/audio/ambient/weather_leaves.ogg",
+}
+## Mix bus for the weather loop (created by AudioSystem).
+const WEATHER_AMBIENCE_BUS: StringName = &"Ambient"
 
 
 ## Per-map weather (profile.weather), drawn in every art style. Soft round
@@ -1622,6 +1632,27 @@ func _build_weather() -> void:
 			_build_fog_wisps()
 		"leaves":
 			_build_leaves()
+	_build_weather_ambience()
+
+
+## The weather's looping ambient sound: an AudioStreamPlayer named
+## "WeatherAmbience" that starts when it enters the tree. Kinds without a
+## loop in WEATHER_AMBIENCE stay silent.
+func _build_weather_ambience() -> void:
+	var path: String = WEATHER_AMBIENCE.get(profile.weather, "")
+	if path == "":
+		return
+	var stream := load(path) as AudioStreamOggVorbis
+	if stream == null:
+		push_error("[Hd2dScenery] weather ambience missing: " + path)
+		return
+	stream.loop = true
+	var player := AudioStreamPlayer.new()
+	player.name = "WeatherAmbience"
+	player.stream = stream
+	player.bus = WEATHER_AMBIENCE_BUS
+	player.autoplay = true
+	add_child(player)
 
 
 ## Glowing sparks lifting off the whole map on a hot updraft, swirling,

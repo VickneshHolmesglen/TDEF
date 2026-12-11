@@ -157,3 +157,45 @@ func test_weather_leaves_fall_spin_and_vary_in_colour() -> void:
 	# Leaves never build the fog or ember layers.
 	assert_object(_layer("WeatherFog")).is_null()
 	assert_object(_layer("WeatherEmbers")).is_null()
+
+
+# Slice 4 (2026-12-12): each weather kind plays its own ambient loop.
+
+func _ambience() -> AudioStreamPlayer:
+	return _scenery.find_child("WeatherAmbience", false, false) as AudioStreamPlayer
+
+
+func test_weather_each_kind_plays_a_looping_ambience_on_the_ambient_bus() -> void:
+	for kind: String in ["embers", "fog", "leaves"]:
+		# Arrange / Act
+		_make(GAP_PROFILE, kind, 1.0)
+		# Assert
+		var player := _ambience()
+		assert_object(player).is_not_null()
+		assert_str(player.bus).is_equal(String(Hd2dScenery.WEATHER_AMBIENCE_BUS))
+		assert_bool(player.autoplay).is_true()
+		var stream := player.stream as AudioStreamOggVorbis
+		assert_object(stream).is_not_null()
+		assert_str(stream.resource_path).is_equal(Hd2dScenery.WEATHER_AMBIENCE[kind])
+		assert_bool(stream.loop).is_true()
+		assert_float(stream.get_length()).is_greater(10.0)
+
+
+func test_weather_none_or_zero_density_plays_no_ambience() -> void:
+	# Arrange / Act
+	_make(GAP_PROFILE)
+	# Assert
+	assert_object(_ambience()).is_null()
+	_make(ASHFIELDS_PROFILE, "", 0.0)
+	assert_object(_ambience()).is_null()
+
+
+func test_weather_rebuild_keeps_a_single_ambience_player() -> void:
+	# Arrange
+	_make(MIREFEN_PROFILE)
+	var cfg: GridConfig = load(SURFACE_TEST)._config()
+	# Act
+	_scenery.build(cfg.cols, cfg.rows, cfg.cell_size, cfg.cells)
+	# Assert
+	var players := _scenery.find_children("WeatherAmbience*", "AudioStreamPlayer", false, false)
+	assert_int(players.size()).is_equal(1)
