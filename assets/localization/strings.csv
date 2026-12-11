@@ -496,6 +496,7 @@ BOON_FLEET_FOOT_DESC,Your hero moves %s%% faster
 HUD_TOAST_AMBUSH_ANNOUNCED,Ambush! %d enemies are breaking in from the flank.
 HUD_SPEC_BUTTON,%s · %dg
 HUD_SPEC_TOOLTIP,"Upgrade branch: specialise this tower for the rest of the mission. One branch per tower."
+HUD_SPEC_TAKEN,Branch: %s
 TOWER_SPEC_LONGBOW,Longbow
 TOWER_SPEC_LONGBOW_DESC,"+2 range, +15% crit"
 TOWER_SPEC_VOLLEY,Volley

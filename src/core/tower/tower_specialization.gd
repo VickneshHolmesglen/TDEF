@@ -54,6 +54,16 @@ const PATH_EDITS: Dictionary[StringName, Array] = {
 }
 
 
+## path -> emblem colour (TowerBranchEmblem, the pick flourish). The two
+## paths of a style get clearly different hues so a glance tells them apart.
+const PATH_COLORS: Dictionary[StringName, Color] = {
+	&"longbow": Color(0.36, 0.72, 0.36), &"volley": Color(0.78, 0.86, 0.3),
+	&"mortar": Color(0.92, 0.42, 0.2), &"rapid_shot": Color(0.98, 0.72, 0.22),
+	&"arcane_focus": Color(0.66, 0.4, 0.95), &"spellweaver": Color(0.3, 0.8, 0.92),
+	&"earthshaker": Color(0.74, 0.54, 0.3), &"breacher": Color(0.85, 0.3, 0.36),
+	&"wide_aura": Color(0.3, 0.78, 0.68), &"strong_aura": Color(1.0, 0.84, 0.36),
+}
+
 ## The style a placed tower specialises under: SUPPORT for AURA weapons,
 ## otherwise its AttackStyle (arrow/cannon/magic/siege).
 ## Example: TowerSpecialization.style_of(state) -> &"cannon"
@@ -109,3 +119,9 @@ static func apply(state: TowerMissionState, path: StringName) -> bool:
 			result = minf(result, float(edit["max"]))
 		target.set(property, roundi(result) if value is int else result)
 	return true
+
+
+## Emblem colour of a path (white for an unknown path).
+## Example: TowerSpecialization.color_of(&"mortar") -> orange
+static func color_of(path: StringName) -> Color:
+	return PATH_COLORS.get(path, Color.WHITE)

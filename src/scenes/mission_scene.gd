@@ -216,6 +216,7 @@ func _ready() -> void:
 	GEventBus.tower_aura_pulse.connect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.connect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
+	GEventBus.tower_specialized.connect(_on_tower_specialized)
 	GEventBus.monster_died.connect(_on_monster_died)
 	GEventBus.monsters_died_batch.connect(_on_monsters_died_batch)
 
@@ -245,6 +246,7 @@ func _exit_tree() -> void:
 	GEventBus.tower_aura_pulse.disconnect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.disconnect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
+	GEventBus.tower_specialized.disconnect(_on_tower_specialized)
 	GEventBus.monster_died.disconnect(_on_monster_died)
 	GEventBus.monsters_died_batch.disconnect(_on_monsters_died_batch)
 
@@ -745,6 +747,13 @@ func _on_tower_ranked_up(tower_id: int, rank: int) -> void:
 		tower_vis.set_rank(rank)
 
 
+## Tower upgrade branches: the branch emblem and pick flourish on the tower.
+func _on_tower_specialized(tower_id: int, path: StringName) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis != null:
+		tower_vis.set_specialization(path, true)
+
+
 ## design/gdd/monster.md "Death VFX — death_vfx_scene Specification":
 ## "Death VFX is NOT instantiated on breach." monster_died/monsters_died_batch
 ## only fire for real kills — a breach frees the entity via a completely
@@ -865,7 +874,8 @@ func inspect_tower_at(pointer: Vector2) -> int:
 		tower_id = -1
 	GEventBus.tower_inspected.emit(tower_id, _tower_system.get_targeting_mode(tower_id))
 	GEventBus.tower_specialization_offered.emit(tower_id,
-			_tower_system.specialization_paths_for(tower_id), _tower_system.specialization_cost(tower_id))
+			_tower_system.specialization_paths_for(tower_id), _tower_system.specialization_cost(tower_id),
+			_tower_system.get_specialization(tower_id))
 	return tower_id
 
 

@@ -346,8 +346,9 @@ signal tower_targeting_mode_changed(tower_id: int, targeting_mode: String)
 
 ## Emitted by the mission scene right after tower_inspected: the two upgrade
 ## branches the selected tower can still take (empty when it already has one,
-## or nothing is selected) and their gold price. Subscriber: PlanningCluster.
-signal tower_specialization_offered(tower_id: int, paths: Array[StringName], cost: int)
+## or nothing is selected), their gold price and the branch it already took
+## (&"" when none; shown on the tower card). Subscriber: PlanningCluster.
+signal tower_specialization_offered(tower_id: int, paths: Array[StringName], cost: int, taken: StringName)
 
 ## Emitted by the Mission HUD's branch buttons. TowerSystem specialises the
 ## tower if the rules allow and answers with tower_specialized.

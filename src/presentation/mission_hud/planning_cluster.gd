@@ -210,6 +210,10 @@ var _spec_buttons: Array[Button] = []
 ## Paths offered for the inspected tower (empty = none / already taken).
 var _spec_paths: Array[StringName] = []
 var _spec_cost: int = 0
+## Branch the inspected tower already took (&"" when none) and the label
+## that names it on the tower card, where the branch buttons were.
+var _spec_taken: StringName = &""
+var _spec_taken_label: Label = null
 
 ## Tower Stats Panel (player-requested 2026-08-16, "UI Changes.PNG" blue box):
 ## shows the selected Build Panel tile's full stats while it's armed for
@@ -714,6 +718,23 @@ func _build_spec_buttons() -> void:
 		button.pressed.connect(_on_spec_pressed.bind(i))
 		add_child(button)
 		_spec_buttons.append(button)
+	_spec_taken_label = Label.new()
+	_spec_taken_label.name = "SpecTakenLabel"
+	_spec_taken_label.position = SPEC_BUTTON_POSITIONS[0]
+	_spec_taken_label.size = SPEC_BUTTON_SIZE
+	_spec_taken_label.visible = false
+	_spec_taken_label.clip_text = true
+	_spec_taken_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_spec_taken_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_spec_taken_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_spec_taken_label.add_theme_font_size_override("font_size", SPEC_BUTTON_FONT_SIZE)
+	_spec_taken_label.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
+	add_child(_spec_taken_label)
+
+
+## The label naming the inspected tower's branch, for tests and the live check.
+func get_spec_taken_label() -> Label:
+	return _spec_taken_label
 
 
 ## The branch buttons, for tests and the live check.
@@ -721,18 +742,21 @@ func get_spec_buttons() -> Array[Button]:
 	return _spec_buttons
 
 
-func _on_tower_specialization_offered(tower_id: int, paths: Array[StringName], cost: int) -> void:
+func _on_tower_specialization_offered(tower_id: int, paths: Array[StringName], cost: int,
+		taken: StringName) -> void:
 	if tower_id != _inspected_tower_id:
 		return
 	_spec_paths = paths.duplicate()
 	_spec_cost = cost
+	_spec_taken = taken
 	_refresh_spec_buttons()
 
 
-func _on_tower_specialized(tower_id: int, _path: StringName) -> void:
+func _on_tower_specialized(tower_id: int, path: StringName) -> void:
 	if tower_id != _inspected_tower_id:
 		return
 	_spec_paths.clear()
+	_spec_taken = path
 	_refresh_spec_buttons()
 
 
@@ -748,6 +772,13 @@ func _refresh_spec_buttons() -> void:
 		return
 	if _inspected_tower_id == -1:
 		_spec_paths.clear()
+		_spec_taken = &""
+	_spec_taken_label.visible = _sell_button.visible and _spec_taken != &""
+	if _spec_taken_label.visible:
+		_spec_taken_label.text = tr(&"HUD_SPEC_TAKEN") % TowerSpecialization.display_name(_spec_taken) \
+				+ "\n" + TowerSpecialization.description(_spec_taken)
+		_spec_taken_label.add_theme_color_override("font_color",
+				TowerSpecialization.color_of(_spec_taken).lerp(Color.WHITE, 0.35))
 	var affordable: bool = GMissionEconomy.can_afford(_spec_cost)
 	for i: int in _spec_buttons.size():
 		var button: Button = _spec_buttons[i]

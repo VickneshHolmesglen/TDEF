@@ -292,6 +292,8 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.ambush_sprung, func(_a: Vector2, _b: int) -> void: dispatch_cue(&"ambush_sprung"))
 	_wire(GEventBus.loot_picked_up, func(_a: StringName) -> void: dispatch_cue(&"loot_picked_up"))
 	_wire(GEventBus.tower_piece_landed, func(_a: int) -> void: dispatch_cue(&"tower_piece_landed"))
+	_wire(GEventBus.tower_specialized, func(tower_id: int, _b: StringName) -> void:
+			_dispatch_spatial(&"tower_specialized", _tower_cells.get(tower_id, _hero_cell)))
 	_wire(GEventBus.birds_scattered, func(_a: Vector2) -> void: dispatch_cue(&"birds_scattered"))
 	_wire(GEventBus.boss_phase_changed, func(_a: int, _b: StringName, _c: int, _d: Vector2) -> void: dispatch_cue(&"boss_phase_changed"))
 	_wire(GEventBus.hero_damage_taken, func(_a: int, _b: int) -> void: dispatch_cue(&"hero_damage_taken"))

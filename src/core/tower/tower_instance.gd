@@ -390,6 +390,11 @@ var _aim_target: Node2D = null
 var _jam_holds: int = 0
 ## Selected-tower ring (see set_selected), null while not selected.
 var _selection_ring: TowerSelectionRing = null
+var _branch_emblem: TowerBranchEmblem = null
+## The branch emblem sits this far left of the tower's centre (screen px) ...
+const BRANCH_EMBLEM_SIDE: float = 22.0
+## ... at this share of the crown height above the foot.
+const BRANCH_EMBLEM_HEIGHT_SHARE: float = 0.72
 var _aim_hold: float = 0.0
 ## True while following _aim_target. A flag, not `_aim_target != null`: a
 ## freed monster reference compares equal to null, which would skip the
@@ -500,6 +505,37 @@ func set_selected(selected: bool) -> void:
 	_selection_ring.crown_y = SabotageEffect.crown_y_for(self)
 	add_child(_selection_ring)
 	move_child(_selection_ring, 0)
+
+
+## Tower upgrade branches, slice 2: shows the branch the tower took as a
+## coloured shield emblem beside its crown (TowerBranchEmblem). animate plays
+## the pick flourish: the emblem pops in, a ring of the path colour bursts
+## from the crown and the tower punches in that colour. An empty path removes
+## the emblem.
+## Example: tower_vis.set_specialization(&"mortar", true)
+func set_specialization(path: StringName, animate: bool = false) -> void:
+	if _branch_emblem != null and is_instance_valid(_branch_emblem):
+		_branch_emblem.queue_free()
+	_branch_emblem = null
+	if path == &"":
+		return
+	var crown_y: float = SabotageEffect.crown_y_for(self)
+	_branch_emblem = TowerBranchEmblem.new()
+	_branch_emblem.name = "BranchEmblem"
+	_branch_emblem.setup(path, animate)
+	_branch_emblem.position = Vector2(-BRANCH_EMBLEM_SIDE, crown_y * BRANCH_EMBLEM_HEIGHT_SHARE)
+	_branch_emblem.burst_origin = Vector2(BRANCH_EMBLEM_SIDE, crown_y * (1.0 - BRANCH_EMBLEM_HEIGHT_SHARE))
+	_branch_emblem.z_index = 1
+	add_child(_branch_emblem)
+	if animate:
+		play_attack_punch(TowerSpecialization.color_of(path))
+
+
+## The branch the emblem shows (&"" when none).
+func get_specialization() -> StringName:
+	if _branch_emblem == null or not is_instance_valid(_branch_emblem) or _branch_emblem.is_queued_for_deletion():
+		return &""
+	return _branch_emblem.path
 
 
 ## True while the selection ring shows.

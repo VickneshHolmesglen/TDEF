@@ -140,7 +140,7 @@ func test_spec_hud_buttons_show_offer_and_hide_after_pick() -> void:
 	add_child(cluster)
 	GEventBus.tower_inspected.emit(_tower_id, "CLOSEST_TO_GOAL")
 	var paths: Array[StringName] = [&"mortar", &"rapid_shot"]
-	GEventBus.tower_specialization_offered.emit(_tower_id, paths, 60)
+	GEventBus.tower_specialization_offered.emit(_tower_id, paths, 60, &"")
 	var buttons: Array[Button] = cluster.get_spec_buttons()
 	assert_int(buttons.size()).is_equal(2)
 	assert_bool(buttons[0].visible and buttons[1].visible).is_true()
@@ -153,5 +153,30 @@ func test_spec_hud_buttons_show_offer_and_hide_after_pick() -> void:
 	assert_int(requested.size()).is_equal(1)
 	GEventBus.tower_specialized.emit(_tower_id, &"rapid_shot")
 	assert_bool(buttons[0].visible or buttons[1].visible).is_false()
+	# Slice 2: the tower card names the branch where the buttons were.
+	var taken: Label = cluster.get_spec_taken_label()
+	assert_bool(taken.visible).is_true()
+	assert_str(taken.text).contains("Rapid")
 	GEventBus.tower_inspected.emit(-1, "")
 	assert_bool(buttons[0].visible).is_false()
+	assert_bool(taken.visible).is_false()
+
+
+func test_spec_hud_reselecting_a_specialised_tower_shows_its_branch() -> void:
+	var cluster: PlanningCluster = auto_free(
+			load("res://src/presentation/mission_hud/planning_cluster.tscn").instantiate()) as PlanningCluster
+	add_child(cluster)
+	GEventBus.tower_inspected.emit(_tower_id, "CLOSEST_TO_GOAL")
+	var none: Array[StringName] = []
+	GEventBus.tower_specialization_offered.emit(_tower_id, none, 60, &"mortar")
+	assert_bool(cluster.get_spec_buttons()[0].visible).is_false()
+	assert_bool(cluster.get_spec_taken_label().visible).is_true()
+	assert_str(cluster.get_spec_taken_label().text).contains("Mortar")
+
+
+func test_spec_paths_of_a_style_have_distinct_emblem_colors() -> void:
+	for style: StringName in TowerSpecialization.STYLE_PATHS:
+		var paths: Array[StringName] = TowerSpecialization.paths_for_style(style)
+		assert_bool(TowerSpecialization.PATH_COLORS.has(paths[0]) and TowerSpecialization.PATH_COLORS.has(paths[1])).is_true()
+		assert_bool(TowerSpecialization.color_of(paths[0]).is_equal_approx(TowerSpecialization.color_of(paths[1]))).is_false()
+		assert_bool(TowerBranchEmblem.GLYPHS.has(paths[0]) and TowerBranchEmblem.GLYPHS.has(paths[1])).is_true()
