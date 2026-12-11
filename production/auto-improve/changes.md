@@ -73,3 +73,4 @@ Details for each are in `log.md`.
 68. The Ashfields now crackle with fire, the Mirefen drips and croaks, and the Duskwood rustles with birds and an owl
 69. Towers can now take an upgrade branch between waves: pick one of two paths for each tower (e.g. a cannon becomes a splashing Mortar or a Rapid Shot)
 70. A tower that took an upgrade branch now wears a coloured emblem by its crown, picking a branch bursts with colour and a chime, and the tower card names the branch
+71. Each tower upgrade branch now fires its own kind of shot: Mortars lob big shells with a bigger blast, Volley towers loose three arrows at once, and Breacher hits crack armour open
