@@ -344,6 +344,18 @@ signal tower_targeting_cycle_requested(tower_id: int)
 ## Emitted by TowerSystem.set_targeting_mode() after a tower's mode changed.
 signal tower_targeting_mode_changed(tower_id: int, targeting_mode: String)
 
+## Emitted by the mission scene right after tower_inspected: the two upgrade
+## branches the selected tower can still take (empty when it already has one,
+## or nothing is selected) and their gold price. Subscriber: PlanningCluster.
+signal tower_specialization_offered(tower_id: int, paths: Array[StringName], cost: int)
+
+## Emitted by the Mission HUD's branch buttons. TowerSystem specialises the
+## tower if the rules allow and answers with tower_specialized.
+signal tower_specialization_requested(tower_id: int, path: StringName)
+
+## Emitted by TowerSystem.specialize_tower() once a tower took a branch.
+signal tower_specialized(tower_id: int, path: StringName)
+
 ## Emitted by Mission HUD's Tower Build Panel when the player selects a
 ## buyable tower entry — the mission scene (owner of the real TowerSystem
 ## reference) tracks this as the pending placement selection and uses it

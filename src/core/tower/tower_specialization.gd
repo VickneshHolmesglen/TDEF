@@ -1,0 +1,111 @@
+class_name TowerSpecialization
+extends RefCounted
+
+## Tower upgrade branches (backlog 2026-12-12). Once per mission, between
+## waves, a placed tower can be specialised down one of two paths for its
+## attack style. The path rewrites the tower's mission copies of its Weapon,
+## Focus and Power (ADR-0008: never the blueprint), so every existing damage,
+## range and splash rule picks the change up with no new code in the combat
+## loop. Mission runtime only: nothing is saved and a sold tower loses it.
+##
+## Paths per style (AttackStyle, plus "support" for AURA towers). Each path is
+## a list of edits: "stat" is a WeaponComponent property, "range" (Focus
+## attack range in cells) or "effect_duration" (Power); "mul" multiplies,
+## "add" adds, "max" caps the result after the edit.
+##
+## [codeblock]
+## var paths: Array[StringName] = TowerSpecialization.paths_for_style(&"cannon")
+## TowerSpecialization.apply(state, paths[0])  # Mortar
+## [/codeblock]
+
+const SUPPORT: StringName = &"support"
+
+## Price of a specialisation as a share of the price paid for the tower.
+const COST_FRACTION: float = 0.6
+
+## style -> [path A, path B]
+const STYLE_PATHS: Dictionary[StringName, Array] = {
+	AttackStyle.ARROW: [&"longbow", &"volley"],
+	AttackStyle.CANNON: [&"mortar", &"rapid_shot"],
+	AttackStyle.MAGIC: [&"arcane_focus", &"spellweaver"],
+	AttackStyle.SIEGE: [&"earthshaker", &"breacher"],
+	SUPPORT: [&"wide_aura", &"strong_aura"],
+}
+
+## path -> edits. Names and descriptions: TOWER_SPEC_<ID> / TOWER_SPEC_<ID>_DESC.
+const PATH_EDITS: Dictionary[StringName, Array] = {
+	# Arrow: reach and crits, or a hail of weaker arrows.
+	&"longbow": [{"stat": "range", "add": 2}, {"stat": "crit_chance", "add": 0.15, "max": 0.8}],
+	&"volley": [{"stat": "attack_speed", "mul": 1.6}, {"stat": "weapon_damage", "mul": 0.85}],
+	# Cannon: slow heavy splash, or fast single shots.
+	&"mortar": [{"stat": "aoe_radius_cells", "add": 1}, {"stat": "weapon_damage", "mul": 1.25},
+			{"stat": "attack_speed", "mul": 0.8}],
+	&"rapid_shot": [{"stat": "attack_speed", "mul": 1.5}, {"stat": "weapon_damage", "mul": 0.85}],
+	# Magic: raw power, or more frequent, longer-lasting status effects.
+	&"arcane_focus": [{"stat": "weapon_damage", "mul": 1.4}, {"stat": "attack_speed", "mul": 0.9}],
+	&"spellweaver": [{"stat": "attack_speed", "mul": 1.25},
+			{"stat": "status_proc_chance", "add": 0.35, "max": 1.0}, {"stat": "effect_duration", "mul": 1.5}],
+	# Siege: a wider blast, or armour-breaking hits.
+	&"earthshaker": [{"stat": "aoe_radius_cells", "add": 1}, {"stat": "weapon_damage", "mul": 1.15}],
+	&"breacher": [{"stat": "armor_penetration", "add": 0.5, "max": 1.0}, {"stat": "weapon_damage", "mul": 1.3}],
+	# Support: a bigger aura, or a stronger one.
+	&"wide_aura": [{"stat": "aura_radius_cells", "add": 1}],
+	&"strong_aura": [{"stat": "aura_effect_value", "mul": 1.5}],
+}
+
+
+## The style a placed tower specialises under: SUPPORT for AURA weapons,
+## otherwise its AttackStyle (arrow/cannon/magic/siege).
+## Example: TowerSpecialization.style_of(state) -> &"cannon"
+static func style_of(state: TowerMissionState) -> StringName:
+	if state.weapon.projectile_type == "AURA":
+		return SUPPORT
+	return AttackStyle.resolve(String(state.foundation.archetype), state.foundation.tier,
+			state.weapon.component_id)
+
+
+## The two path ids of a style (empty for an unknown style).
+static func paths_for_style(style: StringName) -> Array[StringName]:
+	var paths: Array[StringName] = []
+	for path: StringName in STYLE_PATHS.get(style, []):
+		paths.append(path)
+	return paths
+
+
+## Gold to specialise a tower bought for `placement_cost` (at least 1).
+## Example: TowerSpecialization.cost_for(90) == 54
+static func cost_for(placement_cost: int) -> int:
+	return maxi(1, roundi(placement_cost * COST_FRACTION))
+
+
+## Player-facing name of a path ("Mortar").
+static func display_name(path: StringName) -> String:
+	return TranslationServer.translate(StringName("TOWER_SPEC_" + String(path).to_upper()))
+
+
+## Player-facing one-line effect of a path ("+1 splash, +25% damage, -20% speed").
+static func description(path: StringName) -> String:
+	return TranslationServer.translate(StringName("TOWER_SPEC_" + String(path).to_upper() + "_DESC"))
+
+
+## Rewrites the tower's mission components with the path's edits. Returns
+## false (and changes nothing) for an unknown path. Does not check style,
+## phase or gold: TowerSystem.specialize_tower() owns those rules.
+static func apply(state: TowerMissionState, path: StringName) -> bool:
+	if not PATH_EDITS.has(path):
+		return false
+	for edit: Dictionary in PATH_EDITS[path]:
+		var stat: String = edit["stat"]
+		var target: Object = state.weapon
+		var property: String = stat
+		if stat == "range":
+			target = state.focus
+			property = "attack_range_cells"
+		elif stat == "effect_duration":
+			target = state.power
+		var value: Variant = target.get(property)
+		var result: float = float(value) * float(edit.get("mul", 1.0)) + float(edit.get("add", 0.0))
+		if edit.has("max"):
+			result = minf(result, float(edit["max"]))
+		target.set(property, roundi(result) if value is int else result)
+	return true

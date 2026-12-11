@@ -153,6 +153,7 @@ func _ready() -> void:
 	GEventBus.boss_tower_attack_attempted.connect(_on_boss_tower_attack_attempted)
 	GEventBus.tower_sell_requested.connect(_on_tower_sell_requested)
 	GEventBus.tower_targeting_cycle_requested.connect(_on_tower_targeting_cycle_requested)
+	GEventBus.tower_specialization_requested.connect(_on_tower_specialization_requested)
 	GEventBus.hero_position_changed.connect(_on_hero_position_changed)
 	GEventBus.hero_died.connect(_on_hero_died)
 	GEventBus.grid_initialized.connect(_on_grid_initialized)
@@ -171,6 +172,7 @@ func _exit_tree() -> void:
 	GEventBus.boss_tower_attack_attempted.disconnect(_on_boss_tower_attack_attempted)
 	GEventBus.tower_sell_requested.disconnect(_on_tower_sell_requested)
 	GEventBus.tower_targeting_cycle_requested.disconnect(_on_tower_targeting_cycle_requested)
+	GEventBus.tower_specialization_requested.disconnect(_on_tower_specialization_requested)
 	GEventBus.hero_position_changed.disconnect(_on_hero_position_changed)
 	GEventBus.hero_died.disconnect(_on_hero_died)
 	GEventBus.grid_initialized.disconnect(_on_grid_initialized)
@@ -291,6 +293,59 @@ func cycle_targeting_mode(tower_id: int) -> String:
 
 func _on_tower_targeting_cycle_requested(tower_id: int) -> void:
 	cycle_targeting_mode(tower_id)
+
+
+# ---------------------------------------------------------------------------
+# Upgrade branches (TowerSpecialization, backlog 2026-12-12)
+# ---------------------------------------------------------------------------
+
+## The two paths `tower_id` can still pick, or empty when the tower is unknown
+## or already specialised.
+## Example: _tower_system.specialization_paths_for(3) -> [&"mortar", &"rapid_shot"]
+func specialization_paths_for(tower_id: int) -> Array[StringName]:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	if state == null or state.specialization != &"":
+		return []
+	return TowerSpecialization.paths_for_style(TowerSpecialization.style_of(state))
+
+
+## Gold to specialise `tower_id` (0 for an unknown id).
+func specialization_cost(tower_id: int) -> int:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return TowerSpecialization.cost_for(state.placement_cost) if state != null else 0
+
+
+## The path `tower_id` took this mission, or &"" for none / unknown.
+func get_specialization(tower_id: int) -> StringName:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return state.specialization if state != null else &""
+
+
+## Specialises the tower down `path` for this mission: only between waves,
+## once per tower, a path of its own style, and only when the gold is there.
+## The price is added to the tower's paid price, so selling refunds part of
+## it too. Emits resources_changed (-cost, &"tower_specialized") and
+## tower_specialized. Returns true when applied.
+## Example: _tower_system.specialize_tower(3, &"mortar")
+func specialize_tower(tower_id: int, path: StringName) -> bool:
+	if _current_phase == Phase.WAVE_ACTIVE:
+		return false
+	if not specialization_paths_for(tower_id).has(path):
+		return false
+	var cost: int = specialization_cost(tower_id)
+	if not GMissionEconomy.can_afford(cost):
+		return false
+	var state: TowerMissionState = placed_towers[tower_id] as TowerMissionState
+	TowerSpecialization.apply(state, path)
+	state.specialization = path
+	state.placement_cost += cost
+	GEventBus.resources_changed.emit(-cost, &"tower_specialized")
+	GEventBus.tower_specialized.emit(tower_id, path)
+	return true
+
+
+func _on_tower_specialization_requested(tower_id: int, path: StringName) -> void:
+	specialize_tower(tower_id, path)
 
 # ---------------------------------------------------------------------------
 # Placement gate (ADR-0008)

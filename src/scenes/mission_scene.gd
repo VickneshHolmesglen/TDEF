@@ -853,7 +853,8 @@ func _attempt_placement_at_world(center: Vector2) -> bool:
 
 ## Selects the placed tower under `pointer` (world units, height-aware on
 ## terrain) and emits tower_inspected with its targeting mode; a click on
-## anything else emits tower_inspected(-1, "") to clear the selection.
+## anything else emits tower_inspected(-1, "") to clear the selection. Then
+## offers the tower's upgrade branches (tower_specialization_offered).
 ## Returns the selected tower id or -1.
 ## Example: inspect_tower_at(get_global_mouse_position())
 func inspect_tower_at(pointer: Vector2) -> int:
@@ -863,6 +864,8 @@ func inspect_tower_at(pointer: Vector2) -> int:
 	if not _tower_system.placed_towers.has(tower_id):
 		tower_id = -1
 	GEventBus.tower_inspected.emit(tower_id, _tower_system.get_targeting_mode(tower_id))
+	GEventBus.tower_specialization_offered.emit(tower_id,
+			_tower_system.specialization_paths_for(tower_id), _tower_system.specialization_cost(tower_id))
 	return tower_id
 
 

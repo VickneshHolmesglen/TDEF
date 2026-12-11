@@ -494,3 +494,25 @@ BOON_HEROIC_MIGHT_DESC,Your hero deals +%s%% damage
 BOON_FLEET_FOOT_NAME,Fleet Foot
 BOON_FLEET_FOOT_DESC,Your hero moves %s%% faster
 HUD_TOAST_AMBUSH_ANNOUNCED,Ambush! %d enemies are breaking in from the flank.
+HUD_SPEC_BUTTON,%s · %dg
+HUD_SPEC_TOOLTIP,"Upgrade branch: specialise this tower for the rest of the mission. One branch per tower."
+TOWER_SPEC_LONGBOW,Longbow
+TOWER_SPEC_LONGBOW_DESC,"+2 range, +15% crit"
+TOWER_SPEC_VOLLEY,Volley
+TOWER_SPEC_VOLLEY_DESC,"+60% speed, -15% dmg"
+TOWER_SPEC_MORTAR,Mortar
+TOWER_SPEC_MORTAR_DESC,"+1 splash, +25% dmg, slower"
+TOWER_SPEC_RAPID_SHOT,Rapid Shot
+TOWER_SPEC_RAPID_SHOT_DESC,"+50% speed, -15% dmg"
+TOWER_SPEC_ARCANE_FOCUS,Arcane Focus
+TOWER_SPEC_ARCANE_FOCUS_DESC,"+40% dmg, -10% speed"
+TOWER_SPEC_SPELLWEAVER,Spellweaver
+TOWER_SPEC_SPELLWEAVER_DESC,"+25% speed, more and longer effects"
+TOWER_SPEC_EARTHSHAKER,Earthshaker
+TOWER_SPEC_EARTHSHAKER_DESC,"+1 splash, +15% dmg"
+TOWER_SPEC_BREACHER,Breacher
+TOWER_SPEC_BREACHER_DESC,"Pierces armour, +30% dmg"
+TOWER_SPEC_WIDE_AURA,Wide Aura
+TOWER_SPEC_WIDE_AURA_DESC,+1 aura radius
+TOWER_SPEC_STRONG_AURA,Strong Aura
+TOWER_SPEC_STRONG_AURA_DESC,+50% aura strength

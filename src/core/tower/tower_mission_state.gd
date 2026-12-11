@@ -55,6 +55,9 @@ var last_scatter_target_id: int = -1
 ## may change when the player picks another mode; this keeps the original in
 ## the tower's cycle (TowerSystem.targeting_modes_for).
 var native_targeting_mode: String = ""
+## Upgrade branch picked this mission (TowerSpecialization path id), &"" =
+## none yet. Set once by TowerSystem.specialize_tower().
+var specialization: StringName = &""
 
 ## Support/AURA buff state (TD-tower-008 fix) -- refreshed (overwritten, not
 ## stacked) whenever a Support tower's aura pulse reaches this tower, decayed

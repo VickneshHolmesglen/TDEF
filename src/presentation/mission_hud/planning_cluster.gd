@@ -204,6 +204,12 @@ var _is_pre_wave: bool = false
 var _sell_focus_ring: Panel = null
 ## The inspected tower's current targeting mode, as the Target button shows it.
 var _inspected_targeting_mode: String = ""
+## Upgrade branch buttons (TowerSpecialization): one per path the inspected
+## tower can still take, built in _ready() beside Target. Shown with Sell.
+var _spec_buttons: Array[Button] = []
+## Paths offered for the inspected tower (empty = none / already taken).
+var _spec_paths: Array[StringName] = []
+var _spec_cost: int = 0
 
 ## Tower Stats Panel (player-requested 2026-08-16, "UI Changes.PNG" blue box):
 ## shows the selected Build Panel tile's full stats while it's armed for
@@ -238,6 +244,9 @@ func _ready() -> void:
 	_target_button.pressed.connect(_on_target_pressed)
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
 	GEventBus.tower_targeting_mode_changed.connect(_on_tower_targeting_mode_changed)
+	_build_spec_buttons()
+	GEventBus.tower_specialization_offered.connect(_on_tower_specialization_offered)
+	GEventBus.tower_specialized.connect(_on_tower_specialized)
 	_build_sell_focus_ring()
 	_sell_button.focus_entered.connect(_update_sell_focus_ring)
 	_sell_button.focus_exited.connect(_update_sell_focus_ring)
@@ -274,6 +283,10 @@ func _exit_tree() -> void:
 		GEventBus.tower_inspected.disconnect(_on_tower_inspected)
 	if GEventBus.tower_targeting_mode_changed.is_connected(_on_tower_targeting_mode_changed):
 		GEventBus.tower_targeting_mode_changed.disconnect(_on_tower_targeting_mode_changed)
+	if GEventBus.tower_specialization_offered.is_connected(_on_tower_specialization_offered):
+		GEventBus.tower_specialization_offered.disconnect(_on_tower_specialization_offered)
+	if GEventBus.tower_specialized.is_connected(_on_tower_specialized):
+		GEventBus.tower_specialized.disconnect(_on_tower_specialized)
 	if _input_mode_tracker != null and _input_mode_tracker.input_mode_changed.is_connected(_update_ready_focus_ring):
 		_input_mode_tracker.input_mode_changed.disconnect(_update_ready_focus_ring)
 	if _input_mode_tracker != null and _input_mode_tracker.input_mode_changed.is_connected(_update_sell_focus_ring):
@@ -636,6 +649,7 @@ func set_pre_wave_interactivity(is_pre_wave: bool) -> void:
 func _update_sell_button_existence() -> void:
 	_sell_button.visible = not _is_pre_wave and _inspected_tower_id != -1
 	_target_button.visible = _sell_button.visible
+	_refresh_spec_buttons()
 
 
 ## Public setter for the (out-of-scope, assumed-external) Tower Info Panel
@@ -674,6 +688,77 @@ func _on_tower_targeting_mode_changed(tower_id: int, targeting_mode: String) -> 
 		return
 	_inspected_targeting_mode = targeting_mode
 	_refresh_target_button()
+
+
+# ---------------------------------------------------------------------------
+# Upgrade branches (TowerSpecialization, backlog 2026-12-12)
+# ---------------------------------------------------------------------------
+
+## Top-left corners of the two branch buttons: a column left of Target/Ready.
+const SPEC_BUTTON_POSITIONS: Array[Vector2] = [Vector2(824, 612), Vector2(824, 664)]
+const SPEC_BUTTON_SIZE: Vector2 = Vector2(144, 48)
+const SPEC_BUTTON_FONT_SIZE: int = 12
+
+
+func _build_spec_buttons() -> void:
+	for i: int in SPEC_BUTTON_POSITIONS.size():
+		var button := Button.new()
+		button.name = "SpecButton%d" % i
+		button.position = SPEC_BUTTON_POSITIONS[i]
+		button.size = SPEC_BUTTON_SIZE
+		button.visible = false
+		button.clip_text = true
+		button.add_theme_font_size_override("font_size", SPEC_BUTTON_FONT_SIZE)
+		button.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
+		button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
+		button.pressed.connect(_on_spec_pressed.bind(i))
+		add_child(button)
+		_spec_buttons.append(button)
+
+
+## The branch buttons, for tests and the live check.
+func get_spec_buttons() -> Array[Button]:
+	return _spec_buttons
+
+
+func _on_tower_specialization_offered(tower_id: int, paths: Array[StringName], cost: int) -> void:
+	if tower_id != _inspected_tower_id:
+		return
+	_spec_paths = paths.duplicate()
+	_spec_cost = cost
+	_refresh_spec_buttons()
+
+
+func _on_tower_specialized(tower_id: int, _path: StringName) -> void:
+	if tower_id != _inspected_tower_id:
+		return
+	_spec_paths.clear()
+	_refresh_spec_buttons()
+
+
+func _on_spec_pressed(index: int) -> void:
+	if _inspected_tower_id != -1 and index < _spec_paths.size():
+		GEventBus.tower_specialization_requested.emit(_inspected_tower_id, _spec_paths[index])
+
+
+## Shows one button per offered path while Sell shows; greys out the
+## branches the player can't afford yet.
+func _refresh_spec_buttons() -> void:
+	if _spec_buttons.is_empty():
+		return
+	if _inspected_tower_id == -1:
+		_spec_paths.clear()
+	var affordable: bool = GMissionEconomy.can_afford(_spec_cost)
+	for i: int in _spec_buttons.size():
+		var button: Button = _spec_buttons[i]
+		button.visible = _sell_button.visible and i < _spec_paths.size()
+		if not button.visible:
+			continue
+		var path: StringName = _spec_paths[i]
+		button.text = tr(&"HUD_SPEC_BUTTON") % [TowerSpecialization.display_name(path), _spec_cost] \
+				+ "\n" + TowerSpecialization.description(path)
+		button.tooltip_text = tr(&"HUD_SPEC_TOOLTIP")
+		button.disabled = not affordable
 
 
 ## Player-facing name of a targeting mode ("First", "Strongest", ...).
@@ -873,6 +958,7 @@ func _on_tower_placed(_payload: TowerPlacedEvent) -> void:
 ## screen's is_tech_unlocked()/can_unlock_tech() calls).
 func _on_resources_changed(_gold: int, _source: StringName) -> void:
 	_refresh_affordability()
+	_refresh_spec_buttons()
 
 
 func _refresh_affordability() -> void:
