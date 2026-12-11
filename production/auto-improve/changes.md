@@ -70,3 +70,4 @@ Details for each are in `log.md`.
 65. Glowing embers now rise and grey ash drifts down over the Ashfields
 66. Soft banks of low fog now creep across the Mirefen, with thin wisps drifting over them
 67. Autumn leaves now drift and spin down through the Duskwood in amber, rust and gold
+68. The Ashfields now crackle with fire, the Mirefen drips and croaks, and the Duskwood rustles with birds and an owl
