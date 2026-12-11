@@ -71,3 +71,4 @@ Details for each are in `log.md`.
 66. Soft banks of low fog now creep across the Mirefen, with thin wisps drifting over them
 67. Autumn leaves now drift and spin down through the Duskwood in amber, rust and gold
 68. The Ashfields now crackle with fire, the Mirefen drips and croaks, and the Duskwood rustles with birds and an owl
+69. Towers can now take an upgrade branch between waves: pick one of two paths for each tower (e.g. a cannon becomes a splashing Mortar or a Rapid Shot)
