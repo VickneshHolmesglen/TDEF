@@ -529,7 +529,7 @@ func _on_tower_projectile_fired(tower_id: int, target_monster_id: int, is_armore
 	_dynamic_visuals_root.add_child(projectile)
 	var aoe_radius_world: float = WorldRange.radius_px(state.weapon.aoe_radius_cells) if state.weapon.aoe_radius_cells > 0 else 0.0
 	projectile.configure(state.foundation.archetype, state.weapon.projectile_type,
-			muzzle, target, aoe_radius_world, state.weapon.element, is_armored, style)
+			muzzle, target, aoe_radius_world, state.weapon.element, is_armored, style, state.specialization)
 	var flash := AttackBurstVfx.new()
 	flash.name = "MuzzleFlash"
 	_dynamic_visuals_root.add_child(flash)

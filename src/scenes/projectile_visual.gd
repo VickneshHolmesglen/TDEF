@@ -100,6 +100,27 @@ const ARROW_TIP_COLOR: Color = Color(0.88, 0.9, 0.95)
 const SHOT_COLOR: Color = Color(0.16, 0.15, 0.17)
 const SHOT_SHINE_COLOR: Color = Color(0.62, 0.6, 0.62)
 
+## Tower upgrade branches, slice 3: each TowerSpecialization path gives its
+## shots a look of their own, so a glance at the fight tells a Mortar from a
+## Rapid Shot. Visual only: damage, range and splash come from the path's
+## component edits. Keys (all optional): "head" and "lob" multiply the style's
+## AttackStyle params, "burst" scales the impact burst, "extra_arrows" draws
+## that many extra arrows fanned beside the head, "motes" orbits small sparks
+## round a magic orb, "crack" adds a BreachCrackVfx in the path colour on
+## every hit.
+const PATH_LOOKS: Dictionary[StringName, Dictionary] = {
+	&"longbow": {"head": 1.4},
+	&"volley": {"extra_arrows": 2},
+	&"mortar": {"head": 1.5, "lob": 1.8, "burst": 1.6},
+	&"rapid_shot": {"head": 0.75, "lob": 0.5},
+	&"arcane_focus": {"head": 1.4, "burst": 1.3},
+	&"spellweaver": {"motes": 3},
+	&"earthshaker": {"head": 1.25, "lob": 1.3, "burst": 1.5},
+	&"breacher": {"head": 1.1, "crack": true},
+}
+const VOLLEY_SPREAD: float = 6.0   ## px between fanned volley arrows, sideways
+const MOTE_ORBIT: float = 9.0      ## px radius of the spellweaver motes' orbit
+
 
 var _projectile_type: String = "BALLISTIC"
 var _target_entity: Node2D = null   ## weak by convention — validity checked every frame, never assumed
@@ -115,6 +136,8 @@ var _style: StringName = AttackStyle.CANNON  ## AttackStyle look: head, arc, tra
 var _lob: float = 0.0          ## world px the BALLISTIC arc rises at mid-flight (screen-up)
 var _heading: Vector2 = Vector2.RIGHT  ## current travel direction, for the arrow head and impact burst
 var _dissipated: bool = false  ## HOMING target died mid-flight: fade out, no impact burst
+var _path: StringName = &""    ## TowerSpecialization path of the firing tower ("" = none)
+var _look: Dictionary = {}     ## PATH_LOOKS entry for _path (empty = the plain style look)
 
 @onready var _line: Line2D = $Line2D
 @onready var _trail_particles: CPUParticles2D = $TrailParticles2D
@@ -135,11 +158,15 @@ var _dissipated: bool = false  ## HOMING target died mid-flight: fade out, no im
 ## set this — see ArmoredHitSparkVFX's own doc comment for why.
 ## style: AttackStyle look (arrow/cannon/magic/siege); empty resolves it from
 ## the archetype as a tier-1 weapon.
-## Example: p.configure("physical", "BALLISTIC", from, monster, 0.0, "", false, AttackStyle.CANNON)
+## path: the firing tower's TowerSpecialization path; picks a PATH_LOOKS
+## variant of the style's look ("" or an unknown path = the plain look).
+## Example: p.configure("physical", "BALLISTIC", from, monster, 0.0, "", false, AttackStyle.CANNON, &"mortar")
 func configure(archetype: String, projectile_type: String, start_pos: Vector2, target: Node2D,
 		aoe_radius: float = 0.0, element: String = "", is_armored: bool = false,
-		style: StringName = &"") -> void:
+		style: StringName = &"", path: StringName = &"") -> void:
 	_style = style if style != &"" else AttackStyle.resolve(archetype, 1)
+	_path = path
+	_look = PATH_LOOKS.get(path, {}) as Dictionary
 	var look: Dictionary = AttackStyle.params(_style)
 	_projectile_type = projectile_type
 	_start_position = start_pos
@@ -166,7 +193,7 @@ func configure(archetype: String, projectile_type: String, start_pos: Vector2, t
 		_flight_duration = maxf(_start_position.distance_to(_target_last_known) / FLIGHT_SPEED, 0.05)
 		_line.width = look["trail_width"] as float
 		if projectile_type == "BALLISTIC":
-			_lob = look["lob"] as float
+			_lob = look["lob"] as float * (_look.get("lob", 1.0) as float)
 		if ELEMENT_TRAIL_CONFIGS.has(element):
 			_start_trail_particles(ELEMENT_TRAIL_CONFIGS[element] as Dictionary)
 	PixelVfx.style_line(_line)
@@ -222,6 +249,8 @@ func _process(delta: float) -> void:
 			_spawn_aoe_ring()
 		if _is_armored:
 			_spawn_armored_spark()
+		if _look.get("crack", false) and not _dissipated:
+			_spawn_breach_crack()
 		queue_free()
 
 
@@ -231,22 +260,46 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if _projectile_type == "BEAM" or _dissipated:
 		return
-	var size: float = AttackStyle.params(_style)["head"] as float
+	var size: float = head_size()
 	match _style:
 		AttackStyle.ARROW:
-			var tail: Vector2 = -_heading * size
-			draw_line(tail, Vector2.ZERO, ARROW_SHAFT_COLOR, 2.0)
-			var side: Vector2 = _heading.orthogonal() * 2.5
-			draw_colored_polygon(PackedVector2Array([_heading * 4.0, side, -side]), ARROW_TIP_COLOR)
-			draw_line(tail, tail - _heading * 3.0 + side, ARROW_TIP_COLOR, 1.5)
-			draw_line(tail, tail - _heading * 3.0 - side, ARROW_TIP_COLOR, 1.5)
+			_draw_arrow(Vector2.ZERO, size)
+			var fan: Vector2 = _heading.orthogonal() * VOLLEY_SPREAD
+			for i in range(_look.get("extra_arrows", 0) as int):
+				var row: int = (i >> 1) + 1
+				var offset: Vector2 = fan * float(row) * (1.0 if i % 2 == 0 else -1.0)
+				_draw_arrow(offset - _heading * 4.0 * float(row), size * 0.85)
 		AttackStyle.MAGIC:
 			draw_circle(Vector2.ZERO, size * 1.6, Color(_color, 0.3))
 			draw_circle(Vector2.ZERO, size, Color(_color, 0.85))
 			draw_circle(Vector2.ZERO, size * 0.45, Color(1.0, 1.0, 1.0, 0.95))
+			var motes: int = _look.get("motes", 0) as int
+			for i in range(motes):
+				var angle: float = _elapsed * 14.0 + TAU * float(i) / float(motes)
+				var at: Vector2 = Vector2.from_angle(angle) * MOTE_ORBIT
+				draw_circle(at, 2.2, Color(1.0, 1.0, 1.0, 0.9))
+				draw_circle(at, 3.6, Color(_color, 0.45))
 		_:
 			draw_circle(Vector2.ZERO, size, SHOT_COLOR)
 			draw_circle(Vector2(-size, -size) * 0.35, size * 0.35, SHOT_SHINE_COLOR)
+
+
+## On-screen head size: the style's AttackStyle "head" times the path look's
+## "head" multiplier (1 with no branch).
+## Example: a Mortar shell is 1.5x a plain cannon ball.
+func head_size() -> float:
+	return AttackStyle.params(_style)["head"] as float * (_look.get("head", 1.0) as float)
+
+
+## One arrow: shaft, steel tip and fletching, `size` long, centred so its tip
+## sits just ahead of `at` along the heading.
+func _draw_arrow(at: Vector2, size: float) -> void:
+	var tail: Vector2 = at - _heading * size
+	draw_line(tail, at, ARROW_SHAFT_COLOR, 2.0)
+	var side: Vector2 = _heading.orthogonal() * 2.5
+	draw_colored_polygon(PackedVector2Array([at + _heading * 4.0, at + side, at - side]), ARROW_TIP_COLOR)
+	draw_line(tail, tail - _heading * 3.0 + side, ARROW_TIP_COLOR, 1.5)
+	draw_line(tail, tail - _heading * 3.0 - side, ARROW_TIP_COLOR, 1.5)
 
 
 ## Attack effects per weapon type: the style's impact burst where the shot
@@ -260,6 +313,7 @@ func _spawn_impact_burst() -> void:
 	parent.add_child(burst)
 	burst.global_position = global_position
 	burst.setup(_style, AttackBurstVfx.Kind.IMPACT, _color, _heading)
+	burst.scale = Vector2.ONE * (_look.get("burst", 1.0) as float)
 
 
 ## design/gdd/tower.md "AoE Detonation": plays on every BALLISTIC AoE arrival,
@@ -288,6 +342,20 @@ func _spawn_armored_spark() -> void:
 	var spark: Node2D = ArmoredHitSparkVFXScene.instantiate()
 	parent.add_child(spark)
 	spark.global_position = _target_entity.global_position if is_instance_valid(_target_entity) else _target_last_known
+
+
+## Breacher path: every hit cracks armour open (BreachCrackVfx in the path
+## colour, on top of the silver armoured-hit spark, if any), so its
+## armour-piercing shows on unarmoured targets too.
+func _spawn_breach_crack() -> void:
+	var parent: Node = get_parent()
+	if parent == null:
+		return
+	var crack := BreachCrackVfx.new()
+	crack.name = "BreachCrack"
+	parent.add_child(crack)
+	crack.global_position = _target_entity.global_position if is_instance_valid(_target_entity) else _target_last_known
+	crack.setup(TowerSpecialization.color_of(_path))
 
 
 ## Returns the Line2D points for the trailing tail: a plain straight segment
