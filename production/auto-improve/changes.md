@@ -77,3 +77,4 @@ Details for each are in `log.md`.
 72. Towers can now be overcharged mid-wave: click one to pay a little gold for 5 seconds of double fire rate, with a glowing, crackling crown and a cooldown
 73. Two new support towers: the War Drum speeds up nearby towers' attacks and the Seer's Lantern extends their range, each pulsing a coloured ring
 74. Spike Traps can now be laid on the monster path between waves: they spring up and stab every goblin that steps on them, then wear out after 15 uses
+75. Two new path traps: the Tar Pit slows every monster wading through its black pool, and the Bear Trap snaps shut on the first monster to step in and holds it in place
