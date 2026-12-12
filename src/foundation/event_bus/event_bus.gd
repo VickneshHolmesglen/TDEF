@@ -461,6 +461,13 @@ signal tower_component_equipped(payload: TowerComponentEquippedEvent)
 ## the cosmetic ProjectileVisual).
 signal tower_projectile_fired(tower_id: int, target_monster_id: int, is_armored: bool)
 
+## Chain lightning (backlog 2026-12-13): a hit from a weapon with chain_count
+## > 0 arced on. `entity_ids` lists the struck monsters in order, the primary
+## target first. Emitted synchronously, before the deferred tower_attacked
+## hits land, so every listed monster is still alive and drawable.
+## Key subscribers: Mission Scene (ChainLightningVfx arcs).
+signal tower_chain_arced(tower_id: int, entity_ids: PackedInt32Array)
+
 ## Key subscribers: Damage & Status, Monster System (direct-hit AND status-tick
 ## subscriptions), Audio, Mission Scene
 ## (2026-08-13 — spawns a purely cosmetic projectile visual, does not gate damage).

@@ -73,6 +73,12 @@ const VETERANCY_DAMAGE_PER_RANK: float = 0.08
 ## bonus. Rank 3 = +15% attack speed (x1.43 DPS together with +24% damage).
 const VETERANCY_ATTACK_SPEED_PER_RANK: float = 0.05
 
+## Chain lightning (backlog 2026-12-13): how far (cells, WorldRange) a hit can
+## arc to the next monster, and the share of the previous jump's damage each
+## jump keeps (15 -> 9.75 -> 6.3 -> 4.1 for the Storm Turret's three jumps).
+const CHAIN_RANGE_CELLS: int = 2
+const CHAIN_DAMAGE_FALLOFF: float = 0.65
+
 # ---------------------------------------------------------------------------
 # Public state — readable by tests and other mission-scene systems
 # ---------------------------------------------------------------------------
@@ -883,6 +889,7 @@ func _try_attack(state: TowerMissionState) -> void:
 	GEventBus.tower_attacked.emit.call_deferred(state.tower_id, target_id, damage, is_siege, is_armored,
 			effect_type, effect_value, effect_duration, state.weapon.armor_penetration, is_crit)
 	_record_shot(state, target_id, damage)
+	_apply_chain(state, target_id, damage, is_siege, is_crit)
 
 
 ## tower.md Rule 23 (TowerWaveSummary): records one confirmed successful
@@ -931,6 +938,51 @@ func _apply_splash_damage(state: TowerMissionState, primary_id: int, blast_cente
 		# "shot" (shots_fired/scatter_target_cycle are only touched by the
 		# primary hit in _record_shot(), not here).
 		state.damage_dealt += splash_damage
+
+
+## Chain lightning (backlog 2026-12-13): after `primary_id` takes `damage`,
+## the hit jumps weapon.chain_count more times, each to the nearest monster
+## not yet struck within CHAIN_RANGE_CELLS of the last one that this tower
+## could target (flyers included unless the weapon is lobbed; burrowed and
+## unrevealed stealthed monsters are skipped). Each jump deals
+## CHAIN_DAMAGE_FALLOFF of the previous jump's damage, carries no status
+## effect (same rule as splash) and counts toward damage_dealt but not
+## shots_fired. Emits tower_chain_arced with the struck ids when at least one
+## jump happened. Returns the ids struck, primary first.
+## Example: _apply_chain(state, 7, 15.0, false, false) -> [7, 9, 4]
+func _apply_chain(state: TowerMissionState, primary_id: int, damage: float, is_siege: bool,
+		is_crit: bool) -> PackedInt32Array:
+	var struck := PackedInt32Array([primary_id])
+	if state.weapon.chain_count <= 0 or not _monster_cache.has(primary_id):
+		return struck
+	var from: Vector2 = _monster_position(primary_id)
+	var jump_damage: float = damage
+	for _jump: int in state.weapon.chain_count:
+		var best_id: int = -1
+		var best_distance: float = INF
+		for entity_id: int in _monster_cache:
+			if struck.has(entity_id):
+				continue
+			var entry: Dictionary = _monster_cache[entity_id] as Dictionary
+			var pos: Vector2 = _monster_position(entity_id)
+			if not WorldRange.within(from, pos, CHAIN_RANGE_CELLS) or not can_target(state, entry, entity_id):
+				continue
+			var distance: float = from.distance_squared_to(pos)
+			if distance < best_distance:
+				best_distance = distance
+				best_id = entity_id
+		if best_id == -1:
+			break
+		jump_damage *= CHAIN_DAMAGE_FALLOFF
+		var is_armored: bool = (_monster_cache[best_id] as Dictionary)["is_armored"] as bool
+		GEventBus.tower_attacked.emit.call_deferred(state.tower_id, best_id, jump_damage, is_siege,
+				is_armored, "", 0.0, 0.0, state.weapon.armor_penetration, is_crit)
+		state.damage_dealt += jump_damage
+		struck.append(best_id)
+		from = _monster_position(best_id)
+	if struck.size() > 1:
+		GEventBus.tower_chain_arced.emit(state.tower_id, struck)
+	return struck
 
 
 ## TD-tower-008 fix — the buff-application half of TD-tower-007's original
@@ -1281,6 +1333,7 @@ func on_projectile_arrived(tower_id: int, target_entity_id: int, arrival_cell: V
 				effect_type, effect_value, effect_duration, armor_penetration, is_crit)
 		if splash_eligible:
 			_apply_splash_damage(state, target_entity_id, _monster_position(target_entity_id), damage, is_siege, is_crit)
+		_apply_chain(state, target_entity_id, damage, is_siege, is_crit)
 	elif splash_eligible:
 		var blast: Vector2 = arrival_world if arrival_world != Vector2.INF else _grid.cell_to_world(arrival_cell)
 		_apply_splash_damage(state, -1, blast, damage, is_siege, is_crit)

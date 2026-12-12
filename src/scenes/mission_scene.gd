@@ -221,6 +221,7 @@ func _ready() -> void:
 	GEventBus.resources_changed.connect(_on_resources_changed_for_sell)
 	GEventBus.tower_destroyed.connect(_on_tower_destroyed)
 	GEventBus.tower_projectile_fired.connect(_on_tower_projectile_fired)
+	GEventBus.tower_chain_arced.connect(_on_tower_chain_arced)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.connect(_on_tower_sabotaged)
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
@@ -257,6 +258,7 @@ func _exit_tree() -> void:
 	GEventBus.resources_changed.disconnect(_on_resources_changed_for_sell)
 	GEventBus.tower_destroyed.disconnect(_on_tower_destroyed)
 	GEventBus.tower_projectile_fired.disconnect(_on_tower_projectile_fired)
+	GEventBus.tower_chain_arced.disconnect(_on_tower_chain_arced)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.disconnect(_on_tower_sabotaged)
 	GEventBus.tower_inspected.disconnect(_on_tower_inspected)
@@ -575,6 +577,24 @@ func _on_tower_projectile_fired(tower_id: int, target_monster_id: int, is_armore
 	var tower_color: Color = _resolve_tower_color(state.foundation.archetype, state.weapon.element)
 	tower_vis.play_targeting_orientation(target.global_position, tower_color, 1.0 / state.weapon.attack_speed, target)
 	tower_vis.play_attack_punch(tower_color)
+
+
+## Chain lightning (backlog 2026-12-13): crackling arcs from the first
+## target through every monster the shot jumped to. Monsters that are gone
+## already are skipped; nothing shows with fewer than two left.
+func _on_tower_chain_arced(tower_id: int, entity_ids: PackedInt32Array) -> void:
+	var state: TowerMissionState = _tower_system.placed_towers.get(tower_id) as TowerMissionState
+	if state == null:
+		return
+	var fx := ChainLightningVfx.new()
+	fx.name = "ChainLightning"
+	_dynamic_visuals_root.add_child(fx)
+	var points := PackedVector2Array()
+	for entity_id: int in entity_ids:
+		var monster: MonsterEntity = _monster_manager._entity_lookup.get(entity_id) as MonsterEntity
+		if monster != null and is_instance_valid(monster):
+			points.append(fx.to_local(monster.global_position))
+	fx.setup(points, _resolve_tower_color(state.foundation.archetype, state.weapon.element))
 
 
 ## Art & Animation Pipeline Upgrade, vertical slice (2026-08-17) — real gap

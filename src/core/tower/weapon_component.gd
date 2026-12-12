@@ -48,6 +48,11 @@ extends Resource
 ## values below 1.0 make status-effect towers a real probabilistic choice
 ## rather than a guarantee.
 @export var status_proc_chance: float = 1.0 # [0.0, 1.0]
+## Chain lightning (backlog 2026-12-13): after a hit lands, the shot arcs on
+## to this many more monsters, each the nearest not-yet-hit one within
+## TowerSystem.CHAIN_RANGE_CELLS of the last, for a falling share of the
+## damage (TowerSystem.CHAIN_DAMAGE_FALLOFF per jump). 0 = no chain.
+@export var chain_count: int = 0            # [0, 5]
 @export var damaged: bool = false
 
 
@@ -73,6 +78,9 @@ func validate() -> bool:
 		valid = false
 	if status_proc_chance < 0.0 or status_proc_chance > 1.0:
 		push_error("[WeaponComponent] status_proc_chance %.2f outside [0.0, 1.0]" % status_proc_chance)
+		valid = false
+	if chain_count < 0 or chain_count > 5:
+		push_error("[WeaponComponent] chain_count %d outside [0, 5]" % chain_count)
 		valid = false
 	return valid
 
