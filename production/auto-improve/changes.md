@@ -81,3 +81,4 @@ Details for each are in `log.md`.
 76. Path traps now make their own sounds (a spike thunk, a tar squelch, a jaw snap) and show how many uses they have left on a small badge that turns red when they're nearly worn out
 77. Towers that rack up kills now show it: each veterancy rank also makes the tower attack 5% faster, a gold "Rank up!" note and chime mark the promotion, and the tower card shows its stars, kills, bonus and the kills needed for the next rank
 78. The Storm Turret now shoots chain lightning: each bolt crackles on to three more nearby monsters (flyers included) for less damage per jump, with jagged flickering arcs between them
+79. Added elemental reactions: a monster that is both burning and poisoned bursts into flame (Combust!) and scorches the monsters around it, and a heavy hit on a frost-chilled monster shatters the ice for bonus damage (Shatter!)
