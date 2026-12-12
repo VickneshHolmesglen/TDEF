@@ -75,3 +75,4 @@ Details for each are in `log.md`.
 70. A tower that took an upgrade branch now wears a coloured emblem by its crown, picking a branch bursts with colour and a chime, and the tower card names the branch
 71. Each tower upgrade branch now fires its own kind of shot: Mortars lob big shells with a bigger blast, Volley towers loose three arrows at once, and Breacher hits crack armour open
 72. Towers can now be overcharged mid-wave: click one to pay a little gold for 5 seconds of double fire rate, with a glowing, crackling crown and a cooldown
+73. Two new support towers: the War Drum speeds up nearby towers' attacks and the Seer's Lantern extends their range, each pulsing a coloured ring
