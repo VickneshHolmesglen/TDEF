@@ -50,6 +50,8 @@ const ProjectileVisualScene: PackedScene = preload("res://src/scenes/ProjectileV
 ## Attack effects (2026-12-08): muzzle height as a fraction of the tower's
 ## on-screen half-height above its centre (1.0 = the very top).
 const MUZZLE_HEIGHT_FRACTION: float = 0.7
+## Colour of the "Rank N!" note over a tower that ranked up (veterancy gold).
+const VETERANCY_NOTE_COLOR: Color = Color(1.0, 0.84, 0.32)
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/PlacementRejectFlash.tscn")
 const TowerDestroyVFXScene: PackedScene = preload("res://src/scenes/TowerDestroyVFX.tscn")
@@ -772,10 +774,15 @@ func _on_pre_placement_perk_activated(tower_id: int, _perk_type: String) -> void
 
 
 ## Tower veterancy: rank chevrons on the ranked tower's visual.
+## Tower veterancy: rank chevrons on the tower plus a gold "Rank N!" note
+## rising over it (the rank-up chime is AudioCueDispatcher's).
 func _on_tower_ranked_up(tower_id: int, rank: int) -> void:
 	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
-	if tower_vis != null:
-		tower_vis.set_rank(rank)
+	if tower_vis == null:
+		return
+	tower_vis.set_rank(rank)
+	TowerOverchargeGlow.spawn_note(tower_vis, _overcharge_note_spot(tower_vis),
+			tr("VETERANCY_NOTE_RANK_UP") % "★".repeat(rank), VETERANCY_NOTE_COLOR)
 
 
 ## Tower upgrade branches: the branch emblem and pick flourish on the tower.
@@ -902,8 +909,8 @@ func _attempt_placement_at_world(center: Vector2) -> bool:
 ## Selects the placed tower under `pointer` (world units, height-aware on
 ## terrain) and emits tower_inspected with its targeting mode; a click on
 ## anything else emits tower_inspected(-1, "") to clear the selection. Then
-## offers the tower's upgrade branches (tower_specialization_offered).
-## Returns the selected tower id or -1.
+## offers the tower's upgrade branches (tower_specialization_offered) and
+## shows its veterancy (tower_veterancy_shown). Returns the selected tower id or -1.
 ## Example: inspect_tower_at(get_global_mouse_position())
 func inspect_tower_at(pointer: Vector2) -> int:
 	var tower_id: int = _tower_id_at(pointer)
@@ -911,6 +918,8 @@ func inspect_tower_at(pointer: Vector2) -> int:
 	GEventBus.tower_specialization_offered.emit(tower_id,
 			_tower_system.specialization_paths_for(tower_id), _tower_system.specialization_cost(tower_id),
 			_tower_system.get_specialization(tower_id))
+	GEventBus.tower_veterancy_shown.emit(tower_id, _tower_system.get_rank(tower_id),
+			_tower_system.get_kills(tower_id))
 	return tower_id
 
 

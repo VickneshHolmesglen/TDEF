@@ -368,6 +368,11 @@ signal tower_targeting_mode_changed(tower_id: int, targeting_mode: String)
 ## (&"" when none; shown on the tower card). Subscriber: PlanningCluster.
 signal tower_specialization_offered(tower_id: int, paths: Array[StringName], cost: int, taken: StringName)
 
+## Emitted by the mission scene right after tower_inspected: the selected
+## tower's veterancy rank (0-3) and the kills credited to it this mission
+## (0, 0 when nothing is selected). Subscriber: PlanningCluster (tower card).
+signal tower_veterancy_shown(tower_id: int, rank: int, kills: int)
+
 ## Emitted by the Mission HUD's branch buttons. TowerSystem specialises the
 ## tower if the rules allow and answers with tower_specialized.
 signal tower_specialization_requested(tower_id: int, path: StringName)

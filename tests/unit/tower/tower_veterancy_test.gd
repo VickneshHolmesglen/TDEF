@@ -87,3 +87,39 @@ func test_tower_veterancy_batched_death_leaves_the_target_cache() -> void:
 	var batch: Array[MonsterDiedEvent] = [ev]
 	_ts._on_monsters_died_batch(batch)
 	assert_bool(_ts._monster_cache.has(7)).is_false()
+
+
+func test_tower_veterancy_attack_speed_is_five_percent_per_rank() -> void:
+	assert_float(TowerSystem.veterancy_attack_speed_multiplier(0)).is_equal_approx(1.0, 0.0001)
+	assert_float(TowerSystem.veterancy_attack_speed_multiplier(3)).is_equal_approx(1.15, 0.0001)
+
+
+func test_tower_veterancy_next_threshold_steps_then_stops_at_rank_three() -> void:
+	assert_int(TowerSystem.veterancy_next_threshold(0)).is_equal(5)
+	assert_int(TowerSystem.veterancy_next_threshold(5)).is_equal(15)
+	assert_int(TowerSystem.veterancy_next_threshold(29)).is_equal(30)
+	assert_int(TowerSystem.veterancy_next_threshold(30)).is_equal(-1)
+
+
+func test_tower_veterancy_getters_read_the_placed_tower() -> void:
+	# Arrange
+	_place(7)
+	# Act
+	for i: int in 6:
+		_ts._on_monster_died(_death(7))
+	# Assert
+	assert_int(_ts.get_kills(7)).is_equal(6)
+	assert_int(_ts.get_rank(7)).is_equal(1)
+	assert_int(_ts.get_kills(99)).is_equal(0)
+	assert_int(_ts.get_rank(99)).is_equal(0)
+
+
+func test_tower_veterancy_card_text_shows_stars_kills_bonus_and_next_rank() -> void:
+	# Act
+	var unranked: String = PlanningCluster.veterancy_text(0, 3)
+	var ranked: String = PlanningCluster.veterancy_text(2, 17)
+	var maxed: String = PlanningCluster.veterancy_text(3, 41)
+	# Assert
+	assert_str(unranked).contains("3 kills").contains("at 5")
+	assert_str(ranked).contains("★★ ").contains("17 kills").contains("+16% dmg +10% spd").contains("Next rank at 30")
+	assert_str(maxed).contains("★★★").contains("+24% dmg +15% spd").not_contains("Next")

@@ -69,6 +69,9 @@ const MAX_RANGE_BUFF_CELLS: int = 2
 ## the final hit, like the aura buff). Rank 3 = +24% damage.
 const VETERANCY_KILL_THRESHOLDS: Array[int] = [5, 15, 30]
 const VETERANCY_DAMAGE_PER_RANK: float = 0.08
+## Attack speed bonus per veterancy rank (2026-12-13), on top of the damage
+## bonus. Rank 3 = +15% attack speed (x1.43 DPS together with +24% damage).
+const VETERANCY_ATTACK_SPEED_PER_RANK: float = 0.05
 
 # ---------------------------------------------------------------------------
 # Public state — readable by tests and other mission-scene systems
@@ -219,7 +222,8 @@ func _tick_combat(delta: float) -> void:
 		if state.attack_timer_remaining <= 0.0:
 			_try_attack(state)
 			state.attack_timer_remaining += 1.0 / (state.weapon.attack_speed * _boon_attack_speed_mult()
-					* _overcharge_mult(state) * (1.0 + state.haste_buff_fraction))
+					* _overcharge_mult(state) * (1.0 + state.haste_buff_fraction)
+					* veterancy_attack_speed_multiplier(state.rank))
 
 
 func _physics_process(delta: float) -> void:
@@ -1375,6 +1379,32 @@ func _on_monsters_cleared() -> void:
 ## Tower veterancy damage multiplier for `rank` (1.0 at rank 0).
 static func veterancy_multiplier(rank: int) -> float:
 	return 1.0 + VETERANCY_DAMAGE_PER_RANK * float(rank)
+
+
+## Tower veterancy attack speed multiplier for `rank` (1.0 at rank 0).
+static func veterancy_attack_speed_multiplier(rank: int) -> float:
+	return 1.0 + VETERANCY_ATTACK_SPEED_PER_RANK * float(rank)
+
+
+## Kills needed for the next veterancy rank after `kills`, or -1 at rank 3.
+## Example: veterancy_next_threshold(7) == 15
+static func veterancy_next_threshold(kills: int) -> int:
+	for threshold: int in VETERANCY_KILL_THRESHOLDS:
+		if kills < threshold:
+			return threshold
+	return -1
+
+
+## Kills credited to `tower_id` this mission (0 for an unknown tower).
+func get_kills(tower_id: int) -> int:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return state.kills if state != null else 0
+
+
+## Veterancy rank (0-3) of `tower_id` (0 for an unknown tower).
+func get_rank(tower_id: int) -> int:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return state.rank if state != null else 0
 
 
 ## Rank reached with `kills` credited kills (0-3).

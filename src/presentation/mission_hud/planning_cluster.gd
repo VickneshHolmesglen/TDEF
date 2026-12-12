@@ -216,6 +216,12 @@ var _spec_cost: int = 0
 ## that names it on the tower card, where the branch buttons were.
 var _spec_taken: StringName = &""
 var _spec_taken_label: Label = null
+## Tower veterancy line on the tower card (stars, kills, bonus, next rank),
+## above Target; fed by tower_veterancy_shown, shown with Sell.
+var _veterancy_label: Label = null
+var _veterancy_tower_id: int = -1
+var _veterancy_rank: int = 0
+var _veterancy_kills: int = 0
 
 ## Tower Stats Panel (player-requested 2026-08-16, "UI Changes.PNG" blue box):
 ## shows the selected Build Panel tile's full stats while it's armed for
@@ -251,8 +257,10 @@ func _ready() -> void:
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
 	GEventBus.tower_targeting_mode_changed.connect(_on_tower_targeting_mode_changed)
 	_build_spec_buttons()
+	_build_veterancy_label()
 	GEventBus.tower_specialization_offered.connect(_on_tower_specialization_offered)
 	GEventBus.tower_specialized.connect(_on_tower_specialized)
+	GEventBus.tower_veterancy_shown.connect(_on_tower_veterancy_shown)
 	_build_sell_focus_ring()
 	_sell_button.focus_entered.connect(_update_sell_focus_ring)
 	_sell_button.focus_exited.connect(_update_sell_focus_ring)
@@ -295,6 +303,8 @@ func _exit_tree() -> void:
 		GEventBus.tower_specialization_offered.disconnect(_on_tower_specialization_offered)
 	if GEventBus.tower_specialized.is_connected(_on_tower_specialized):
 		GEventBus.tower_specialized.disconnect(_on_tower_specialized)
+	if GEventBus.tower_veterancy_shown.is_connected(_on_tower_veterancy_shown):
+		GEventBus.tower_veterancy_shown.disconnect(_on_tower_veterancy_shown)
 	if _input_mode_tracker != null and _input_mode_tracker.input_mode_changed.is_connected(_update_ready_focus_ring):
 		_input_mode_tracker.input_mode_changed.disconnect(_update_ready_focus_ring)
 	if _input_mode_tracker != null and _input_mode_tracker.input_mode_changed.is_connected(_update_sell_focus_ring):
@@ -662,6 +672,7 @@ func _update_sell_button_existence() -> void:
 	_sell_button.visible = not _is_pre_wave and _inspected_tower_id != -1
 	_target_button.visible = _sell_button.visible
 	_refresh_spec_buttons()
+	_refresh_veterancy_label()
 
 
 ## Public setter for the (out-of-scope, assumed-external) Tower Info Panel
@@ -738,6 +749,74 @@ func _build_spec_buttons() -> void:
 	_spec_taken_label.add_theme_font_size_override("font_size", SPEC_BUTTON_FONT_SIZE)
 	_spec_taken_label.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
 	add_child(_spec_taken_label)
+
+
+## Tower veterancy line: sits above the Target button, same width.
+const VETERANCY_LABEL_POSITION: Vector2 = Vector2(976, 560)
+const VETERANCY_LABEL_SIZE: Vector2 = Vector2(144, 60)
+const VETERANCY_LABEL_FONT_SIZE: int = 11
+const VETERANCY_LABEL_COLOR: Color = Color(1.0, 0.86, 0.45)
+
+
+func _build_veterancy_label() -> void:
+	_veterancy_label = Label.new()
+	_veterancy_label.name = "VeterancyLabel"
+	_veterancy_label.position = VETERANCY_LABEL_POSITION
+	_veterancy_label.size = VETERANCY_LABEL_SIZE
+	_veterancy_label.visible = false
+	_veterancy_label.clip_text = true
+	_veterancy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_veterancy_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_veterancy_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_veterancy_label.add_theme_font_size_override("font_size", VETERANCY_LABEL_FONT_SIZE)
+	_veterancy_label.add_theme_color_override("font_color", VETERANCY_LABEL_COLOR)
+	_veterancy_label.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
+	add_child(_veterancy_label)
+
+
+## The tower card's veterancy line, for tests and the live check.
+func get_veterancy_label() -> Label:
+	return _veterancy_label
+
+
+## Veterancy text for a tower with `rank` (0-3) and `kills`, up to three
+## lines: "★★ Veteran · 17 kills", "+16% dmg +10% spd", "Next rank at 30 kills".
+## Example: PlanningCluster.veterancy_text(0, 3) -> "No rank · 3 kills\nRank 1 at 5 kills"
+static func veterancy_text(rank: int, kills: int) -> String:
+	var head: String
+	if rank <= 0:
+		head = TranslationServer.translate(&"HUD_VETERANCY_NONE") % kills
+	else:
+		head = TranslationServer.translate(&"HUD_VETERANCY_RANKED") % ["★".repeat(rank), kills]
+	var next_at: int = TowerSystem.veterancy_next_threshold(kills)
+	var tail: String
+	if rank <= 0:
+		tail = TranslationServer.translate(&"HUD_VETERANCY_FIRST") % next_at
+	else:
+		var bonus: String = TranslationServer.translate(&"HUD_VETERANCY_BONUS") % [
+				roundi(TowerSystem.VETERANCY_DAMAGE_PER_RANK * 100.0 * rank),
+				roundi(TowerSystem.VETERANCY_ATTACK_SPEED_PER_RANK * 100.0 * rank)]
+		if next_at < 0:
+			tail = bonus
+		else:
+			tail = bonus + "\n" + TranslationServer.translate(&"HUD_VETERANCY_NEXT") % next_at
+	return head + "\n" + tail
+
+
+func _on_tower_veterancy_shown(tower_id: int, rank: int, kills: int) -> void:
+	_veterancy_tower_id = tower_id
+	_veterancy_rank = rank
+	_veterancy_kills = kills
+	_refresh_veterancy_label()
+
+
+func _refresh_veterancy_label() -> void:
+	if _veterancy_label == null:
+		return
+	_veterancy_label.visible = _sell_button.visible and _veterancy_tower_id == _inspected_tower_id \
+			and _inspected_tower_id != -1
+	if _veterancy_label.visible:
+		_veterancy_label.text = veterancy_text(_veterancy_rank, _veterancy_kills)
 
 
 ## The label naming the inspected tower's branch, for tests and the live check.

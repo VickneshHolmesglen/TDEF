@@ -520,3 +520,9 @@ TOWER_SPEC_STRONG_AURA_DESC,+50% aura strength
 OVERCHARGE_NOTE_ACTIVE,Overcharge!
 OVERCHARGE_NOTE_COOLING,Ready in %ds
 OVERCHARGE_NOTE_NO_GOLD,Need %dg
+HUD_VETERANCY_NONE,No rank · %d kills
+HUD_VETERANCY_RANKED,%s Veteran · %d kills
+HUD_VETERANCY_FIRST,Rank 1 at %d kills
+HUD_VETERANCY_BONUS,+%d%% dmg +%d%% spd
+HUD_VETERANCY_NEXT,Next rank at %d kills
+VETERANCY_NOTE_RANK_UP,Rank up! %s
