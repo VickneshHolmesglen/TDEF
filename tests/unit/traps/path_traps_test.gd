@@ -8,11 +8,23 @@ const COLS := 10
 const ROWS := 6
 const PATH_ROW := 3
 const SPIKES: StringName = &"spike_trap"
+const TAR: StringName = &"tar_pit"
+const BEAR: StringName = &"bear_trap"
 
 
 class MonsterSource:
 	extends RefCounted
 	var active_monsters: Array[MonsterEntity] = []
+	## [entity_id, source, value, duration] per apply_zone_slow call.
+	var slows: Array = []
+	## [entity_id, duration] per apply_stun call.
+	var stuns: Array = []
+
+	func apply_zone_slow(entity_id: int, source: StringName, value: float, duration: float) -> void:
+		slows.append([entity_id, source, value, duration])
+
+	func apply_stun(entity_id: int, duration: float) -> void:
+		stuns.append([entity_id, duration])
 
 
 var _grid: Grid
@@ -229,3 +241,86 @@ func test_visual_spikes_shoot_up_then_sink_and_a_break_frees_it() -> void:
 	while Time.get_ticks_msec() < deadline and is_instance_valid(vis):
 		await get_tree().process_frame
 	assert_bool(is_instance_valid(vis)).is_false()
+
+
+# --- Slice 2 (2026-12-13): Tar Pit and Bear Trap -----------------------------
+
+func test_catalog_ships_the_tar_pit_and_bear_trap() -> void:
+	var tar: TrapResource = PathTraps.catalog().get(TAR) as TrapResource
+	var bear: TrapResource = PathTraps.catalog().get(BEAR) as TrapResource
+	assert_str(tar.effect).is_equal("tar")
+	assert_float(tar.slow_value).is_between(0.1, 0.8)
+	assert_str(bear.effect).is_equal("snare")
+	assert_float(bear.effect_seconds).is_greater(0.0)
+	assert_float(bear.rearm_seconds).is_greater(bear.effect_seconds)
+	assert_str(tar.summary()).contains("slows")
+	assert_str("\n".join(bear.stat_lines())).contains("Root")
+
+
+func test_tar_slows_everyone_in_it_without_damage_and_pulses_while_occupied() -> void:
+	var trap_id: int = _traps.place_trap(TAR, _lane(5))
+	var center: Vector2 = _grid.cell_to_world(_lane(5))
+	_monster(center + Vector2(4, 0), false, 21)
+	_monster(center + Vector2(-30, 0), false, 22)
+	_monster(center + Vector2(200, 0), false, 23)
+	_monster(center, true, 24)  # flyer passes over
+	_start_wave(2)
+	_traps.tick(0.016)
+	var res: TrapResource = PathTraps.catalog()[TAR]
+	assert_array(_source.slows).is_equal([[21, TAR, res.slow_value, res.effect_seconds],
+			[22, TAR, res.slow_value, res.effect_seconds]])
+	assert_array(_damage).is_empty()
+	assert_array(_triggered).is_equal([[trap_id, 2, res.charges - 1]])
+	_traps.tick(res.rearm_seconds)
+	assert_int(_triggered.size()).override_failure_message("pulses again after rearm").is_equal(2)
+
+
+func test_bear_trap_roots_only_the_nearest_monster_and_bites() -> void:
+	var trap_id: int = _traps.place_trap(BEAR, _lane(5))
+	var center: Vector2 = _grid.cell_to_world(_lane(5))
+	_monster(center + Vector2(-20, 0), false, 31)
+	_monster(center + Vector2(6, 0), false, 32)
+	_start_wave(1)
+	_traps.tick(0.016)
+	var res: TrapResource = PathTraps.catalog()[BEAR]
+	assert_array(_source.stuns).is_equal([[32, res.effect_seconds]])
+	assert_int(_damage.size()).is_equal(1)
+	assert_int(_damage[0].entity_id).is_equal(32)
+	assert_int(_damage[0].amount).is_equal(res.damage_for_wave(1))
+	assert_array(_triggered).is_equal([[trap_id, 1, res.charges - 1]])
+	assert_array(_source.slows).is_empty()
+
+
+func test_visual_jaws_snap_shut_hold_then_reopen() -> void:
+	var vis: PathTrapVisual = auto_free(PathTrapVisual.new())
+	add_child(vis)
+	vis.configure(BEAR, 5)
+	assert_str(vis.effect).is_equal("snare")
+	vis.trigger(4, 1)
+	var deadline: int = Time.get_ticks_msec() + 1500
+	while Time.get_ticks_msec() < deadline and vis.get_extension() < 0.99:
+		await get_tree().process_frame
+	assert_float(vis.get_extension()).is_greater(0.99)
+	# Still shut a second later (held for the root time).
+	await get_tree().create_timer(1.0).timeout
+	assert_float(vis.get_extension()).is_equal(1.0)
+	deadline = Time.get_ticks_msec() + 4000
+	# != not >: the springy reopen overshoots just below 0 before settling.
+	while Time.get_ticks_msec() < deadline and vis.get_extension() != 0.0:
+		await get_tree().process_frame
+	assert_float(vis.get_extension()).is_equal(0.0)
+
+
+func test_visual_tar_ripples_and_settles() -> void:
+	var vis: PathTrapVisual = auto_free(PathTrapVisual.new())
+	add_child(vis)
+	vis.configure(TAR, 40)
+	assert_str(vis.effect).is_equal("tar")
+	vis.trigger(39, 2)
+	var deadline: int = Time.get_ticks_msec() + 1500
+	var peak: float = 0.0
+	while Time.get_ticks_msec() < deadline and (peak < 0.99 or vis.get_extension() > 0.0):
+		peak = maxf(peak, vis.get_extension())
+		await get_tree().process_frame
+	assert_float(peak).is_greater(0.5)
+	assert_float(vis.get_extension()).is_equal(0.0)

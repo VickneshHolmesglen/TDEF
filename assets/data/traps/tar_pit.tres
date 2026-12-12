@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TrapResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/traps/trap_resource.gd" id="1_trap"]
+
+[resource]
+script = ExtResource("1_trap")
+trap_id = &"tar_pit"
+display_name = "Tar Pit"
+effect = "tar"
+cost = 20
+damage = 0.0
+damage_wave_growth = 0.0
+rearm_seconds = 0.5
+charges = 40
+trigger_radius_cells = 0.45
+hit_radius_cells = 0.6
+slow_value = 0.45
+effect_seconds = 0.6

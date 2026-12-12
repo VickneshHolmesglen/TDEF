@@ -8,7 +8,9 @@ extends Node
 ## Flyers pass over traps and burrowed monsters tunnel under them.
 ##
 ## Kinds are TrapResource data (assets/data/traps/, listed in TRAP_PATHS).
-## Slice 1 ships the Spike Trap (damage). Damage goes through
+## Slice 1 ships the Spike Trap (damage); slice 2 adds the Tar Pit (a slow
+## zone: one refreshed slow per monster via MonsterManager.apply_zone_slow)
+## and the Bear Trap (roots the nearest monster via MonsterManager.apply_stun). Damage goes through
 ## monster_damage_taken (source_type 2, so a Shield-bearer's guard, which
 ## only blocks tower shots, does not apply) and kills count as tower kills.
 ##
@@ -27,6 +29,8 @@ const GROUP_NAME: StringName = &"path_traps"
 const GOLD_SOURCE: StringName = &"trap_placed"
 const TRAP_PATHS: Array[String] = [
 	"res://assets/data/traps/spike_trap.tres",
+	"res://assets/data/traps/tar_pit.tres",
+	"res://assets/data/traps/bear_trap.tres",
 ]
 const END_PHASES: Array[String] = ["MISSION_COMPLETE", "DEFEAT", "SANCTUARY"]
 ## MonsterDamageTaken.source_type for trap damage (0 tower, 1 hero, 2 other).
@@ -34,8 +38,9 @@ const DAMAGE_SOURCE_TYPE: int = 2
 
 ## The grid traps are laid on; defaults to the GGrid autoload.
 var grid: Grid = null
-## Anything with an `active_monsters: Array[MonsterEntity]` (the mission's
-## MonsterManager). Unset: traps never fire.
+## Anything with an `active_monsters: Array[MonsterEntity]` plus
+## apply_zone_slow() and apply_stun() (the mission's MonsterManager).
+## Unset: traps never fire.
 var monster_manager = null
 ## Gold check; defaults to GMissionEconomy.can_afford. Tests inject a stub.
 var can_afford: Callable = Callable()
@@ -179,21 +184,41 @@ func _any_in_reach(center: Vector2, radius: float) -> bool:
 	return false
 
 
-## Applies `res`'s effect to every touchable monster within `radius` of
-## `center`. Returns how many were hit.
+## Applies `res`'s effect to the touchable monsters within `radius` of
+## `center` (every one, or only the nearest for a snare). Returns how many
+## were hit.
 func _fire(res: TrapResource, center: Vector2, radius: float) -> int:
-	var hits: int = 0
-	var amount: int = res.damage_for_wave(_wave_number)
+	var victims: Array[MonsterEntity] = []
+	var nearest: MonsterEntity = null
+	var nearest_distance: float = INF
 	for entity: MonsterEntity in monster_manager.active_monsters:
-		if not _can_touch(entity) or entity.global_position.distance_to(center) > radius:
+		if not _can_touch(entity):
 			continue
-		hits += 1
-		var ev := MonsterDamageTaken.new()
-		ev.entity_id = entity.entity_id
-		ev.amount = amount
-		ev.source_type = DAMAGE_SOURCE_TYPE
-		GEventBus.monster_damage_taken.emit(ev)
-	return hits
+		var distance: float = entity.global_position.distance_to(center)
+		if distance > radius:
+			continue
+		victims.append(entity)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = entity
+	if res.effect == "snare":
+		victims.clear()
+		if nearest != null:
+			victims.append(nearest)
+	var amount: int = res.damage_for_wave(_wave_number)
+	for entity: MonsterEntity in victims:
+		match res.effect:
+			"tar":
+				monster_manager.apply_zone_slow(entity.entity_id, res.trap_id, res.slow_value, res.effect_seconds)
+			"snare":
+				monster_manager.apply_stun(entity.entity_id, res.effect_seconds)
+		if amount > 0:
+			var ev := MonsterDamageTaken.new()
+			ev.entity_id = entity.entity_id
+			ev.amount = amount
+			ev.source_type = DAMAGE_SOURCE_TYPE
+			GEventBus.monster_damage_taken.emit(ev)
+	return victims.size()
 
 
 func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:

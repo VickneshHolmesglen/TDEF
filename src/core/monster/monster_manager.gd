@@ -526,6 +526,27 @@ func _apply_slow_effect(target_monster_id: int, effect_value: float, effect_dura
 	entity.active_slow_effects.append(slow)
 
 
+## Zone slow (path traps, 2026-12-13): keeps ONE slow instance per `source`
+## on the monster instead of stacking a new one per pulse. A repeat call
+## refreshes the timer (never shortens it) and keeps the stronger slow.
+## Example: `apply_zone_slow(entity_id, &"tar_pit", 0.45, 0.6)`
+func apply_zone_slow(target_monster_id: int, source: StringName, effect_value: float, effect_duration: float) -> void:
+	var entity: MonsterEntity = _live_entity(target_monster_id)
+	if entity == null or effect_value <= 0.0 or effect_duration <= 0.0:
+		return
+	var multiplier: float = maxf(SPEED_MULTIPLIER_FLOOR, 1.0 - effect_value)
+	for slow: ActiveSlowEffect in entity.active_slow_effects:
+		if slow.source == source:
+			slow.remaining_duration = maxf(slow.remaining_duration, effect_duration)
+			slow.speed_multiplier = minf(slow.speed_multiplier, multiplier)
+			return
+	var fresh := ActiveSlowEffect.new()
+	fresh.source = source
+	fresh.remaining_duration = effect_duration
+	fresh.speed_multiplier = multiplier
+	entity.active_slow_effects.append(fresh)
+
+
 ## Product of every active slow instance's speed_multiplier (1.0 if none are
 ## active) — the multiplicative-stacking combination rule from Formula D6 —
 ## times dash/haste and the water multiplier while a ground monster wades.

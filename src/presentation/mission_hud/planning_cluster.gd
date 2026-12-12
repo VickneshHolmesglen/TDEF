@@ -890,7 +890,7 @@ func _build_trap_tiles() -> void:
 		face.name = "TrapFace"
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		face.draw.connect(_draw_trap_face.bind(face))
+		face.draw.connect(_draw_trap_face.bind(face, res.effect))
 		button.add_child(face)
 		button.pressed.connect(_on_trap_button_pressed.bind(kind))
 		_build_list.add_child(button)
@@ -898,9 +898,39 @@ func _build_trap_tiles() -> void:
 	_refresh_affordability()
 
 
-## The Spike Trap tile face: a wooden plate with three raised spikes.
-func _draw_trap_face(face: Control) -> void:
+## A trap tile face per effect: spikes (a plate with three raised spikes),
+## tar (a black pool with a bubble) or snare (open toothed jaws).
+func _draw_trap_face(face: Control, effect: String = "spikes") -> void:
 	var c: Vector2 = face.size * 0.5 + Vector2(0.0, 6.0)
+	if effect == "tar":
+		var pool := PackedVector2Array()
+		for k: int in 18:
+			var a: float = TAU * float(k) / 18.0
+			pool.append(c + Vector2(cos(a) * 18.0, sin(a) * 9.0) * (1.0 + 0.07 * sin(float(k) * 2.3)))
+		face.draw_colored_polygon(pool, PathTrapVisual.COLOR_TAR_RIM)
+		var inner := PackedVector2Array()
+		for p: Vector2 in pool:
+			inner.append(c + (p - c) * 0.82)
+		face.draw_colored_polygon(inner, PathTrapVisual.COLOR_TAR)
+		pool.append(pool[0])
+		face.draw_polyline(pool, PathTrapVisual.COLOR_OUTLINE, 1.5)
+		face.draw_arc(c + Vector2(4.0, -3.0), 5.0, PI, TAU, 8, PathTrapVisual.COLOR_TAR_SHEEN, 1.5)
+		face.draw_line(c + Vector2(-11.0, -1.0), c + Vector2(-4.0, -3.0), PathTrapVisual.COLOR_TAR_SHEEN, 1.5)
+		return
+	if effect == "snare":
+		face.draw_line(c + Vector2(-20.0, 0.0), c + Vector2(20.0, 0.0), PathTrapVisual.COLOR_OUTLINE, 4.0)
+		face.draw_line(c + Vector2(-20.0, 0.0), c + Vector2(20.0, 0.0), PathTrapVisual.COLOR_IRON, 2.0)
+		for side: float in [-1.0, 1.0]:
+			var pts := PackedVector2Array()
+			for k: int in 13:
+				var a: float = PI * float(k) / 12.0
+				var p: Vector2 = c + Vector2(-cos(a) * 15.0, side * sin(a) * 8.0)
+				pts.append(p)
+				if k % 2 == 1:
+					face.draw_line(p, p + (c - p).normalized() * 3.5, PathTrapVisual.COLOR_STEEL, 1.5)
+			face.draw_polyline(pts, PathTrapVisual.COLOR_OUTLINE, 3.5)
+			face.draw_polyline(pts, PathTrapVisual.COLOR_STEEL, 2.0)
+		return
 	var plate := PackedVector2Array([c + Vector2(-15, -5), c + Vector2(15, -5), c + Vector2(17, 5), c + Vector2(-17, 5)])
 	face.draw_colored_polygon(plate, PathTrapVisual.COLOR_WOOD)
 	plate.append(plate[0])
@@ -925,11 +955,7 @@ func _on_trap_button_pressed(kind: StringName) -> void:
 	var res: TrapResource = PathTraps.catalog().get(kind) as TrapResource
 	if res == null:
 		return
-	_tower_stats_label.text = "\n".join(PackedStringArray([res.display_name,
-			"Cost: %dg   Lane cells only" % res.cost,
-			"Damage: %d per trigger (+%d%% per wave)" % [roundi(res.damage), roundi(res.damage_wave_growth * 100.0)],
-			"Rearms in %.1fs, %d charges" % [res.rearm_seconds, res.charges],
-			"Hits ground monsters on it"]))
+	_tower_stats_label.text = "\n".join(res.stat_lines())
 	_tower_stats_panel.visible = true
 
 

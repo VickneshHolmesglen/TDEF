@@ -19,3 +19,7 @@ var remaining_duration: float = 0.0
 ## 1.0 - effect_value, clamped to [SPEED_MULTIPLIER_FLOOR, 1.0] — see
 ## MonsterManager.SPEED_MULTIPLIER_FLOOR's own doc comment for the floor's purpose.
 var speed_multiplier: float = 1.0
+## Who applied it. Empty for ordinary tower/skill slows (they stack); a zone
+## (e.g. a Tar Pit) sets its own source so MonsterManager.apply_zone_slow
+## refreshes one instance instead of stacking a new one every pulse.
+var source: StringName = &""

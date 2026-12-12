@@ -6,6 +6,10 @@ extends Node2D
 ## small bounce when laid; on each trigger the spikes shoot up, hold, then
 ## sink back; when charges run low the plate dims and a crack shows; the last
 ## charge crumbles it away.
+## Tar Pit (slice 2): a glossy black pool with an amber rim; each pulse sends
+## a ripple ring out and pops a bubble. Bear Trap: a pair of toothed iron
+## jaws lying open on a chain plate; a catch snaps them shut, holds for the
+## root time, then they spring open again.
 ##
 ## Presentation only: MissionScene spawns one per trap_placed and drives it
 ## from trap_triggered / trap_removed. Drawn with _draw() as a squashed plate
@@ -43,8 +47,24 @@ const COLOR_HOLE: Color = Color(0.06, 0.04, 0.03, 0.9)
 const COLOR_STEEL: Color = Color(0.78, 0.8, 0.84)
 const COLOR_STEEL_DARK: Color = Color(0.45, 0.47, 0.52)
 const COLOR_BLOOD: Color = Color(0.62, 0.1, 0.08)
+const COLOR_TAR: Color = Color(0.07, 0.06, 0.07)
+const COLOR_TAR_SHEEN: Color = Color(0.32, 0.3, 0.36, 0.85)
+const COLOR_TAR_RIM: Color = Color(0.42, 0.27, 0.1)
+const COLOR_PAN: Color = Color(0.72, 0.56, 0.24)
+## Bear Trap jaw radius (world units) and tooth count per jaw.
+const JAW_RADIUS: float = 21.0
+const JAW_TEETH: int = 6
+## Tar ripple and jaw snap timings.
+const TAR_RISE_SECONDS: float = 0.08
+const TAR_SINK_SECONDS: float = 0.4
+const SNAP_SECONDS: float = 0.05
+const REOPEN_SECONDS: float = 0.25
 
 var kind: StringName = &""
+## The kind's TrapResource.effect ("spikes", "tar", "snare"); picks the look.
+var effect: String = "spikes"
+## Seconds the jaws stay shut after a catch (the root time).
+var _hold_seconds: float = HOLD_SECONDS
 var _charges: int = 0
 var _max_charges: int = 1
 ## 0 = spikes down, 1 = fully up.
@@ -58,6 +78,11 @@ var _broken: bool = false
 ## Sets the trap kind and its starting charges, and plays the drop-in.
 func configure(trap_kind: StringName, charges: int) -> void:
 	kind = trap_kind
+	var res: TrapResource = PathTraps.catalog().get(trap_kind) as TrapResource
+	effect = res.effect if res != null else "spikes"
+	_hold_seconds = HOLD_SECONDS
+	if effect == "snare" and res != null:
+		_hold_seconds = maxf(HOLD_SECONDS, minf(res.effect_seconds, res.rearm_seconds - REOPEN_SECONDS))
 	_charges = charges
 	_max_charges = maxi(charges, 1)
 	if ReduceMotion.enabled():
@@ -82,16 +107,25 @@ func get_extension() -> float:
 
 
 ## The trap fired on `hit_count` monsters and has `charges_left` left:
-## spikes shoot up, hold and sink.
+## spikes shoot up, hold and sink (tar ripples, jaws snap shut and reopen).
 func trigger(charges_left: int, hit_count: int = 1) -> void:
 	_charges = charges_left
 	_bloodied = hit_count > 0
 	if _spike_tween != null and _spike_tween.is_valid():
 		_spike_tween.kill()
 	_spike_tween = create_tween()
-	_spike_tween.tween_method(_set_extend, _extend, 1.0, RISE_SECONDS)
-	_spike_tween.tween_interval(HOLD_SECONDS)
-	_spike_tween.tween_method(_set_extend, 1.0, 0.0, SINK_SECONDS).set_ease(Tween.EASE_IN)
+	match effect:
+		"tar":
+			_spike_tween.tween_method(_set_extend, 0.0, 1.0, TAR_RISE_SECONDS)
+			_spike_tween.tween_method(_set_extend, 1.0, 0.0, TAR_SINK_SECONDS).set_ease(Tween.EASE_OUT)
+		"snare":
+			_spike_tween.tween_method(_set_extend, _extend, 1.0, SNAP_SECONDS)
+			_spike_tween.tween_interval(_hold_seconds)
+			_spike_tween.tween_method(_set_extend, 1.0, 0.0, REOPEN_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_:
+			_spike_tween.tween_method(_set_extend, _extend, 1.0, RISE_SECONDS)
+			_spike_tween.tween_interval(HOLD_SECONDS)
+			_spike_tween.tween_method(_set_extend, 1.0, 0.0, SINK_SECONDS).set_ease(Tween.EASE_IN)
 	queue_redraw()
 
 
@@ -119,6 +153,16 @@ func _iso(x: float, y: float) -> Vector2:
 
 
 func _draw() -> void:
+	match effect:
+		"tar":
+			_draw_tar()
+		"snare":
+			_draw_snare()
+		_:
+			_draw_plate()
+
+
+func _draw_plate() -> void:
 	var low: bool = _broken or _charges <= LOW_CHARGES
 	var wood: Color = COLOR_WOOD.darkened(0.25) if low else COLOR_WOOD
 	var h: float = HALF_SIZE
@@ -168,3 +212,95 @@ func _draw_spikes() -> void:
 				var t: float = 0.35
 				draw_colored_polygon(PackedVector2Array([tip.lerp(left, t), tip, tip.lerp(right, t)]), COLOR_BLOOD)
 			draw_polyline(PackedVector2Array([left, tip, right]), COLOR_OUTLINE, 1.0)
+
+
+## Squashed ellipse outline points around `center` (world units).
+func _ellipse(center: Vector2, rx: float, ry: float, points: int = 20) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i: int in points:
+		var a: float = TAU * float(i) / float(points)
+		out.append(center + Vector2(cos(a) * rx, sin(a) * ry * Y_SQUASH))
+	return out
+
+
+func _draw_tar() -> void:
+	var low: bool = _broken or _charges <= LOW_CHARGES
+	var h: float = HALF_SIZE
+	# Lumpy pool: an amber-brown rim of spilled pitch, then the black pool.
+	var rim := _ellipse(Vector2.ZERO, h + 2.0, h + 1.0, 24)
+	for i: int in rim.size():
+		rim[i] *= 1.0 + 0.06 * sin(float(i) * 2.3)
+	draw_colored_polygon(rim, COLOR_TAR_RIM.darkened(0.3 if low else 0.0))
+	var pool := _ellipse(Vector2.ZERO, h - 2.0, h - 3.0, 24)
+	draw_colored_polygon(pool, COLOR_TAR)
+	var outline := rim.duplicate()
+	outline.append(rim[0])
+	draw_polyline(outline, COLOR_OUTLINE, 2.0)
+	# Glossy sheen highlights (fewer as it dries out).
+	draw_colored_polygon(_ellipse(Vector2(-h * 0.35, -h * 0.3 * Y_SQUASH), h * 0.32, h * 0.12, 12), COLOR_TAR_SHEEN)
+	if not low:
+		draw_colored_polygon(_ellipse(Vector2(h * 0.3, h * 0.25 * Y_SQUASH), h * 0.16, h * 0.07, 10), COLOR_TAR_SHEEN)
+	# Resting bubbles.
+	for b: Vector3 in [Vector3(0.25, -0.2, 3.0), Vector3(-0.15, 0.3, 2.2), Vector3(0.5, 0.1, 1.8)]:
+		var bp: Vector2 = Vector2(b.x * h, b.y * h * Y_SQUASH)
+		draw_arc(bp, b.z, PI, TAU, 8, COLOR_TAR_SHEEN, 1.2)
+	if _extend > 0.0:
+		# Pulse: a ripple ring spreading out and a bubble swelling and popping.
+		var r: float = lerpf(h * 0.3, h * 1.05, 1.0 - _extend)
+		var ring := _ellipse(Vector2.ZERO, r, r, 20)
+		ring.append(ring[0])
+		draw_polyline(ring, Color(COLOR_TAR_SHEEN, 0.9 * _extend), 2.0)
+		draw_circle(Vector2(h * 0.1, -2.0), 2.0 + 5.0 * _extend, Color(0.16, 0.14, 0.18, _extend))
+		draw_arc(Vector2(h * 0.1, -2.0), 2.0 + 5.0 * _extend, PI * 1.1, PI * 1.6, 6, Color(0.55, 0.52, 0.6, _extend), 1.4)
+
+
+func _draw_snare() -> void:
+	var low: bool = _broken or _charges <= LOW_CHARGES
+	var iron: Color = COLOR_IRON.darkened(0.25) if low else COLOR_IRON
+	var steel: Color = COLOR_STEEL.darkened(0.3) if low else COLOR_STEEL
+	# Chain anchor plate and spring bar under the jaws.
+	var plate := _ellipse(Vector2.ZERO, 9.0, 9.0, 12)
+	draw_colored_polygon(plate, iron)
+	var bar_w: float = JAW_RADIUS + 5.0
+	draw_line(Vector2(-bar_w, 0.0), Vector2(bar_w, 0.0), COLOR_OUTLINE, 5.0)
+	draw_line(Vector2(-bar_w, 0.0), Vector2(bar_w, 0.0), iron, 3.0)
+	for x: float in [-bar_w, bar_w]:
+		draw_circle(Vector2(x, 0.0), 3.4, COLOR_OUTLINE)
+		draw_circle(Vector2(x, 0.0), 2.4, steel)
+	# Brass trigger pan in the middle (pressed flat while shut).
+	var pan := _ellipse(Vector2(0.0, 1.0 * _extend), 7.0, 7.0, 12)
+	draw_colored_polygon(pan, COLOR_PAN.darkened(0.3 if low else 0.0))
+	pan.append(pan[0])
+	draw_polyline(pan, COLOR_OUTLINE, 1.4)
+	# Two half-ring jaws hinged on the bar. Open (0) they lie flat, one
+	# towards the camera and one away; shut (1) both stand up and meet, the
+	# front one a little lower so the interlocking teeth of both show.
+	for side: float in [-1.0, 1.0]:
+		var stand: float = 0.92 if side < 0.0 else 0.78
+		var drop: float = 0.0 if side < 0.0 else 3.0
+		var shade: Color = steel if side > 0.0 else steel.darkened(0.2)
+		var points := PackedVector2Array()
+		for i: int in range(JAW_TEETH * 2 + 1):
+			var a: float = PI * float(i) / float(JAW_TEETH * 2)
+			var x: float = -cos(a) * JAW_RADIUS
+			var depth: float = sin(a) * JAW_RADIUS
+			# Flat: depth goes along the ground (squashed); shut: straight up.
+			points.append(Vector2(x, side * depth * Y_SQUASH).lerp(Vector2(x, drop - depth * stand), _extend))
+		# Teeth: triangles pointing into the jaw, offset by one slot between
+		# the two jaws so they interlock.
+		var first: int = 1 if side > 0.0 else 2
+		for i: int in range(first, points.size() - 1, 2):
+			var p: Vector2 = points[i]
+			var along: Vector2 = (points[i + 1] - points[i - 1]) * 0.28
+			var inward: Vector2 = (Vector2(0.0, drop) - p).normalized() * 6.0
+			var tooth := PackedVector2Array([p - along, p + inward, p + along])
+			draw_colored_polygon(tooth, shade.lightened(0.15))
+			tooth.append(tooth[0])
+			draw_polyline(tooth, COLOR_OUTLINE, 1.2)
+		draw_polyline(points, COLOR_OUTLINE, 7.0)
+		draw_polyline(points, shade, 4.0)
+	if _extend > 0.5 and not _broken:
+		# Snap flash at the meeting point.
+		draw_circle(Vector2(0.0, -JAW_RADIUS * 0.85), 4.0 * _extend, Color(1.0, 0.95, 0.8, 0.5 * _extend))
+	if low:
+		draw_line(Vector2(-6.0, 4.0), Vector2(5.0, -2.0), COLOR_OUTLINE, 1.4)
