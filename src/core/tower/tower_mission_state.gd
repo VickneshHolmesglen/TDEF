@@ -66,6 +66,13 @@ var specialization: StringName = &""
 ## decay timer at all rather than a simple "reapply forever" flag.
 var damage_buff_fraction: float = 0.0
 var damage_buff_remaining: float = 0.0
+## Support aura variety (2026-12-12): War Drum haste (attack speed fraction)
+## and Seer's Lantern range (whole cells), each with its own decay timer like
+## the damage buff. Several Support towers of one kind keep the strongest.
+var haste_buff_fraction: float = 0.0
+var haste_buff_remaining: float = 0.0
+var range_buff_cells: int = 0
+var range_buff_remaining: float = 0.0
 ## Saboteurs (2026-12-07): seconds left jammed. A jammed tower doesn't attack
 ## and its attack timer holds; cleared at wave end.
 var sabotaged_remaining: float = 0.0

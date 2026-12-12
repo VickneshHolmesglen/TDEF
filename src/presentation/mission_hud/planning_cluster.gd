@@ -895,7 +895,7 @@ func _blueprint_entry_text(data: TowerBlueprintData) -> String:
 	var footprint: Vector2i = data.foundation.footprint
 	var effect_tag: String
 	if data.weapon.projectile_type == "AURA":
-		effect_tag = "Aura: %s +%d%%" % [data.weapon.aura_effect_type.capitalize(), int(data.weapon.aura_effect_value * 100.0)]
+		effect_tag = data.weapon.aura_summary()
 	else:
 		effect_tag = "DPS: %.1f" % (data.weapon.weapon_damage * data.weapon.attack_speed)
 	var perk_tag: String = " · Perk" if data.foundation.pre_placement_perk != "" else ""
@@ -931,7 +931,7 @@ func _show_tower_stats(blueprint_id: StringName) -> void:
 	else:
 		lines.append("Cost: %dg   Footprint: %dx%d" % [data.placement_cost, data.foundation.footprint.x, data.foundation.footprint.y])
 	if data.weapon.projectile_type == "AURA":
-		lines.append("Aura: %s +%d%%" % [data.weapon.aura_effect_type.capitalize(), int(data.weapon.aura_effect_value * 100.0)])
+		lines.append(data.weapon.aura_summary())
 	else:
 		lines.append("Damage: %.1f   Speed: %.2f/s" % [data.weapon.weapon_damage, data.weapon.attack_speed])
 		lines.append("DPS: %.1f   Range: %d cells" % [data.weapon.weapon_damage * data.weapon.attack_speed, data.focus.attack_range_cells])

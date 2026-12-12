@@ -75,3 +75,19 @@ func validate() -> bool:
 		push_error("[WeaponComponent] status_proc_chance %.2f outside [0.0, 1.0]" % status_proc_chance)
 		valid = false
 	return valid
+
+
+## Player-facing one-line summary of a Support/AURA weapon's buff, for the
+## build panel tooltip and the tower stats card. "" for non-AURA weapons.
+## Example: weapon.aura_summary() -> "Aura: Haste +20% (3 cells)"
+func aura_summary() -> String:
+	if projectile_type != "AURA":
+		return ""
+	match aura_effect_type:
+		"damage_buff":
+			return "Aura: Damage +%d%% (%d cells)" % [roundi(aura_effect_value * 100.0), aura_radius_cells]
+		"haste":
+			return "Aura: Haste +%d%% (%d cells)" % [roundi(aura_effect_value * 100.0), aura_radius_cells]
+		"range_buff":
+			return "Aura: Range +%d (%d cells)" % [roundi(aura_effect_value), aura_radius_cells]
+	return "Aura: %s (%d cells)" % [aura_effect_type.capitalize(), aura_radius_cells]

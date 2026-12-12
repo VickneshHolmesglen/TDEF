@@ -57,6 +57,13 @@ const AURA_BUFF_DURATION: float = 2.0
 ## one effect_id actually implemented so far, "damage_buff").
 const MAX_DAMAGE_BUFF_FRACTION: float = 1.0
 
+## Support aura variety (2026-12-12): the War Drum's "haste" aura adds this
+## fraction of attack speed at most (+50%), and the Seer's Lantern's
+## "range_buff" aura adds at most this many whole cells of attack range.
+## Like the damage cap, applied at consumption time.
+const MAX_HASTE_FRACTION: float = 0.5
+const MAX_RANGE_BUFF_CELLS: int = 2
+
 ## Tower veterancy (design/quick-specs/tower-veterancy-2026-11-04.md): kills
 ## needed for ranks 1, 2 and 3, and the damage bonus per rank (multiplies
 ## the final hit, like the aura buff). Rank 3 = +24% damage.
@@ -190,6 +197,16 @@ func _tick_combat(delta: float) -> void:
 			if state.damage_buff_remaining <= 0.0:
 				state.damage_buff_remaining = 0.0
 				state.damage_buff_fraction = 0.0
+		if state.haste_buff_remaining > 0.0:
+			state.haste_buff_remaining -= delta
+			if state.haste_buff_remaining <= 0.0:
+				state.haste_buff_remaining = 0.0
+				state.haste_buff_fraction = 0.0
+		if state.range_buff_remaining > 0.0:
+			state.range_buff_remaining -= delta
+			if state.range_buff_remaining <= 0.0:
+				state.range_buff_remaining = 0.0
+				state.range_buff_cells = 0
 		# Overcharge runs out on time even while the tower is jammed.
 		if state.overcharge_cooldown > 0.0:
 			state.overcharge_cooldown = maxf(0.0, state.overcharge_cooldown - delta)
@@ -202,7 +219,7 @@ func _tick_combat(delta: float) -> void:
 		if state.attack_timer_remaining <= 0.0:
 			_try_attack(state)
 			state.attack_timer_remaining += 1.0 / (state.weapon.attack_speed * _boon_attack_speed_mult()
-					* _overcharge_mult(state))
+					* _overcharge_mult(state) * (1.0 + state.haste_buff_fraction))
 
 
 func _physics_process(delta: float) -> void:
@@ -726,6 +743,13 @@ func _hero_position() -> Vector2:
 	return _grid.cell_to_world(_hero_cell)
 
 
+## A placed tower's live attack range in cells: _get_effective_range() plus
+## any Seer's Lantern range aura currently on it.
+## Example: _tower_system.effective_range_of(state) -> 5
+func effective_range_of(state: TowerMissionState) -> int:
+	return _get_effective_range(state.focus, state.shaft, state.terrain_level) + state.range_buff_cells
+
+
 ## Effective range after Shaft's range_bonus_cells, the cone bonus and the
 ## hill bonus (added last, on top of the 8-cell cap: spec 2026-11-07-3d-terrain §4.2).
 func _get_effective_range(focus: FocusComponent, shaft: ShaftComponent = null, terrain_level: int = 0) -> int:
@@ -911,24 +935,32 @@ func _apply_splash_damage(state: TowerMissionState, primary_id: int, blast_cente
 ## self-exclusion is specified anywhere and a Support tower buffing its own
 ## HP-only combat presence is harmless -- it never reaches _try_attack's
 ## damage path itself) whose centre is within the aura_radius_cells WorldRange
-## circle (same rule as every other range check in this file). Only "damage_buff" is
-## implemented -- any other aura_effect_type is a no-op here (tower.md's own
-## schema says "D&S System owns the valid range per effect_id"; this is
-## this system's owned range for the one effect_id any shipped content
-## actually authors today, matching the project's established "unrecognized
-## value = inert, not an error" convention for content-driven string enums).
+## circle (same rule as every other range check in this file). Effects:
+## "damage_buff" (damage fraction), "haste" (attack speed fraction, War Drum)
+## and "range_buff" (whole cells of attack range, Seer's Lantern), each capped
+## by its MAX_* constant. Any other aura_effect_type is a no-op (the project's
+## "unrecognized value = inert, not an error" convention for content enums).
 func _apply_aura_pulse(source_state: TowerMissionState) -> void:
-	if source_state.weapon.aura_effect_type != "damage_buff":
+	var effect: String = source_state.weapon.aura_effect_type
+	if effect != "damage_buff" and effect != "haste" and effect != "range_buff":
 		return
-	var fraction: float = clampf(source_state.weapon.aura_effect_value, 0.0, MAX_DAMAGE_BUFF_FRACTION)
+	var value: float = source_state.weapon.aura_effect_value
 	var radius: int = source_state.weapon.aura_radius_cells + terrain_range_bonus(source_state.terrain_level)
 	var origin: Vector2 = _tower_center(source_state)
 	for id: int in placed_towers:
 		var ally: TowerMissionState = placed_towers[id] as TowerMissionState
 		if not WorldRange.within(origin, _tower_center(ally), radius):
 			continue
-		ally.damage_buff_fraction = maxf(ally.damage_buff_fraction, fraction)
-		ally.damage_buff_remaining = AURA_BUFF_DURATION
+		match effect:
+			"damage_buff":
+				ally.damage_buff_fraction = maxf(ally.damage_buff_fraction, clampf(value, 0.0, MAX_DAMAGE_BUFF_FRACTION))
+				ally.damage_buff_remaining = AURA_BUFF_DURATION
+			"haste":
+				ally.haste_buff_fraction = maxf(ally.haste_buff_fraction, clampf(value, 0.0, MAX_HASTE_FRACTION))
+				ally.haste_buff_remaining = AURA_BUFF_DURATION
+			"range_buff":
+				ally.range_buff_cells = maxi(ally.range_buff_cells, clampi(roundi(value), 0, MAX_RANGE_BUFF_CELLS))
+				ally.range_buff_remaining = AURA_BUFF_DURATION
 
 
 ## Looks up foundation.bonus_damage_vs_tags against the target's cached
@@ -1077,10 +1109,10 @@ func _find_scatter_target(state: TowerMissionState) -> int:
 func _candidates_in_range(state: TowerMissionState) -> Array[int]:
 	var result: Array[int] = []
 	var center: Vector2 = _tower_center(state)
+	var reach: int = effective_range_of(state)
 	for entity_id: int in _monster_cache:
 		var entry: Dictionary = _monster_cache[entity_id] as Dictionary
-		if is_in_range_at(center, _monster_position(entity_id), state.focus, state.shaft, state.terrain_level) \
-				and can_target(state, entry, entity_id):
+		if WorldRange.within(center, _monster_position(entity_id), reach) and can_target(state, entry, entity_id):
 			result.append(entity_id)
 	return result
 

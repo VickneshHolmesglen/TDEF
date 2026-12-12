@@ -342,5 +342,6 @@ func test_aura_effect_type_is_title_cased() -> void:
 	var label: Label = _cluster().get("_tower_stats_label")
 	@warning_ignore("unsafe_property_access")
 	var button: Button = (_cluster().get("_build_buttons") as Dictionary)[&"rally_banner"]
-	assert_str(label.text).contains("Aura: Damage Buff")
-	assert_str(button.tooltip_text).contains("Aura: Damage Buff")
+	assert_str(label.text).contains("Aura: Damage +15%")
+	assert_str(button.tooltip_text).contains("Aura: Damage +15%")
+	assert_str(label.text).not_contains("damage_buff")

@@ -60,6 +60,13 @@ const MonsterDeathVFXScene: PackedScene = preload("res://src/scenes/MonsterDeath
 ## 5a), so this never lived in ProjectileVisual's own ARCHETYPE_COLORS —
 ## it's used only for the aura pulse ring.
 const SUPPORT_AURA_COLOR: Color = Color(0.95, 0.75, 0.3)
+## Support aura variety (2026-12-12): the pulse ring takes the aura's own
+## colour so a glance tells a War Drum (haste, ember red) from a Seer's
+## Lantern (range, pale blue) and the gold damage auras.
+const SUPPORT_AURA_COLORS: Dictionary[String, Color] = {
+	"haste": Color(0.95, 0.42, 0.28),
+	"range_buff": Color(0.5, 0.78, 1.0),
+}
 
 ## design/gdd/tower.md "Placement Confirmed" Visual/Audio Requirements: the
 ## ghost "solidifies to full opacity" — no archetype/element color is
@@ -728,7 +735,8 @@ func _on_tower_aura_pulse(payload: TowerAuraPulseEvent) -> void:
 	var ring: Node2D = AoeRingVisualScene.instantiate()
 	_dynamic_visuals_root.add_child(ring)
 	ring.global_position = tower_vis.global_position
-	ring.configure(WorldRange.radius_px(payload.aura_radius_cells), SUPPORT_AURA_COLOR)
+	ring.configure(WorldRange.radius_px(payload.aura_radius_cells),
+			SUPPORT_AURA_COLORS.get(payload.aura_effect_type, SUPPORT_AURA_COLOR))
 
 
 ## design/gdd/tower.md "Pre-Placement Perk Indicator" — see
