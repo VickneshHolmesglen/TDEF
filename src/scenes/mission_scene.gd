@@ -52,6 +52,9 @@ const ProjectileVisualScene: PackedScene = preload("res://src/scenes/ProjectileV
 const MUZZLE_HEIGHT_FRACTION: float = 0.7
 ## Colour of the "Rank N!" note over a tower that ranked up (veterancy gold).
 const VETERANCY_NOTE_COLOR: Color = Color(1.0, 0.84, 0.32)
+## Elemental reaction name note: world px above the burst; shake trauma per burst.
+const REACTION_NOTE_OFFSET: Vector2 = Vector2(0.0, -64.0)
+const REACTION_TRAUMA: float = 0.22
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/PlacementRejectFlash.tscn")
 const TowerDestroyVFXScene: PackedScene = preload("res://src/scenes/TowerDestroyVFX.tscn")
@@ -222,6 +225,7 @@ func _ready() -> void:
 	GEventBus.tower_destroyed.connect(_on_tower_destroyed)
 	GEventBus.tower_projectile_fired.connect(_on_tower_projectile_fired)
 	GEventBus.tower_chain_arced.connect(_on_tower_chain_arced)
+	GEventBus.elemental_reaction.connect(_on_elemental_reaction)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.connect(_on_tower_sabotaged)
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
@@ -259,6 +263,7 @@ func _exit_tree() -> void:
 	GEventBus.tower_destroyed.disconnect(_on_tower_destroyed)
 	GEventBus.tower_projectile_fired.disconnect(_on_tower_projectile_fired)
 	GEventBus.tower_chain_arced.disconnect(_on_tower_chain_arced)
+	GEventBus.elemental_reaction.disconnect(_on_elemental_reaction)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.disconnect(_on_tower_sabotaged)
 	GEventBus.tower_inspected.disconnect(_on_tower_inspected)
@@ -595,6 +600,22 @@ func _on_tower_chain_arced(tower_id: int, entity_ids: PackedInt32Array) -> void:
 		if monster != null and is_instance_valid(monster):
 			points.append(fx.to_local(monster.global_position))
 	fx.setup(points, _resolve_tower_color(state.foundation.archetype, state.weapon.element))
+
+
+## Elemental reactions (backlog 2026-12-13): a burst where two statuses
+## combined, the reaction's name rising over it, and a small shake.
+func _on_elemental_reaction(reaction: StringName, world_position: Vector2, _entity_id: int) -> void:
+	var fx := ElementalReactionVfx.new()
+	fx.name = "ElementalReaction"
+	_dynamic_visuals_root.add_child(fx)
+	fx.position = world_position
+	fx.setup(reaction)
+	var key: String = "REACTION_SHATTER" if reaction == MonsterManager.REACTION_SHATTER else "REACTION_COMBUST"
+	TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, world_position + REACTION_NOTE_OFFSET,
+			tr(key), ElementalReactionVfx.color_for(reaction))
+	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
+	if impact != null:
+		impact.shake(REACTION_TRAUMA)
 
 
 ## Art & Animation Pipeline Upgrade, vertical slice (2026-08-17) — real gap

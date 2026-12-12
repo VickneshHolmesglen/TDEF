@@ -468,6 +468,13 @@ signal tower_projectile_fired(tower_id: int, target_monster_id: int, is_armored:
 ## Key subscribers: Mission Scene (ChainLightningVfx arcs).
 signal tower_chain_arced(tower_id: int, entity_ids: PackedInt32Array)
 
+## Elemental reactions (backlog 2026-12-13): two statuses combined on monster
+## `entity_id` at `world_position`. `reaction` is MonsterManager.REACTION_*
+## (&"combust": burn + poison explode; &"shatter": a heavy hit on a chilled
+## monster). The damage is already dealt; presentation only.
+## Key subscribers: Mission Scene (ElementalReactionVfx burst + name note).
+signal elemental_reaction(reaction: StringName, world_position: Vector2, entity_id: int)
+
 ## Key subscribers: Damage & Status, Monster System (direct-hit AND status-tick
 ## subscriptions), Audio, Mission Scene
 ## (2026-08-13 — spawns a purely cosmetic projectile visual, does not gate damage).

@@ -526,3 +526,5 @@ HUD_VETERANCY_FIRST,Rank 1 at %d kills
 HUD_VETERANCY_BONUS,+%d%% dmg +%d%% spd
 HUD_VETERANCY_NEXT,Next rank at %d kills
 VETERANCY_NOTE_RANK_UP,Rank up! %s
+REACTION_COMBUST,Combust!
+REACTION_SHATTER,Shatter!
