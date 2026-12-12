@@ -79,3 +79,4 @@ Details for each are in `log.md`.
 74. Spike Traps can now be laid on the monster path between waves: they spring up and stab every goblin that steps on them, then wear out after 15 uses
 75. Two new path traps: the Tar Pit slows every monster wading through its black pool, and the Bear Trap snaps shut on the first monster to step in and holds it in place
 76. Path traps now make their own sounds (a spike thunk, a tar squelch, a jaw snap) and show how many uses they have left on a small badge that turns red when they're nearly worn out
+77. Towers that rack up kills now show it: each veterancy rank also makes the tower attack 5% faster, a gold "Rank up!" note and chime mark the promotion, and the tower card shows its stars, kills, bonus and the kills needed for the next rank
