@@ -324,3 +324,20 @@ func test_visual_tar_ripples_and_settles() -> void:
 		await get_tree().process_frame
 	assert_float(peak).is_greater(0.5)
 	assert_float(vis.get_extension()).is_equal(0.0)
+
+
+# --- Slice 3 (2026-12-13): charges-left badge ---------------------------------
+
+func test_visual_badge_sits_on_the_plate_and_tracks_charges() -> void:
+	# Arrange
+	var vis: PathTrapVisual = auto_free(PathTrapVisual.new())
+	add_child(vis)
+	vis.configure(SPIKES, 15)
+	# Act
+	vis.trigger(3, 1)
+	await get_tree().process_frame
+	# Assert: the badge is inside the plate's half-size box and shows the new count.
+	var badge: Vector2 = vis.get_badge_center()
+	assert_float(absf(badge.x)).is_less_equal(PathTrapVisual.HALF_SIZE)
+	assert_float(absf(badge.y)).is_less_equal(PathTrapVisual.HALF_SIZE * PathTrapVisual.Y_SQUASH)
+	assert_int(vis.get_charges()).is_equal(3)

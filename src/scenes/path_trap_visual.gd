@@ -6,6 +6,7 @@ extends Node2D
 ## small bounce when laid; on each trigger the spikes shoot up, hold, then
 ## sink back; when charges run low the plate dims and a crack shows; the last
 ## charge crumbles it away.
+## Every kind shows a small charges-left badge at its front-right (slice 3).
 ## Tar Pit (slice 2): a glossy black pool with an amber rim; each pulse sends
 ## a ripple ring out and pops a bubble. Bear Trap: a pair of toothed iron
 ## jaws lying open on a chain plate; a catch snaps them shut, holds for the
@@ -59,6 +60,12 @@ const TAR_RISE_SECONDS: float = 0.08
 const TAR_SINK_SECONDS: float = 0.4
 const SNAP_SECONDS: float = 0.05
 const REOPEN_SECONDS: float = 0.25
+## Charges-left badge (slice 3): a small dark disc with the count, at the plate's front-right.
+const BADGE_RADIUS: float = 8.0
+const BADGE_FONT_SIZE: int = 11
+const COLOR_BADGE: Color = Color(0.08, 0.06, 0.05, 0.85)
+const COLOR_BADGE_TEXT: Color = Color(0.98, 0.93, 0.78)
+const COLOR_BADGE_LOW: Color = Color(1.0, 0.45, 0.35)
 
 var kind: StringName = &""
 ## The kind's TrapResource.effect ("spikes", "tar", "snare"); picks the look.
@@ -160,6 +167,28 @@ func _draw() -> void:
 			_draw_snare()
 		_:
 			_draw_plate()
+	_draw_charges_badge()
+
+
+## Badge centre in local space (tests and the driver).
+func get_badge_center() -> Vector2:
+	return _iso(HALF_SIZE * 0.9, HALF_SIZE * 0.75)
+
+
+## The count of charges left on a small disc at the plate's front-right; the
+## number turns red at LOW_CHARGES or fewer. Hidden once the trap crumbles.
+func _draw_charges_badge() -> void:
+	if _broken:
+		return
+	var center: Vector2 = get_badge_center()
+	draw_circle(center, BADGE_RADIUS, COLOR_BADGE)
+	draw_arc(center, BADGE_RADIUS, 0.0, TAU, 16, COLOR_OUTLINE, 1.2, true)
+	var font: Font = ThemeDB.fallback_font
+	var text: String = str(_charges)
+	var size: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, BADGE_FONT_SIZE)
+	var color: Color = COLOR_BADGE_LOW if _charges <= LOW_CHARGES else COLOR_BADGE_TEXT
+	var baseline := Vector2(center.x - size.x * 0.5, center.y + font.get_ascent(BADGE_FONT_SIZE) * 0.5 - 1.0)
+	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, BADGE_FONT_SIZE, color)
 
 
 func _draw_plate() -> void:
