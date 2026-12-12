@@ -215,6 +215,24 @@ signal birds_scattered(world_position: Vector2)
 ## Key subscribers: MissionScene (crate visual fades out).
 signal supply_cache_expired(cache_id: int)
 
+## Path traps (2026-12-13): the player armed trap `trap_kind` in the build
+## list (&"" disarms). Key subscribers: MissionScene (placement cursor).
+signal trap_selected(trap_kind: StringName)
+
+## Trap `trap_id` of kind `trap_kind` was placed on the lane cell centred on
+## `world_position`; its price went through resources_changed.
+## Key subscribers: MissionScene (trap visual), MissionHud build list.
+signal trap_placed(trap_id: int, trap_kind: StringName, world_position: Vector2)
+
+## Trap `trap_id` fired on `hit_count` monsters; `charges_left` remain.
+## Key subscribers: MissionScene (spring animation), audio.
+signal trap_triggered(trap_id: int, hit_count: int, charges_left: int)
+
+## Trap `trap_id` left the lane: `broken` = it used its last charge (crumble
+## animation), false = cleared by a mission reset (vanishes).
+## Key subscribers: MissionScene (trap visual).
+signal trap_removed(trap_id: int, broken: bool)
+
 ## Mission events (2026-12-08): an ambush pack of `pack_size` breaks in from
 ## the map edge in `warning_seconds`. `approach` holds the world points of its
 ## run, map-edge entry first, the lane cell it joins last.

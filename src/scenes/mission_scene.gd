@@ -137,6 +137,12 @@ var _ambush_visual: AmbushWarningVisual = null
 var _scenery_birds: SceneryBirds = null
 ## Living scenery (2026-12-11): rabbits and frogs near the map edges.
 var _scenery_critters: SceneryCritters = null
+## Path traps (2026-12-13): the mission's trap owner, the trap kind armed in
+## the build list (&"" = none; arming one disarms the blueprint and back),
+## and trap_id -> its PathTrapVisual.
+var _path_traps: PathTraps = null
+var _selected_trap_kind: StringName = &""
+var _trap_visuals: Dictionary[int, PathTrapVisual] = {}
 
 
 func _ready() -> void:
@@ -182,6 +188,11 @@ func _ready() -> void:
 	supply_caches.hero_max_hp_source = _hero.get_max_hp
 	supply_caches.hero_current_hp_source = _hero.get_current_hp
 	_gameplay_root.add_child(supply_caches)
+	# Path traps (2026-12-13): traps laid on lane cells between waves.
+	_path_traps = PathTraps.new()
+	_path_traps.name = "PathTraps"
+	_path_traps.monster_manager = _monster_manager
+	_gameplay_root.add_child(_path_traps)
 	# Mission events slice 2 (2026-12-08): ambush packs from the map edge.
 	var ambush_groups := AmbushGroups.new()
 	ambush_groups.name = "AmbushGroups"
@@ -225,6 +236,10 @@ func _ready() -> void:
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
 	GEventBus.tower_specialized.connect(_on_tower_specialized)
 	GEventBus.tower_overcharged.connect(_on_tower_overcharged)
+	GEventBus.trap_selected.connect(_on_trap_selected)
+	GEventBus.trap_placed.connect(_on_trap_placed)
+	GEventBus.trap_triggered.connect(_on_trap_triggered)
+	GEventBus.trap_removed.connect(_on_trap_removed)
 	GEventBus.tower_overcharge_denied.connect(_on_tower_overcharge_denied)
 	GEventBus.monster_died.connect(_on_monster_died)
 	GEventBus.monsters_died_batch.connect(_on_monsters_died_batch)
@@ -257,6 +272,10 @@ func _exit_tree() -> void:
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
 	GEventBus.tower_specialized.disconnect(_on_tower_specialized)
 	GEventBus.tower_overcharged.disconnect(_on_tower_overcharged)
+	GEventBus.trap_selected.disconnect(_on_trap_selected)
+	GEventBus.trap_placed.disconnect(_on_trap_placed)
+	GEventBus.trap_triggered.disconnect(_on_trap_triggered)
+	GEventBus.trap_removed.disconnect(_on_trap_removed)
 	GEventBus.tower_overcharge_denied.disconnect(_on_tower_overcharge_denied)
 	GEventBus.monster_died.disconnect(_on_monster_died)
 	GEventBus.monsters_died_batch.disconnect(_on_monsters_died_batch)
@@ -794,6 +813,8 @@ func _spawn_monster_death_vfx(payload: MonsterDiedEvent) -> void:
 
 func _on_tower_blueprint_selected(blueprint_id: StringName) -> void:
 	_selected_blueprint_id = blueprint_id
+	if blueprint_id != &"":
+		_selected_trap_kind = &""
 	# UX spec (design/ux/mission-hud.md line 267): "placement cursor
 	# activates" the instant an entry is selected — not deferred until the
 	# next mouse-motion event.
@@ -826,6 +847,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _gameplay_root.visible:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if _selected_trap_kind != &"":
+			attempt_trap_at(get_global_mouse_position())
+			return
 		if _selected_blueprint_id == &"":
 			if _tower_system.is_wave_active():
 				overcharge_tower_at(get_global_mouse_position())
@@ -991,6 +1015,9 @@ func _spawn_placement_reject_flash(center: Vector2, blueprint_id: StringName) ->
 ## TowerSystem reference of its own (see tower_placement_preview_updated's
 ## own doc comment in event_bus.gd for the full rationale).
 func _update_placement_preview() -> void:
+	if _selected_trap_kind != &"":
+		_update_trap_preview()
+		return
 	if _selected_blueprint_id == &"":
 		GEventBus.tower_placement_preview_updated.emit(Vector2i(-1, -1), Vector2i.ZERO, false)
 		return
@@ -1004,3 +1031,74 @@ func _update_placement_preview() -> void:
 	var lift: float = _terrain_lift(center)
 	GEventBus.tower_placement_preview_updated.emit(GGrid.logical_top_left(center, size), size, preview.valid,
 			center, GGrid.covered_cells(GGrid.square_rect(center, size)), lift, preview.cost)
+
+
+# ---------------------------------------------------------------------------
+# Path traps (2026-12-13)
+# ---------------------------------------------------------------------------
+
+func _on_trap_selected(trap_kind: StringName) -> void:
+	_selected_trap_kind = trap_kind
+	if trap_kind != &"":
+		_selected_blueprint_id = &""
+	_update_placement_preview()
+
+
+## The lane cell under `pointer` (world units, height-aware on terrain).
+func _trap_cell_at(pointer: Vector2) -> Vector2i:
+	if _terrain_showing():
+		pointer = _scenery.screen_to_ground(pointer)
+	return GGrid.world_to_cell(pointer)
+
+
+## Lays the armed trap on the lane cell under `pointer`. Success disarms it
+## (back to the free cursor, like a tower); a refusal flashes the cell red.
+## Returns the new trap id or -1.
+## Example: attempt_trap_at(get_global_mouse_position())
+func attempt_trap_at(pointer: Vector2) -> int:
+	var cell: Vector2i = _trap_cell_at(pointer)
+	var trap_id: int = _path_traps.place_trap(_selected_trap_kind, cell)
+	if trap_id == -1:
+		var center: Vector2 = GGrid.cell_to_world(cell)
+		var flash: Node2D = PlacementRejectFlashScene.instantiate()
+		_dynamic_visuals_root.add_child(flash)
+		flash.global_position = center - Vector2(0.0, _terrain_lift(center))
+		flash.configure(Vector2.ONE * CELL_SIZE)
+		return -1
+	_selected_trap_kind = &""
+	GEventBus.trap_selected.emit(&"")
+	return trap_id
+
+
+func _update_trap_preview() -> void:
+	var cell: Vector2i = _trap_cell_at(get_global_mouse_position())
+	var res: TrapResource = PathTraps.catalog().get(_selected_trap_kind) as TrapResource
+	if res == null or not GGrid.is_in_bounds(cell):
+		GEventBus.tower_placement_preview_updated.emit(Vector2i(-1, -1), Vector2i.ZERO, false)
+		return
+	var center: Vector2 = GGrid.cell_to_world(cell)
+	GEventBus.tower_placement_preview_updated.emit(cell, Vector2i.ONE,
+			_path_traps.can_place(_selected_trap_kind, cell), center, [cell], _terrain_lift(center), res.cost)
+
+
+func _on_trap_placed(trap_id: int, trap_kind: StringName, world_position: Vector2) -> void:
+	var res: TrapResource = PathTraps.catalog().get(trap_kind) as TrapResource
+	var vis := PathTrapVisual.new()
+	vis.name = "PathTrap_%d" % trap_id
+	_dynamic_visuals_root.add_child(vis)
+	vis.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
+	vis.configure(trap_kind, res.charges if res != null else 1)
+	_trap_visuals[trap_id] = vis
+
+
+func _on_trap_triggered(trap_id: int, hit_count: int, charges_left: int) -> void:
+	var vis: PathTrapVisual = _trap_visuals.get(trap_id) as PathTrapVisual
+	if vis != null and is_instance_valid(vis):
+		vis.trigger(charges_left, hit_count)
+
+
+func _on_trap_removed(trap_id: int, broken: bool) -> void:
+	var vis: PathTrapVisual = _trap_visuals.get(trap_id) as PathTrapVisual
+	_trap_visuals.erase(trap_id)
+	if vis != null and is_instance_valid(vis):
+		vis.remove(broken)

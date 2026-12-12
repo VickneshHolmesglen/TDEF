@@ -131,6 +131,8 @@ var _cover_lift: float = 0.0
 var _hover_cost: int = -1
 
 var _build_buttons: Dictionary[StringName, Button] = {}
+## Path traps (2026-12-13): trap kind -> its build tile, after the towers.
+var _trap_buttons: Dictionary[StringName, Button] = {}
 ## One still 3D render per modelled blueprint (_tower_icon()), shared by its
 ## build tile and the placement ghost.
 var _tower_views: Dictionary[StringName, TowerViewport3D] = {}
@@ -258,12 +260,14 @@ func _ready() -> void:
 	GEventBus.resources_changed.connect(_on_resources_changed)
 	GEventBus.phase_timer_tick.connect(_on_phase_timer_tick)
 	GEventBus.tower_placement_preview_updated.connect(_on_tower_placement_preview_updated)
+	GEventBus.trap_selected.connect(_on_trap_selected)
 	_cover_cell_host = Control.new()
 	_cover_cell_host.name = "PlacementCoverHost"
 	_cover_cell_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_placement_cursor.get_parent().add_child(_cover_cell_host)
 	_placement_cursor.get_parent().move_child(_cover_cell_host, _placement_cursor.get_index())
 	_build_tower_list()
+	_build_trap_tiles()
 	# TextureRect's default expand_mode (EXPAND_KEEP_SIZE) makes its minimum
 	# size equal the texture's native resolution, and Control.set_size()
 	# clamps up to minimum size -- without this, _update_placement_preview_
@@ -301,6 +305,8 @@ func _exit_tree() -> void:
 		GEventBus.tower_placement_preview_updated.disconnect(_on_tower_placement_preview_updated)
 	if GEventBus.phase_timer_tick.is_connected(_on_phase_timer_tick):
 		GEventBus.phase_timer_tick.disconnect(_on_phase_timer_tick)
+	if GEventBus.trap_selected.is_connected(_on_trap_selected):
+		GEventBus.trap_selected.disconnect(_on_trap_selected)
 	_exit_tree_fired = true
 
 
@@ -639,6 +645,8 @@ func set_pre_wave_interactivity(is_pre_wave: bool) -> void:
 	if is_pre_wave:
 		for button: Button in _build_buttons.values():
 			button.disabled = true
+		for button: Button in _trap_buttons.values():
+			button.disabled = true
 	else:
 		_refresh_affordability()
 
@@ -862,6 +870,77 @@ func _build_tower_list() -> void:
 	_refresh_affordability()
 
 
+## Path traps (2026-12-13): one tile per trap kind after the tower tiles, in
+## the same button group (arming a trap un-arms a tower and back). The face is
+## a small drawn picture of the trap; details are in the tooltip and stats panel.
+func _build_trap_tiles() -> void:
+	var traps: Dictionary[StringName, TrapResource] = PathTraps.catalog()
+	for kind: StringName in traps:
+		var res: TrapResource = traps[kind]
+		var button := Button.new()
+		button.name = "Trap_%s" % String(kind)
+		button.custom_minimum_size = TILE_SIZE
+		button.tooltip_text = res.summary()
+		_apply_tile_style(button)
+		button.focus_mode = Control.FOCUS_ALL
+		button.toggle_mode = true
+		button.button_group = _build_button_group
+		button.set_meta(ButtonFeedbackBinder.META_KEY, ButtonFeedbackBinder.KIND_NONE)
+		var face := Control.new()
+		face.name = "TrapFace"
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		face.draw.connect(_draw_trap_face.bind(face))
+		button.add_child(face)
+		button.pressed.connect(_on_trap_button_pressed.bind(kind))
+		_build_list.add_child(button)
+		_trap_buttons[kind] = button
+	_refresh_affordability()
+
+
+## The Spike Trap tile face: a wooden plate with three raised spikes.
+func _draw_trap_face(face: Control) -> void:
+	var c: Vector2 = face.size * 0.5 + Vector2(0.0, 6.0)
+	var plate := PackedVector2Array([c + Vector2(-15, -5), c + Vector2(15, -5), c + Vector2(17, 5), c + Vector2(-17, 5)])
+	face.draw_colored_polygon(plate, PathTrapVisual.COLOR_WOOD)
+	plate.append(plate[0])
+	face.draw_polyline(plate, PathTrapVisual.COLOR_OUTLINE, 1.5)
+	for x: float in [-9.0, 0.0, 9.0]:
+		var base: Vector2 = c + Vector2(x, 0.0)
+		var tip: Vector2 = base + Vector2(0.0, -16.0)
+		face.draw_colored_polygon(PackedVector2Array([base + Vector2(-3.5, 0), tip, base]), PathTrapVisual.COLOR_STEEL)
+		face.draw_colored_polygon(PackedVector2Array([base, tip, base + Vector2(3.5, 0)]), PathTrapVisual.COLOR_STEEL_DARK)
+		face.draw_polyline(PackedVector2Array([base + Vector2(-3.5, 0), tip, base + Vector2(3.5, 0)]), PathTrapVisual.COLOR_OUTLINE, 1.0)
+
+
+## The trap build tile for `kind` (tests), or null.
+func get_trap_button(kind: StringName) -> Button:
+	return _trap_buttons.get(kind)
+
+
+func _on_trap_button_pressed(kind: StringName) -> void:
+	_preview_blueprint_id = &""
+	_hover_cost = -1
+	GEventBus.trap_selected.emit(kind)
+	var res: TrapResource = PathTraps.catalog().get(kind) as TrapResource
+	if res == null:
+		return
+	_tower_stats_label.text = "\n".join(PackedStringArray([res.display_name,
+			"Cost: %dg   Lane cells only" % res.cost,
+			"Damage: %d per trigger (+%d%% per wave)" % [roundi(res.damage), roundi(res.damage_wave_growth * 100.0)],
+			"Rearms in %.1fs, %d charges" % [res.rearm_seconds, res.charges],
+			"Hits ground monsters on it"]))
+	_tower_stats_panel.visible = true
+
+
+## A trap was laid (selection cleared): un-press its tile.
+func _on_trap_selected(kind: StringName) -> void:
+	if kind != &"":
+		return
+	for button: Button in _trap_buttons.values():
+		button.set_pressed_no_signal(false)
+
+
 ## Near-opaque per-state styleboxes (see TILE_BG_* constants' own doc
 ## comment) so each tile reads clearly against the busy rock-textured
 ## mission backdrop instead of blending into it under the default theme.
@@ -997,6 +1076,9 @@ func _refresh_affordability() -> void:
 	for blueprint_id: StringName in _build_buttons:
 		var data: TowerBlueprintData = blueprints[blueprint_id] as TowerBlueprintData
 		_build_buttons[blueprint_id].disabled = not GMissionEconomy.can_afford(data.placement_cost)
+	var traps: Dictionary[StringName, TrapResource] = PathTraps.catalog()
+	for kind: StringName in _trap_buttons:
+		_trap_buttons[kind].disabled = not GMissionEconomy.can_afford(traps[kind].cost)
 
 
 ## Grid Placement Cursor (design/ux/interaction-patterns.md) — repositions/
