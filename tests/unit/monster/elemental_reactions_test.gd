@@ -199,3 +199,71 @@ func test_reaction_vfx_shows_reaction_and_frees_after_lifetime() -> void:
 	assert_bool(fx.is_queued_for_deletion()).is_true()
 	remove_child(fx)
 	fx.free()
+
+
+# --- Slice 2: hero skill statuses trigger reactions too ---------------------
+
+## Hero skill hit on `entity` with a shipped skill (secondary effect read from its definition).
+func _skill_hit(entity: MonsterEntity, skill_id: StringName, power: float, is_crit: bool = false) -> void:
+	var payload := HeroSkillAttackEvent.new()
+	payload.skill_id = skill_id
+	payload.target_id = entity.entity_id
+	payload.skill_power = power
+	payload.skill_power_coefficient = 1.0
+	payload.is_crit = is_crit
+	payload.crit_multiplier_effective = 2.0
+	_mm._on_hero_skill_attacked_status(payload)
+
+
+func test_reactions_hero_poison_nova_on_burning_monster_combusts() -> void:
+	var m := _spawn(&"goblin", 200.0)
+	_hit(m, 0.0, "burn", 0.05, 3.0)
+
+	_skill_hit(m, &"elem_poison_nova", 1.0)
+
+	assert_array(_reactions).contains_exactly([MonsterManager.REACTION_COMBUST])
+	assert_int(_count_effects(m, "poison")).is_equal(0)
+	assert_float(m.current_hp).is_less(m.scaled_hp)
+
+
+func test_reactions_hero_firestorm_on_poisoned_monster_combusts() -> void:
+	var m := _spawn(&"goblin", 200.0)
+	_hit(m, 0.0, "poison", 0.08, 4.0)
+
+	_skill_hit(m, &"elem_firestorm", 1.0)
+
+	assert_array(_reactions).contains_exactly([MonsterManager.REACTION_COMBUST])
+	assert_int(_count_effects(m, "burn")).is_equal(1)
+
+
+func test_reactions_hero_heavy_skill_on_chilled_monster_shatters() -> void:
+	var m := _spawn(&"goblin", 200.0)
+	_skill_hit(m, &"elem_frostbolt", 1.0)
+	var heavy: float = m.scaled_hp * 0.2
+
+	_skill_hit(m, &"elem_frostbolt", heavy)
+
+	assert_array(_reactions).contains_exactly([MonsterManager.REACTION_SHATTER])
+	assert_float(m.current_hp).is_equal_approx(m.scaled_hp - heavy * MonsterManager.SHATTER_BONUS_SHARE, 0.01)
+	# Shatter breaks every frost chill, the shattering skill's own fresh slow included (same as towers).
+	assert_int(m.active_slow_effects.size()).is_equal(0)
+
+
+func test_reactions_hero_frostbolt_never_shatters_its_own_fresh_chill() -> void:
+	var m := _spawn(&"goblin", 200.0)
+
+	_skill_hit(m, &"elem_frostbolt", m.scaled_hp)
+
+	assert_array(_reactions).is_empty()
+	assert_int(m.active_slow_effects.size()).is_equal(1)
+
+
+func test_reactions_hero_skill_hit_estimate_applies_crit() -> void:
+	var payload := HeroSkillAttackEvent.new()
+	payload.skill_power = 40.0
+	payload.skill_power_coefficient = 1.5
+	payload.crit_multiplier_effective = 2.0
+
+	assert_float(MonsterManager.hero_skill_hit_estimate(payload)).is_equal(60.0)
+	payload.is_crit = true
+	assert_float(MonsterManager.hero_skill_hit_estimate(payload)).is_equal(120.0)

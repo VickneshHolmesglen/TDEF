@@ -363,10 +363,7 @@ func _on_tower_attacked_status(_tower_id: int, target_monster_id: int, damage_am
 	# status_proc_chance roll as of Phase 1) is silently ignored.
 	if entity == null or entity.lifecycle_state == MonsterEntity.State.DEAD or entity.burrowed:
 		return
-	if was_chilled and is_heavy_hit(damage_amount, entity.scaled_hp, is_crit):
-		_shatter(entity, damage_amount)
-	elif effect_type == "burn" or effect_type == "poison":
-		_try_combust(entity)
+	_resolve_reactions(entity, was_chilled, damage_amount, is_crit, effect_type, &"tower")
 
 
 # ---------------------------------------------------------------------------
@@ -404,7 +401,20 @@ func _is_chilled(entity: MonsterEntity) -> bool:
 	return false
 
 
-func _shatter(entity: MonsterEntity, damage: float) -> void:
+## Runs after a hit's own status is applied: Shatter if the monster was chilled before the hit
+## and the hit is heavy, otherwise Combust when the hit added burn or poison. `source` credits the
+## reaction damage (&"tower" or &"hero"). Shared by tower hits and hero skill hits.
+func _resolve_reactions(entity: MonsterEntity, was_chilled: bool, damage: float, is_crit: bool,
+		effect_type: String, source: StringName) -> void:
+	if entity == null or entity.lifecycle_state == MonsterEntity.State.DEAD or entity.burrowed:
+		return
+	if was_chilled and is_heavy_hit(damage, entity.scaled_hp, is_crit):
+		_shatter(entity, damage, source)
+	elif effect_type == "burn" or effect_type == "poison":
+		_try_combust(entity, source)
+
+
+func _shatter(entity: MonsterEntity, damage: float, source: StringName = &"tower") -> void:
 	var bonus: float = damage * SHATTER_BONUS_SHARE
 	if bonus <= 0.0:
 		return
@@ -413,11 +423,11 @@ func _shatter(entity: MonsterEntity, damage: float) -> void:
 			entity.active_slow_effects.remove_at(i)
 	var pos: Vector2 = entity.global_position
 	GEventBus.monster_damage_number_requested.emit(entity.entity_id, pos, roundi(bonus), true)
-	_apply_status_damage(entity, bonus, &"tower")
+	_apply_status_damage(entity, bonus, source)
 	GEventBus.elemental_reaction.emit(REACTION_SHATTER, pos, entity.entity_id)
 
 
-func _try_combust(entity: MonsterEntity) -> void:
+func _try_combust(entity: MonsterEntity, source: StringName = &"tower") -> void:
 	var has_burn: bool = false
 	var fuel: float = 0.0
 	for effect: ActiveStatusEffect in entity.active_status_effects:
@@ -434,7 +444,7 @@ func _try_combust(entity: MonsterEntity) -> void:
 	var pos: Vector2 = entity.global_position
 	var reach: float = COMBUST_RADIUS_CELLS * CELL_SIZE
 	GEventBus.monster_damage_number_requested.emit(entity.entity_id, pos, roundi(burst), true)
-	_apply_status_damage(entity, burst, &"tower")
+	_apply_status_damage(entity, burst, source)
 	var splash: float = burst * COMBUST_SPLASH_SHARE
 	for other: MonsterEntity in active_monsters:
 		if other == entity or not is_instance_valid(other) or other.burrowed \
@@ -443,7 +453,7 @@ func _try_combust(entity: MonsterEntity) -> void:
 		if other.global_position.distance_to(pos) > reach:
 			continue
 		GEventBus.monster_damage_number_requested.emit(other.entity_id, other.global_position, roundi(splash), false)
-		_apply_status_damage(other, splash, &"tower")
+		_apply_status_damage(other, splash, source)
 	GEventBus.elemental_reaction.emit(REACTION_COMBUST, pos, entity.entity_id)
 
 
@@ -476,6 +486,9 @@ func _on_hero_skill_attacked_status(payload: HeroSkillAttackEvent) -> void:
 		return
 	var data: HeroSkillEffectResource = skill.effect_data
 	var target: int = payload.target_id
+	# Elemental reactions (slice 2): chill is read before the skill's own slow lands.
+	var entity: MonsterEntity = _live_entity(target)
+	var was_chilled: bool = entity != null and _is_chilled(entity)
 	match data.secondary_effect:
 		SKILL_BLEED_EFFECT, SKILL_HAEMORRHAGE_EFFECT:
 			apply_bleed(target, data.bleed_value, data.bleed_duration, data.bleed_stacks,
@@ -492,6 +505,19 @@ func _on_hero_skill_attacked_status(payload: HeroSkillAttackEvent) -> void:
 			apply_vulnerability(target, data.secondary_value, data.secondary_duration)
 		"knockback":
 			apply_knockback(target, data.secondary_value)
+	var reaction_status: String = "burn" if data.secondary_effect == "dot_burn" \
+			else ("poison" if data.secondary_effect == "dot_poison" else "")
+	_resolve_reactions(entity, was_chilled, hero_skill_hit_estimate(payload), payload.is_crit,
+			reaction_status, &"hero")
+
+
+## Pre-mitigation size of a hero skill hit (skill power x coefficient, x the crit multiplier on a
+## crit), the same base Damage & Status starts from. Used to judge and size Shatter on skill hits,
+## matching the tower path, which also reacts to the pre-mitigation damage_amount.
+## Example: power 40, coefficient 1.5, no crit -> 60.0
+static func hero_skill_hit_estimate(payload: HeroSkillAttackEvent) -> float:
+	var base: float = payload.skill_power * payload.skill_power_coefficient
+	return base * (payload.crit_multiplier_effective if payload.is_crit else 1.0)
 
 
 ## Stops the monster (movement, attack scans, wind-ups) for `duration` seconds,

@@ -97,6 +97,11 @@ var _trap_effects: Dictionary[int, String] = {}
 const TRAP_CUE_MIN_GAP_MSEC: int = 90
 var _last_trap_cue_msec: Dictionary[StringName, int] = {}
 
+## Elemental reactions (2026-12-13, slice 2): a Combust splash or a crit volley can set off several
+## reactions in one frame; one cue per reaction kind per window keeps them a punch, not a roar.
+const REACTION_CUE_MIN_GAP_MSEC: int = 80
+var _last_reaction_cue_msec: Dictionary[StringName, int] = {}
+
 var cue_map: AudioCueMap
 var _lookup: Dictionary[StringName, AudioCueEntry] = {}
 
@@ -253,6 +258,23 @@ func _dispatch_trap_triggered(trap_id: int) -> void:
 	_dispatch_with_variant(cue, &"trap_triggered", _hero_distance_to(_trap_cells.get(trap_id, _hero_cell)))
 
 
+## Plays `elemental_reaction_<reaction>` (Combust whoosh-boom, Shatter glass crack) at the
+## monster's cell, at most once per REACTION_CUE_MIN_GAP_MSEC per kind. Unauthored reactions
+## stay silent (no generic fallback cue exists).
+## Example: `_dispatch_elemental_reaction(&"combust", Vector2(320, 96))`
+func _dispatch_elemental_reaction(reaction: StringName, world_position: Vector2) -> void:
+	var cue: StringName = StringName("elemental_reaction_%s" % reaction)
+	if not _lookup.has(cue):
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - _last_reaction_cue_msec.get(cue, -REACTION_CUE_MIN_GAP_MSEC) < REACTION_CUE_MIN_GAP_MSEC:
+		return
+	_last_reaction_cue_msec[cue] = now
+	var cell := Vector2i(floori(world_position.x / MonsterManager.CELL_SIZE),
+			floori(world_position.y / MonsterManager.CELL_SIZE))
+	dispatch_cue(cue, _hero_distance_to(cell))
+
+
 func _dispatch_denied_event() -> void:
 	var now: int = Time.get_ticks_msec()
 	if now - _last_denied_event_msec < DENIED_EVENT_MIN_GAP_MSEC:
@@ -331,6 +353,8 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.tower_overcharge_denied, func(_a: int, _b: StringName, _c: float, _d: int) -> void:
 			_dispatch_denied_event())
 	_wire(GEventBus.trap_placed, _on_trap_placed)
+	_wire(GEventBus.elemental_reaction, func(reaction: StringName, world_position: Vector2, _c: int) -> void:
+			_dispatch_elemental_reaction(reaction, world_position))
 	_wire(GEventBus.trap_triggered, func(trap_id: int, _b: int, _c: int) -> void: _dispatch_trap_triggered(trap_id))
 	_wire(GEventBus.trap_removed, func(trap_id: int, _b: bool) -> void:
 			_trap_cells.erase(trap_id)
