@@ -83,3 +83,4 @@ Details for each are in `log.md`.
 78. The Storm Turret now shoots chain lightning: each bolt crackles on to three more nearby monsters (flyers included) for less damage per jump, with jagged flickering arcs between them
 79. Added elemental reactions: a monster that is both burning and poisoned bursts into flame (Combust!) and scorches the monsters around it, and a heavy hit on a frost-chilled monster shatters the ice for bonus damage (Shatter!)
 80. Elemental reactions now sound off (a fiery whoosh-boom for Combust, a glassy crack for Shatter), and the hero's fire, poison and frost skills can set them off too
+81. Added a third elemental reaction, Scald: setting a frost-chilled monster on fire bursts the ice into scalding steam that hurts it and its neighbours, and the tower stats panel now tells you which reactions a fire, poison or frost tower can set off
