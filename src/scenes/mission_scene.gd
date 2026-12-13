@@ -610,7 +610,7 @@ func _on_elemental_reaction(reaction: StringName, world_position: Vector2, _enti
 	_dynamic_visuals_root.add_child(fx)
 	fx.position = world_position
 	fx.setup(reaction)
-	var key: String = "REACTION_SHATTER" if reaction == MonsterManager.REACTION_SHATTER else "REACTION_COMBUST"
+	var key: String = "REACTION_%s" % String(reaction).to_upper()
 	TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, world_position + REACTION_NOTE_OFFSET,
 			tr(key), ElementalReactionVfx.color_for(reaction))
 	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())

@@ -50,14 +50,15 @@ func test_reaction_cue_unknown_reaction_is_silent() -> void:
 	assert_int(_dispatcher.get_dispatch_count()).is_equal(0)
 
 
-func test_reaction_cue_shipped_map_has_a_stream_for_both_reactions() -> void:
+func test_reaction_cue_shipped_map_has_a_stream_for_every_reaction() -> void:
 	# Arrange
 	var map: AudioCueMap = load("res://assets/data/audio/audio_cue_map.tres") as AudioCueMap
 	var streams: Dictionary = {}
 	for entry: AudioCueEntry in map.entries:
 		streams[entry.event_name] = entry.stream
 	# Assert
-	for reaction: StringName in [MonsterManager.REACTION_COMBUST, MonsterManager.REACTION_SHATTER]:
+	for reaction: StringName in [MonsterManager.REACTION_COMBUST, MonsterManager.REACTION_SHATTER,
+			MonsterManager.REACTION_SCALD]:
 		var cue := StringName("elemental_reaction_%s" % reaction)
 		assert_bool(streams.has(cue)).is_true()
 		assert_object(streams.get(cue)).is_not_null()

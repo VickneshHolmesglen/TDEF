@@ -528,3 +528,7 @@ HUD_VETERANCY_NEXT,Next rank at %d kills
 VETERANCY_NOTE_RANK_UP,Rank up! %s
 REACTION_COMBUST,Combust!
 REACTION_SHATTER,Shatter!
+REACTION_SCALD,Scald!
+REACTION_HINT_BURN,Reacts: + poison = Combust; on a chilled foe = Scald
+REACTION_HINT_POISON,Reacts: + burn = Combust
+REACTION_HINT_SLOW,"Reacts: chills; heavy hits Shatter, burns Scald"

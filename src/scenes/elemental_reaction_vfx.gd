@@ -8,6 +8,8 @@ extends Node2D
 ##   green rim swelling out to the splash radius, with flame tongues.
 ## - Shatter (heavy hit on a chilled monster): a white-blue flash and ice
 ##   shards flying outward, spinning as they go.
+## - Scald (burn on a chilled monster): a hot flash, a pale steam ring out to
+##   the splash radius and soft steam puffs billowing up and outward.
 ## The effect fades out and frees itself after LIFETIME. Reduce Motion: the
 ## ring and shards stay at a fixed size instead of flying out.
 ##
@@ -25,6 +27,10 @@ const SHATTER_REACH: float = 58.0     ## world px the ice shards fly
 const COMBUST_FIRE: Color = Color(1.0, 0.55, 0.15)
 const COMBUST_TOXIC: Color = Color(0.5, 0.9, 0.3)
 const SHATTER_ICE: Color = Color(0.62, 0.86, 1.0)
+const SCALD_STEAM: Color = Color(0.93, 0.96, 1.0)
+const SCALD_HEAT: Color = Color(1.0, 0.72, 0.45)
+const PUFF_COUNT: int = 9
+const PUFF_RISE: float = 34.0         ## world px the steam puffs float up
 const FLASH_COLOR: Color = Color(1.0, 1.0, 0.92)
 
 var _reaction: StringName = &""
@@ -34,12 +40,12 @@ var _still: bool = false
 var _jitter: PackedFloat32Array = PackedFloat32Array()
 
 
-## Starts the burst. reaction: MonsterManager.REACTION_COMBUST or REACTION_SHATTER.
+## Starts the burst. reaction: MonsterManager.REACTION_COMBUST, REACTION_SHATTER or REACTION_SCALD.
 func setup(reaction: StringName) -> void:
 	_reaction = reaction
 	_still = ReduceMotion.enabled()
 	z_index = 3
-	var count: int = maxi(SHARD_COUNT, FLAME_COUNT)
+	var count: int = maxi(maxi(SHARD_COUNT, FLAME_COUNT), PUFF_COUNT)
 	_jitter.resize(count)
 	for i: int in range(count):
 		_jitter[i] = randf_range(-0.25, 0.25)
@@ -53,7 +59,12 @@ func get_reaction() -> StringName:
 
 ## Display colour of `reaction` (also used for its name note).
 static func color_for(reaction: StringName) -> Color:
-	return SHATTER_ICE if reaction == MonsterManager.REACTION_SHATTER else COMBUST_FIRE
+	match reaction:
+		MonsterManager.REACTION_SHATTER:
+			return SHATTER_ICE
+		MonsterManager.REACTION_SCALD:
+			return SCALD_STEAM
+	return COMBUST_FIRE
 
 
 ## World px the Combust ring reaches: the splash radius.
@@ -78,6 +89,8 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, 22.0 * (1.0 - t), Color(FLASH_COLOR, 0.85 * (1.0 - t / 0.3)))
 	if _reaction == MonsterManager.REACTION_SHATTER:
 		_draw_shatter(grow, fade, t)
+	elif _reaction == MonsterManager.REACTION_SCALD:
+		_draw_scald(grow, fade)
 	else:
 		_draw_combust(grow, fade)
 
@@ -110,3 +123,17 @@ func _draw_shatter(grow: float, fade: float, t: float) -> void:
 		draw_colored_polygon(shard, Color(SHATTER_ICE, 0.95 * fade))
 		draw_polyline(PackedVector2Array([center + long, center + wide, center - long, center - wide, center + long]),
 				Color(1.0, 1.0, 1.0, 0.8 * fade), 1.2, true)
+
+
+func _draw_scald(grow: float, fade: float) -> void:
+	var r: float = MonsterManager.SCALD_RADIUS_CELLS * MonsterManager.CELL_SIZE * grow
+	draw_circle(Vector2.ZERO, r, Color(SCALD_HEAT, 0.16 * fade))
+	draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(SCALD_STEAM, 0.85 * fade), 4.0, true)
+	for i: int in range(PUFF_COUNT):
+		var a: float = TAU * float(i) / float(PUFF_COUNT) + _jitter[i]
+		var spread: Vector2 = Vector2.from_angle(a) * r * (0.45 + absf(_jitter[i]))
+		var rise := Vector2(0.0, -PUFF_RISE * grow * (0.6 + absf(_jitter[i]) * 1.6))
+		var puff_r: float = 9.0 + 9.0 * grow + _jitter[i] * 8.0
+		var centre: Vector2 = spread + rise
+		draw_circle(centre, puff_r, Color(SCALD_STEAM, 0.55 * fade))
+		draw_circle(centre + Vector2(-puff_r * 0.3, -puff_r * 0.3), puff_r * 0.5, Color(1.0, 1.0, 1.0, 0.5 * fade))

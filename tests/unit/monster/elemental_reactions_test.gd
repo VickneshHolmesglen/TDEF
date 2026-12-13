@@ -267,3 +267,90 @@ func test_reactions_hero_skill_hit_estimate_applies_crit() -> void:
 	assert_float(MonsterManager.hero_skill_hit_estimate(payload)).is_equal(60.0)
 	payload.is_crit = true
 	assert_float(MonsterManager.hero_skill_hit_estimate(payload)).is_equal(120.0)
+
+
+# --- Slice 3: Scald (burn on a chilled monster) -----------------------------
+
+func test_scald_burn_on_chilled_monster_bursts_and_breaks_chill() -> void:
+	# Arrange
+	var m := _spawn(&"goblin", 200.0)
+	_hit(m, 1.0, "slow", 0.3, 3.0)
+	var fuel: float = 0.05 * m.scaled_hp
+	# Act
+	_hit(m, 0.0, "burn", 0.05, 3.0)
+	# Assert
+	assert_array(_reactions).contains_exactly([MonsterManager.REACTION_SCALD])
+	assert_float(m.current_hp).is_equal_approx(m.scaled_hp - fuel * MonsterManager.SCALD_FUEL_MULT, 0.01)
+	assert_int(m.active_slow_effects.size()).is_equal(0)
+	assert_int(_count_effects(m, "burn")).is_equal(1)
+
+
+func test_scald_splashes_neighbours_within_one_cell_only() -> void:
+	# Arrange
+	var m := _spawn(&"goblin", 200.0)
+	var near := _spawn(&"goblin_b", 200.0)
+	var far := _spawn(&"goblin_c", 200.0)
+	near.global_position = m.global_position + Vector2(60.0, 0.0)
+	far.global_position = m.global_position + Vector2(64.0 * 2.0, 0.0)
+	_hit(m, 1.0, "slow", 0.3, 3.0)
+	var burst: float = 0.05 * m.scaled_hp * MonsterManager.SCALD_FUEL_MULT
+	# Act
+	_hit(m, 0.0, "burn", 0.05, 3.0)
+	# Assert
+	assert_float(near.current_hp).is_equal_approx(near.scaled_hp - burst * MonsterManager.SCALD_SPLASH_SHARE, 0.01)
+	assert_float(far.current_hp).is_equal(far.scaled_hp)
+
+
+func test_scald_heavy_burning_hit_on_chilled_monster_shatters_instead() -> void:
+	# Arrange
+	var m := _spawn(&"goblin", 200.0)
+	_hit(m, 1.0, "slow", 0.3, 3.0)
+	# Act
+	_hit(m, m.scaled_hp * 0.2, "burn", 0.05, 3.0)
+	# Assert
+	assert_array(_reactions).contains_exactly([MonsterManager.REACTION_SHATTER])
+
+
+func test_scald_tar_pit_slow_does_not_scald() -> void:
+	# Arrange
+	var m := _spawn(&"goblin", 200.0)
+	_mm.apply_zone_slow(m.entity_id, &"tar_pit", 0.45, 0.6)
+	# Act
+	_hit(m, 0.0, "burn", 0.05, 3.0)
+	# Assert
+	assert_array(_reactions).is_empty()
+
+
+func test_scald_hero_firestorm_on_chilled_monster_scalds() -> void:
+	# Arrange
+	var m := _spawn(&"goblin", 200.0)
+	_hit(m, 1.0, "slow", 0.3, 3.0)
+	# Act
+	_skill_hit(m, &"elem_firestorm", 1.0)
+	# Assert
+	assert_array(_reactions).contains_exactly([MonsterManager.REACTION_SCALD])
+	assert_int(m.active_slow_effects.size()).is_equal(0)
+
+
+func test_scald_vfx_uses_steam_colour_and_frees() -> void:
+	# Arrange
+	var fx := ElementalReactionVfx.new()
+	add_child(fx)
+	# Act
+	fx.setup(MonsterManager.REACTION_SCALD)
+	fx._process(ElementalReactionVfx.LIFETIME * 0.5)
+	# Assert
+	assert_object(ElementalReactionVfx.color_for(MonsterManager.REACTION_SCALD)).is_equal(ElementalReactionVfx.SCALD_STEAM)
+	fx._process(ElementalReactionVfx.LIFETIME)
+	assert_bool(fx.is_queued_for_deletion()).is_true()
+	remove_child(fx)
+	fx.free()
+
+
+func test_reaction_hint_names_reactions_per_status() -> void:
+	# Assert
+	assert_str(PlanningCluster.reaction_hint("burn")).contains("Scald")
+	assert_str(PlanningCluster.reaction_hint("burn")).contains("Combust")
+	assert_str(PlanningCluster.reaction_hint("poison")).contains("Combust")
+	assert_str(PlanningCluster.reaction_hint("slow")).contains("Shatter")
+	assert_str(PlanningCluster.reaction_hint("damage_buff")).is_empty()

@@ -8,6 +8,9 @@ Built by the auto-improve agent. Pure numpy/scipy synthesis, no samples:
 - elemental_reaction_shatter.wav (~0.6 s): Shatter. A glassy crack: a hard bright
   transient, a cluster of high inharmonic pings that decay at different rates (ice
   shards), and a tinkle tail of tiny randomly timed pings.
+- elemental_reaction_scald.wav (~0.7 s): Scald (slice 3). A soft low "fwump", then a
+  bright steam hiss (high band-passed noise, fast attack, slow fade) with a sizzle of
+  sparse crackles on top.
 
 Output: 44.1 kHz mono 16-bit wav, loud-part RMS -18 dBFS (peak capped at -4 dBFS),
 same loudness rules as synth_path_traps.py (whose helpers it reuses).
@@ -65,10 +68,23 @@ def shatter(rng: np.random.Generator) -> np.ndarray:
     return crack + shards + tinkle + thump
 
 
+def scald(rng: np.random.Generator) -> np.ndarray:
+    length = 0.7
+    n = int(SR * length)
+    t = np.arange(n) / SR
+    fwump = np.sin(2 * np.pi * (90 + 60 * np.exp(-t * 30)) * t) * decay(t, 22.0) * 0.6
+    hiss_env = np.clip(t / 0.03, 0, 1) * decay(t, 4.5, 0.05)
+    hiss = band(rng.uniform(-1, 1, n), 3000, 11000) * hiss_env * 1.4
+    density = 0.006 * decay(t, 6.0, 0.02)
+    sizzle = band((rng.random(n) < density) * rng.uniform(-1, 1, n), 4000, 12000) * 2.5
+    return fwump + hiss + sizzle
+
+
 def main() -> None:
     rng = np.random.default_rng(SEED)
     write("elemental_reaction_combust", combust(rng))
     write("elemental_reaction_shatter", shatter(rng))
+    write("elemental_reaction_scald", scald(rng))
 
 
 if __name__ == "__main__":

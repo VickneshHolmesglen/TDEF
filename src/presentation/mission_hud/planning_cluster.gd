@@ -1128,6 +1128,9 @@ func _show_tower_stats(blueprint_id: StringName) -> void:
 		if data.power != null and data.power.effect_type != "":
 			var proc_suffix: String = "" if is_equal_approx(data.weapon.status_proc_chance, 1.0) else " (%d%% chance)" % int(data.weapon.status_proc_chance * 100.0)
 			lines.append("Effect: %s%s" % [data.power.effect_type.capitalize(), proc_suffix])
+			var hint: String = reaction_hint(data.power.effect_type)
+			if hint != "":
+				lines.append(hint)
 	for tag: Variant in data.foundation.bonus_damage_vs_tags:
 		var bonus_pct: int = int((data.foundation.bonus_damage_vs_tags[tag] as float - 1.0) * 100.0)
 		lines.append("+%d%% dmg vs %s" % [bonus_pct, String(tag).capitalize()])
@@ -1137,6 +1140,21 @@ func _show_tower_stats(blueprint_id: StringName) -> void:
 		lines.append("Perk: %s" % perk_label)
 	_tower_stats_label.text = "\n".join(lines)
 	_tower_stats_panel.visible = true
+
+
+## Elemental reactions slice 3 (backlog 2026-12-13): the stats-panel line
+## naming the reactions a tower's status effect can set off, or "" when it
+## has none (only burn, poison and slow react).
+## Example: PlanningCluster.reaction_hint("poison") -> "Reacts: + burn = Combust"
+static func reaction_hint(effect_type: String) -> String:
+	match effect_type:
+		"burn":
+			return TranslationServer.translate(&"REACTION_HINT_BURN")
+		"poison":
+			return TranslationServer.translate(&"REACTION_HINT_POISON")
+		"slow":
+			return TranslationServer.translate(&"REACTION_HINT_SLOW")
+	return ""
 
 
 ## See PLACEMENT_PULSE_SCALE's own doc comment. _preview_blueprint_id is the

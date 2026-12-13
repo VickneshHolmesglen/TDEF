@@ -385,6 +385,15 @@ const COMBUST_RADIUS_CELLS: float = 1.5
 const REACTION_SHATTER: StringName = &"shatter"
 const SHATTER_HEAVY_HP_FRACTION: float = 0.1
 const SHATTER_BONUS_SHARE: float = 0.5
+## Scald (slice 3): a burn landing on a chilled monster (that isn't heavy
+## enough to Shatter) flash-boils the frost into steam. The new burn's whole
+## damage x SCALD_FUEL_MULT is dealt at once, SCALD_SPLASH_SHARE of that to
+## every other monster within SCALD_RADIUS_CELLS, and the chill breaks. The
+## burn itself keeps ticking (unlike Combust's poison, it is not used up).
+const REACTION_SCALD: StringName = &"scald"
+const SCALD_FUEL_MULT: float = 1.0
+const SCALD_SPLASH_SHARE: float = 0.5
+const SCALD_RADIUS_CELLS: float = 1.0
 
 
 ## True when `damage` counts as a heavy hit for Shatter.
@@ -402,7 +411,8 @@ func _is_chilled(entity: MonsterEntity) -> bool:
 
 
 ## Runs after a hit's own status is applied: Shatter if the monster was chilled before the hit
-## and the hit is heavy, otherwise Combust when the hit added burn or poison. `source` credits the
+## and the hit is heavy, else Scald if it was chilled and the hit added burn, otherwise Combust
+## when the hit added burn or poison. One reaction per hit. `source` credits the
 ## reaction damage (&"tower" or &"hero"). Shared by tower hits and hero skill hits.
 func _resolve_reactions(entity: MonsterEntity, was_chilled: bool, damage: float, is_crit: bool,
 		effect_type: String, source: StringName) -> void:
@@ -410,6 +420,8 @@ func _resolve_reactions(entity: MonsterEntity, was_chilled: bool, damage: float,
 		return
 	if was_chilled and is_heavy_hit(damage, entity.scaled_hp, is_crit):
 		_shatter(entity, damage, source)
+	elif was_chilled and effect_type == "burn":
+		_scald(entity, source)
 	elif effect_type == "burn" or effect_type == "poison":
 		_try_combust(entity, source)
 
@@ -418,13 +430,50 @@ func _shatter(entity: MonsterEntity, damage: float, source: StringName = &"tower
 	var bonus: float = damage * SHATTER_BONUS_SHARE
 	if bonus <= 0.0:
 		return
-	for i: int in range(entity.active_slow_effects.size() - 1, -1, -1):
-		if entity.active_slow_effects[i].source == &"":
-			entity.active_slow_effects.remove_at(i)
+	_break_chill(entity)
 	var pos: Vector2 = entity.global_position
 	GEventBus.monster_damage_number_requested.emit(entity.entity_id, pos, roundi(bonus), true)
 	_apply_status_damage(entity, bonus, source)
 	GEventBus.elemental_reaction.emit(REACTION_SHATTER, pos, entity.entity_id)
+
+
+## Removes every frost chill (slows without a zone source) from `entity`.
+func _break_chill(entity: MonsterEntity) -> void:
+	for i: int in range(entity.active_slow_effects.size() - 1, -1, -1):
+		if entity.active_slow_effects[i].source == &"":
+			entity.active_slow_effects.remove_at(i)
+
+
+## Deals `amount` to every live, unburrowed monster other than `center_entity`
+## within `reach` world px of `pos`, with a damage number each.
+func _reaction_splash(center_entity: MonsterEntity, pos: Vector2, reach: float, amount: float,
+		source: StringName) -> void:
+	for other: MonsterEntity in active_monsters:
+		if other == center_entity or not is_instance_valid(other) or other.burrowed \
+				or other.lifecycle_state == MonsterEntity.State.DEAD:
+			continue
+		if other.global_position.distance_to(pos) > reach:
+			continue
+		GEventBus.monster_damage_number_requested.emit(other.entity_id, other.global_position, roundi(amount), false)
+		_apply_status_damage(other, amount, source)
+
+
+func _scald(entity: MonsterEntity, source: StringName = &"tower") -> void:
+	var fuel: float = 0.0
+	for i: int in range(entity.active_status_effects.size() - 1, -1, -1):
+		var effect: ActiveStatusEffect = entity.active_status_effects[i]
+		if effect.effect_type == "burn":
+			fuel = effect.tick_damage * float(effect.ticks_remaining)
+			break
+	if fuel <= 0.0:
+		return
+	_break_chill(entity)
+	var burst: float = fuel * SCALD_FUEL_MULT
+	var pos: Vector2 = entity.global_position
+	GEventBus.monster_damage_number_requested.emit(entity.entity_id, pos, roundi(burst), true)
+	_apply_status_damage(entity, burst, source)
+	_reaction_splash(entity, pos, SCALD_RADIUS_CELLS * CELL_SIZE, burst * SCALD_SPLASH_SHARE, source)
+	GEventBus.elemental_reaction.emit(REACTION_SCALD, pos, entity.entity_id)
 
 
 func _try_combust(entity: MonsterEntity, source: StringName = &"tower") -> void:
@@ -445,15 +494,7 @@ func _try_combust(entity: MonsterEntity, source: StringName = &"tower") -> void:
 	var reach: float = COMBUST_RADIUS_CELLS * CELL_SIZE
 	GEventBus.monster_damage_number_requested.emit(entity.entity_id, pos, roundi(burst), true)
 	_apply_status_damage(entity, burst, source)
-	var splash: float = burst * COMBUST_SPLASH_SHARE
-	for other: MonsterEntity in active_monsters:
-		if other == entity or not is_instance_valid(other) or other.burrowed \
-				or other.lifecycle_state == MonsterEntity.State.DEAD:
-			continue
-		if other.global_position.distance_to(pos) > reach:
-			continue
-		GEventBus.monster_damage_number_requested.emit(other.entity_id, other.global_position, roundi(splash), false)
-		_apply_status_damage(other, splash, source)
+	_reaction_splash(entity, pos, reach, burst * COMBUST_SPLASH_SHARE, source)
 	GEventBus.elemental_reaction.emit(REACTION_COMBUST, pos, entity.entity_id)
 
 

@@ -258,7 +258,7 @@ func _dispatch_trap_triggered(trap_id: int) -> void:
 	_dispatch_with_variant(cue, &"trap_triggered", _hero_distance_to(_trap_cells.get(trap_id, _hero_cell)))
 
 
-## Plays `elemental_reaction_<reaction>` (Combust whoosh-boom, Shatter glass crack) at the
+## Plays `elemental_reaction_<reaction>` (Combust whoosh-boom, Shatter glass crack, Scald steam hiss) at the
 ## monster's cell, at most once per REACTION_CUE_MIN_GAP_MSEC per kind. Unauthored reactions
 ## stay silent (no generic fallback cue exists).
 ## Example: `_dispatch_elemental_reaction(&"combust", Vector2(320, 96))`
