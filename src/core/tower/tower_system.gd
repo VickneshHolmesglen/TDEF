@@ -827,6 +827,28 @@ func effective_range_of(state: TowerMissionState) -> int:
 	return _get_effective_range(state.focus, state.shaft, state.terrain_level) + state.range_buff_cells
 
 
+## Reach in cells drawn by the placement range overlay: a Support (AURA)
+## tower's aura radius (hill bonus included), otherwise effective_range_of().
+## Example: _tower_system.reach_cells_of(state) -> 4
+func reach_cells_of(state: TowerMissionState) -> int:
+	if state.weapon != null and state.weapon.projectile_type == "AURA":
+		return state.weapon.aura_radius_cells + terrain_range_bonus(state.terrain_level)
+	return effective_range_of(state)
+
+
+## Reach in cells `blueprint_id` would have if placed centred on `center`
+## (hill bonus and boons included, no Lantern buff yet), or -1 if unknown.
+## Example: _tower_system.preview_reach_cells(&"archer", Vector2(96, 96)) -> 3
+func preview_reach_cells(blueprint_id: StringName, center: Vector2) -> int:
+	var data: TowerBlueprintData = _tower_table.get(blueprint_id) as TowerBlueprintData
+	if data == null or data.focus == null:
+		return -1
+	var level: int = maxi(0, GGrid.square_height_level(center, data.foundation.footprint))
+	if data.weapon != null and data.weapon.projectile_type == "AURA":
+		return data.weapon.aura_radius_cells + terrain_range_bonus(level)
+	return _get_effective_range(data.focus, data.shaft, level)
+
+
 ## Effective range after Shaft's range_bonus_cells, the cone bonus and the
 ## hill bonus (added last, on top of the 8-cell cap: spec 2026-11-07-3d-terrain §4.2).
 func _get_effective_range(focus: FocusComponent, shaft: ShaftComponent = null, terrain_level: int = 0) -> int:

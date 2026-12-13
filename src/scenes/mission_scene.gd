@@ -148,12 +148,19 @@ var _scenery_critters: SceneryCritters = null
 var _path_traps: PathTraps = null
 var _selected_trap_kind: StringName = &""
 var _trap_visuals: Dictionary[int, PathTrapVisual] = {}
+## Placement range preview (2026-12-14): every tower's range and the overlap
+## with the armed blueprint's ghost, under the tower visuals.
+var _range_overlay: PlacementRangeOverlay = null
 
 
 func _ready() -> void:
 	_dynamic_visuals_root = Node2D.new()
 	_dynamic_visuals_root.name = "DynamicVisuals"
 	_gameplay_root.add_child(_dynamic_visuals_root)
+	_range_overlay = PlacementRangeOverlay.new()
+	_range_overlay.name = "PlacementRangeOverlay"
+	_range_overlay.visible = false
+	_dynamic_visuals_root.add_child(_range_overlay)
 	# Hero-damage spec §4.4: mirrors the_gap.gd's identical injection.
 	($GameplayRoot/DamageStatus as DamageStatus).set_hero_stats(_hero)
 	# Wind-up presentation spec §3: Hero-side combat feedback (flash, vignette, death sequence).
@@ -1078,9 +1085,11 @@ func _spawn_placement_reject_flash(center: Vector2, blueprint_id: StringName) ->
 ## own doc comment in event_bus.gd for the full rationale).
 func _update_placement_preview() -> void:
 	if _selected_trap_kind != &"":
+		_range_overlay.clear_rings()
 		_update_trap_preview()
 		return
 	if _selected_blueprint_id == &"":
+		_range_overlay.clear_rings()
 		GEventBus.tower_placement_preview_updated.emit(Vector2i(-1, -1), Vector2i.ZERO, false)
 		return
 	var blueprints: Dictionary = GGameDataRegistry.get_all_tower_blueprints()
@@ -1093,6 +1102,28 @@ func _update_placement_preview() -> void:
 	var lift: float = _terrain_lift(center)
 	GEventBus.tower_placement_preview_updated.emit(GGrid.logical_top_left(center, size), size, preview.valid,
 			center, GGrid.covered_cells(GGrid.square_rect(center, size)), lift, preview.cost)
+	_update_range_overlay(center, lift, preview.valid)
+
+
+## Placement range preview: the ghost's reach at `center` (drawn `lift` px up
+## the screen, on the hilltop) and every placed tower's reach at its visual.
+func _update_range_overlay(center: Vector2, lift: float, valid: bool) -> void:
+	var reach: int = _tower_system.preview_reach_cells(_selected_blueprint_id, center)
+	if reach <= 0:
+		_range_overlay.clear_rings()
+		return
+	var data: TowerBlueprintData = GGameDataRegistry.get_all_tower_blueprints().get(_selected_blueprint_id) as TowerBlueprintData
+	var ghost_aura: bool = data != null and data.weapon != null and data.weapon.projectile_type == "AURA"
+	var others: Array[Dictionary] = []
+	for tower_id: int in _tower_system.placed_towers:
+		var state: TowerMissionState = _tower_system.placed_towers[tower_id] as TowerMissionState
+		var vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+		others.append({
+			"center": vis.position if vis != null else state.world_position,
+			"radius": WorldRange.radius_px(_tower_system.reach_cells_of(state)),
+			"aura": state.weapon != null and state.weapon.projectile_type == "AURA",
+		})
+	_range_overlay.show_rings(center - Vector2(0.0, lift), WorldRange.radius_px(reach), ghost_aura, valid, others)
 
 
 # ---------------------------------------------------------------------------
