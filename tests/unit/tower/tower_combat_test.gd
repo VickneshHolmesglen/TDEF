@@ -66,8 +66,12 @@ class _StubPath extends RefCounted:
 ## without simulating time, so existing test math (attacks-per-N-frames,
 ## total-damage totals) stays valid unchanged.
 class _StubProjectileManager extends ProjectileManager:
+	## Aim point of the last fired shot (leading-shot tests).
+	var last_target_position: Vector2 = Vector2.INF
+
 	func fire(tower_id: int, _projectile_type: StringName, _origin: Vector2,
 			target_entity_id: int, target_position: Vector2, damage_payload: Dictionary) -> bool:
+		last_target_position = target_position
 		var arrival_cell: Vector2i = _tower_system.world_to_cell(target_position)
 		_tower_system.on_projectile_arrived(tower_id, target_entity_id, arrival_cell, damage_payload)
 		return true
@@ -566,3 +570,49 @@ func test_tower_boons_eagle_eye_adds_one_range_cell() -> void:
 	assert_int(before).is_equal(4)
 	assert_int(_ts._get_effective_range(focus)).is_equal(5)
 	boons.free()
+
+
+# ---------------------------------------------------------------------------
+# Leading shots (backlog 2026-12-14): lobbed shells aim where the monster
+# will be after the flight time; homing shots keep the live position.
+# ---------------------------------------------------------------------------
+
+func _fire_once_with_lead(projectile_type: String) -> Vector2:
+	var data: TowerBlueprintData = _make_data()
+	data.weapon.projectile_type = projectile_type
+	_place(_ts, data, Vector2i(8, 6))
+	_ts._monster_cache[1] = {"cell": Vector2i(10, 6), "hp": 9999.0, "is_armored": false}
+	_ts.monster_position_source = func(_id: int) -> Vector2: return Vector2(672.0, 416.0)
+	var asked: Array[float] = []
+	_ts.monster_lead_source = func(_id: int, seconds: float) -> Vector2:
+		asked.append(seconds)
+		return Vector2(672.0 + 128.0 * seconds, 416.0)
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	_ts._tick_combat(DELTA)
+	await get_tree().process_frame
+	if projectile_type == "BALLISTIC":
+		assert_array(asked).contains([ProjectileManager.BASE_FLIGHT_TIME_SEC])
+	return (_ts._projectile_manager as _StubProjectileManager).last_target_position
+
+
+func test_ballistic_shot_aims_at_lead_position_after_flight_time() -> void:
+	var aim: Vector2 = await _fire_once_with_lead("BALLISTIC")
+	# 2 cells/s x 0.5 s = 64 px ahead of the live position
+	assert_vector(aim).is_equal_approx(Vector2(736.0, 416.0), Vector2(0.01, 0.01))
+
+
+func test_homing_shot_keeps_live_position() -> void:
+	var aim: Vector2 = await _fire_once_with_lead("HOMING")
+	assert_vector(aim).is_equal_approx(Vector2(672.0, 416.0), Vector2(0.01, 0.01))
+
+
+func test_ballistic_shot_falls_back_to_live_position_without_lead_source() -> void:
+	var data: TowerBlueprintData = _make_data()
+	_place(_ts, data, Vector2i(8, 6))
+	_ts._monster_cache[1] = {"cell": Vector2i(10, 6), "hp": 9999.0, "is_armored": false}
+	_ts.monster_lead_source = func(_id: int, _seconds: float) -> Vector2: return Vector2.INF
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	_ts._tick_combat(DELTA)
+	await get_tree().process_frame
+	var aim: Vector2 = (_ts._projectile_manager as _StubProjectileManager).last_target_position
+	assert_vector(aim).is_equal(_ts._grid.cell_to_world(Vector2i(10, 6)))

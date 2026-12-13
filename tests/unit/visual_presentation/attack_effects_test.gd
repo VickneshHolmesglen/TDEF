@@ -183,3 +183,31 @@ func test_projectile_unknown_path_keeps_the_plain_look() -> void:
 	assert_float(p.head_size()).is_equal(AttackStyle.params(AttackStyle.ARROW)["head"] as float)
 	p.free()
 	target.free()
+
+
+func test_led_cannon_shot_lands_on_the_lead_point_after_the_flight_time() -> void:
+	# Leading shots (2026-12-14): the shell aims ahead of the monster and lands
+	# when the logical shot deals its damage.
+	var target := Node2D.new()
+	add_child(target)
+	target.global_position = Vector2(300.0, 0.0)
+	var p: ProjectileVisual = ProjectileVisualScene.instantiate()
+	add_child(p)
+	p.configure("physical", "BALLISTIC", Vector2.ZERO, target, 0.0, "", false, AttackStyle.CANNON)
+	p.set_ballistic_aim(Vector2(364.0, 0.0), ProjectileManager.BASE_FLIGHT_TIME_SEC)
+	assert_vector(p.ballistic_point(1.0)).is_equal_approx(Vector2(364.0, 0.0), Vector2(0.01, 0.01))
+	assert_float(p._flight_duration).is_equal_approx(ProjectileManager.BASE_FLIGHT_TIME_SEC, 0.0001)
+	target.free()
+
+
+func test_set_ballistic_aim_ignores_homing_shots() -> void:
+	var target := Node2D.new()
+	add_child(target)
+	target.global_position = Vector2(300.0, 0.0)
+	var p: ProjectileVisual = ProjectileVisualScene.instantiate()
+	add_child(p)
+	p.configure("ranged", "HOMING", Vector2.ZERO, target, 0.0, "", false, AttackStyle.ARROW)
+	var start_duration: float = p._flight_duration
+	p.set_ballistic_aim(Vector2(999.0, 0.0), 2.0)
+	assert_float(p._flight_duration).is_equal(start_duration)
+	target.free()

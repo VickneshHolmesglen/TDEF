@@ -983,6 +983,38 @@ func get_monster_world_position(entity_id: int) -> Vector2:
 	return entity.global_position
 
 
+## Where a live monster will be `seconds` from now if it keeps walking its
+## route at its current effective speed (slows, stuns, haste and wading
+## included), or Vector2.INF when the id is unknown or freed. Walks the route
+## anchor along the remaining cell-centre path and keeps the monster's current
+## sideways lane offset; at the end of the route it stops on the goal.
+## Lobbed tower shots aim here so they land on fast monsters
+## (backlog 2026-12-14, "projectiles lead moving targets").
+## Example: a 2 cells/s monster on a straight lane, 0.5 s ahead -> 1 cell further on.
+func predict_monster_world_position(entity_id: int, seconds: float) -> Vector2:
+	var entity: MonsterEntity = _entity_lookup.get(entity_id) as MonsterEntity
+	if entity == null or not is_instance_valid(entity):
+		return Vector2.INF
+	var path: Array[Vector2i] = entity.current_path
+	var step: int = entity.path_step_index
+	if path.is_empty() or step >= path.size() or seconds <= 0.0:
+		return entity.global_position
+	var offset: Vector2 = entity.global_position - entity.path_anchor
+	var point: Vector2 = entity.path_anchor
+	var budget: float = _effective_speed(entity) * CELL_SIZE * seconds
+	while budget > 0.0 and step < path.size():
+		var next: Vector2 = _grid.cell_to_world(path[step])
+		var dist: float = point.distance_to(next)
+		if budget >= dist:
+			point = next
+			budget -= dist
+			step += 1
+		else:
+			point += point.direction_to(next) * budget
+			budget = 0.0
+	return point + offset
+
+
 ## Max HP (scaled_hp) of a live monster, or 0.0 when the id is unknown or freed. Lets
 ## presentation (ImpactFeedback) scale hit feel by the share of HP a hit removed.
 func get_monster_max_hp(entity_id: int) -> float:

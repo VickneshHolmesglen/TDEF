@@ -387,6 +387,19 @@ func _update_beam() -> void:
 	_line.points = _tail_points(to_local(_start_position), to_local(target_pos))
 
 
+## Leads a BALLISTIC shot (2026-12-14): the shell flies to `aim` (where the
+## monster will be) and lands after `flight_time` seconds, the same moment the
+## logical shot deals its damage. Call after configure(); no-op for other types.
+## Example: p.set_ballistic_aim(predicted_point, ProjectileManager.BASE_FLIGHT_TIME_SEC)
+func set_ballistic_aim(aim: Vector2, flight_time: float) -> void:
+	if _projectile_type != "BALLISTIC":
+		return
+	_target_last_known = aim
+	_flight_duration = maxf(flight_time, 0.05)
+	if aim != _start_position:
+		_heading = (aim - _start_position).normalized()
+
+
 ## Straight flight path to the target's fire-time position (Rule 19: BALLISTIC
 ## continues to the last-known position, it does not re-track a moving target).
 func _update_ballistic() -> void:

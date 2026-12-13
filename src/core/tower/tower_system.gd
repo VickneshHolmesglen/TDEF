@@ -117,6 +117,10 @@ var _hero_cell: Vector2i = Vector2i(-1, -1)
 ## When unset (unit fixtures) a monster or the Hero is measured from the centre
 ## of its cached cell.
 var monster_position_source: Callable = Callable()
+## Leading shots (2026-12-14): monster_lead_source(entity_id, seconds) -> Vector2,
+## where the monster will be after `seconds` (Vector2.INF when unknown). Lobbed
+## (BALLISTIC) shots aim there. Unset = aim at the live position.
+var monster_lead_source: Callable = Callable()
 ## Burrowers (2026-12-07): monster_targetable_source(entity_id) -> bool, false
 ## while the monster is underground. Injected by MissionScene; unset = all targetable.
 var monster_targetable_source: Callable = Callable()
@@ -741,6 +745,18 @@ func _monster_position(entity_id: int) -> Vector2:
 	return _grid.cell_to_world((_monster_cache[entity_id] as Dictionary)["cell"] as Vector2i)
 
 
+## Where a cached monster will be `seconds` from now (the injected lead
+## source), falling back to its live position. A lobbed shell aims here so it
+## lands on a moving monster instead of behind it.
+## Example: _monster_lead_position(id, 0.5) for a 0.5 s shell flight.
+func _monster_lead_position(entity_id: int, seconds: float) -> Vector2:
+	if monster_lead_source.is_valid():
+		var lead: Vector2 = monster_lead_source.call(entity_id, seconds)
+		if lead != Vector2.INF:
+			return lead
+	return _monster_position(entity_id)
+
+
 ## The Hero's world position for the stealth reveal rule; Vector2.INF when
 ## there is no living Hero.
 func _hero_position() -> Vector2:
@@ -877,6 +893,8 @@ func _try_attack(state: TowerMissionState) -> void:
 		# place_tower_at() (unit fixtures) has no world_position; use its cell.
 		var origin_world: Vector2 = _tower_center(state)
 		var target_world: Vector2 = _monster_position(target_id)
+		if state.weapon.projectile_type == "BALLISTIC":
+			target_world = _monster_lead_position(target_id, ProjectileManager.BASE_FLIGHT_TIME_SEC)
 		var fired: bool = _projectile_manager.fire(state.tower_id, StringName(state.weapon.projectile_type),
 				origin_world, target_id, target_world, payload)
 		if not fired:

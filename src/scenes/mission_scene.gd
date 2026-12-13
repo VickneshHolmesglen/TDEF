@@ -170,6 +170,7 @@ func _ready() -> void:
 	# Gridless ranges (option C, ADR-0005 amendment 2026-11-04): range, splash,
 	# aura and reveal checks measure true positions, not cell centres.
 	_tower_system.monster_position_source = _monster_manager.get_monster_world_position
+	_tower_system.monster_lead_source = _monster_manager.predict_monster_world_position
 	_tower_system.hero_position_source = _hero_world_position
 	_monster_manager.hero_position_source = _hero_world_position
 	_hero.monster_position_source = _monster_manager.get_monster_world_position
@@ -569,6 +570,13 @@ func _on_tower_projectile_fired(tower_id: int, target_monster_id: int, is_armore
 	var aoe_radius_world: float = WorldRange.radius_px(state.weapon.aoe_radius_cells) if state.weapon.aoe_radius_cells > 0 else 0.0
 	projectile.configure(state.foundation.archetype, state.weapon.projectile_type,
 			muzzle, target, aoe_radius_world, state.weapon.element, is_armored, style, state.specialization)
+	if state.weapon.projectile_type == "BALLISTIC":
+		# Lead the shot: the shell lands where the monster will be when the
+		# damage lands (the logical flight time), not where it stood.
+		var flight: float = ProjectileManager.BASE_FLIGHT_TIME_SEC
+		var aim: Vector2 = _monster_manager.predict_monster_world_position(target_monster_id, flight)
+		if aim != Vector2.INF:
+			projectile.set_ballistic_aim(aim, flight)
 	var flash := AttackBurstVfx.new()
 	flash.name = "MuzzleFlash"
 	_dynamic_visuals_root.add_child(flash)
