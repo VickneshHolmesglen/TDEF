@@ -208,6 +208,10 @@ MISSION_SELECT_BROWSE_HINT,Select a mission to choose its difficulty and run mod
 MISSION_SELECT_DIFFICULTY_HEADER,Difficulty
 MISSION_SELECT_MODIFIERS_HEADER,Run Modifiers
 HUD_SELL,Sell
+HUD_SELL_FOR,Sell +%dg
+HUD_UNDO,Undo
+HUD_UNDO_FOR,Undo +%dg
+HUD_UNDO_TOOLTIP,Take back the last tower you placed for its full price (Ctrl+Z). Towers placed since the last wave sell for their full price.
 HUD_TARGET_PREFIX,Target: %s
 HUD_TARGET_TOOLTIP,"Which monster this tower shoots. Click to change."
 TARGETING_CLOSEST_TO_GOAL,First

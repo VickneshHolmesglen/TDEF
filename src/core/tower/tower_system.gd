@@ -139,6 +139,14 @@ var _projectile_manager: ProjectileManager = null
 # Lifecycle
 # ---------------------------------------------------------------------------
 
+## Sell refund share for a tower that has already stood through a wave.
+const SELL_REFUND_FRACTION: float = 0.4
+
+## Build-phase undo (2026-12-14): towers placed since the last wave started,
+## oldest first. They sell back at their full price, and undo_last_placement()
+## takes back the newest one. Cleared when a wave starts and on a fresh grid.
+var _undo_ids: Array[int] = []
+
 ## Between-wave boons (wave-boons spec 2026-12-07): mission-long damage,
 ## attack speed, range and crit bonuses for every tower. Injected by
 ## MissionScene; null (no boons) in tests and the_gap.
@@ -172,6 +180,7 @@ func _ready() -> void:
 	GEventBus.wave_completed.connect(_on_wave_completed)
 	GEventBus.boss_tower_attack_attempted.connect(_on_boss_tower_attack_attempted)
 	GEventBus.tower_sell_requested.connect(_on_tower_sell_requested)
+	GEventBus.tower_undo_requested.connect(undo_last_placement)
 	GEventBus.tower_targeting_cycle_requested.connect(_on_tower_targeting_cycle_requested)
 	GEventBus.tower_specialization_requested.connect(_on_tower_specialization_requested)
 	GEventBus.hero_position_changed.connect(_on_hero_position_changed)
@@ -191,6 +200,7 @@ func _exit_tree() -> void:
 	GEventBus.wave_completed.disconnect(_on_wave_completed)
 	GEventBus.boss_tower_attack_attempted.disconnect(_on_boss_tower_attack_attempted)
 	GEventBus.tower_sell_requested.disconnect(_on_tower_sell_requested)
+	GEventBus.tower_undo_requested.disconnect(undo_last_placement)
 	GEventBus.tower_targeting_cycle_requested.disconnect(_on_tower_targeting_cycle_requested)
 	GEventBus.tower_specialization_requested.disconnect(_on_tower_specialization_requested)
 	GEventBus.hero_position_changed.disconnect(_on_hero_position_changed)
@@ -378,6 +388,7 @@ func specialize_tower(tower_id: int, path: StringName) -> bool:
 	state.placement_cost += cost
 	GEventBus.resources_changed.emit(-cost, &"tower_specialized")
 	GEventBus.tower_specialized.emit(tower_id, path)
+	_emit_undo_changed()
 	return true
 
 
@@ -545,6 +556,7 @@ func place_tower_at(blueprint_id: StringName, center: Vector2) -> bool:
 	state.current_hp = state.max_hp
 	state.attack_timer_remaining = 0.0  # Fire on first combat frame
 	placed_towers[tower_id] = state
+	_undo_ids.append(tower_id)
 	GEventBus.resources_changed.emit(-cost, &"tower_placed")
 	var placed_in_scout: bool = _current_phase == Phase.SCOUT
 	var payload := TowerPlacedEvent.new()
@@ -576,6 +588,7 @@ func place_tower_at(blueprint_id: StringName, center: Vector2) -> bool:
 	if placed_in_scout and state.foundation.pre_placement_perk != "":
 		_apply_pre_placement_perk(state)
 		GEventBus.pre_placement_perk_activated.emit(tower_id, state.foundation.pre_placement_perk)
+	_emit_undo_changed()
 	return true
 
 
@@ -657,10 +670,23 @@ func get_placement_preview_at(blueprint_id: StringName, center: Vector2) -> Plac
 	return preview
 
 
-## Sell a placed tower. Returns true on success.
+## Gold a sale of `tower_id` pays back right now, or -1 for an unknown tower.
+## A tower placed since the last wave started pays back everything it cost
+## (placement plus any branch bought); one that stood through a wave pays
+## round(paid price x SELL_REFUND_FRACTION).
+## Example: tower_system.sell_refund(id)  # 60 just after placing, 24 after a wave
+func sell_refund(tower_id: int) -> int:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	if state == null:
+		return -1
+	if _undo_ids.has(tower_id):
+		return state.placement_cost
+	return roundi(state.placement_cost * SELL_REFUND_FRACTION)
+
+
+## Sell a placed tower for sell_refund(). Returns true on success.
 ##
-## Refund = round(placement_cost × 0.4). Blocked during WAVE_ACTIVE (AC-21).
-## Emits tower_removed (not tower_destroyed).
+## Blocked during WAVE_ACTIVE (AC-21). Emits tower_removed (not tower_destroyed).
 func sell_tower(tower_id: int) -> bool:
 	if _current_phase == Phase.WAVE_ACTIVE:
 		return false
@@ -668,13 +694,38 @@ func sell_tower(tower_id: int) -> bool:
 		push_error("[TowerSystem] sell_tower: unknown tower_id %d" % tower_id)
 		return false
 	var state: TowerMissionState = placed_towers[tower_id] as TowerMissionState
-	var refund: int = roundi(state.placement_cost * 0.4)
+	var refund: int = sell_refund(tower_id)
 	_grid.remove_tower(tower_id)
 	placed_towers.erase(tower_id)
+	_undo_ids.erase(tower_id)
 	GEventBus.resources_changed.emit(refund, &"tower_sold")
 	GEventBus.tower_removed.emit(tower_id, state.grid_position,
 			String(state.foundation.archetype), state.power.constellation_eligibility_tag)
+	_emit_undo_changed()
 	return true
+
+
+## The newest tower that undo_last_placement() would take back, or -1.
+func last_undoable_tower() -> int:
+	if _current_phase == Phase.WAVE_ACTIVE or _undo_ids.is_empty():
+		return -1
+	return _undo_ids.back()
+
+
+## Build-phase undo: sells the newest tower placed since the last wave
+## started for its full price. Returns true when a tower was taken back.
+## Listens to tower_undo_requested (HUD Undo button, Ctrl+Z).
+## Example: tower_system.undo_last_placement()
+func undo_last_placement() -> bool:
+	var tower_id: int = last_undoable_tower()
+	return tower_id != -1 and sell_tower(tower_id)
+
+
+## Tells the HUD which tower Undo would take back and for how much
+## (tower_undo_changed; -1 and 0 when nothing can be undone).
+func _emit_undo_changed() -> void:
+	var tower_id: int = last_undoable_tower()
+	GEventBus.tower_undo_changed.emit(tower_id, sell_refund(tower_id) if tower_id != -1 else 0)
 
 
 ## Mission-End Building Material Surplus Grant (2026-08-17, Tower Components,
@@ -1514,6 +1565,8 @@ func _on_monster_breached(entity_id: int, _monster_id: StringName, _tier: int) -
 ## trigger -- "Counters... are accumulated during WAVE_ACTIVE and reset at the
 ## start of each new wave on wave_started."
 func _on_wave_started(_wave_number: int, _total_waves: int, _wave_difficulty: float) -> void:
+	_undo_ids.clear()
+	_emit_undo_changed()
 	for id: int in placed_towers:
 		var state: TowerMissionState = placed_towers[id] as TowerMissionState
 		state.scatter_index = 0
@@ -1582,12 +1635,14 @@ func _on_grid_initialized(_cols: int, _rows: int, _cell_size: float) -> void:
 ## Removes every placed tower without a refund and emits tower_removed for
 ## each. Does not touch the Grid: call it when the Grid is already reset.
 func clear_all_towers() -> void:
+	_undo_ids.clear()
 	var ids: Array = placed_towers.keys()
 	for id: int in ids:
 		var state: TowerMissionState = placed_towers[id] as TowerMissionState
 		placed_towers.erase(id)
 		GEventBus.tower_removed.emit(id, state.grid_position,
 				String(state.foundation.archetype), state.power.constellation_eligibility_tag)
+	_emit_undo_changed()
 
 
 func _on_tower_sell_requested(tower_id: int) -> void:

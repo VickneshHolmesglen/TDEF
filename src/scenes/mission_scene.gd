@@ -920,6 +920,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_update_placement_preview()
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
 		GEventBus.player_ready.emit()
+	elif event.is_action_pressed(&"undo_placement"):
+		GEventBus.tower_undo_requested.emit()
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"game_speed_cycle"):
 		var game_speed: GameSpeed = GameSpeed.find(get_tree())
 		if game_speed != null:
@@ -969,6 +972,7 @@ func inspect_tower_at(pointer: Vector2) -> int:
 			_tower_system.get_specialization(tower_id))
 	GEventBus.tower_veterancy_shown.emit(tower_id, _tower_system.get_rank(tower_id),
 			_tower_system.get_kills(tower_id))
+	GEventBus.tower_sell_value_shown.emit(tower_id, _tower_system.sell_refund(tower_id))
 	return tower_id
 
 

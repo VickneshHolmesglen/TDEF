@@ -29,6 +29,9 @@ signal route_updated(routes: Array)
 ## disappear during PRE_WAVE, not just become non-interactive, so it's a
 ## sibling of NonReadyControls rather than a child of it.
 @onready var _sell_button: Button = $SellButton
+## Build-phase undo (2026-12-14): takes back the newest tower placed since
+## the last wave started, for its full price. Left of Ready.
+@onready var _undo_button: Button = $UndoButton
 ## Cycles the inspected tower's targeting mode (First/Last/Strongest/...).
 @onready var _target_button: Button = $TargetButton
 ## Everything except Ready/Sell — build list, cell overlay/cursor.
@@ -222,6 +225,11 @@ var _veterancy_label: Label = null
 var _veterancy_tower_id: int = -1
 var _veterancy_rank: int = 0
 var _veterancy_kills: int = 0
+## Gold a sale of the inspected tower pays back (tower_sell_value_shown), -1 = unknown.
+var _sell_refund: int = -1
+## Tower Undo would take back and its refund (tower_undo_changed), -1 = none.
+var _undo_tower_id: int = -1
+var _undo_refund: int = 0
 
 ## Tower Stats Panel (player-requested 2026-08-16, "UI Changes.PNG" blue box):
 ## shows the selected Build Panel tile's full stats while it's armed for
@@ -251,6 +259,12 @@ func _ready() -> void:
 	_ready_button.focus_entered.connect(_update_ready_focus_ring)
 	_ready_button.focus_exited.connect(_update_ready_focus_ring)
 	_sell_button.pressed.connect(_on_sell_pressed)
+	_undo_button.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
+	_undo_button.tooltip_text = tr(&"HUD_UNDO_TOOLTIP")
+	_undo_button.pressed.connect(_on_undo_pressed)
+	GEventBus.tower_undo_changed.connect(_on_tower_undo_changed)
+	GEventBus.tower_sell_value_shown.connect(_on_tower_sell_value_shown)
+	GEventBus.tower_removed.connect(_on_tower_removed)
 	_target_button.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
 	_target_button.tooltip_text = tr(&"HUD_TARGET_TOOLTIP")
 	_target_button.pressed.connect(_on_target_pressed)
@@ -305,6 +319,12 @@ func _exit_tree() -> void:
 		GEventBus.tower_specialized.disconnect(_on_tower_specialized)
 	if GEventBus.tower_veterancy_shown.is_connected(_on_tower_veterancy_shown):
 		GEventBus.tower_veterancy_shown.disconnect(_on_tower_veterancy_shown)
+	if GEventBus.tower_undo_changed.is_connected(_on_tower_undo_changed):
+		GEventBus.tower_undo_changed.disconnect(_on_tower_undo_changed)
+	if GEventBus.tower_sell_value_shown.is_connected(_on_tower_sell_value_shown):
+		GEventBus.tower_sell_value_shown.disconnect(_on_tower_sell_value_shown)
+	if GEventBus.tower_removed.is_connected(_on_tower_removed):
+		GEventBus.tower_removed.disconnect(_on_tower_removed)
 	if _input_mode_tracker != null and _input_mode_tracker.input_mode_changed.is_connected(_update_ready_focus_ring):
 		_input_mode_tracker.input_mode_changed.disconnect(_update_ready_focus_ring)
 	if _input_mode_tracker != null and _input_mode_tracker.input_mode_changed.is_connected(_update_sell_focus_ring):
@@ -670,7 +690,10 @@ func set_pre_wave_interactivity(is_pre_wave: bool) -> void:
 ## — the two independent axes this AC gates on.
 func _update_sell_button_existence() -> void:
 	_sell_button.visible = not _is_pre_wave and _inspected_tower_id != -1
+	_sell_button.text = tr(&"HUD_SELL_FOR") % _sell_refund if _sell_refund >= 0 else tr(&"HUD_SELL")
 	_target_button.visible = _sell_button.visible
+	_undo_button.visible = not _is_pre_wave and _undo_tower_id != -1
+	_undo_button.text = tr(&"HUD_UNDO_FOR") % _undo_refund
 	_refresh_spec_buttons()
 	_refresh_veterancy_label()
 
@@ -678,6 +701,8 @@ func _update_sell_button_existence() -> void:
 ## Public setter for the (out-of-scope, assumed-external) Tower Info Panel
 ## selection state — this story only reads/holds the id, per its own scope note.
 func set_inspected_tower(tower_id: int) -> void:
+	if tower_id != _inspected_tower_id:
+		_sell_refund = -1
 	_inspected_tower_id = tower_id
 	_update_sell_button_existence()
 
@@ -692,6 +717,41 @@ func set_inspected_tower(tower_id: int) -> void:
 func _on_sell_pressed() -> void:
 	GEventBus.tower_sell_requested.emit(_inspected_tower_id)
 	set_inspected_tower(-1)
+
+
+## Sell value of the selected tower, sent by the mission scene after tower_inspected.
+func _on_tower_sell_value_shown(tower_id: int, refund: int) -> void:
+	if tower_id != _inspected_tower_id:
+		return
+	_sell_refund = refund
+	_update_sell_button_existence()
+
+
+## Undo button state from TowerSystem (-1 = nothing to undo).
+func _on_tower_undo_changed(tower_id: int, refund: int) -> void:
+	_undo_tower_id = tower_id
+	_undo_refund = refund
+	_update_sell_button_existence()
+
+
+func _on_undo_pressed() -> void:
+	GEventBus.tower_undo_requested.emit()
+
+
+## An undone (or otherwise removed) tower drops out of the selection.
+func _on_tower_removed(tower_id: int, _grid_position: Vector2i, _archetype: String, _tag: String) -> void:
+	if tower_id == _inspected_tower_id:
+		set_inspected_tower(-1)
+
+
+## The Undo button, for tests and the live check.
+func get_undo_button() -> Button:
+	return _undo_button
+
+
+## The Sell button, for tests and the live check.
+func get_sell_button() -> Button:
+	return _sell_button
 
 
 ## Selection from the mission scene (a click on a placed tower, -1 = none).

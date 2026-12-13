@@ -349,6 +349,21 @@ signal tower_sabotaged(tower_id: int, duration: float, source_position: Vector2)
 ## Tower System must guard against this arriving outside valid phases.
 signal tower_sell_requested(tower_id: int)
 
+## Emitted by the Mission HUD's Undo button and the Ctrl+Z hotkey (build
+## phase). TowerSystem takes back the newest tower placed since the last wave
+## started, for its full price (TowerSystem.undo_last_placement).
+signal tower_undo_requested()
+
+## Emitted by TowerSystem whenever the tower Undo would take back changes
+## (a placement, a sale, a wave start): its id and full refund, or -1 and 0
+## when nothing can be undone. Subscriber: PlanningCluster (Undo button).
+signal tower_undo_changed(tower_id: int, refund: int)
+
+## Emitted by the mission scene right after tower_inspected: the gold a sale
+## of the selected tower pays back now (-1 when nothing is selected).
+## Subscriber: PlanningCluster (Sell button label).
+signal tower_sell_value_shown(tower_id: int, refund: int)
+
 ## Emitted by the mission scene when the player clicks a placed tower (no
 ## blueprint armed), or with tower_id -1 when the click selects nothing.
 ## targeting_mode is the tower's current mode. Subscriber: PlanningCluster

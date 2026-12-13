@@ -71,6 +71,7 @@ func test_flat_tower_costs_base() -> void:
 func test_sell_refunds_40_percent_of_paid() -> void:
 	_ts.place_tower_at(BLUEPRINT_ID, GGrid.cell_to_world(HILL))
 	var id: int = _ts.placed_towers.keys()[0]
+	_ts._on_wave_started(1, 5, 1.0)  # stood through a wave: no full build-phase refund
 	var before: int = GMissionEconomy.get_gold_balance()
 	assert_bool(_ts.sell_tower(id)).is_true()
 	assert_int(GMissionEconomy.get_gold_balance() - before).is_equal(50)

@@ -30,6 +30,14 @@ offset_bottom = 664.0
 visible = false
 text = "HUD_SELL"
 
+[node name="UndoButton" type="Button" parent="."]
+offset_left = 976.0
+offset_top = 672.0
+offset_right = 1120.0
+offset_bottom = 712.0
+visible = false
+text = "HUD_UNDO"
+
 [node name="TargetButton" type="Button" parent="."]
 offset_left = 976.0
 offset_top = 624.0

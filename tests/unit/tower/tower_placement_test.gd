@@ -296,6 +296,7 @@ func test_sell_tower_intermission_succeeds_refunds_gold() -> void:
 	_ts.place_tower(BLUEPRINT_ID, Vector2i(5, 5))
 	var tower_id: int = _ts.placed_towers.keys()[0] as int
 	var gold_after_place: int = GMissionEconomy.get_gold_balance()  # 70
+	_ts._on_wave_started(1, 5, 1.0)  # stood through a wave: no full build-phase refund
 
 	_spy.watch(GEventBus.tower_removed)
 	var result: bool = _ts.sell_tower(tower_id)
