@@ -350,6 +350,7 @@ func _process_drops(payload: MonsterDiedEvent) -> void:
 		# (unlike Formula 2's wave-scaled math) — a fixed 1 matches the
 		# "found a single rare item" framing of a flat, unscaled chance roll.
 		GEventBus.materials_earned.emit(String(&"menagerie_lure"), 1, payload.kill_source)
+		GEventBus.loot_dropped.emit(payload.world_position, &"menagerie_lure", 1)
 	var table: DropTableResource = _resolve_drop_table(payload)
 	if table == null:
 		return
@@ -378,6 +379,7 @@ func _process_drops(payload: MonsterDiedEvent) -> void:
 			payload.wave_reward_scalar
 		)
 		GEventBus.materials_earned.emit(String(entry.material_id), quantity, payload.kill_source)
+		GEventBus.loot_dropped.emit(payload.world_position, entry.material_id, quantity)
 
 
 ## Forager temperament (menagerie-rehoming spec): HABITAT bonus to drop

@@ -100,6 +100,7 @@ cloud_shadow_strength = 0.26
 cloud_shadow_speed_px = 7.0
 motes_amount = 90
 mote_color = Color(0.6, 1, 0.4, 0.9)
+weather = "fog"
 haze_strength = 0.24
 haze_color = Color(0.16, 0.24, 0.14, 1)
 bloom = 0.35

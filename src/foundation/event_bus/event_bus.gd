@@ -191,9 +191,47 @@ signal supply_cache_dropped(cache_id: int, world_position: Vector2, lifetime: fl
 ## Key subscribers: MissionScene (burst visual), MissionHud (toast), audio.
 signal supply_cache_collected(cache_id: int, world_position: Vector2, gold: int, heal: int)
 
+## Loot (2026-12-10): a kill dropped `quantity` of `material_id` at
+## `world_position`. Fires right after the matching materials_earned (the
+## material is already granted); presentation only.
+## Key subscribers: MissionScene (loot burst that flies to the hero).
+signal loot_dropped(world_position: Vector2, material_id: StringName, quantity: int)
+
+## A loot gem from a loot_dropped burst reached the hero (cosmetic).
+## Key subscribers: audio (pickup chime).
+signal loot_picked_up(material_id: StringName)
+
+## Tower build animation (2026-12-10): a placed tower's piece landed
+## (0 base, 1 shaft, 2 crown). Cosmetic.
+## Key subscribers: audio (build thud).
+signal tower_piece_landed(piece_index: int)
+
+## Living scenery (2026-12-10): a perched flock of birds burst up at
+## `world_position` (its perch) because a monster or the hero came close.
+## Cosmetic. Key subscribers: audio (wing flutter and chirps).
+signal birds_scattered(world_position: Vector2)
+
 ## Supply cache `cache_id` ran out of time (or the mission ended) unopened.
 ## Key subscribers: MissionScene (crate visual fades out).
 signal supply_cache_expired(cache_id: int)
+
+## Path traps (2026-12-13): the player armed trap `trap_kind` in the build
+## list (&"" disarms). Key subscribers: MissionScene (placement cursor).
+signal trap_selected(trap_kind: StringName)
+
+## Trap `trap_id` of kind `trap_kind` was placed on the lane cell centred on
+## `world_position`; its price went through resources_changed.
+## Key subscribers: MissionScene (trap visual), MissionHud build list.
+signal trap_placed(trap_id: int, trap_kind: StringName, world_position: Vector2)
+
+## Trap `trap_id` fired on `hit_count` monsters; `charges_left` remain.
+## Key subscribers: MissionScene (spring animation), audio.
+signal trap_triggered(trap_id: int, hit_count: int, charges_left: int)
+
+## Trap `trap_id` left the lane: `broken` = it used its last charge (crumble
+## animation), false = cleared by a mission reset (vanishes).
+## Key subscribers: MissionScene (trap visual).
+signal trap_removed(trap_id: int, broken: bool)
 
 ## Mission events (2026-12-08): an ambush pack of `pack_size` breaks in from
 ## the map edge in `warning_seconds`. `approach` holds the world points of its
@@ -324,6 +362,35 @@ signal tower_targeting_cycle_requested(tower_id: int)
 ## Emitted by TowerSystem.set_targeting_mode() after a tower's mode changed.
 signal tower_targeting_mode_changed(tower_id: int, targeting_mode: String)
 
+## Emitted by the mission scene right after tower_inspected: the two upgrade
+## branches the selected tower can still take (empty when it already has one,
+## or nothing is selected), their gold price and the branch it already took
+## (&"" when none; shown on the tower card). Subscriber: PlanningCluster.
+signal tower_specialization_offered(tower_id: int, paths: Array[StringName], cost: int, taken: StringName)
+
+## Emitted by the mission scene right after tower_inspected: the selected
+## tower's veterancy rank (0-3) and the kills credited to it this mission
+## (0, 0 when nothing is selected). Subscriber: PlanningCluster (tower card).
+signal tower_veterancy_shown(tower_id: int, rank: int, kills: int)
+
+## Emitted by the Mission HUD's branch buttons. TowerSystem specialises the
+## tower if the rules allow and answers with tower_specialized.
+signal tower_specialization_requested(tower_id: int, path: StringName)
+
+## Emitted by TowerSystem.specialize_tower() once a tower took a branch.
+signal tower_specialized(tower_id: int, path: StringName)
+
+## Emitted by TowerSystem.overcharge_tower() when a tower starts firing at
+## double rate for `duration` seconds. Subscribers: MissionScene (crown glow),
+## AudioCueDispatcher.
+signal tower_overcharged(tower_id: int, duration: float)
+
+## Emitted by TowerSystem.overcharge_tower() when it refuses: `reason` is
+## TowerSystem.OVERCHARGE_NOT_IN_WAVE / _COOLING / _NO_GOLD, with the seconds
+## of cooldown left and the gold price. Subscribers: MissionScene (a short
+## note over the tower), AudioCueDispatcher (denied sound).
+signal tower_overcharge_denied(tower_id: int, reason: StringName, cooldown_left: float, cost: int)
+
 ## Emitted by Mission HUD's Tower Build Panel when the player selects a
 ## buyable tower entry — the mission scene (owner of the real TowerSystem
 ## reference) tracks this as the pending placement selection and uses it
@@ -393,6 +460,20 @@ signal tower_component_equipped(payload: TowerComponentEquippedEvent)
 ## Key subscribers: Mission Scene (tower punch/targeting animation, spawns
 ## the cosmetic ProjectileVisual).
 signal tower_projectile_fired(tower_id: int, target_monster_id: int, is_armored: bool)
+
+## Chain lightning (backlog 2026-12-13): a hit from a weapon with chain_count
+## > 0 arced on. `entity_ids` lists the struck monsters in order, the primary
+## target first. Emitted synchronously, before the deferred tower_attacked
+## hits land, so every listed monster is still alive and drawable.
+## Key subscribers: Mission Scene (ChainLightningVfx arcs).
+signal tower_chain_arced(tower_id: int, entity_ids: PackedInt32Array)
+
+## Elemental reactions (backlog 2026-12-13): two statuses combined on monster
+## `entity_id` at `world_position`. `reaction` is MonsterManager.REACTION_*
+## (&"combust": burn + poison explode; &"shatter": a heavy hit on a chilled
+## monster). The damage is already dealt; presentation only.
+## Key subscribers: Mission Scene (ElementalReactionVfx burst + name note).
+signal elemental_reaction(reaction: StringName, world_position: Vector2, entity_id: int)
 
 ## Key subscribers: Damage & Status, Monster System (direct-hit AND status-tick
 ## subscriptions), Audio, Mission Scene

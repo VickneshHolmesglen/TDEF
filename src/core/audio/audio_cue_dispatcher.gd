@@ -88,6 +88,20 @@ var _hero_cell: Vector2i = UNKNOWN_CELL
 ## "cache from one event, read from another" pattern MonsterManager's own _entity_lookup uses.
 var _tower_cells: Dictionary[int, Vector2i] = {}
 
+## Path traps (2026-12-13, slice 3): each laid trap's cell and its TrapResource.effect, so a
+## trigger plays its own spatial cue (trap_triggered_spikes / _tar / _snare).
+var _trap_cells: Dictionary[int, Vector2i] = {}
+var _trap_effects: Dictionary[int, String] = {}
+## Several traps (or a Tar Pit pulsing on a crowd) can fire in the same frame; one cue of each kind
+## per window keeps a trap-lined lane from drowning out tower hits.
+const TRAP_CUE_MIN_GAP_MSEC: int = 90
+var _last_trap_cue_msec: Dictionary[StringName, int] = {}
+
+## Elemental reactions (2026-12-13, slice 2): a Combust splash or a crit volley can set off several
+## reactions in one frame; one cue per reaction kind per window keeps them a punch, not a roar.
+const REACTION_CUE_MIN_GAP_MSEC: int = 80
+var _last_reaction_cue_msec: Dictionary[StringName, int] = {}
+
 var cue_map: AudioCueMap
 var _lookup: Dictionary[StringName, AudioCueEntry] = {}
 
@@ -221,6 +235,44 @@ func _dispatch_monster_died() -> void:
 func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
 	_hero_cell = UNKNOWN_CELL
 	_tower_cells.clear()
+	_trap_cells.clear()
+	_trap_effects.clear()
+
+
+## Remembers a laid trap's cell and effect for its trigger cue.
+func _on_trap_placed(trap_id: int, trap_kind: StringName, world_position: Vector2) -> void:
+	var res: TrapResource = PathTraps.catalog().get(trap_kind) as TrapResource
+	_trap_effects[trap_id] = res.effect if res != null else "spikes"
+	_trap_cells[trap_id] = Vector2i(floori(world_position.x / MonsterManager.CELL_SIZE),
+			floori(world_position.y / MonsterManager.CELL_SIZE))
+
+
+## Plays the per-effect trap cue (spike thunk, tar squelch, jaw snap) at the trap's cell, at most
+## once per TRAP_CUE_MIN_GAP_MSEC per kind.
+func _dispatch_trap_triggered(trap_id: int) -> void:
+	var cue: StringName = StringName("trap_triggered_%s" % _trap_effects.get(trap_id, "spikes"))
+	var now: int = Time.get_ticks_msec()
+	if now - _last_trap_cue_msec.get(cue, -TRAP_CUE_MIN_GAP_MSEC) < TRAP_CUE_MIN_GAP_MSEC:
+		return
+	_last_trap_cue_msec[cue] = now
+	_dispatch_with_variant(cue, &"trap_triggered", _hero_distance_to(_trap_cells.get(trap_id, _hero_cell)))
+
+
+## Plays `elemental_reaction_<reaction>` (Combust whoosh-boom, Shatter glass crack) at the
+## monster's cell, at most once per REACTION_CUE_MIN_GAP_MSEC per kind. Unauthored reactions
+## stay silent (no generic fallback cue exists).
+## Example: `_dispatch_elemental_reaction(&"combust", Vector2(320, 96))`
+func _dispatch_elemental_reaction(reaction: StringName, world_position: Vector2) -> void:
+	var cue: StringName = StringName("elemental_reaction_%s" % reaction)
+	if not _lookup.has(cue):
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - _last_reaction_cue_msec.get(cue, -REACTION_CUE_MIN_GAP_MSEC) < REACTION_CUE_MIN_GAP_MSEC:
+		return
+	_last_reaction_cue_msec[cue] = now
+	var cell := Vector2i(floori(world_position.x / MonsterManager.CELL_SIZE),
+			floori(world_position.y / MonsterManager.CELL_SIZE))
+	dispatch_cue(cue, _hero_distance_to(cell))
 
 
 func _dispatch_denied_event() -> void:
@@ -290,6 +342,24 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.supply_cache_collected, func(_a: int, _b: Vector2, _c: int, _d: int) -> void: dispatch_cue(&"supply_cache_opened"))
 	_wire(GEventBus.ambush_announced, func(_a: PackedVector2Array, _b: float, _c: int) -> void: dispatch_cue(&"ambush_announced"))
 	_wire(GEventBus.ambush_sprung, func(_a: Vector2, _b: int) -> void: dispatch_cue(&"ambush_sprung"))
+	_wire(GEventBus.loot_picked_up, func(_a: StringName) -> void: dispatch_cue(&"loot_picked_up"))
+	_wire(GEventBus.tower_piece_landed, func(_a: int) -> void: dispatch_cue(&"tower_piece_landed"))
+	_wire(GEventBus.tower_specialized, func(tower_id: int, _b: StringName) -> void:
+			_dispatch_spatial(&"tower_specialized", _tower_cells.get(tower_id, _hero_cell)))
+	_wire(GEventBus.tower_ranked_up, func(tower_id: int, _b: int) -> void:
+			_dispatch_spatial(&"tower_ranked_up", _tower_cells.get(tower_id, _hero_cell)))
+	_wire(GEventBus.tower_overcharged, func(tower_id: int, _b: float) -> void:
+			_dispatch_spatial(&"tower_overcharged", _tower_cells.get(tower_id, _hero_cell)))
+	_wire(GEventBus.tower_overcharge_denied, func(_a: int, _b: StringName, _c: float, _d: int) -> void:
+			_dispatch_denied_event())
+	_wire(GEventBus.trap_placed, _on_trap_placed)
+	_wire(GEventBus.elemental_reaction, func(reaction: StringName, world_position: Vector2, _c: int) -> void:
+			_dispatch_elemental_reaction(reaction, world_position))
+	_wire(GEventBus.trap_triggered, func(trap_id: int, _b: int, _c: int) -> void: _dispatch_trap_triggered(trap_id))
+	_wire(GEventBus.trap_removed, func(trap_id: int, _b: bool) -> void:
+			_trap_cells.erase(trap_id)
+			_trap_effects.erase(trap_id))
+	_wire(GEventBus.birds_scattered, func(_a: Vector2) -> void: dispatch_cue(&"birds_scattered"))
 	_wire(GEventBus.boss_phase_changed, func(_a: int, _b: StringName, _c: int, _d: Vector2) -> void: dispatch_cue(&"boss_phase_changed"))
 	_wire(GEventBus.hero_damage_taken, func(_a: int, _b: int) -> void: dispatch_cue(&"hero_damage_taken"))
 	_wire(GEventBus.monster_hero_attack_winding_up, func(_a: int, _b: float) -> void: _dispatch_windup_warning())

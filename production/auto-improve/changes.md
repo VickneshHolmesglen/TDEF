@@ -62,3 +62,24 @@ Details for each are in `log.md`.
 57. The tower you click to sell or retarget is now marked: a gold ring with turning ticks circles its foot and a gold arrow bobs over its crown
 58. The first mission, The Gap, is now a calm first run: no supply crates drop and no ambush packs break in from the map edge (every later map keeps them)
 59. Every tower type now fires with its own look: archers loose arrows with a twang and splinters, cannons lob iron balls that land in a burst of dust, magic towers launch glowing orbs that flare in rune rings, and siege towers hurl big shot on a high arc that hits with a shockwave and flying debris
+60. Loot now bursts out of defeated monsters: coloured gems arc up, bounce and glint on the ground, then stream to the hero and chime as they're picked up
+61. Towers now build up piece by piece: the base, shaft and crown drop in one after another, each landing with a thud and a puff of dust, and a sold tower lifts apart crown-first in a burst of spinning gold coins
+62. Small flocks of birds now peck and hop on the grass beside the lane, and burst up and fly away with a flutter and chirps when monsters or the hero come close, returning a little later
+63. Grass tufts now bend and flatten as the hero and monsters walk through them, then spring back up once they've passed
+64. Rabbits and frogs now hop about near the map edges and riverbanks, darting away and ducking out of sight when monsters or the hero come close, then popping back up a little later
+65. Glowing embers now rise and grey ash drifts down over the Ashfields
+66. Soft banks of low fog now creep across the Mirefen, with thin wisps drifting over them
+67. Autumn leaves now drift and spin down through the Duskwood in amber, rust and gold
+68. The Ashfields now crackle with fire, the Mirefen drips and croaks, and the Duskwood rustles with birds and an owl
+69. Towers can now take an upgrade branch between waves: pick one of two paths for each tower (e.g. a cannon becomes a splashing Mortar or a Rapid Shot)
+70. A tower that took an upgrade branch now wears a coloured emblem by its crown, picking a branch bursts with colour and a chime, and the tower card names the branch
+71. Each tower upgrade branch now fires its own kind of shot: Mortars lob big shells with a bigger blast, Volley towers loose three arrows at once, and Breacher hits crack armour open
+72. Towers can now be overcharged mid-wave: click one to pay a little gold for 5 seconds of double fire rate, with a glowing, crackling crown and a cooldown
+73. Two new support towers: the War Drum speeds up nearby towers' attacks and the Seer's Lantern extends their range, each pulsing a coloured ring
+74. Spike Traps can now be laid on the monster path between waves: they spring up and stab every goblin that steps on them, then wear out after 15 uses
+75. Two new path traps: the Tar Pit slows every monster wading through its black pool, and the Bear Trap snaps shut on the first monster to step in and holds it in place
+76. Path traps now make their own sounds (a spike thunk, a tar squelch, a jaw snap) and show how many uses they have left on a small badge that turns red when they're nearly worn out
+77. Towers that rack up kills now show it: each veterancy rank also makes the tower attack 5% faster, a gold "Rank up!" note and chime mark the promotion, and the tower card shows its stars, kills, bonus and the kills needed for the next rank
+78. The Storm Turret now shoots chain lightning: each bolt crackles on to three more nearby monsters (flyers included) for less damage per jump, with jagged flickering arcs between them
+79. Added elemental reactions: a monster that is both burning and poisoned bursts into flame (Combust!) and scorches the monsters around it, and a heavy hit on a frost-chilled monster shatters the ice for bonus damage (Shatter!)
+80. Elemental reactions now sound off (a fiery whoosh-boom for Combust, a glassy crack for Shatter), and the hero's fire, poison and frost skills can set them off too

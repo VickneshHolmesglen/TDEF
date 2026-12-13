@@ -50,6 +50,11 @@ const ProjectileVisualScene: PackedScene = preload("res://src/scenes/ProjectileV
 ## Attack effects (2026-12-08): muzzle height as a fraction of the tower's
 ## on-screen half-height above its centre (1.0 = the very top).
 const MUZZLE_HEIGHT_FRACTION: float = 0.7
+## Colour of the "Rank N!" note over a tower that ranked up (veterancy gold).
+const VETERANCY_NOTE_COLOR: Color = Color(1.0, 0.84, 0.32)
+## Elemental reaction name note: world px above the burst; shake trauma per burst.
+const REACTION_NOTE_OFFSET: Vector2 = Vector2(0.0, -64.0)
+const REACTION_TRAUMA: float = 0.22
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/PlacementRejectFlash.tscn")
 const TowerDestroyVFXScene: PackedScene = preload("res://src/scenes/TowerDestroyVFX.tscn")
@@ -60,6 +65,13 @@ const MonsterDeathVFXScene: PackedScene = preload("res://src/scenes/MonsterDeath
 ## 5a), so this never lived in ProjectileVisual's own ARCHETYPE_COLORS —
 ## it's used only for the aura pulse ring.
 const SUPPORT_AURA_COLOR: Color = Color(0.95, 0.75, 0.3)
+## Support aura variety (2026-12-12): the pulse ring takes the aura's own
+## colour so a glance tells a War Drum (haste, ember red) from a Seer's
+## Lantern (range, pale blue) and the gold damage auras.
+const SUPPORT_AURA_COLORS: Dictionary[String, Color] = {
+	"haste": Color(0.95, 0.42, 0.28),
+	"range_buff": Color(0.5, 0.78, 1.0),
+}
 
 ## design/gdd/tower.md "Placement Confirmed" Visual/Audio Requirements: the
 ## ghost "solidifies to full opacity" — no archetype/element color is
@@ -115,11 +127,27 @@ var _tower_visuals: Dictionary = {}  # tower_id(int) -> TowerInstance
 ## Container for every dynamically spawned 2D visual (TowerInstance,
 ## ProjectileVisual, placement VFX), kept separate from the static scene nodes.
 var _dynamic_visuals_root: Node2D
+## Loot gems aim this far above the hero's feet (chest height on screen).
+const LOOT_TARGET_CHEST_PX: float = 22.0
+## Sell coins burst from about the middle of the tower.
+const SELL_COIN_START_HEIGHT_PX: float = 40.0
+## Refund of the sale about to be announced by tower_removed, or -1.
+var _pending_sell_refund: int = -1
 
 ## Supply caches (2026-12-08): cache_id -> its SupplyCacheVisual.
 var _supply_cache_visuals: Dictionary[int, SupplyCacheVisual] = {}
 ## Ambush groups (2026-12-08): the warning marker of the announced ambush.
 var _ambush_visual: AmbushWarningVisual = null
+## Living scenery (2026-12-10): flocks of birds perched beside the lane.
+var _scenery_birds: SceneryBirds = null
+## Living scenery (2026-12-11): rabbits and frogs near the map edges.
+var _scenery_critters: SceneryCritters = null
+## Path traps (2026-12-13): the mission's trap owner, the trap kind armed in
+## the build list (&"" = none; arming one disarms the blueprint and back),
+## and trap_id -> its PathTrapVisual.
+var _path_traps: PathTraps = null
+var _selected_trap_kind: StringName = &""
+var _trap_visuals: Dictionary[int, PathTrapVisual] = {}
 
 
 func _ready() -> void:
@@ -165,6 +193,11 @@ func _ready() -> void:
 	supply_caches.hero_max_hp_source = _hero.get_max_hp
 	supply_caches.hero_current_hp_source = _hero.get_current_hp
 	_gameplay_root.add_child(supply_caches)
+	# Path traps (2026-12-13): traps laid on lane cells between waves.
+	_path_traps = PathTraps.new()
+	_path_traps.name = "PathTraps"
+	_path_traps.monster_manager = _monster_manager
+	_gameplay_root.add_child(_path_traps)
 	# Mission events slice 2 (2026-12-08): ambush packs from the map edge.
 	var ambush_groups := AmbushGroups.new()
 	ambush_groups.name = "AmbushGroups"
@@ -188,8 +221,11 @@ func _ready() -> void:
 	GEventBus.tower_blueprint_selected.connect(_on_tower_blueprint_selected)
 	GEventBus.tower_placed.connect(_on_tower_placed)
 	GEventBus.tower_removed.connect(_on_tower_removed)
+	GEventBus.resources_changed.connect(_on_resources_changed_for_sell)
 	GEventBus.tower_destroyed.connect(_on_tower_destroyed)
 	GEventBus.tower_projectile_fired.connect(_on_tower_projectile_fired)
+	GEventBus.tower_chain_arced.connect(_on_tower_chain_arced)
+	GEventBus.elemental_reaction.connect(_on_elemental_reaction)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.connect(_on_tower_sabotaged)
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
@@ -198,12 +234,20 @@ func _ready() -> void:
 	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
 	GEventBus.supply_cache_expired.connect(_on_supply_cache_expired)
+	GEventBus.loot_dropped.connect(_on_loot_dropped)
 	GEventBus.ambush_announced.connect(_on_ambush_announced)
 	GEventBus.ambush_sprung.connect(_on_ambush_sprung)
 	GEventBus.ambush_cancelled.connect(_on_ambush_cancelled)
 	GEventBus.tower_aura_pulse.connect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.connect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
+	GEventBus.tower_specialized.connect(_on_tower_specialized)
+	GEventBus.tower_overcharged.connect(_on_tower_overcharged)
+	GEventBus.trap_selected.connect(_on_trap_selected)
+	GEventBus.trap_placed.connect(_on_trap_placed)
+	GEventBus.trap_triggered.connect(_on_trap_triggered)
+	GEventBus.trap_removed.connect(_on_trap_removed)
+	GEventBus.tower_overcharge_denied.connect(_on_tower_overcharge_denied)
 	GEventBus.monster_died.connect(_on_monster_died)
 	GEventBus.monsters_died_batch.connect(_on_monsters_died_batch)
 
@@ -215,8 +259,11 @@ func _exit_tree() -> void:
 	GEventBus.tower_blueprint_selected.disconnect(_on_tower_blueprint_selected)
 	GEventBus.tower_placed.disconnect(_on_tower_placed)
 	GEventBus.tower_removed.disconnect(_on_tower_removed)
+	GEventBus.resources_changed.disconnect(_on_resources_changed_for_sell)
 	GEventBus.tower_destroyed.disconnect(_on_tower_destroyed)
 	GEventBus.tower_projectile_fired.disconnect(_on_tower_projectile_fired)
+	GEventBus.tower_chain_arced.disconnect(_on_tower_chain_arced)
+	GEventBus.elemental_reaction.disconnect(_on_elemental_reaction)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.disconnect(_on_tower_sabotaged)
 	GEventBus.tower_inspected.disconnect(_on_tower_inspected)
@@ -225,12 +272,20 @@ func _exit_tree() -> void:
 	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.disconnect(_on_supply_cache_collected)
 	GEventBus.supply_cache_expired.disconnect(_on_supply_cache_expired)
+	GEventBus.loot_dropped.disconnect(_on_loot_dropped)
 	GEventBus.ambush_announced.disconnect(_on_ambush_announced)
 	GEventBus.ambush_sprung.disconnect(_on_ambush_sprung)
 	GEventBus.ambush_cancelled.disconnect(_on_ambush_cancelled)
 	GEventBus.tower_aura_pulse.disconnect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.disconnect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
+	GEventBus.tower_specialized.disconnect(_on_tower_specialized)
+	GEventBus.tower_overcharged.disconnect(_on_tower_overcharged)
+	GEventBus.trap_selected.disconnect(_on_trap_selected)
+	GEventBus.trap_placed.disconnect(_on_trap_placed)
+	GEventBus.trap_triggered.disconnect(_on_trap_triggered)
+	GEventBus.trap_removed.disconnect(_on_trap_removed)
+	GEventBus.tower_overcharge_denied.disconnect(_on_tower_overcharge_denied)
 	GEventBus.monster_died.disconnect(_on_monster_died)
 	GEventBus.monsters_died_batch.disconnect(_on_monsters_died_batch)
 
@@ -270,6 +325,7 @@ func _on_grid_initialized(cols: int, rows: int, cell_size: float) -> void:
 	_camera.position = map_size / 2.0
 	_camera.zoom = Vector2(fit, fit)
 	_build_scenery(cols, rows, cell_size)
+	_spawn_scenery_birds()
 
 
 ## ADR-0042 HD-2D scenery: 3D ground/grass/trees/props for the current
@@ -401,6 +457,7 @@ func _on_tower_placed(payload: TowerPlacedEvent) -> void:
 		vis.element = state.weapon.element
 		vis.set_idle_ambient(state.weapon.element)
 	_tower_visuals[payload.tower_id] = vis
+	vis.play_build_animation()
 	_spawn_placement_confirm_ripple(vis.position, payload.footprint)
 
 
@@ -423,11 +480,30 @@ func _spawn_placement_confirm_ripple(world_position: Vector2, footprint: Vector2
 ## no flash — TowerInstance animates and frees itself; see
 ## play_remove_animation()'s own doc comment.
 func _on_tower_removed(tower_id: int, _grid_position: Vector2i, _archetype: String, _constellation_eligibility_tag: String) -> void:
+	var refund: int = _pending_sell_refund
+	_pending_sell_refund = -1
 	var vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
 	if vis == null:
 		return
 	_tower_visuals.erase(tower_id)
+	if refund >= 0:
+		_spawn_sell_coins(vis, refund)
 	vis.play_remove_animation()
+
+
+## Sell (2026-12-10): TowerSystem.sell_tower emits resources_changed(refund,
+## &"tower_sold") right before tower_removed; the refund is held for the coin
+## burst. Removals without it (mission reset) get no coins.
+func _on_resources_changed_for_sell(gold: int, source: StringName) -> void:
+	if source == &"tower_sold":
+		_pending_sell_refund = gold
+
+
+func _spawn_sell_coins(vis: TowerInstance, refund: int) -> void:
+	var fx := CoinBurst.new()
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = vis.global_position
+	fx.setup(refund, SELL_COIN_START_HEIGHT_PX, vis.get_instance_id())
 
 
 ## design/gdd/tower.md "Tower DESTROYED (Terminal)": the sudden/violent
@@ -492,7 +568,7 @@ func _on_tower_projectile_fired(tower_id: int, target_monster_id: int, is_armore
 	_dynamic_visuals_root.add_child(projectile)
 	var aoe_radius_world: float = WorldRange.radius_px(state.weapon.aoe_radius_cells) if state.weapon.aoe_radius_cells > 0 else 0.0
 	projectile.configure(state.foundation.archetype, state.weapon.projectile_type,
-			muzzle, target, aoe_radius_world, state.weapon.element, is_armored, style)
+			muzzle, target, aoe_radius_world, state.weapon.element, is_armored, style, state.specialization)
 	var flash := AttackBurstVfx.new()
 	flash.name = "MuzzleFlash"
 	_dynamic_visuals_root.add_child(flash)
@@ -506,6 +582,40 @@ func _on_tower_projectile_fired(tower_id: int, target_monster_id: int, is_armore
 	var tower_color: Color = _resolve_tower_color(state.foundation.archetype, state.weapon.element)
 	tower_vis.play_targeting_orientation(target.global_position, tower_color, 1.0 / state.weapon.attack_speed, target)
 	tower_vis.play_attack_punch(tower_color)
+
+
+## Chain lightning (backlog 2026-12-13): crackling arcs from the first
+## target through every monster the shot jumped to. Monsters that are gone
+## already are skipped; nothing shows with fewer than two left.
+func _on_tower_chain_arced(tower_id: int, entity_ids: PackedInt32Array) -> void:
+	var state: TowerMissionState = _tower_system.placed_towers.get(tower_id) as TowerMissionState
+	if state == null:
+		return
+	var fx := ChainLightningVfx.new()
+	fx.name = "ChainLightning"
+	_dynamic_visuals_root.add_child(fx)
+	var points := PackedVector2Array()
+	for entity_id: int in entity_ids:
+		var monster: MonsterEntity = _monster_manager._entity_lookup.get(entity_id) as MonsterEntity
+		if monster != null and is_instance_valid(monster):
+			points.append(fx.to_local(monster.global_position))
+	fx.setup(points, _resolve_tower_color(state.foundation.archetype, state.weapon.element))
+
+
+## Elemental reactions (backlog 2026-12-13): a burst where two statuses
+## combined, the reaction's name rising over it, and a small shake.
+func _on_elemental_reaction(reaction: StringName, world_position: Vector2, _entity_id: int) -> void:
+	var fx := ElementalReactionVfx.new()
+	fx.name = "ElementalReaction"
+	_dynamic_visuals_root.add_child(fx)
+	fx.position = world_position
+	fx.setup(reaction)
+	var key: String = "REACTION_SHATTER" if reaction == MonsterManager.REACTION_SHATTER else "REACTION_COMBUST"
+	TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, world_position + REACTION_NOTE_OFFSET,
+			tr(key), ElementalReactionVfx.color_for(reaction))
+	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
+	if impact != null:
+		impact.shake(REACTION_TRAUMA)
 
 
 ## Art & Animation Pipeline Upgrade, vertical slice (2026-08-17) — real gap
@@ -560,6 +670,62 @@ func _on_supply_cache_dropped(cache_id: int, world_position: Vector2, lifetime: 
 	fx.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
 	fx.setup(lifetime)
 	_supply_cache_visuals[cache_id] = fx
+
+
+## Loot (2026-12-10): a kill's drop bursts out of the corpse and flies to
+## the hero (cosmetic; the material is already granted).
+func _on_loot_dropped(world_position: Vector2, material_id: StringName, quantity: int) -> void:
+	var fx := LootBurst.new()
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
+	fx.setup(material_id, quantity, loot_target_point)
+
+
+## Living scenery (2026-12-10): a fresh set of bird flocks per grid
+## (retry or new mission), perched beside the lane, and (2026-12-11) rabbits
+## and frogs near the map edges and riverbanks. Both flee monsters and the
+## hero.
+func _spawn_scenery_birds() -> void:
+	if _dynamic_visuals_root == null:
+		return
+	if is_instance_valid(_scenery_birds):
+		_scenery_birds.queue_free()
+	_scenery_birds = SceneryBirds.new()
+	_scenery_birds.name = "SceneryBirds"
+	_scenery_birds.threat_source = _scenery_pusher_positions
+	_scenery_birds.lift_source = _terrain_lift
+	_dynamic_visuals_root.add_child(_scenery_birds)
+	_scenery_birds.setup(GGrid)
+	if is_instance_valid(_scenery_critters):
+		_scenery_critters.queue_free()
+	_scenery_critters = SceneryCritters.new()
+	_scenery_critters.name = "SceneryCritters"
+	_scenery_critters.threat_source = _scenery_pusher_positions
+	_scenery_critters.lift_source = _terrain_lift
+	_dynamic_visuals_root.add_child(_scenery_critters)
+	_scenery_critters.setup(GGrid)
+
+
+## What birds and critters flee from and grass bends away from: the hero first (so it
+## always bends grass), then every live monster (flat-map points).
+func _scenery_pusher_positions() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var hero: Vector2 = _hero_world_position()
+	if hero != Vector2.INF:
+		out.append(hero)
+	for entity: MonsterEntity in _monster_manager.active_monsters:
+		if is_instance_valid(entity):
+			out.append(entity.global_position)
+	return out
+
+
+## Where loot gems fly to: the hero's chest on screen (terrain lift included),
+## or Vector2.INF while the hero is down or missing.
+func loot_target_point() -> Vector2:
+	if not is_instance_valid(_hero) or _hero.get_current_hp() <= 0.0:
+		return Vector2.INF
+	var feet: Vector2 = _hero.global_position
+	return feet - Vector2(0.0, _terrain_lift(feet) + LOOT_TARGET_CHEST_PX)
 
 
 func _on_supply_cache_collected(cache_id: int, _world_position: Vector2, gold: int, _heal: int) -> void:
@@ -631,7 +797,8 @@ func _on_tower_aura_pulse(payload: TowerAuraPulseEvent) -> void:
 	var ring: Node2D = AoeRingVisualScene.instantiate()
 	_dynamic_visuals_root.add_child(ring)
 	ring.global_position = tower_vis.global_position
-	ring.configure(WorldRange.radius_px(payload.aura_radius_cells), SUPPORT_AURA_COLOR)
+	ring.configure(WorldRange.radius_px(payload.aura_radius_cells),
+			SUPPORT_AURA_COLORS.get(payload.aura_effect_type, SUPPORT_AURA_COLOR))
 
 
 ## design/gdd/tower.md "Pre-Placement Perk Indicator" — see
@@ -648,10 +815,22 @@ func _on_pre_placement_perk_activated(tower_id: int, _perk_type: String) -> void
 
 
 ## Tower veterancy: rank chevrons on the ranked tower's visual.
+## Tower veterancy: rank chevrons on the tower plus a gold "Rank N!" note
+## rising over it (the rank-up chime is AudioCueDispatcher's).
 func _on_tower_ranked_up(tower_id: int, rank: int) -> void:
 	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null:
+		return
+	tower_vis.set_rank(rank)
+	TowerOverchargeGlow.spawn_note(tower_vis, _overcharge_note_spot(tower_vis),
+			tr("VETERANCY_NOTE_RANK_UP") % "★".repeat(rank), VETERANCY_NOTE_COLOR)
+
+
+## Tower upgrade branches: the branch emblem and pick flourish on the tower.
+func _on_tower_specialized(tower_id: int, path: StringName) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
 	if tower_vis != null:
-		tower_vis.set_rank(rank)
+		tower_vis.set_specialization(path, true)
 
 
 ## design/gdd/monster.md "Death VFX — death_vfx_scene Specification":
@@ -682,6 +861,8 @@ func _spawn_monster_death_vfx(payload: MonsterDiedEvent) -> void:
 
 func _on_tower_blueprint_selected(blueprint_id: StringName) -> void:
 	_selected_blueprint_id = blueprint_id
+	if blueprint_id != &"":
+		_selected_trap_kind = &""
 	# UX spec (design/ux/mission-hud.md line 267): "placement cursor
 	# activates" the instant an entry is selected — not deferred until the
 	# next mouse-motion event.
@@ -694,6 +875,8 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(_hero):
 		return
 	_hero.set_visual_lift(_terrain_lift(_hero.global_position))
+	if _scenery != null and _scenery.visible:
+		_scenery.set_grass_benders(_scenery_pusher_positions())
 
 
 ## Screen lift of the terrain at flat-map point `p` (ADR-0044); 0 when no
@@ -712,8 +895,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _gameplay_root.visible:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if _selected_trap_kind != &"":
+			attempt_trap_at(get_global_mouse_position())
+			return
 		if _selected_blueprint_id == &"":
-			inspect_tower_at(get_global_mouse_position())
+			if _tower_system.is_wave_active():
+				overcharge_tower_at(get_global_mouse_position())
+			else:
+				inspect_tower_at(get_global_mouse_position())
 			return
 		var pointer: Vector2 = get_global_mouse_position()
 		var center: Vector2 = _placement_center(pointer)
@@ -760,17 +949,67 @@ func _attempt_placement_at_world(center: Vector2) -> bool:
 
 ## Selects the placed tower under `pointer` (world units, height-aware on
 ## terrain) and emits tower_inspected with its targeting mode; a click on
-## anything else emits tower_inspected(-1, "") to clear the selection.
-## Returns the selected tower id or -1.
+## anything else emits tower_inspected(-1, "") to clear the selection. Then
+## offers the tower's upgrade branches (tower_specialization_offered) and
+## shows its veterancy (tower_veterancy_shown). Returns the selected tower id or -1.
 ## Example: inspect_tower_at(get_global_mouse_position())
 func inspect_tower_at(pointer: Vector2) -> int:
+	var tower_id: int = _tower_id_at(pointer)
+	GEventBus.tower_inspected.emit(tower_id, _tower_system.get_targeting_mode(tower_id))
+	GEventBus.tower_specialization_offered.emit(tower_id,
+			_tower_system.specialization_paths_for(tower_id), _tower_system.specialization_cost(tower_id),
+			_tower_system.get_specialization(tower_id))
+	GEventBus.tower_veterancy_shown.emit(tower_id, _tower_system.get_rank(tower_id),
+			_tower_system.get_kills(tower_id))
+	return tower_id
+
+
+## The placed tower under `pointer` (world units, height-aware on terrain), or -1.
+func _tower_id_at(pointer: Vector2) -> int:
 	if _terrain_showing():
 		pointer = _scenery.screen_to_ground(pointer)
 	var tower_id: int = GGrid.get_occupant(GGrid.world_to_cell(pointer))
-	if not _tower_system.placed_towers.has(tower_id):
-		tower_id = -1
-	GEventBus.tower_inspected.emit(tower_id, _tower_system.get_targeting_mode(tower_id))
-	return tower_id
+	return tower_id if _tower_system.placed_towers.has(tower_id) else -1
+
+
+## Overcharge (2026-12-12): during a wave a click on a placed tower
+## overcharges it (TowerSystem.overcharge_tower). Returns the result, or
+## TowerSystem.OVERCHARGE_UNKNOWN when no tower is under the pointer.
+## Example: overcharge_tower_at(get_global_mouse_position())
+func overcharge_tower_at(pointer: Vector2) -> StringName:
+	var tower_id: int = _tower_id_at(pointer)
+	if tower_id == -1:
+		return TowerSystem.OVERCHARGE_UNKNOWN
+	return _tower_system.overcharge_tower(tower_id)
+
+
+func _on_tower_overcharged(tower_id: int, duration: float) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null:
+		return
+	tower_vis.play_overcharge(duration)
+	TowerOverchargeGlow.spawn_note(tower_vis, _overcharge_note_spot(tower_vis),
+			tr("OVERCHARGE_NOTE_ACTIVE"), TowerOverchargeGlow.CORE_COLOR)
+
+
+## A refused overcharge says why over the tower ("Ready in 12s", "Need 4g").
+func _on_tower_overcharge_denied(tower_id: int, reason: StringName, cooldown_left: float, cost: int) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null:
+		return
+	var text: String = ""
+	match reason:
+		TowerSystem.OVERCHARGE_COOLING:
+			text = tr("OVERCHARGE_NOTE_COOLING") % ceili(cooldown_left)
+		TowerSystem.OVERCHARGE_NO_GOLD:
+			text = tr("OVERCHARGE_NOTE_NO_GOLD") % cost
+		_:
+			return
+	TowerOverchargeGlow.spawn_note(tower_vis, _overcharge_note_spot(tower_vis), text, Color(1.0, 0.62, 0.5))
+
+
+func _overcharge_note_spot(tower_vis: TowerInstance) -> Vector2:
+	return Vector2(0.0, SabotageEffect.crown_y_for(tower_vis) - TowerOverchargeGlow.RING_RADIUS - 4.0)
 
 
 ## Selected-tower highlight (2026-12-09): the tower picked by a click shows
@@ -826,6 +1065,9 @@ func _spawn_placement_reject_flash(center: Vector2, blueprint_id: StringName) ->
 ## TowerSystem reference of its own (see tower_placement_preview_updated's
 ## own doc comment in event_bus.gd for the full rationale).
 func _update_placement_preview() -> void:
+	if _selected_trap_kind != &"":
+		_update_trap_preview()
+		return
 	if _selected_blueprint_id == &"":
 		GEventBus.tower_placement_preview_updated.emit(Vector2i(-1, -1), Vector2i.ZERO, false)
 		return
@@ -839,3 +1081,74 @@ func _update_placement_preview() -> void:
 	var lift: float = _terrain_lift(center)
 	GEventBus.tower_placement_preview_updated.emit(GGrid.logical_top_left(center, size), size, preview.valid,
 			center, GGrid.covered_cells(GGrid.square_rect(center, size)), lift, preview.cost)
+
+
+# ---------------------------------------------------------------------------
+# Path traps (2026-12-13)
+# ---------------------------------------------------------------------------
+
+func _on_trap_selected(trap_kind: StringName) -> void:
+	_selected_trap_kind = trap_kind
+	if trap_kind != &"":
+		_selected_blueprint_id = &""
+	_update_placement_preview()
+
+
+## The lane cell under `pointer` (world units, height-aware on terrain).
+func _trap_cell_at(pointer: Vector2) -> Vector2i:
+	if _terrain_showing():
+		pointer = _scenery.screen_to_ground(pointer)
+	return GGrid.world_to_cell(pointer)
+
+
+## Lays the armed trap on the lane cell under `pointer`. Success disarms it
+## (back to the free cursor, like a tower); a refusal flashes the cell red.
+## Returns the new trap id or -1.
+## Example: attempt_trap_at(get_global_mouse_position())
+func attempt_trap_at(pointer: Vector2) -> int:
+	var cell: Vector2i = _trap_cell_at(pointer)
+	var trap_id: int = _path_traps.place_trap(_selected_trap_kind, cell)
+	if trap_id == -1:
+		var center: Vector2 = GGrid.cell_to_world(cell)
+		var flash: Node2D = PlacementRejectFlashScene.instantiate()
+		_dynamic_visuals_root.add_child(flash)
+		flash.global_position = center - Vector2(0.0, _terrain_lift(center))
+		flash.configure(Vector2.ONE * CELL_SIZE)
+		return -1
+	_selected_trap_kind = &""
+	GEventBus.trap_selected.emit(&"")
+	return trap_id
+
+
+func _update_trap_preview() -> void:
+	var cell: Vector2i = _trap_cell_at(get_global_mouse_position())
+	var res: TrapResource = PathTraps.catalog().get(_selected_trap_kind) as TrapResource
+	if res == null or not GGrid.is_in_bounds(cell):
+		GEventBus.tower_placement_preview_updated.emit(Vector2i(-1, -1), Vector2i.ZERO, false)
+		return
+	var center: Vector2 = GGrid.cell_to_world(cell)
+	GEventBus.tower_placement_preview_updated.emit(cell, Vector2i.ONE,
+			_path_traps.can_place(_selected_trap_kind, cell), center, [cell], _terrain_lift(center), res.cost)
+
+
+func _on_trap_placed(trap_id: int, trap_kind: StringName, world_position: Vector2) -> void:
+	var res: TrapResource = PathTraps.catalog().get(trap_kind) as TrapResource
+	var vis := PathTrapVisual.new()
+	vis.name = "PathTrap_%d" % trap_id
+	_dynamic_visuals_root.add_child(vis)
+	vis.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
+	vis.configure(trap_kind, res.charges if res != null else 1)
+	_trap_visuals[trap_id] = vis
+
+
+func _on_trap_triggered(trap_id: int, hit_count: int, charges_left: int) -> void:
+	var vis: PathTrapVisual = _trap_visuals.get(trap_id) as PathTrapVisual
+	if vis != null and is_instance_valid(vis):
+		vis.trigger(charges_left, hit_count)
+
+
+func _on_trap_removed(trap_id: int, broken: bool) -> void:
+	var vis: PathTrapVisual = _trap_visuals.get(trap_id) as PathTrapVisual
+	_trap_visuals.erase(trap_id)
+	if vis != null and is_instance_valid(vis):
+		vis.remove(broken)

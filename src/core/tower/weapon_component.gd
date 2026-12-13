@@ -48,6 +48,11 @@ extends Resource
 ## values below 1.0 make status-effect towers a real probabilistic choice
 ## rather than a guarantee.
 @export var status_proc_chance: float = 1.0 # [0.0, 1.0]
+## Chain lightning (backlog 2026-12-13): after a hit lands, the shot arcs on
+## to this many more monsters, each the nearest not-yet-hit one within
+## TowerSystem.CHAIN_RANGE_CELLS of the last, for a falling share of the
+## damage (TowerSystem.CHAIN_DAMAGE_FALLOFF per jump). 0 = no chain.
+@export var chain_count: int = 0            # [0, 5]
 @export var damaged: bool = false
 
 
@@ -74,4 +79,23 @@ func validate() -> bool:
 	if status_proc_chance < 0.0 or status_proc_chance > 1.0:
 		push_error("[WeaponComponent] status_proc_chance %.2f outside [0.0, 1.0]" % status_proc_chance)
 		valid = false
+	if chain_count < 0 or chain_count > 5:
+		push_error("[WeaponComponent] chain_count %d outside [0, 5]" % chain_count)
+		valid = false
 	return valid
+
+
+## Player-facing one-line summary of a Support/AURA weapon's buff, for the
+## build panel tooltip and the tower stats card. "" for non-AURA weapons.
+## Example: weapon.aura_summary() -> "Aura: Haste +20% (3 cells)"
+func aura_summary() -> String:
+	if projectile_type != "AURA":
+		return ""
+	match aura_effect_type:
+		"damage_buff":
+			return "Aura: Damage +%d%% (%d cells)" % [roundi(aura_effect_value * 100.0), aura_radius_cells]
+		"haste":
+			return "Aura: Haste +%d%% (%d cells)" % [roundi(aura_effect_value * 100.0), aura_radius_cells]
+		"range_buff":
+			return "Aura: Range +%d (%d cells)" % [roundi(aura_effect_value), aura_radius_cells]
+	return "Aura: %s (%d cells)" % [aura_effect_type.capitalize(), aura_radius_cells]

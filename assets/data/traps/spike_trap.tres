@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TrapResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/traps/trap_resource.gd" id="1_trap"]
+
+[resource]
+script = ExtResource("1_trap")
+trap_id = &"spike_trap"
+display_name = "Spike Trap"
+effect = "spikes"
+cost = 15
+damage = 30.0
+damage_wave_growth = 0.12
+rearm_seconds = 1.5
+charges = 15
+trigger_radius_cells = 0.4
+hit_radius_cells = 0.6

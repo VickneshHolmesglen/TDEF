@@ -55,6 +55,9 @@ var last_scatter_target_id: int = -1
 ## may change when the player picks another mode; this keeps the original in
 ## the tower's cycle (TowerSystem.targeting_modes_for).
 var native_targeting_mode: String = ""
+## Upgrade branch picked this mission (TowerSpecialization path id), &"" =
+## none yet. Set once by TowerSystem.specialize_tower().
+var specialization: StringName = &""
 
 ## Support/AURA buff state (TD-tower-008 fix) -- refreshed (overwritten, not
 ## stacked) whenever a Support tower's aura pulse reaches this tower, decayed
@@ -63,9 +66,20 @@ var native_targeting_mode: String = ""
 ## decay timer at all rather than a simple "reapply forever" flag.
 var damage_buff_fraction: float = 0.0
 var damage_buff_remaining: float = 0.0
+## Support aura variety (2026-12-12): War Drum haste (attack speed fraction)
+## and Seer's Lantern range (whole cells), each with its own decay timer like
+## the damage buff. Several Support towers of one kind keep the strongest.
+var haste_buff_fraction: float = 0.0
+var haste_buff_remaining: float = 0.0
+var range_buff_cells: int = 0
+var range_buff_remaining: float = 0.0
 ## Saboteurs (2026-12-07): seconds left jammed. A jammed tower doesn't attack
 ## and its attack timer holds; cleared at wave end.
 var sabotaged_remaining: float = 0.0
+## Overcharge (2026-12-12): seconds left at double fire rate, and seconds
+## until the player may overcharge this tower again. Both clear at wave end.
+var overcharge_remaining: float = 0.0
+var overcharge_cooldown: float = 0.0
 
 ## tower.md Rule 23 (TowerWaveSummary) -- per-wave engagement counters,
 ## accumulated during WAVE_ACTIVE by TowerSystem._try_attack()/

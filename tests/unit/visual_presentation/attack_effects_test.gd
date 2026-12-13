@@ -106,3 +106,80 @@ func test_homing_shot_whose_target_died_fades_without_a_burst() -> void:
 	p._process(1.0)
 	assert_int(root.find_children("ImpactBurst*", "", false, false).size()).is_equal(0)
 	root.free()
+
+
+func test_projectile_path_looks_cover_every_branch_path() -> void:
+	for style: StringName in TowerSpecialization.STYLE_PATHS:
+		if style == TowerSpecialization.SUPPORT:
+			continue
+		for path: StringName in TowerSpecialization.STYLE_PATHS[style]:
+			assert_bool(ProjectileVisual.PATH_LOOKS.has(path)).override_failure_message(str(path)).is_true()
+
+
+func test_projectile_mortar_shell_is_bigger_and_lobs_higher_than_a_plain_ball() -> void:
+	var target := Node2D.new()
+	add_child(target)
+	target.global_position = Vector2(300.0, 0.0)
+	var plain: ProjectileVisual = ProjectileVisualScene.instantiate()
+	add_child(plain)
+	plain.configure("physical", "BALLISTIC", Vector2.ZERO, target, 0.0, "", false, AttackStyle.CANNON)
+	var mortar: ProjectileVisual = ProjectileVisualScene.instantiate()
+	add_child(mortar)
+	mortar.configure("physical", "BALLISTIC", Vector2.ZERO, target, 0.0, "", false, AttackStyle.CANNON, &"mortar")
+	assert_float(mortar.head_size()).is_greater(plain.head_size())
+	assert_float(mortar.ballistic_point(0.5).y).is_less(plain.ballistic_point(0.5).y)
+	assert_vector(mortar.ballistic_point(1.0)).is_equal_approx(Vector2(300.0, 0.0), Vector2(0.01, 0.01))
+	plain.free()
+	mortar.free()
+	target.free()
+
+
+func test_projectile_mortar_impact_burst_is_scaled_up() -> void:
+	var target := Node2D.new()
+	add_child(target)
+	target.global_position = Vector2(200.0, 0.0)
+	var root := Node2D.new()
+	add_child(root)
+	var p: ProjectileVisual = ProjectileVisualScene.instantiate()
+	root.add_child(p)
+	p.configure("physical", "BALLISTIC", Vector2.ZERO, target, 0.0, "", false, AttackStyle.CANNON, &"mortar")
+	p._process(5.0)
+	var bursts: Array[Node] = root.find_children("ImpactBurst*", "", false, false)
+	assert_int(bursts.size()).is_equal(1)
+	assert_float((bursts[0] as Node2D).scale.x).is_equal_approx(1.6, 0.001)
+	target.free()
+	root.free()
+
+
+func test_projectile_breacher_hit_cracks_armour_even_on_unarmoured_targets() -> void:
+	var target := Node2D.new()
+	add_child(target)
+	target.global_position = Vector2(200.0, 0.0)
+	var root := Node2D.new()
+	add_child(root)
+	var breacher: ProjectileVisual = ProjectileVisualScene.instantiate()
+	root.add_child(breacher)
+	breacher.configure("physical", "BALLISTIC", Vector2.ZERO, target, 0.0, "", false, AttackStyle.SIEGE, &"breacher")
+	breacher._process(5.0)
+	var cracks: Array[Node] = root.find_children("BreachCrack*", "", false, false)
+	assert_int(cracks.size()).is_equal(1)
+	assert_int((cracks[0] as BreachCrackVfx).get_crack_count()).is_equal(BreachCrackVfx.CRACK_COUNT)
+	var plain: ProjectileVisual = ProjectileVisualScene.instantiate()
+	root.add_child(plain)
+	plain.configure("physical", "BALLISTIC", Vector2.ZERO, target, 0.0, "", false, AttackStyle.SIEGE, &"earthshaker")
+	plain._process(5.0)
+	assert_int(root.find_children("BreachCrack*", "", false, false).size()).is_equal(1)
+	target.free()
+	root.free()
+
+
+func test_projectile_unknown_path_keeps_the_plain_look() -> void:
+	var target := Node2D.new()
+	add_child(target)
+	target.global_position = Vector2(300.0, 0.0)
+	var p: ProjectileVisual = ProjectileVisualScene.instantiate()
+	add_child(p)
+	p.configure("ranged", "HOMING", Vector2.ZERO, target, 0.0, "", false, AttackStyle.ARROW, &"no_such_path")
+	assert_float(p.head_size()).is_equal(AttackStyle.params(AttackStyle.ARROW)["head"] as float)
+	p.free()
+	target.free()

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TrapResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/traps/trap_resource.gd" id="1_trap"]
+
+[resource]
+script = ExtResource("1_trap")
+trap_id = &"bear_trap"
+display_name = "Bear Trap"
+effect = "snare"
+cost = 18
+damage = 20.0
+damage_wave_growth = 0.12
+rearm_seconds = 6.0
+charges = 5
+trigger_radius_cells = 0.4
+hit_radius_cells = 0.5
+slow_value = 0.0
+effect_seconds = 2.5

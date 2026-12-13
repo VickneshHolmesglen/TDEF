@@ -131,6 +131,8 @@ var _cover_lift: float = 0.0
 var _hover_cost: int = -1
 
 var _build_buttons: Dictionary[StringName, Button] = {}
+## Path traps (2026-12-13): trap kind -> its build tile, after the towers.
+var _trap_buttons: Dictionary[StringName, Button] = {}
 ## One still 3D render per modelled blueprint (_tower_icon()), shared by its
 ## build tile and the placement ghost.
 var _tower_views: Dictionary[StringName, TowerViewport3D] = {}
@@ -204,6 +206,22 @@ var _is_pre_wave: bool = false
 var _sell_focus_ring: Panel = null
 ## The inspected tower's current targeting mode, as the Target button shows it.
 var _inspected_targeting_mode: String = ""
+## Upgrade branch buttons (TowerSpecialization): one per path the inspected
+## tower can still take, built in _ready() beside Target. Shown with Sell.
+var _spec_buttons: Array[Button] = []
+## Paths offered for the inspected tower (empty = none / already taken).
+var _spec_paths: Array[StringName] = []
+var _spec_cost: int = 0
+## Branch the inspected tower already took (&"" when none) and the label
+## that names it on the tower card, where the branch buttons were.
+var _spec_taken: StringName = &""
+var _spec_taken_label: Label = null
+## Tower veterancy line on the tower card (stars, kills, bonus, next rank),
+## above Target; fed by tower_veterancy_shown, shown with Sell.
+var _veterancy_label: Label = null
+var _veterancy_tower_id: int = -1
+var _veterancy_rank: int = 0
+var _veterancy_kills: int = 0
 
 ## Tower Stats Panel (player-requested 2026-08-16, "UI Changes.PNG" blue box):
 ## shows the selected Build Panel tile's full stats while it's armed for
@@ -238,6 +256,11 @@ func _ready() -> void:
 	_target_button.pressed.connect(_on_target_pressed)
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
 	GEventBus.tower_targeting_mode_changed.connect(_on_tower_targeting_mode_changed)
+	_build_spec_buttons()
+	_build_veterancy_label()
+	GEventBus.tower_specialization_offered.connect(_on_tower_specialization_offered)
+	GEventBus.tower_specialized.connect(_on_tower_specialized)
+	GEventBus.tower_veterancy_shown.connect(_on_tower_veterancy_shown)
 	_build_sell_focus_ring()
 	_sell_button.focus_entered.connect(_update_sell_focus_ring)
 	_sell_button.focus_exited.connect(_update_sell_focus_ring)
@@ -245,12 +268,14 @@ func _ready() -> void:
 	GEventBus.resources_changed.connect(_on_resources_changed)
 	GEventBus.phase_timer_tick.connect(_on_phase_timer_tick)
 	GEventBus.tower_placement_preview_updated.connect(_on_tower_placement_preview_updated)
+	GEventBus.trap_selected.connect(_on_trap_selected)
 	_cover_cell_host = Control.new()
 	_cover_cell_host.name = "PlacementCoverHost"
 	_cover_cell_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_placement_cursor.get_parent().add_child(_cover_cell_host)
 	_placement_cursor.get_parent().move_child(_cover_cell_host, _placement_cursor.get_index())
 	_build_tower_list()
+	_build_trap_tiles()
 	# TextureRect's default expand_mode (EXPAND_KEEP_SIZE) makes its minimum
 	# size equal the texture's native resolution, and Control.set_size()
 	# clamps up to minimum size -- without this, _update_placement_preview_
@@ -274,6 +299,12 @@ func _exit_tree() -> void:
 		GEventBus.tower_inspected.disconnect(_on_tower_inspected)
 	if GEventBus.tower_targeting_mode_changed.is_connected(_on_tower_targeting_mode_changed):
 		GEventBus.tower_targeting_mode_changed.disconnect(_on_tower_targeting_mode_changed)
+	if GEventBus.tower_specialization_offered.is_connected(_on_tower_specialization_offered):
+		GEventBus.tower_specialization_offered.disconnect(_on_tower_specialization_offered)
+	if GEventBus.tower_specialized.is_connected(_on_tower_specialized):
+		GEventBus.tower_specialized.disconnect(_on_tower_specialized)
+	if GEventBus.tower_veterancy_shown.is_connected(_on_tower_veterancy_shown):
+		GEventBus.tower_veterancy_shown.disconnect(_on_tower_veterancy_shown)
 	if _input_mode_tracker != null and _input_mode_tracker.input_mode_changed.is_connected(_update_ready_focus_ring):
 		_input_mode_tracker.input_mode_changed.disconnect(_update_ready_focus_ring)
 	if _input_mode_tracker != null and _input_mode_tracker.input_mode_changed.is_connected(_update_sell_focus_ring):
@@ -284,6 +315,8 @@ func _exit_tree() -> void:
 		GEventBus.tower_placement_preview_updated.disconnect(_on_tower_placement_preview_updated)
 	if GEventBus.phase_timer_tick.is_connected(_on_phase_timer_tick):
 		GEventBus.phase_timer_tick.disconnect(_on_phase_timer_tick)
+	if GEventBus.trap_selected.is_connected(_on_trap_selected):
+		GEventBus.trap_selected.disconnect(_on_trap_selected)
 	_exit_tree_fired = true
 
 
@@ -622,6 +655,8 @@ func set_pre_wave_interactivity(is_pre_wave: bool) -> void:
 	if is_pre_wave:
 		for button: Button in _build_buttons.values():
 			button.disabled = true
+		for button: Button in _trap_buttons.values():
+			button.disabled = true
 	else:
 		_refresh_affordability()
 
@@ -636,6 +671,8 @@ func set_pre_wave_interactivity(is_pre_wave: bool) -> void:
 func _update_sell_button_existence() -> void:
 	_sell_button.visible = not _is_pre_wave and _inspected_tower_id != -1
 	_target_button.visible = _sell_button.visible
+	_refresh_spec_buttons()
+	_refresh_veterancy_label()
 
 
 ## Public setter for the (out-of-scope, assumed-external) Tower Info Panel
@@ -674,6 +711,172 @@ func _on_tower_targeting_mode_changed(tower_id: int, targeting_mode: String) -> 
 		return
 	_inspected_targeting_mode = targeting_mode
 	_refresh_target_button()
+
+
+# ---------------------------------------------------------------------------
+# Upgrade branches (TowerSpecialization, backlog 2026-12-12)
+# ---------------------------------------------------------------------------
+
+## Top-left corners of the two branch buttons: a column left of Target/Ready.
+const SPEC_BUTTON_POSITIONS: Array[Vector2] = [Vector2(824, 612), Vector2(824, 664)]
+const SPEC_BUTTON_SIZE: Vector2 = Vector2(144, 48)
+const SPEC_BUTTON_FONT_SIZE: int = 12
+
+
+func _build_spec_buttons() -> void:
+	for i: int in SPEC_BUTTON_POSITIONS.size():
+		var button := Button.new()
+		button.name = "SpecButton%d" % i
+		button.position = SPEC_BUTTON_POSITIONS[i]
+		button.size = SPEC_BUTTON_SIZE
+		button.visible = false
+		button.clip_text = true
+		button.add_theme_font_size_override("font_size", SPEC_BUTTON_FONT_SIZE)
+		button.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
+		button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
+		button.pressed.connect(_on_spec_pressed.bind(i))
+		add_child(button)
+		_spec_buttons.append(button)
+	_spec_taken_label = Label.new()
+	_spec_taken_label.name = "SpecTakenLabel"
+	_spec_taken_label.position = SPEC_BUTTON_POSITIONS[0]
+	_spec_taken_label.size = SPEC_BUTTON_SIZE
+	_spec_taken_label.visible = false
+	_spec_taken_label.clip_text = true
+	_spec_taken_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_spec_taken_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_spec_taken_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_spec_taken_label.add_theme_font_size_override("font_size", SPEC_BUTTON_FONT_SIZE)
+	_spec_taken_label.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
+	add_child(_spec_taken_label)
+
+
+## Tower veterancy line: sits above the Target button, same width.
+const VETERANCY_LABEL_POSITION: Vector2 = Vector2(976, 560)
+const VETERANCY_LABEL_SIZE: Vector2 = Vector2(144, 60)
+const VETERANCY_LABEL_FONT_SIZE: int = 11
+const VETERANCY_LABEL_COLOR: Color = Color(1.0, 0.86, 0.45)
+
+
+func _build_veterancy_label() -> void:
+	_veterancy_label = Label.new()
+	_veterancy_label.name = "VeterancyLabel"
+	_veterancy_label.position = VETERANCY_LABEL_POSITION
+	_veterancy_label.size = VETERANCY_LABEL_SIZE
+	_veterancy_label.visible = false
+	_veterancy_label.clip_text = true
+	_veterancy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_veterancy_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_veterancy_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_veterancy_label.add_theme_font_size_override("font_size", VETERANCY_LABEL_FONT_SIZE)
+	_veterancy_label.add_theme_color_override("font_color", VETERANCY_LABEL_COLOR)
+	_veterancy_label.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
+	add_child(_veterancy_label)
+
+
+## The tower card's veterancy line, for tests and the live check.
+func get_veterancy_label() -> Label:
+	return _veterancy_label
+
+
+## Veterancy text for a tower with `rank` (0-3) and `kills`, up to three
+## lines: "★★ Veteran · 17 kills", "+16% dmg +10% spd", "Next rank at 30 kills".
+## Example: PlanningCluster.veterancy_text(0, 3) -> "No rank · 3 kills\nRank 1 at 5 kills"
+static func veterancy_text(rank: int, kills: int) -> String:
+	var head: String
+	if rank <= 0:
+		head = TranslationServer.translate(&"HUD_VETERANCY_NONE") % kills
+	else:
+		head = TranslationServer.translate(&"HUD_VETERANCY_RANKED") % ["★".repeat(rank), kills]
+	var next_at: int = TowerSystem.veterancy_next_threshold(kills)
+	var tail: String
+	if rank <= 0:
+		tail = TranslationServer.translate(&"HUD_VETERANCY_FIRST") % next_at
+	else:
+		var bonus: String = TranslationServer.translate(&"HUD_VETERANCY_BONUS") % [
+				roundi(TowerSystem.VETERANCY_DAMAGE_PER_RANK * 100.0 * rank),
+				roundi(TowerSystem.VETERANCY_ATTACK_SPEED_PER_RANK * 100.0 * rank)]
+		if next_at < 0:
+			tail = bonus
+		else:
+			tail = bonus + "\n" + TranslationServer.translate(&"HUD_VETERANCY_NEXT") % next_at
+	return head + "\n" + tail
+
+
+func _on_tower_veterancy_shown(tower_id: int, rank: int, kills: int) -> void:
+	_veterancy_tower_id = tower_id
+	_veterancy_rank = rank
+	_veterancy_kills = kills
+	_refresh_veterancy_label()
+
+
+func _refresh_veterancy_label() -> void:
+	if _veterancy_label == null:
+		return
+	_veterancy_label.visible = _sell_button.visible and _veterancy_tower_id == _inspected_tower_id \
+			and _inspected_tower_id != -1
+	if _veterancy_label.visible:
+		_veterancy_label.text = veterancy_text(_veterancy_rank, _veterancy_kills)
+
+
+## The label naming the inspected tower's branch, for tests and the live check.
+func get_spec_taken_label() -> Label:
+	return _spec_taken_label
+
+
+## The branch buttons, for tests and the live check.
+func get_spec_buttons() -> Array[Button]:
+	return _spec_buttons
+
+
+func _on_tower_specialization_offered(tower_id: int, paths: Array[StringName], cost: int,
+		taken: StringName) -> void:
+	if tower_id != _inspected_tower_id:
+		return
+	_spec_paths = paths.duplicate()
+	_spec_cost = cost
+	_spec_taken = taken
+	_refresh_spec_buttons()
+
+
+func _on_tower_specialized(tower_id: int, path: StringName) -> void:
+	if tower_id != _inspected_tower_id:
+		return
+	_spec_paths.clear()
+	_spec_taken = path
+	_refresh_spec_buttons()
+
+
+func _on_spec_pressed(index: int) -> void:
+	if _inspected_tower_id != -1 and index < _spec_paths.size():
+		GEventBus.tower_specialization_requested.emit(_inspected_tower_id, _spec_paths[index])
+
+
+## Shows one button per offered path while Sell shows; greys out the
+## branches the player can't afford yet.
+func _refresh_spec_buttons() -> void:
+	if _spec_buttons.is_empty():
+		return
+	if _inspected_tower_id == -1:
+		_spec_paths.clear()
+		_spec_taken = &""
+	_spec_taken_label.visible = _sell_button.visible and _spec_taken != &""
+	if _spec_taken_label.visible:
+		_spec_taken_label.text = tr(&"HUD_SPEC_TAKEN") % TowerSpecialization.display_name(_spec_taken) \
+				+ "\n" + TowerSpecialization.description(_spec_taken)
+		_spec_taken_label.add_theme_color_override("font_color",
+				TowerSpecialization.color_of(_spec_taken).lerp(Color.WHITE, 0.35))
+	var affordable: bool = GMissionEconomy.can_afford(_spec_cost)
+	for i: int in _spec_buttons.size():
+		var button: Button = _spec_buttons[i]
+		button.visible = _sell_button.visible and i < _spec_paths.size()
+		if not button.visible:
+			continue
+		var path: StringName = _spec_paths[i]
+		button.text = tr(&"HUD_SPEC_BUTTON") % [TowerSpecialization.display_name(path), _spec_cost] \
+				+ "\n" + TowerSpecialization.description(path)
+		button.tooltip_text = tr(&"HUD_SPEC_TOOLTIP")
+		button.disabled = not affordable
 
 
 ## Player-facing name of a targeting mode ("First", "Strongest", ...).
@@ -746,6 +949,103 @@ func _build_tower_list() -> void:
 	_refresh_affordability()
 
 
+## Path traps (2026-12-13): one tile per trap kind after the tower tiles, in
+## the same button group (arming a trap un-arms a tower and back). The face is
+## a small drawn picture of the trap; details are in the tooltip and stats panel.
+func _build_trap_tiles() -> void:
+	var traps: Dictionary[StringName, TrapResource] = PathTraps.catalog()
+	for kind: StringName in traps:
+		var res: TrapResource = traps[kind]
+		var button := Button.new()
+		button.name = "Trap_%s" % String(kind)
+		button.custom_minimum_size = TILE_SIZE
+		button.tooltip_text = res.summary()
+		_apply_tile_style(button)
+		button.focus_mode = Control.FOCUS_ALL
+		button.toggle_mode = true
+		button.button_group = _build_button_group
+		button.set_meta(ButtonFeedbackBinder.META_KEY, ButtonFeedbackBinder.KIND_NONE)
+		var face := Control.new()
+		face.name = "TrapFace"
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		face.draw.connect(_draw_trap_face.bind(face, res.effect))
+		button.add_child(face)
+		button.pressed.connect(_on_trap_button_pressed.bind(kind))
+		_build_list.add_child(button)
+		_trap_buttons[kind] = button
+	_refresh_affordability()
+
+
+## A trap tile face per effect: spikes (a plate with three raised spikes),
+## tar (a black pool with a bubble) or snare (open toothed jaws).
+func _draw_trap_face(face: Control, effect: String = "spikes") -> void:
+	var c: Vector2 = face.size * 0.5 + Vector2(0.0, 6.0)
+	if effect == "tar":
+		var pool := PackedVector2Array()
+		for k: int in 18:
+			var a: float = TAU * float(k) / 18.0
+			pool.append(c + Vector2(cos(a) * 18.0, sin(a) * 9.0) * (1.0 + 0.07 * sin(float(k) * 2.3)))
+		face.draw_colored_polygon(pool, PathTrapVisual.COLOR_TAR_RIM)
+		var inner := PackedVector2Array()
+		for p: Vector2 in pool:
+			inner.append(c + (p - c) * 0.82)
+		face.draw_colored_polygon(inner, PathTrapVisual.COLOR_TAR)
+		pool.append(pool[0])
+		face.draw_polyline(pool, PathTrapVisual.COLOR_OUTLINE, 1.5)
+		face.draw_arc(c + Vector2(4.0, -3.0), 5.0, PI, TAU, 8, PathTrapVisual.COLOR_TAR_SHEEN, 1.5)
+		face.draw_line(c + Vector2(-11.0, -1.0), c + Vector2(-4.0, -3.0), PathTrapVisual.COLOR_TAR_SHEEN, 1.5)
+		return
+	if effect == "snare":
+		face.draw_line(c + Vector2(-20.0, 0.0), c + Vector2(20.0, 0.0), PathTrapVisual.COLOR_OUTLINE, 4.0)
+		face.draw_line(c + Vector2(-20.0, 0.0), c + Vector2(20.0, 0.0), PathTrapVisual.COLOR_IRON, 2.0)
+		for side: float in [-1.0, 1.0]:
+			var pts := PackedVector2Array()
+			for k: int in 13:
+				var a: float = PI * float(k) / 12.0
+				var p: Vector2 = c + Vector2(-cos(a) * 15.0, side * sin(a) * 8.0)
+				pts.append(p)
+				if k % 2 == 1:
+					face.draw_line(p, p + (c - p).normalized() * 3.5, PathTrapVisual.COLOR_STEEL, 1.5)
+			face.draw_polyline(pts, PathTrapVisual.COLOR_OUTLINE, 3.5)
+			face.draw_polyline(pts, PathTrapVisual.COLOR_STEEL, 2.0)
+		return
+	var plate := PackedVector2Array([c + Vector2(-15, -5), c + Vector2(15, -5), c + Vector2(17, 5), c + Vector2(-17, 5)])
+	face.draw_colored_polygon(plate, PathTrapVisual.COLOR_WOOD)
+	plate.append(plate[0])
+	face.draw_polyline(plate, PathTrapVisual.COLOR_OUTLINE, 1.5)
+	for x: float in [-9.0, 0.0, 9.0]:
+		var base: Vector2 = c + Vector2(x, 0.0)
+		var tip: Vector2 = base + Vector2(0.0, -16.0)
+		face.draw_colored_polygon(PackedVector2Array([base + Vector2(-3.5, 0), tip, base]), PathTrapVisual.COLOR_STEEL)
+		face.draw_colored_polygon(PackedVector2Array([base, tip, base + Vector2(3.5, 0)]), PathTrapVisual.COLOR_STEEL_DARK)
+		face.draw_polyline(PackedVector2Array([base + Vector2(-3.5, 0), tip, base + Vector2(3.5, 0)]), PathTrapVisual.COLOR_OUTLINE, 1.0)
+
+
+## The trap build tile for `kind` (tests), or null.
+func get_trap_button(kind: StringName) -> Button:
+	return _trap_buttons.get(kind)
+
+
+func _on_trap_button_pressed(kind: StringName) -> void:
+	_preview_blueprint_id = &""
+	_hover_cost = -1
+	GEventBus.trap_selected.emit(kind)
+	var res: TrapResource = PathTraps.catalog().get(kind) as TrapResource
+	if res == null:
+		return
+	_tower_stats_label.text = "\n".join(res.stat_lines())
+	_tower_stats_panel.visible = true
+
+
+## A trap was laid (selection cleared): un-press its tile.
+func _on_trap_selected(kind: StringName) -> void:
+	if kind != &"":
+		return
+	for button: Button in _trap_buttons.values():
+		button.set_pressed_no_signal(false)
+
+
 ## Near-opaque per-state styleboxes (see TILE_BG_* constants' own doc
 ## comment) so each tile reads clearly against the busy rock-textured
 ## mission backdrop instead of blending into it under the default theme.
@@ -779,7 +1079,7 @@ func _blueprint_entry_text(data: TowerBlueprintData) -> String:
 	var footprint: Vector2i = data.foundation.footprint
 	var effect_tag: String
 	if data.weapon.projectile_type == "AURA":
-		effect_tag = "Aura: %s +%d%%" % [data.weapon.aura_effect_type.capitalize(), int(data.weapon.aura_effect_value * 100.0)]
+		effect_tag = data.weapon.aura_summary()
 	else:
 		effect_tag = "DPS: %.1f" % (data.weapon.weapon_damage * data.weapon.attack_speed)
 	var perk_tag: String = " · Perk" if data.foundation.pre_placement_perk != "" else ""
@@ -815,7 +1115,7 @@ func _show_tower_stats(blueprint_id: StringName) -> void:
 	else:
 		lines.append("Cost: %dg   Footprint: %dx%d" % [data.placement_cost, data.foundation.footprint.x, data.foundation.footprint.y])
 	if data.weapon.projectile_type == "AURA":
-		lines.append("Aura: %s +%d%%" % [data.weapon.aura_effect_type.capitalize(), int(data.weapon.aura_effect_value * 100.0)])
+		lines.append(data.weapon.aura_summary())
 	else:
 		lines.append("Damage: %.1f   Speed: %.2f/s" % [data.weapon.weapon_damage, data.weapon.attack_speed])
 		lines.append("DPS: %.1f   Range: %d cells" % [data.weapon.weapon_damage * data.weapon.attack_speed, data.focus.attack_range_cells])
@@ -873,6 +1173,7 @@ func _on_tower_placed(_payload: TowerPlacedEvent) -> void:
 ## screen's is_tech_unlocked()/can_unlock_tech() calls).
 func _on_resources_changed(_gold: int, _source: StringName) -> void:
 	_refresh_affordability()
+	_refresh_spec_buttons()
 
 
 func _refresh_affordability() -> void:
@@ -880,6 +1181,9 @@ func _refresh_affordability() -> void:
 	for blueprint_id: StringName in _build_buttons:
 		var data: TowerBlueprintData = blueprints[blueprint_id] as TowerBlueprintData
 		_build_buttons[blueprint_id].disabled = not GMissionEconomy.can_afford(data.placement_cost)
+	var traps: Dictionary[StringName, TrapResource] = PathTraps.catalog()
+	for kind: StringName in _trap_buttons:
+		_trap_buttons[kind].disabled = not GMissionEconomy.can_afford(traps[kind].cost)
 
 
 ## Grid Placement Cursor (design/ux/interaction-patterns.md) — repositions/

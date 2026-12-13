@@ -21,7 +21,17 @@ const PUNCH_DURATION: float = 0.15
 const HIT_FLASH_DURATION: float = 0.18
 ## Overlay colour of a jammed tower: the jinx smoke's grey-violet, half strength.
 const JAM_TINT: Color = Color(0.42, 0.3, 0.55, 0.5)
-const REMOVE_DURATION: float = 0.4
+## Build animation (2026-12-10): base, shaft and crown drop in one by one,
+## each landing with a squash (TowerInstance adds dust and a thud). Kit units.
+const BUILD_DROP_HEIGHT: float = 2.4
+const BUILD_DROP_SECONDS: float = 0.17
+const BUILD_GAP_SECONDS: float = 0.06
+const BUILD_SQUASH: Vector3 = Vector3(1.1, 0.84, 1.1)
+const BUILD_SQUASH_SECONDS: float = 0.14
+## Sell: the pieces lift off in reverse (crown first) and shrink away.
+const REMOVE_LIFT: float = 1.4
+const REMOVE_PIECE_SECONDS: float = 0.18
+const REMOVE_STAGGER: float = 0.09
 const RANK_POP_DURATION: float = 0.3
 ## Pennant pole stands on the base's top ring, left of the shaft: the right
 ## side is where TowerInstance draws the 2D perk badge.
@@ -33,7 +43,15 @@ const PAINTED_TOWER_SHADER: Shader = preload("res://src/shaders/painted_tower.gd
 static var _painted_cache: Dictionary = {}  # source Material instance id -> ShaderMaterial
 var _painted_style: bool = false
 
+## A piece (0 base, 1 shaft, 2 crown) finished its build drop and landed.
+signal piece_landed(index: int)
+
 var _crown: Node3D = null
+## Base, shaft and crown roots in build order, with their seated positions.
+var _pieces: Array[Node3D] = []
+var _piece_rest: Array[Vector3] = []
+var _build_tween: Tween = null
+var _squash_tween: Tween = null
 var _spin: Node3D = null
 var _motion: TowerCrownMotion = null
 var _aim: TowerAim = null
@@ -91,6 +109,9 @@ static func has_piece(kind: String, key: StringName) -> bool:
 ## Inventory preview mixes them; any piece seats on any other via `Seat`).
 func build_parts(base_shape: StringName, shaft_shape: StringName, crown_key: StringName, tier: int,
 		z_stretch: float, rng_seed: int) -> void:
+	_finish_build()
+	_pieces.clear()
+	_piece_rest.clear()
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -98,6 +119,8 @@ func build_parts(base_shape: StringName, shaft_shape: StringName, crown_key: Str
 	var base: Node3D = _add_piece(_base_path(base_shape), Vector3.ZERO)
 	var shaft: Node3D = _add_piece(_shaft_path(shaft_shape), _seat_offset(base))
 	var crown_root: Node3D = _add_piece(_crown_path(crown_key), shaft.position + _seat_offset(shaft))
+	_pieces = [base, shaft, crown_root]
+	_piece_rest = [base.position, shaft.position, crown_root.position]
 	_base_seat = _seat_offset(base)
 	_crown_foot = crown_root.position
 	var shaft_box: AABB = _local_aabb(shaft)
@@ -237,14 +260,101 @@ func _set_flash_overlay(overlay: Material) -> void:
 		(mesh as GeometryInstance3D).material_overlay = overlay
 
 
-## Sinks and shrinks the tower, then calls on_done (the owner frees itself).
+## Sell (2026-12-10): the build in reverse. The crown lifts off and shrinks
+## away first, then the shaft, then the base; on_done runs when the base is
+## gone (the owner frees itself).
+## Example: model.play_remove(queue_free)
 func play_remove(on_done: Callable) -> void:
+	_finish_build()
+	if _pieces.is_empty():
+		on_done.call()
+		return
 	var tween: Tween = create_tween().set_parallel(true)
-	tween.tween_property(self, "scale", Vector3.ONE * PX_PER_UNIT * 0.05, REMOVE_DURATION) \
-			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	tween.tween_property(self, "position:y", position.y - PX_PER_UNIT * 0.3, REMOVE_DURATION) \
-			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	var count: int = _pieces.size()
+	for i: int in count:
+		var piece: Node3D = _pieces[count - 1 - i]
+		var delay: float = REMOVE_STAGGER * i
+		tween.tween_property(piece, "position:y", piece.position.y + REMOVE_LIFT, REMOVE_PIECE_SECONDS) \
+				.set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(piece, "scale", Vector3.ONE * 0.05, REMOVE_PIECE_SECONDS) \
+				.set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	# Rank flourishes stand on the base: they go with the crown.
+	for r: int in [1, 2, 3]:
+		var flourish: Node3D = get_node_or_null("Rank%d" % r) as Node3D
+		if flourish != null and flourish.visible:
+			tween.tween_property(flourish, "scale", Vector3.ONE * 0.05, REMOVE_PIECE_SECONDS)
 	tween.chain().tween_callback(on_done)
+
+
+## Total seconds play_remove() takes before it calls on_done.
+static func remove_seconds() -> float:
+	return REMOVE_STAGGER * 2.0 + REMOVE_PIECE_SECONDS
+
+
+## Build animation (2026-12-10): hides the pieces, then drops base, shaft and
+## crown in one by one from BUILD_DROP_HEIGHT. Each lands with a squash of the
+## whole tower and emits piece_landed(index) for the owner's dust and thud.
+## still (Reduce Motion): everything shows at once and only the last landing
+## (index 2) is announced.
+## Example: model.piece_landed.connect(_on_piece_landed); model.play_build()
+func play_build(still: bool = false) -> void:
+	_finish_build()
+	if _pieces.is_empty():
+		return
+	if still:
+		piece_landed.emit(_pieces.size() - 1)
+		return
+	for i: int in _pieces.size():
+		_pieces[i].visible = false
+		_pieces[i].position = _piece_rest[i] + Vector3.UP * BUILD_DROP_HEIGHT
+	_build_tween = create_tween()
+	for i: int in _pieces.size():
+		var piece: Node3D = _pieces[i]
+		_build_tween.tween_callback(piece.show)
+		_build_tween.tween_property(piece, "position", _piece_rest[i], BUILD_DROP_SECONDS) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_build_tween.tween_callback(_land_piece.bind(i))
+		if i < _pieces.size() - 1:
+			_build_tween.tween_interval(BUILD_GAP_SECONDS)
+
+
+## True while play_build() is still dropping pieces.
+func is_building() -> bool:
+	return _build_tween != null and _build_tween.is_valid() and _build_tween.is_running()
+
+
+## Total seconds play_build() takes until the crown lands.
+static func build_seconds() -> float:
+	return BUILD_DROP_SECONDS * 3.0 + BUILD_GAP_SECONDS * 2.0
+
+
+func _land_piece(index: int) -> void:
+	if _squash_tween != null and _squash_tween.is_valid():
+		_squash_tween.kill()
+	var rest: Vector3 = Vector3.ONE * PX_PER_UNIT
+	# Lighter squash for the higher pieces: the base thumps hardest.
+	var weight: float = 1.0 - 0.3 * index
+	scale = rest * Vector3.ONE.lerp(BUILD_SQUASH, weight)
+	_squash_tween = create_tween()
+	_squash_tween.tween_property(self, "scale", rest, BUILD_SQUASH_SECONDS) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	piece_landed.emit(index)
+
+
+## Stops a running build and seats every piece where it belongs.
+func _finish_build() -> void:
+	if _build_tween != null and _build_tween.is_valid():
+		_build_tween.kill()
+	_build_tween = null
+	if _squash_tween != null and _squash_tween.is_valid():
+		_squash_tween.kill()
+	_squash_tween = null
+	if not _pieces.is_empty():
+		scale = Vector3.ONE * PX_PER_UNIT
+	for i: int in _pieces.size():
+		if is_instance_valid(_pieces[i]):
+			_pieces[i].visible = true
+			_pieces[i].position = _piece_rest[i]
 
 
 ## Veterancy flourishes (spec §5.8): Rank1 pennant, Rank2 crest, Rank3

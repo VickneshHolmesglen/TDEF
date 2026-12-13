@@ -217,6 +217,33 @@ const IDLE_AMBIENT_CONFIGS: Dictionary[String, Dictionary] = {
 	},
 }
 
+## Tower build animation (2026-12-10): the 3D model's base, shaft and crown
+## drop in one by one; each landing kicks up dust at the foot
+## (TowerBuildDust, the base hardest) and plays a thud (tower_piece_landed).
+## The 2D fallback just gets the base's dust and thud. Reduce Motion: the
+## model appears at once with a single landing.
+## Example: vis.configure(...); vis.play_build_animation()
+func play_build_animation() -> void:
+	if _model != null and is_instance_valid(_model):
+		if not _model.piece_landed.is_connected(_on_piece_landed):
+			_model.piece_landed.connect(_on_piece_landed)
+		_model.play_build(ReduceMotion.enabled())
+		return
+	_on_piece_landed(0)
+
+
+## Dust strength per landed piece: base, shaft, crown.
+const BUILD_DUST_STRENGTH: Array[float] = [1.0, 0.72, 0.55]
+
+
+func _on_piece_landed(index: int) -> void:
+	var dust := TowerBuildDust.new()
+	dust.name = "BuildDust_%d" % index
+	add_child(dust)
+	dust.setup(BUILD_DUST_STRENGTH[clampi(index, 0, BUILD_DUST_STRENGTH.size() - 1)], get_instance_id() + index)
+	GEventBus.tower_piece_landed.emit(index)
+
+
 ## design/gdd/tower.md "Tower Voluntarily Removed" Visual/Audio Requirements:
 ## "Smooth dissolve or retract animation (~0.3–0.5s)."
 const REMOVE_DURATION: float = 0.4  ## seconds
@@ -363,6 +390,11 @@ var _aim_target: Node2D = null
 var _jam_holds: int = 0
 ## Selected-tower ring (see set_selected), null while not selected.
 var _selection_ring: TowerSelectionRing = null
+var _branch_emblem: TowerBranchEmblem = null
+## The branch emblem sits this far left of the tower's centre (screen px) ...
+const BRANCH_EMBLEM_SIDE: float = 22.0
+## ... at this share of the crown height above the foot.
+const BRANCH_EMBLEM_HEIGHT_SHARE: float = 0.72
 var _aim_hold: float = 0.0
 ## True while following _aim_target. A flag, not `_aim_target != null`: a
 ## freed monster reference compares equal to null, which would skip the
@@ -473,6 +505,62 @@ func set_selected(selected: bool) -> void:
 	_selection_ring.crown_y = SabotageEffect.crown_y_for(self)
 	add_child(_selection_ring)
 	move_child(_selection_ring, 0)
+
+
+## Tower upgrade branches, slice 2: shows the branch the tower took as a
+## coloured shield emblem beside its crown (TowerBranchEmblem). animate plays
+## the pick flourish: the emblem pops in, a ring of the path colour bursts
+## from the crown and the tower punches in that colour. An empty path removes
+## the emblem.
+## Example: tower_vis.set_specialization(&"mortar", true)
+func set_specialization(path: StringName, animate: bool = false) -> void:
+	if _branch_emblem != null and is_instance_valid(_branch_emblem):
+		_branch_emblem.queue_free()
+	_branch_emblem = null
+	if path == &"":
+		return
+	var crown_y: float = SabotageEffect.crown_y_for(self)
+	_branch_emblem = TowerBranchEmblem.new()
+	_branch_emblem.name = "BranchEmblem"
+	_branch_emblem.setup(path, animate)
+	_branch_emblem.position = Vector2(-BRANCH_EMBLEM_SIDE, crown_y * BRANCH_EMBLEM_HEIGHT_SHARE)
+	_branch_emblem.burst_origin = Vector2(BRANCH_EMBLEM_SIDE, crown_y * (1.0 - BRANCH_EMBLEM_HEIGHT_SHARE))
+	_branch_emblem.z_index = 1
+	add_child(_branch_emblem)
+	if animate:
+		play_attack_punch(TowerSpecialization.color_of(path))
+
+
+## Overcharge (2026-12-12): a glowing crown for `duration` seconds
+## (TowerOverchargeGlow) and a gold punch. A new overcharge replaces any glow
+## still showing.
+## Example: tower_vis.play_overcharge(5.0)
+func play_overcharge(duration: float) -> void:
+	var old: TowerOverchargeGlow = get_overcharge_glow()
+	if old != null:
+		old.free()
+	var glow := TowerOverchargeGlow.new()
+	glow.name = "OverchargeGlow"
+	glow.setup(duration)
+	glow.position = Vector2(0.0, SabotageEffect.crown_y_for(self))
+	glow.z_index = 2
+	add_child(glow)
+	play_attack_punch(TowerOverchargeGlow.HALO_COLOR)
+
+
+## The crown glow while overcharged, else null.
+func get_overcharge_glow() -> TowerOverchargeGlow:
+	var glow: TowerOverchargeGlow = get_node_or_null(^"OverchargeGlow") as TowerOverchargeGlow
+	if glow == null or glow.is_queued_for_deletion():
+		return null
+	return glow
+
+
+## The branch the emblem shows (&"" when none).
+func get_specialization() -> StringName:
+	if _branch_emblem == null or not is_instance_valid(_branch_emblem) or _branch_emblem.is_queued_for_deletion():
+		return &""
+	return _branch_emblem.path
 
 
 ## True while the selection ring shows.

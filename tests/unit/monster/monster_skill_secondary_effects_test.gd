@@ -157,3 +157,19 @@ func test_every_skill_with_a_secondary_effect_validates() -> void:
 		if skill.effect_data == null:
 			continue
 		assert_array(skill.effect_data.validate()).override_failure_message(String(skill.skill_id)).is_empty()
+
+
+# Path traps slice 2 (2026-12-13): a Tar Pit pulses a zone slow. Repeat pulses
+# from the same source refresh one instance instead of stacking.
+func test_zone_slow_refreshes_one_instance_per_source_and_expires() -> void:
+	var m: MonsterEntity = _spawn(1000.0)
+	_mm.apply_zone_slow(m.entity_id, &"tar_pit", 0.45, 0.6)
+	_mm.apply_zone_slow(m.entity_id, &"tar_pit", 0.45, 0.6)
+	_mm.apply_zone_slow(m.entity_id, &"tar_pit", 0.2, 0.3)
+	assert_int(m.active_slow_effects.size()).is_equal(1)
+	assert_float(_mm._effective_speed(m)).is_equal_approx(0.55, 0.0001)
+	_mm.apply_zone_slow(m.entity_id, &"other_zone", 0.5, 0.6)
+	assert_int(m.active_slow_effects.size()).override_failure_message("a second source stacks").is_equal(2)
+	_mm._pass1b_status_effects(0.7)
+	assert_int(m.active_slow_effects.size()).is_equal(0)
+	assert_float(_mm._effective_speed(m)).is_equal_approx(1.0, 0.0001)

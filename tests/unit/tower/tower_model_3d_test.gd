@@ -211,3 +211,71 @@ func test_tower_model_hit_flash_hands_overlay_back_to_jam_tint() -> void:
 	assert_bool(overlays.is_empty()).is_false()
 	for overlay: Material in overlays:
 		assert_float((overlay as StandardMaterial3D).albedo_color.a).is_equal(TowerModel3D.JAM_TINT.a)
+
+
+# --- Build / sell animation (2026-12-10) --------------------------------------
+
+func _base_shaft_crown() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for child: Node in _model.get_children():
+		if child is Node3D and not String(child.name).begins_with("Rank"):
+			out.append(child as Node3D)
+	return out
+
+
+func test_tower_model_play_build_drops_pieces_in_order_then_seats_them() -> void:
+	# Arrange
+	_model.build(&"octagon", &"siege", 1, 1.0, 7)
+	var pieces: Array[Node3D] = _base_shaft_crown()
+	var rest: Array[Vector3] = []
+	for p: Node3D in pieces:
+		rest.append(p.position)
+	var landed: Array[int] = []
+	_model.piece_landed.connect(func(i: int) -> void: landed.append(i))
+	# Act
+	_model.play_build()
+	# Assert: all hidden and raised at the start, base first
+	assert_int(pieces.size()).is_equal(3)
+	assert_bool(_model.is_building()).is_true()
+	for i: int in pieces.size():
+		assert_float(pieces[i].position.y).is_greater(rest[i].y)
+	await get_tree().create_timer(TowerModel3D.BUILD_DROP_SECONDS + 0.04).timeout
+	assert_array(landed).contains_exactly([0])
+	assert_bool(pieces[0].visible).is_true()
+	assert_bool(pieces[2].visible).is_false()
+	await get_tree().create_timer(TowerModel3D.build_seconds() + TowerModel3D.BUILD_SQUASH_SECONDS).timeout
+	assert_array(landed).contains_exactly([0, 1, 2])
+	assert_bool(_model.is_building()).is_false()
+	for i: int in pieces.size():
+		assert_bool(pieces[i].visible).is_true()
+		assert_vector(pieces[i].position).is_equal_approx(rest[i], Vector3.ONE * 0.001)
+	assert_vector(_model.scale).is_equal_approx(Vector3.ONE * TowerModel3D.PX_PER_UNIT, Vector3.ONE * 0.01)
+
+
+func test_tower_model_play_build_still_shows_everything_and_lands_once() -> void:
+	_model.build(&"octagon", &"siege", 1, 1.0, 7)
+	var landed: Array[int] = []
+	_model.piece_landed.connect(func(i: int) -> void: landed.append(i))
+	_model.play_build(true)
+	assert_array(landed).contains_exactly([2])
+	assert_bool(_model.is_building()).is_false()
+	for p: Node3D in _base_shaft_crown():
+		assert_bool(p.visible).is_true()
+
+
+func test_tower_model_play_remove_mid_build_seats_pieces_and_finishes() -> void:
+	# Arrange
+	_model.build(&"octagon", &"siege", 1, 1.0, 7)
+	_model.play_build()
+	var done: Array[bool] = [false]
+	# Act
+	_model.play_remove(func() -> void: done[0] = true)
+	# Assert: the build stopped and every piece shows, crown lifting first
+	assert_bool(_model.is_building()).is_false()
+	for p: Node3D in _base_shaft_crown():
+		assert_bool(p.visible).is_true()
+	await get_tree().create_timer(TowerModel3D.REMOVE_PIECE_SECONDS * 0.9).timeout
+	var pieces: Array[Node3D] = _base_shaft_crown()
+	assert_float(pieces[2].scale.x).is_less(pieces[0].scale.x)
+	await get_tree().create_timer(TowerModel3D.remove_seconds() + 0.1).timeout
+	assert_bool(done[0]).is_true()

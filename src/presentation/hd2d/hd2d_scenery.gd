@@ -144,6 +144,7 @@ func build(cols: int, rows: int, cell_size: float, cells: Dictionary) -> void:
 	else:
 		_build_clouds()
 		_build_motes()
+	_build_weather()
 	# Last, once every material is final: one draw per kit model and skin.
 	_batch_kit_props()
 
@@ -179,6 +180,40 @@ func set_active(active: bool) -> void:
 ## to turn 2D aim directions into the angles the player sees (ADR-0043).
 func get_z_stretch() -> float:
 	return _z_stretch
+
+
+## Grass bend (living scenery, 2026-12-11): the painted tuft materials whose
+## blades lean away from monsters and the hero (painted_prop.gdshader benders).
+const GRASS_BEND_MATERIALS: Array[String] = ["painted:tuft", "painted:lane_tuft"]
+## Most pushers the shader reads (its MAX_BENDERS); extra points are ignored.
+const MAX_GRASS_BENDERS: int = 24
+## Reach of each pusher in cells: tufts closer than this lean away.
+const GRASS_BEND_RADIUS_CELLS: float = 1.2
+
+
+## Pushes the painted grass away from `points` (flat-map positions, most
+## important first; at most MAX_GRASS_BENDERS are used). Call every frame;
+## an empty array lets the grass stand back up. No-op on non-painted maps.
+func set_grass_benders(points: PackedVector2Array) -> void:
+	var packed: PackedVector4Array = grass_bender_uniforms(points)
+	for key: String in GRASS_BEND_MATERIALS:
+		var mat := _material_cache.get(key) as ShaderMaterial
+		if mat == null:
+			continue
+		mat.set_shader_parameter(&"bender_count", packed.size())
+		if not packed.is_empty():
+			mat.set_shader_parameter(&"benders", packed)
+
+
+## The shader's bender array for `points`: (world x, world z, radius, 0) each,
+## capped at MAX_GRASS_BENDERS.
+func grass_bender_uniforms(points: PackedVector2Array) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	var radius: float = _cell * GRASS_BEND_RADIUS_CELLS
+	for i: int in mini(points.size(), MAX_GRASS_BENDERS):
+		var w: Vector3 = to_world(points[i]) if not is_inside_tree() else to_global(to_world(points[i]))
+		out.append(Vector4(w.x, w.z, radius, 0.0))
+	return out
 
 
 ## 2D map position -> scenery world position (ground stretched, see class doc).
@@ -1558,6 +1593,273 @@ func _build_motes() -> void:
 	motes.position = to_world(map * 0.5, 50.0)
 	var pad := ext + Vector3(60, 60, 60)
 	motes.visibility_aabb = AABB(-pad, pad * 2.0)
+
+
+## Embers rising per 1.0 of `weather_density` (Ashfields).
+const WEATHER_EMBERS := 70
+## Ash flakes drifting down per 1.0 of `weather_density`.
+const WEATHER_ASH := 110
+## Low fog banks per 1.0 of `weather_density` (Mirefen).
+const WEATHER_FOG_BANKS := 24
+## Thin fog wisps per 1.0 of `weather_density`, drifting faster over the banks.
+const WEATHER_FOG_WISPS := 36
+## Falling leaves per 1.0 of `weather_density` (Duskwood).
+const WEATHER_LEAVES := 55
+## Ambient sound loop per weather kind (weather slice 4, 2026-12-12), synthesized
+## by tools/audio/synth_weather_ambience.py. Plays on the Ambient bus over the
+## shared wind bed for as long as this scenery exists.
+const WEATHER_AMBIENCE: Dictionary[String, String] = {
+	"embers": "res://assets/audio/ambient/weather_embers.ogg",
+	"fog": "res://assets/audio/ambient/weather_fog.ogg",
+	"leaves": "res://assets/audio/ambient/weather_leaves.ogg",
+}
+## Mix bus for the weather loop (created by AudioSystem).
+const WEATHER_AMBIENCE_BUS: StringName = &"Ambient"
+
+
+## Per-map weather (profile.weather), drawn in every art style. Soft round
+## particles rather than the hd2d motes' square pixels, so they suit the
+## painted look too. Unknown or not-yet-built kinds draw nothing.
+func _build_weather() -> void:
+	if profile.weather_density <= 0.0:
+		return
+	match profile.weather:
+		"embers":
+			_build_embers()
+			_build_ash()
+		"fog":
+			_build_fog_banks()
+			_build_fog_wisps()
+		"leaves":
+			_build_leaves()
+	_build_weather_ambience()
+
+
+## The weather's looping ambient sound: an AudioStreamPlayer named
+## "WeatherAmbience" that starts when it enters the tree. Kinds without a
+## loop in WEATHER_AMBIENCE stay silent.
+func _build_weather_ambience() -> void:
+	var path: String = WEATHER_AMBIENCE.get(profile.weather, "")
+	if path == "":
+		return
+	var stream := load(path) as AudioStreamOggVorbis
+	if stream == null:
+		push_error("[Hd2dScenery] weather ambience missing: " + path)
+		return
+	stream.loop = true
+	var player := AudioStreamPlayer.new()
+	player.name = "WeatherAmbience"
+	player.stream = stream
+	player.bus = WEATHER_AMBIENCE_BUS
+	player.autoplay = true
+	add_child(player)
+
+
+## Glowing sparks lifting off the whole map on a hot updraft, swirling,
+## cooling from white-gold to deep red and winking out.
+func _build_embers() -> void:
+	var amount: int = maxi(1, roundi(WEATHER_EMBERS * profile.weather_density))
+	var embers := _weather_particles("WeatherEmbers", amount, 4.5, 2.5, 7.5)
+	var pm := embers.process_material as ParticleProcessMaterial
+	pm.emission_box_extents.y = 15.0
+	pm.direction = Vector3(0.35, 1.0, 0.0)
+	pm.spread = 25.0
+	pm.initial_velocity_min = 18.0
+	pm.initial_velocity_max = 42.0
+	pm.turbulence_noise_strength = 4.0
+	pm.turbulence_noise_scale = 3.0
+	pm.turbulence_influence_min = 0.08
+	pm.turbulence_influence_max = 0.2
+	pm.scale_min = 0.6
+	pm.scale_max = 1.3
+	pm.scale_curve = _curve_texture([Vector2(0.0, 1.0), Vector2(0.6, 0.85), Vector2(1.0, 0.2)])
+	pm.color_ramp = _gradient_texture([0.0, 0.08, 0.35, 0.75, 1.0], [
+		Color(1.0, 0.95, 0.6, 0.0), Color(1.0, 0.92, 0.55, 1.0),
+		Color(1.0, 0.55, 0.15, 0.95), Color(0.85, 0.22, 0.06, 0.7),
+		Color(0.5, 0.1, 0.04, 0.0)])
+	embers.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 10.0)
+
+
+## Grey ash flakes falling slowly across the map on the wind, tumbling.
+func _build_ash() -> void:
+	var amount: int = maxi(1, roundi(WEATHER_ASH * profile.weather_density))
+	var ash := _weather_particles("WeatherAsh", amount, 12.0, 0.0, 8.0)
+	(ash.draw_pass_1 as QuadMesh).size = Vector2(8.0, 5.5)
+	var pm := ash.process_material as ParticleProcessMaterial
+	pm.emission_box_extents.y = 160.0
+	pm.direction = Vector3(0.6, -1.0, 0.0)
+	pm.spread = 20.0
+	pm.initial_velocity_min = 12.0
+	pm.initial_velocity_max = 22.0
+	pm.turbulence_noise_strength = 3.0
+	pm.turbulence_noise_scale = 5.0
+	pm.turbulence_influence_min = 0.03
+	pm.turbulence_influence_max = 0.09
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
+	pm.angular_velocity_min = -60.0
+	pm.angular_velocity_max = 60.0
+	pm.scale_min = 0.7
+	pm.scale_max = 1.4
+	var grey := Color(0.62, 0.6, 0.58, 0.85)
+	pm.color_ramp = _gradient_texture([0.0, 0.1, 0.85, 1.0], [
+		Color(grey, 0.0), grey, Color(0.5, 0.48, 0.46, 0.75), Color(0.5, 0.48, 0.46, 0.0)])
+	ash.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 170.0)
+
+
+## Wide, faint fog banks lying low over the whole map and creeping slowly
+## sideways, fading in and out so the mist never pops. Kept thin (peak alpha
+## 0.2) so monsters and towers stay readable through overlapping banks.
+func _build_fog_banks() -> void:
+	var amount: int = maxi(1, roundi(WEATHER_FOG_BANKS * profile.weather_density))
+	var banks := _weather_particles("WeatherFog", amount, 28.0, 0.0, 1.0)
+	(banks.draw_pass_1 as QuadMesh).size = Vector2(_cell * 5.0, _cell * 1.8)
+	_use_fog_texture(banks)
+	var pm := banks.process_material as ParticleProcessMaterial
+	pm.emission_box_extents.y = 4.0
+	pm.direction = Vector3(1.0, 0.0, 0.2)
+	pm.spread = 25.0
+	pm.initial_velocity_min = 3.0
+	pm.initial_velocity_max = 7.0
+	pm.turbulence_noise_strength = 1.0
+	pm.turbulence_noise_scale = 8.0
+	pm.turbulence_influence_min = 0.01
+	pm.turbulence_influence_max = 0.03
+	pm.scale_min = 0.75
+	pm.scale_max = 1.5
+	pm.scale_curve = _curve_texture([Vector2(0.0, 0.8), Vector2(0.5, 1.0), Vector2(1.0, 1.15)])
+	var mist := Color(0.8, 0.86, 0.78, 0.24)
+	pm.color_ramp = _gradient_texture([0.0, 0.25, 0.75, 1.0], [
+		Color(mist, 0.0), mist, mist, Color(mist, 0.0)])
+	banks.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 12.0)
+
+
+## Thin mist wisps drifting a little faster just above the banks, so the
+## fog visibly moves.
+func _build_fog_wisps() -> void:
+	var amount: int = maxi(1, roundi(WEATHER_FOG_WISPS * profile.weather_density))
+	var wisps := _weather_particles("WeatherFogWisps", amount, 14.0, 0.0, 1.0)
+	(wisps.draw_pass_1 as QuadMesh).size = Vector2(_cell * 2.4, _cell * 0.7)
+	_use_fog_texture(wisps)
+	var pm := wisps.process_material as ParticleProcessMaterial
+	pm.emission_box_extents.y = 8.0
+	pm.direction = Vector3(1.0, 0.0, 0.1)
+	pm.spread = 15.0
+	pm.initial_velocity_min = 8.0
+	pm.initial_velocity_max = 14.0
+	pm.turbulence_noise_strength = 2.0
+	pm.turbulence_noise_scale = 6.0
+	pm.turbulence_influence_min = 0.02
+	pm.turbulence_influence_max = 0.06
+	pm.scale_min = 0.7
+	pm.scale_max = 1.3
+	var wisp := Color(0.88, 0.92, 0.86, 0.2)
+	pm.color_ramp = _gradient_texture([0.0, 0.3, 0.7, 1.0], [
+		Color(wisp, 0.0), wisp, wisp, Color(wisp, 0.0)])
+	wisps.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 26.0)
+
+
+## Leaves drifting down through the whole map on a light breeze, spinning
+## and fluttering side to side, each a random autumn shade (amber, rust,
+## olive, gold) so they read against the Duskwood's dusky greens. They fade
+## out as they reach the ground.
+func _build_leaves() -> void:
+	var amount: int = maxi(1, roundi(WEATHER_LEAVES * profile.weather_density))
+	var leaves := _weather_particles("WeatherLeaves", amount, 14.0, 0.0, 1.0)
+	(leaves.draw_pass_1 as QuadMesh).size = Vector2(18.0, 10.0)
+	((leaves.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_texture = _leaf_texture()
+	var pm := leaves.process_material as ParticleProcessMaterial
+	pm.emission_box_extents.y = 150.0
+	pm.direction = Vector3(0.55, -1.0, 0.15)
+	pm.spread = 25.0
+	pm.initial_velocity_min = 10.0
+	pm.initial_velocity_max = 18.0
+	pm.turbulence_noise_strength = 5.0
+	pm.turbulence_noise_scale = 4.0
+	pm.turbulence_influence_min = 0.08
+	pm.turbulence_influence_max = 0.22
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
+	pm.angular_velocity_min = -110.0
+	pm.angular_velocity_max = 110.0
+	pm.scale_min = 0.8
+	pm.scale_max = 1.35
+	pm.color_initial_ramp = _gradient_texture([0.0, 0.3, 0.55, 0.8, 1.0], [
+		Color(0.95, 0.52, 0.1), Color(0.85, 0.28, 0.08), Color(0.55, 0.62, 0.16),
+		Color(1.0, 0.76, 0.18), Color(0.72, 0.16, 0.08)])
+	pm.color_ramp = _gradient_texture([0.0, 0.08, 0.85, 1.0], [
+		Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.95), Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.0)])
+	leaves.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 160.0)
+
+
+## A white leaf shape (pointed oval with a darker midrib and soft edge),
+## tinted per particle by the colour ramp. Built once and shared.
+static var _leaf_tex: ImageTexture
+
+
+static func _leaf_texture() -> ImageTexture:
+	if _leaf_tex != null:
+		return _leaf_tex
+	var w := 32
+	var h := 18
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y: int in h:
+		for x: int in w:
+			var u: float = (x + 0.5) / w * 2.0 - 1.0
+			var v: float = absf((y + 0.5) / h * 2.0 - 1.0)
+			var half: float = pow(maxf(0.0, 1.0 - u * u), 0.75)
+			var edge: float = clampf((half - v) * 6.0, 0.0, 1.0)
+			if edge <= 0.0:
+				continue
+			var shade: float = 0.72 if v < 0.12 and absf(u) < 0.85 else 1.0 - v * 0.15
+			img.set_pixel(x, y, Color(shade, shade, shade, edge))
+	_leaf_tex = ImageTexture.create_from_image(img)
+	return _leaf_tex
+
+
+## A weather particle layer covering the whole map (plus a two-cell margin):
+## a box emitter, no gravity, pre-warmed so the weather is already there on
+## the first frame, drawn as soft round dots.
+func _weather_particles(node_name: String, amount: int, lifetime: float, glow: float, size_px: float) -> GPUParticles3D:
+	var gp := _particles(node_name, amount, lifetime, glow, size_px)
+	var map := Vector2(_cols, _rows) * _cell
+	var ext := Vector3(map.x * 0.5 + _cell * 2.0, 1.0, (map.y * 0.5 + _cell * 2.0) * _z_stretch)
+	var pm := gp.process_material as ParticleProcessMaterial
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = ext
+	pm.gravity = Vector3.ZERO
+	pm.turbulence_enabled = true
+	gp.preprocess = lifetime
+	var pad := Vector3(ext.x + 120.0, 400.0, ext.z + 120.0)
+	gp.visibility_aabb = AABB(-pad, pad * 2.0)
+	var mat := (gp.draw_pass_1 as QuadMesh).material as StandardMaterial3D
+	mat.albedo_texture = _soft_dot_texture()
+	return gp
+
+
+## Swaps a weather layer's dot for a fog puff: dense only at the very
+## centre and fading smoothly all the way out, so banks have no visible rim.
+func _use_fog_texture(gp: GPUParticles3D) -> void:
+	var t := GradientTexture2D.new()
+	t.width = 64
+	t.height = 64
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.gradient = _gradient([0.0, 0.3, 0.6, 1.0], [Color.WHITE, Color(1, 1, 1, 0.7), Color(1, 1, 1, 0.25), Color(1, 1, 1, 0.0)])
+	((gp.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_texture = t
+
+
+## A white radial dot fading to clear at its rim (shared by weather layers).
+static func _soft_dot_texture() -> GradientTexture2D:
+	var t := GradientTexture2D.new()
+	t.width = 32
+	t.height = 32
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.gradient = _gradient([0.0, 0.55, 1.0], [Color.WHITE, Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.0)])
+	return t
 
 
 ## A scenery-owned GPUParticles3D drawing square billboards `size_px` wide,

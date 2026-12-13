@@ -348,15 +348,113 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 ## armor_penetration/is_crit (Tower Stats System Phase 1, 2026-08-16):
 ## irrelevant to DoT/slow application — accepted here only because GDScript
 ## requires exact signal arity match, not silently dropped extra args.
-func _on_tower_attacked_status(_tower_id: int, target_monster_id: int, _damage_amount: float,
+func _on_tower_attacked_status(_tower_id: int, target_monster_id: int, damage_amount: float,
 		_is_siege: bool, _is_armored: bool, effect_type: String, effect_value: float,
-		effect_duration: float, _armor_penetration: float, _is_crit: bool) -> void:
+		effect_duration: float, _armor_penetration: float, is_crit: bool) -> void:
+	# Elemental reactions: chill is read before this hit can add a fresh slow,
+	# so a frost tower's own light hit never shatters its own chill.
+	var entity: MonsterEntity = _live_entity(target_monster_id)
+	var was_chilled: bool = entity != null and _is_chilled(entity)
 	if RECOGNIZED_DOT_EFFECTS.has(effect_type):
 		_apply_dot_effect(target_monster_id, effect_type, effect_value, effect_duration)
 	elif RECOGNIZED_SLOW_EFFECTS.has(effect_type):
 		_apply_slow_effect(target_monster_id, effect_value, effect_duration)
 	# Anything else (including "" — no Power effect equipped, OR a failed
 	# status_proc_chance roll as of Phase 1) is silently ignored.
+	if entity == null or entity.lifecycle_state == MonsterEntity.State.DEAD or entity.burrowed:
+		return
+	_resolve_reactions(entity, was_chilled, damage_amount, is_crit, effect_type, &"tower")
+
+
+# ---------------------------------------------------------------------------
+# Elemental reactions (backlog 2026-12-13)
+# ---------------------------------------------------------------------------
+
+## Combust: a monster carrying burn AND poison explodes. The poison's
+## remaining damage x COMBUST_FUEL_MULT is dealt at once to the monster, and
+## COMBUST_SPLASH_SHARE of that to every other monster within
+## COMBUST_RADIUS_CELLS. The poison is used up; the burn keeps going.
+const REACTION_COMBUST: StringName = &"combust"
+const COMBUST_FUEL_MULT: float = 1.5
+const COMBUST_SPLASH_SHARE: float = 0.5
+const COMBUST_RADIUS_CELLS: float = 1.5
+## Shatter: a heavy hit (a crit, or at least SHATTER_HEAVY_HP_FRACTION of the
+## monster's max HP) on a chilled monster (a frost slow from a tower or skill;
+## tar pits don't count) deals SHATTER_BONUS_SHARE of the hit again as bonus
+## damage and breaks the chill.
+const REACTION_SHATTER: StringName = &"shatter"
+const SHATTER_HEAVY_HP_FRACTION: float = 0.1
+const SHATTER_BONUS_SHARE: float = 0.5
+
+
+## True when `damage` counts as a heavy hit for Shatter.
+## Example: `is_heavy_hit(30.0, 200.0, false) == true`
+static func is_heavy_hit(damage: float, max_hp: float, is_crit: bool) -> bool:
+	return is_crit or damage >= max_hp * SHATTER_HEAVY_HP_FRACTION
+
+
+## Chilled = carries a slow without a zone source (zone slows are path traps).
+func _is_chilled(entity: MonsterEntity) -> bool:
+	for slow: ActiveSlowEffect in entity.active_slow_effects:
+		if slow.source == &"":
+			return true
+	return false
+
+
+## Runs after a hit's own status is applied: Shatter if the monster was chilled before the hit
+## and the hit is heavy, otherwise Combust when the hit added burn or poison. `source` credits the
+## reaction damage (&"tower" or &"hero"). Shared by tower hits and hero skill hits.
+func _resolve_reactions(entity: MonsterEntity, was_chilled: bool, damage: float, is_crit: bool,
+		effect_type: String, source: StringName) -> void:
+	if entity == null or entity.lifecycle_state == MonsterEntity.State.DEAD or entity.burrowed:
+		return
+	if was_chilled and is_heavy_hit(damage, entity.scaled_hp, is_crit):
+		_shatter(entity, damage, source)
+	elif effect_type == "burn" or effect_type == "poison":
+		_try_combust(entity, source)
+
+
+func _shatter(entity: MonsterEntity, damage: float, source: StringName = &"tower") -> void:
+	var bonus: float = damage * SHATTER_BONUS_SHARE
+	if bonus <= 0.0:
+		return
+	for i: int in range(entity.active_slow_effects.size() - 1, -1, -1):
+		if entity.active_slow_effects[i].source == &"":
+			entity.active_slow_effects.remove_at(i)
+	var pos: Vector2 = entity.global_position
+	GEventBus.monster_damage_number_requested.emit(entity.entity_id, pos, roundi(bonus), true)
+	_apply_status_damage(entity, bonus, source)
+	GEventBus.elemental_reaction.emit(REACTION_SHATTER, pos, entity.entity_id)
+
+
+func _try_combust(entity: MonsterEntity, source: StringName = &"tower") -> void:
+	var has_burn: bool = false
+	var fuel: float = 0.0
+	for effect: ActiveStatusEffect in entity.active_status_effects:
+		if effect.effect_type == "burn":
+			has_burn = true
+		elif effect.effect_type == "poison":
+			fuel += effect.tick_damage * float(effect.ticks_remaining)
+	if not has_burn or fuel <= 0.0:
+		return
+	for i: int in range(entity.active_status_effects.size() - 1, -1, -1):
+		if entity.active_status_effects[i].effect_type == "poison":
+			entity.active_status_effects.remove_at(i)
+	var burst: float = fuel * COMBUST_FUEL_MULT
+	var pos: Vector2 = entity.global_position
+	var reach: float = COMBUST_RADIUS_CELLS * CELL_SIZE
+	GEventBus.monster_damage_number_requested.emit(entity.entity_id, pos, roundi(burst), true)
+	_apply_status_damage(entity, burst, source)
+	var splash: float = burst * COMBUST_SPLASH_SHARE
+	for other: MonsterEntity in active_monsters:
+		if other == entity or not is_instance_valid(other) or other.burrowed \
+				or other.lifecycle_state == MonsterEntity.State.DEAD:
+			continue
+		if other.global_position.distance_to(pos) > reach:
+			continue
+		GEventBus.monster_damage_number_requested.emit(other.entity_id, other.global_position, roundi(splash), false)
+		_apply_status_damage(other, splash, source)
+	GEventBus.elemental_reaction.emit(REACTION_COMBUST, pos, entity.entity_id)
 
 
 func _apply_dot_effect(target_monster_id: int, effect_type: String, effect_value: float,
@@ -388,6 +486,9 @@ func _on_hero_skill_attacked_status(payload: HeroSkillAttackEvent) -> void:
 		return
 	var data: HeroSkillEffectResource = skill.effect_data
 	var target: int = payload.target_id
+	# Elemental reactions (slice 2): chill is read before the skill's own slow lands.
+	var entity: MonsterEntity = _live_entity(target)
+	var was_chilled: bool = entity != null and _is_chilled(entity)
 	match data.secondary_effect:
 		SKILL_BLEED_EFFECT, SKILL_HAEMORRHAGE_EFFECT:
 			apply_bleed(target, data.bleed_value, data.bleed_duration, data.bleed_stacks,
@@ -404,6 +505,19 @@ func _on_hero_skill_attacked_status(payload: HeroSkillAttackEvent) -> void:
 			apply_vulnerability(target, data.secondary_value, data.secondary_duration)
 		"knockback":
 			apply_knockback(target, data.secondary_value)
+	var reaction_status: String = "burn" if data.secondary_effect == "dot_burn" \
+			else ("poison" if data.secondary_effect == "dot_poison" else "")
+	_resolve_reactions(entity, was_chilled, hero_skill_hit_estimate(payload), payload.is_crit,
+			reaction_status, &"hero")
+
+
+## Pre-mitigation size of a hero skill hit (skill power x coefficient, x the crit multiplier on a
+## crit), the same base Damage & Status starts from. Used to judge and size Shatter on skill hits,
+## matching the tower path, which also reacts to the pre-mitigation damage_amount.
+## Example: power 40, coefficient 1.5, no crit -> 60.0
+static func hero_skill_hit_estimate(payload: HeroSkillAttackEvent) -> float:
+	var base: float = payload.skill_power * payload.skill_power_coefficient
+	return base * (payload.crit_multiplier_effective if payload.is_crit else 1.0)
 
 
 ## Stops the monster (movement, attack scans, wind-ups) for `duration` seconds,
@@ -524,6 +638,27 @@ func _apply_slow_effect(target_monster_id: int, effect_value: float, effect_dura
 	slow.remaining_duration = effect_duration
 	slow.speed_multiplier = maxf(SPEED_MULTIPLIER_FLOOR, 1.0 - effect_value)
 	entity.active_slow_effects.append(slow)
+
+
+## Zone slow (path traps, 2026-12-13): keeps ONE slow instance per `source`
+## on the monster instead of stacking a new one per pulse. A repeat call
+## refreshes the timer (never shortens it) and keeps the stronger slow.
+## Example: `apply_zone_slow(entity_id, &"tar_pit", 0.45, 0.6)`
+func apply_zone_slow(target_monster_id: int, source: StringName, effect_value: float, effect_duration: float) -> void:
+	var entity: MonsterEntity = _live_entity(target_monster_id)
+	if entity == null or effect_value <= 0.0 or effect_duration <= 0.0:
+		return
+	var multiplier: float = maxf(SPEED_MULTIPLIER_FLOOR, 1.0 - effect_value)
+	for slow: ActiveSlowEffect in entity.active_slow_effects:
+		if slow.source == source:
+			slow.remaining_duration = maxf(slow.remaining_duration, effect_duration)
+			slow.speed_multiplier = minf(slow.speed_multiplier, multiplier)
+			return
+	var fresh := ActiveSlowEffect.new()
+	fresh.source = source
+	fresh.remaining_duration = effect_duration
+	fresh.speed_multiplier = multiplier
+	entity.active_slow_effects.append(fresh)
 
 
 ## Product of every active slow instance's speed_multiplier (1.0 if none are

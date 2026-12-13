@@ -57,11 +57,27 @@ const AURA_BUFF_DURATION: float = 2.0
 ## one effect_id actually implemented so far, "damage_buff").
 const MAX_DAMAGE_BUFF_FRACTION: float = 1.0
 
+## Support aura variety (2026-12-12): the War Drum's "haste" aura adds this
+## fraction of attack speed at most (+50%), and the Seer's Lantern's
+## "range_buff" aura adds at most this many whole cells of attack range.
+## Like the damage cap, applied at consumption time.
+const MAX_HASTE_FRACTION: float = 0.5
+const MAX_RANGE_BUFF_CELLS: int = 2
+
 ## Tower veterancy (design/quick-specs/tower-veterancy-2026-11-04.md): kills
 ## needed for ranks 1, 2 and 3, and the damage bonus per rank (multiplies
 ## the final hit, like the aura buff). Rank 3 = +24% damage.
 const VETERANCY_KILL_THRESHOLDS: Array[int] = [5, 15, 30]
 const VETERANCY_DAMAGE_PER_RANK: float = 0.08
+## Attack speed bonus per veterancy rank (2026-12-13), on top of the damage
+## bonus. Rank 3 = +15% attack speed (x1.43 DPS together with +24% damage).
+const VETERANCY_ATTACK_SPEED_PER_RANK: float = 0.05
+
+## Chain lightning (backlog 2026-12-13): how far (cells, WorldRange) a hit can
+## arc to the next monster, and the share of the previous jump's damage each
+## jump keeps (15 -> 9.75 -> 6.3 -> 4.1 for the Storm Turret's three jumps).
+const CHAIN_RANGE_CELLS: int = 2
+const CHAIN_DAMAGE_FALLOFF: float = 0.65
 
 # ---------------------------------------------------------------------------
 # Public state — readable by tests and other mission-scene systems
@@ -153,6 +169,7 @@ func _ready() -> void:
 	GEventBus.boss_tower_attack_attempted.connect(_on_boss_tower_attack_attempted)
 	GEventBus.tower_sell_requested.connect(_on_tower_sell_requested)
 	GEventBus.tower_targeting_cycle_requested.connect(_on_tower_targeting_cycle_requested)
+	GEventBus.tower_specialization_requested.connect(_on_tower_specialization_requested)
 	GEventBus.hero_position_changed.connect(_on_hero_position_changed)
 	GEventBus.hero_died.connect(_on_hero_died)
 	GEventBus.grid_initialized.connect(_on_grid_initialized)
@@ -171,6 +188,7 @@ func _exit_tree() -> void:
 	GEventBus.boss_tower_attack_attempted.disconnect(_on_boss_tower_attack_attempted)
 	GEventBus.tower_sell_requested.disconnect(_on_tower_sell_requested)
 	GEventBus.tower_targeting_cycle_requested.disconnect(_on_tower_targeting_cycle_requested)
+	GEventBus.tower_specialization_requested.disconnect(_on_tower_specialization_requested)
 	GEventBus.hero_position_changed.disconnect(_on_hero_position_changed)
 	GEventBus.hero_died.disconnect(_on_hero_died)
 	GEventBus.grid_initialized.disconnect(_on_grid_initialized)
@@ -188,13 +206,30 @@ func _tick_combat(delta: float) -> void:
 			if state.damage_buff_remaining <= 0.0:
 				state.damage_buff_remaining = 0.0
 				state.damage_buff_fraction = 0.0
+		if state.haste_buff_remaining > 0.0:
+			state.haste_buff_remaining -= delta
+			if state.haste_buff_remaining <= 0.0:
+				state.haste_buff_remaining = 0.0
+				state.haste_buff_fraction = 0.0
+		if state.range_buff_remaining > 0.0:
+			state.range_buff_remaining -= delta
+			if state.range_buff_remaining <= 0.0:
+				state.range_buff_remaining = 0.0
+				state.range_buff_cells = 0
+		# Overcharge runs out on time even while the tower is jammed.
+		if state.overcharge_cooldown > 0.0:
+			state.overcharge_cooldown = maxf(0.0, state.overcharge_cooldown - delta)
+		if state.overcharge_remaining > 0.0:
+			state.overcharge_remaining = maxf(0.0, state.overcharge_remaining - delta)
 		if state.sabotaged_remaining > 0.0:
 			state.sabotaged_remaining = maxf(0.0, state.sabotaged_remaining - delta)
 			continue
 		state.attack_timer_remaining -= delta
 		if state.attack_timer_remaining <= 0.0:
 			_try_attack(state)
-			state.attack_timer_remaining += 1.0 / (state.weapon.attack_speed * _boon_attack_speed_mult())
+			state.attack_timer_remaining += 1.0 / (state.weapon.attack_speed * _boon_attack_speed_mult()
+					* _overcharge_mult(state) * (1.0 + state.haste_buff_fraction)
+					* veterancy_attack_speed_multiplier(state.rank))
 
 
 func _physics_process(delta: float) -> void:
@@ -291,6 +326,140 @@ func cycle_targeting_mode(tower_id: int) -> String:
 
 func _on_tower_targeting_cycle_requested(tower_id: int) -> void:
 	cycle_targeting_mode(tower_id)
+
+
+# ---------------------------------------------------------------------------
+# Upgrade branches (TowerSpecialization, backlog 2026-12-12)
+# ---------------------------------------------------------------------------
+
+## The two paths `tower_id` can still pick, or empty when the tower is unknown
+## or already specialised.
+## Example: _tower_system.specialization_paths_for(3) -> [&"mortar", &"rapid_shot"]
+func specialization_paths_for(tower_id: int) -> Array[StringName]:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	if state == null or state.specialization != &"":
+		return []
+	return TowerSpecialization.paths_for_style(TowerSpecialization.style_of(state))
+
+
+## Gold to specialise `tower_id` (0 for an unknown id).
+func specialization_cost(tower_id: int) -> int:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return TowerSpecialization.cost_for(state.placement_cost) if state != null else 0
+
+
+## The path `tower_id` took this mission, or &"" for none / unknown.
+func get_specialization(tower_id: int) -> StringName:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return state.specialization if state != null else &""
+
+
+## Specialises the tower down `path` for this mission: only between waves,
+## once per tower, a path of its own style, and only when the gold is there.
+## The price is added to the tower's paid price, so selling refunds part of
+## it too. Emits resources_changed (-cost, &"tower_specialized") and
+## tower_specialized. Returns true when applied.
+## Example: _tower_system.specialize_tower(3, &"mortar")
+func specialize_tower(tower_id: int, path: StringName) -> bool:
+	if _current_phase == Phase.WAVE_ACTIVE:
+		return false
+	if not specialization_paths_for(tower_id).has(path):
+		return false
+	var cost: int = specialization_cost(tower_id)
+	if not GMissionEconomy.can_afford(cost):
+		return false
+	var state: TowerMissionState = placed_towers[tower_id] as TowerMissionState
+	TowerSpecialization.apply(state, path)
+	state.specialization = path
+	state.placement_cost += cost
+	GEventBus.resources_changed.emit(-cost, &"tower_specialized")
+	GEventBus.tower_specialized.emit(tower_id, path)
+	return true
+
+
+func _on_tower_specialization_requested(tower_id: int, path: StringName) -> void:
+	specialize_tower(tower_id, path)
+
+# ---------------------------------------------------------------------------
+# Overcharge (backlog 2026-12-12)
+# ---------------------------------------------------------------------------
+
+## Seconds an overcharge lasts.
+const OVERCHARGE_DURATION: float = 5.0
+## Fire-rate multiplier while overcharged.
+const OVERCHARGE_ATTACK_SPEED_MULT: float = 2.0
+## Seconds from activation until the tower can be overcharged again.
+const OVERCHARGE_COOLDOWN: float = 20.0
+## Gold price: this share of the tower's paid price, at least OVERCHARGE_MIN_COST.
+const OVERCHARGE_COST_FRACTION: float = 0.25
+const OVERCHARGE_MIN_COST: int = 3
+## overcharge_tower() results.
+const OVERCHARGE_OK: StringName = &"ok"
+const OVERCHARGE_NOT_IN_WAVE: StringName = &"not_in_wave"
+const OVERCHARGE_COOLING: StringName = &"cooling"
+const OVERCHARGE_NO_GOLD: StringName = &"no_gold"
+const OVERCHARGE_UNKNOWN: StringName = &"unknown"
+
+
+func _overcharge_mult(state: TowerMissionState) -> float:
+	return OVERCHARGE_ATTACK_SPEED_MULT if state.overcharge_remaining > 0.0 else 1.0
+
+
+## True while a wave is being fought (towers attack, Overcharge works).
+func is_wave_active() -> bool:
+	return _current_phase == Phase.WAVE_ACTIVE
+
+
+## Gold to overcharge `tower_id` (0 for an unknown id).
+## Example: _tower_system.overcharge_cost(3) -> 4 for a 13-gold archer
+func overcharge_cost(tower_id: int) -> int:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	if state == null:
+		return 0
+	return maxi(OVERCHARGE_MIN_COST, ceili(state.placement_cost * OVERCHARGE_COST_FRACTION))
+
+
+## Seconds until `tower_id` can be overcharged again (0 = ready / unknown).
+func overcharge_cooldown_remaining(tower_id: int) -> float:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return state.overcharge_cooldown if state != null else 0.0
+
+
+## True while `tower_id` fires at the overcharged rate.
+func is_overcharged(tower_id: int) -> bool:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return state != null and state.overcharge_remaining > 0.0
+
+
+## Overcharges the tower: OVERCHARGE_DURATION seconds of double fire rate for
+## overcharge_cost() gold, only during a wave and off cooldown. The pending
+## shot comes in at the new rate at once. Emits resources_changed
+## (-cost, &"tower_overcharged") and tower_overcharged on success,
+## tower_overcharge_denied otherwise. Returns one of the OVERCHARGE_* results.
+## Example: if _tower_system.overcharge_tower(3) == TowerSystem.OVERCHARGE_OK: ...
+func overcharge_tower(tower_id: int) -> StringName:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	var result: StringName = OVERCHARGE_OK
+	if state == null:
+		return OVERCHARGE_UNKNOWN
+	if _current_phase != Phase.WAVE_ACTIVE:
+		result = OVERCHARGE_NOT_IN_WAVE
+	elif state.overcharge_cooldown > 0.0:
+		result = OVERCHARGE_COOLING
+	elif not GMissionEconomy.can_afford(overcharge_cost(tower_id)):
+		result = OVERCHARGE_NO_GOLD
+	if result != OVERCHARGE_OK:
+		GEventBus.tower_overcharge_denied.emit(tower_id, result, state.overcharge_cooldown,
+				overcharge_cost(tower_id))
+		return result
+	var cost: int = overcharge_cost(tower_id)
+	state.overcharge_remaining = OVERCHARGE_DURATION
+	state.overcharge_cooldown = OVERCHARGE_COOLDOWN
+	if state.attack_timer_remaining > 0.0:
+		state.attack_timer_remaining /= OVERCHARGE_ATTACK_SPEED_MULT
+	GEventBus.resources_changed.emit(-cost, &"tower_overcharged")
+	GEventBus.tower_overcharged.emit(tower_id, OVERCHARGE_DURATION)
+	return result
 
 # ---------------------------------------------------------------------------
 # Placement gate (ADR-0008)
@@ -584,6 +753,13 @@ func _hero_position() -> Vector2:
 	return _grid.cell_to_world(_hero_cell)
 
 
+## A placed tower's live attack range in cells: _get_effective_range() plus
+## any Seer's Lantern range aura currently on it.
+## Example: _tower_system.effective_range_of(state) -> 5
+func effective_range_of(state: TowerMissionState) -> int:
+	return _get_effective_range(state.focus, state.shaft, state.terrain_level) + state.range_buff_cells
+
+
 ## Effective range after Shaft's range_bonus_cells, the cone bonus and the
 ## hill bonus (added last, on top of the 8-cell cap: spec 2026-11-07-3d-terrain §4.2).
 func _get_effective_range(focus: FocusComponent, shaft: ShaftComponent = null, terrain_level: int = 0) -> int:
@@ -713,6 +889,7 @@ func _try_attack(state: TowerMissionState) -> void:
 	GEventBus.tower_attacked.emit.call_deferred(state.tower_id, target_id, damage, is_siege, is_armored,
 			effect_type, effect_value, effect_duration, state.weapon.armor_penetration, is_crit)
 	_record_shot(state, target_id, damage)
+	_apply_chain(state, target_id, damage, is_siege, is_crit)
 
 
 ## tower.md Rule 23 (TowerWaveSummary): records one confirmed successful
@@ -763,30 +940,83 @@ func _apply_splash_damage(state: TowerMissionState, primary_id: int, blast_cente
 		state.damage_dealt += splash_damage
 
 
+## Chain lightning (backlog 2026-12-13): after `primary_id` takes `damage`,
+## the hit jumps weapon.chain_count more times, each to the nearest monster
+## not yet struck within CHAIN_RANGE_CELLS of the last one that this tower
+## could target (flyers included unless the weapon is lobbed; burrowed and
+## unrevealed stealthed monsters are skipped). Each jump deals
+## CHAIN_DAMAGE_FALLOFF of the previous jump's damage, carries no status
+## effect (same rule as splash) and counts toward damage_dealt but not
+## shots_fired. Emits tower_chain_arced with the struck ids when at least one
+## jump happened. Returns the ids struck, primary first.
+## Example: _apply_chain(state, 7, 15.0, false, false) -> [7, 9, 4]
+func _apply_chain(state: TowerMissionState, primary_id: int, damage: float, is_siege: bool,
+		is_crit: bool) -> PackedInt32Array:
+	var struck := PackedInt32Array([primary_id])
+	if state.weapon.chain_count <= 0 or not _monster_cache.has(primary_id):
+		return struck
+	var from: Vector2 = _monster_position(primary_id)
+	var jump_damage: float = damage
+	for _jump: int in state.weapon.chain_count:
+		var best_id: int = -1
+		var best_distance: float = INF
+		for entity_id: int in _monster_cache:
+			if struck.has(entity_id):
+				continue
+			var entry: Dictionary = _monster_cache[entity_id] as Dictionary
+			var pos: Vector2 = _monster_position(entity_id)
+			if not WorldRange.within(from, pos, CHAIN_RANGE_CELLS) or not can_target(state, entry, entity_id):
+				continue
+			var distance: float = from.distance_squared_to(pos)
+			if distance < best_distance:
+				best_distance = distance
+				best_id = entity_id
+		if best_id == -1:
+			break
+		jump_damage *= CHAIN_DAMAGE_FALLOFF
+		var is_armored: bool = (_monster_cache[best_id] as Dictionary)["is_armored"] as bool
+		GEventBus.tower_attacked.emit.call_deferred(state.tower_id, best_id, jump_damage, is_siege,
+				is_armored, "", 0.0, 0.0, state.weapon.armor_penetration, is_crit)
+		state.damage_dealt += jump_damage
+		struck.append(best_id)
+		from = _monster_position(best_id)
+	if struck.size() > 1:
+		GEventBus.tower_chain_arced.emit(state.tower_id, struck)
+	return struck
+
+
 ## TD-tower-008 fix — the buff-application half of TD-tower-007's original
 ## gap: a Support tower's pulse refreshes damage_buff_fraction/
 ## damage_buff_remaining on every allied tower (including itself; no
 ## self-exclusion is specified anywhere and a Support tower buffing its own
 ## HP-only combat presence is harmless -- it never reaches _try_attack's
 ## damage path itself) whose centre is within the aura_radius_cells WorldRange
-## circle (same rule as every other range check in this file). Only "damage_buff" is
-## implemented -- any other aura_effect_type is a no-op here (tower.md's own
-## schema says "D&S System owns the valid range per effect_id"; this is
-## this system's owned range for the one effect_id any shipped content
-## actually authors today, matching the project's established "unrecognized
-## value = inert, not an error" convention for content-driven string enums).
+## circle (same rule as every other range check in this file). Effects:
+## "damage_buff" (damage fraction), "haste" (attack speed fraction, War Drum)
+## and "range_buff" (whole cells of attack range, Seer's Lantern), each capped
+## by its MAX_* constant. Any other aura_effect_type is a no-op (the project's
+## "unrecognized value = inert, not an error" convention for content enums).
 func _apply_aura_pulse(source_state: TowerMissionState) -> void:
-	if source_state.weapon.aura_effect_type != "damage_buff":
+	var effect: String = source_state.weapon.aura_effect_type
+	if effect != "damage_buff" and effect != "haste" and effect != "range_buff":
 		return
-	var fraction: float = clampf(source_state.weapon.aura_effect_value, 0.0, MAX_DAMAGE_BUFF_FRACTION)
+	var value: float = source_state.weapon.aura_effect_value
 	var radius: int = source_state.weapon.aura_radius_cells + terrain_range_bonus(source_state.terrain_level)
 	var origin: Vector2 = _tower_center(source_state)
 	for id: int in placed_towers:
 		var ally: TowerMissionState = placed_towers[id] as TowerMissionState
 		if not WorldRange.within(origin, _tower_center(ally), radius):
 			continue
-		ally.damage_buff_fraction = maxf(ally.damage_buff_fraction, fraction)
-		ally.damage_buff_remaining = AURA_BUFF_DURATION
+		match effect:
+			"damage_buff":
+				ally.damage_buff_fraction = maxf(ally.damage_buff_fraction, clampf(value, 0.0, MAX_DAMAGE_BUFF_FRACTION))
+				ally.damage_buff_remaining = AURA_BUFF_DURATION
+			"haste":
+				ally.haste_buff_fraction = maxf(ally.haste_buff_fraction, clampf(value, 0.0, MAX_HASTE_FRACTION))
+				ally.haste_buff_remaining = AURA_BUFF_DURATION
+			"range_buff":
+				ally.range_buff_cells = maxi(ally.range_buff_cells, clampi(roundi(value), 0, MAX_RANGE_BUFF_CELLS))
+				ally.range_buff_remaining = AURA_BUFF_DURATION
 
 
 ## Looks up foundation.bonus_damage_vs_tags against the target's cached
@@ -935,10 +1165,10 @@ func _find_scatter_target(state: TowerMissionState) -> int:
 func _candidates_in_range(state: TowerMissionState) -> Array[int]:
 	var result: Array[int] = []
 	var center: Vector2 = _tower_center(state)
+	var reach: int = effective_range_of(state)
 	for entity_id: int in _monster_cache:
 		var entry: Dictionary = _monster_cache[entity_id] as Dictionary
-		if is_in_range_at(center, _monster_position(entity_id), state.focus, state.shaft, state.terrain_level) \
-				and can_target(state, entry, entity_id):
+		if WorldRange.within(center, _monster_position(entity_id), reach) and can_target(state, entry, entity_id):
 			result.append(entity_id)
 	return result
 
@@ -1103,6 +1333,7 @@ func on_projectile_arrived(tower_id: int, target_entity_id: int, arrival_cell: V
 				effect_type, effect_value, effect_duration, armor_penetration, is_crit)
 		if splash_eligible:
 			_apply_splash_damage(state, target_entity_id, _monster_position(target_entity_id), damage, is_siege, is_crit)
+		_apply_chain(state, target_entity_id, damage, is_siege, is_crit)
 	elif splash_eligible:
 		var blast: Vector2 = arrival_world if arrival_world != Vector2.INF else _grid.cell_to_world(arrival_cell)
 		_apply_splash_damage(state, -1, blast, damage, is_siege, is_crit)
@@ -1203,6 +1434,32 @@ static func veterancy_multiplier(rank: int) -> float:
 	return 1.0 + VETERANCY_DAMAGE_PER_RANK * float(rank)
 
 
+## Tower veterancy attack speed multiplier for `rank` (1.0 at rank 0).
+static func veterancy_attack_speed_multiplier(rank: int) -> float:
+	return 1.0 + VETERANCY_ATTACK_SPEED_PER_RANK * float(rank)
+
+
+## Kills needed for the next veterancy rank after `kills`, or -1 at rank 3.
+## Example: veterancy_next_threshold(7) == 15
+static func veterancy_next_threshold(kills: int) -> int:
+	for threshold: int in VETERANCY_KILL_THRESHOLDS:
+		if kills < threshold:
+			return threshold
+	return -1
+
+
+## Kills credited to `tower_id` this mission (0 for an unknown tower).
+func get_kills(tower_id: int) -> int:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return state.kills if state != null else 0
+
+
+## Veterancy rank (0-3) of `tower_id` (0 for an unknown tower).
+func get_rank(tower_id: int) -> int:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return state.rank if state != null else 0
+
+
 ## Rank reached with `kills` credited kills (0-3).
 static func veterancy_rank_for_kills(kills: int) -> int:
 	var rank: int = 0
@@ -1267,6 +1524,8 @@ func _on_wave_completed(_wave_number: int, _enemies_remaining: int, _was_boss_br
 		var state: TowerMissionState = placed_towers[id] as TowerMissionState
 		state.current_hp = state.max_hp
 		state.sabotaged_remaining = 0.0
+		state.overcharge_remaining = 0.0
+		state.overcharge_cooldown = 0.0
 		var summary := TowerWaveSummary.new()
 		summary.tower_id = id
 		summary.max_hp = state.max_hp
