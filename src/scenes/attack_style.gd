@@ -59,7 +59,7 @@ const PARAMS: Dictionary[StringName, Dictionary] = {
 static func resolve(archetype: String, tier: int, weapon_id: String = "") -> StringName:
 	if archetype == "elemental":
 		return MAGIC
-	if tier >= 4:
+	if tier >= 4 or _family(weapon_id) == "siege":
 		return SIEGE
 	if archetype == "ranged" or ARROW_FAMILIES.has(_family(weapon_id)):
 		return ARROW

@@ -849,6 +849,16 @@ func preview_reach_cells(blueprint_id: StringName, center: Vector2) -> int:
 	return _get_effective_range(data.focus, data.shaft, level)
 
 
+## Blind-zone radius in cells of a placed tower or a blueprint (its Focus
+## min_range_cells; hills and boons never change it). 0 = none.
+## Example: _tower_system.min_reach_cells(&"trebuchet") -> 3
+func min_reach_cells(blueprint_id: StringName) -> int:
+	var data: TowerBlueprintData = _tower_table.get(blueprint_id) as TowerBlueprintData
+	if data == null or data.focus == null:
+		return 0
+	return data.focus.min_range_cells
+
+
 ## Effective range after Shaft's range_bonus_cells, the cone bonus and the
 ## hill bonus (added last, on top of the 8-cell cap: spec 2026-11-07-3d-terrain §4.2).
 func _get_effective_range(focus: FocusComponent, shaft: ShaftComponent = null, terrain_level: int = 0) -> int:
@@ -1257,9 +1267,15 @@ func _candidates_in_range(state: TowerMissionState) -> Array[int]:
 	var result: Array[int] = []
 	var center: Vector2 = _tower_center(state)
 	var reach: int = effective_range_of(state)
+	var blind: int = state.focus.min_range_cells
 	for entity_id: int in _monster_cache:
 		var entry: Dictionary = _monster_cache[entity_id] as Dictionary
-		if WorldRange.within(center, _monster_position(entity_id), reach) and can_target(state, entry, entity_id):
+		var pos: Vector2 = _monster_position(entity_id)
+		if not WorldRange.within(center, pos, reach):
+			continue
+		if blind > 0 and WorldRange.within(center, pos, blind):
+			continue  # inside a siege tower's blind zone
+		if can_target(state, entry, entity_id):
 			result.append(entity_id)
 	return result
 

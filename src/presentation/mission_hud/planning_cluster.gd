@@ -1170,6 +1170,15 @@ func _on_tower_button_pressed(blueprint_id: StringName) -> void:
 	_show_tower_stats(blueprint_id)
 
 
+## Stats-card range text: "5 cells", or "3-7 cells" for a tower with a blind
+## zone (Focus.min_range_cells).
+## Example: PlanningCluster.range_text(focus) -> "3-7 cells"
+static func range_text(focus: FocusComponent) -> String:
+	if focus.min_range_cells > 0:
+		return "%d-%d cells" % [focus.min_range_cells, focus.attack_range_cells]
+	return "%d cells" % focus.attack_range_cells
+
+
 ## Player-requested 2026-08-16 ("UI Changes.PNG" blue box): full stat readout
 ## for the currently-armed blueprint, expanding on _blueprint_entry_text()'s
 ## tooltip-only summary with every Tower Stats System Phase 1 field (crit,
@@ -1191,13 +1200,17 @@ func _show_tower_stats(blueprint_id: StringName) -> void:
 		lines.append(data.weapon.aura_summary())
 	else:
 		lines.append("Damage: %.1f   Speed: %.2f/s" % [data.weapon.weapon_damage, data.weapon.attack_speed])
-		lines.append("DPS: %.1f   Range: %d cells" % [data.weapon.weapon_damage * data.weapon.attack_speed, data.focus.attack_range_cells])
+		lines.append("DPS: %.1f   Range: %s" % [data.weapon.weapon_damage * data.weapon.attack_speed, range_text(data.focus)])
 		if data.weapon.element != "":
 			lines.append("Element: %s" % data.weapon.element.capitalize())
 		if data.weapon.crit_chance > 0.0:
 			lines.append("Crit: %d%% chance, %.1fx dmg" % [int(data.weapon.crit_chance * 100.0), data.weapon.crit_multiplier])
 		if data.weapon.armor_penetration > 0.0:
 			lines.append("Armor Pen: %d%%" % int(data.weapon.armor_penetration * 100.0))
+		if data.weapon.aoe_radius_cells > 0:
+			lines.append("Splash: %d cells" % data.weapon.aoe_radius_cells)
+		if data.focus.min_range_cells > 0:
+			lines.append("Blind spot: can't hit within %d cells" % data.focus.min_range_cells)
 		if data.power != null and data.power.effect_type != "":
 			var proc_suffix: String = "" if is_equal_approx(data.weapon.status_proc_chance, 1.0) else " (%d%% chance)" % int(data.weapon.status_proc_chance * 100.0)
 			lines.append("Effect: %s%s" % [data.power.effect_type.capitalize(), proc_suffix])

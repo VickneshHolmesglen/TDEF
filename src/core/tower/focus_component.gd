@@ -10,6 +10,11 @@ extends Resource
 
 @export var targeting_mode: String = "CLOSEST_TO_GOAL"  # CLOSEST_TO_GOAL | SPAWN_ORDER | LOWEST_HP | HIGHEST_HP | SCATTER
 @export var attack_range_cells: int = 3       # [1, 8]
+## Siege towers (backlog 2026-12-14): a blind zone around the tower. Monsters
+## within this many cells (the WorldRange circle, like attack_range_cells)
+## can't be targeted, so a long-range lobber needs other towers covering its
+## foot. 0 = no blind zone. Must stay below attack_range_cells.
+@export var min_range_cells: int = 0          # [0, attack_range_cells - 1]
 @export var cone_half_angle: float = 180.0    # [22.5, 180.0]
 @export var facing_direction: String = "N"    # N|NE|E|SE|S|SW|W|NW
 @export var damaged: bool = false
@@ -19,6 +24,9 @@ func validate() -> bool:
 	var valid: bool = true
 	if attack_range_cells < 1 or attack_range_cells > 8:
 		push_error("[FocusComponent] attack_range_cells %d outside [1, 8]" % attack_range_cells)
+		valid = false
+	if min_range_cells < 0 or (min_range_cells > 0 and min_range_cells >= attack_range_cells):
+		push_error("[FocusComponent] min_range_cells %d outside [0, %d]" % [min_range_cells, attack_range_cells - 1])
 		valid = false
 	if cone_half_angle < 22.5 or cone_half_angle > 180.0:
 		push_error("[FocusComponent] cone_half_angle %.1f outside [22.5, 180.0]" % cone_half_angle)

@@ -13,6 +13,8 @@ extends Node2D
 ##     towers whose range circles overlap its own; with a Support ghost, the
 ##     towers standing inside its aura (they will get the buff); and any
 ##     placed Support tower whose aura covers the ghost's spot.
+##   - A siege tower's blind zone (Focus.min_range_cells) is cut out of its
+##     ring: a dark disc with a dashed red edge, where it can't shoot.
 ## Radii are world units (WorldRange.radius_px), the same circles the range
 ## checks use. Redrawn only when the hover changes, never per frame.
 ## Usage:
@@ -34,21 +36,27 @@ const OTHER_LINE_WIDTH: float = 2.0
 const LINK_LINE_WIDTH: float = 3.0
 const GHOST_LINE_WIDTH: float = 3.5
 const ARC_POINTS: int = 64
+const BLIND_FILL: Color = Color(0.05, 0.03, 0.02, 0.28)
+const BLIND_EDGE: Color = Color(1.0, 0.4, 0.32, 0.85)
+const BLIND_DASHES: int = 24
 
 var _ghost_center: Vector2 = Vector2.ZERO
 var _ghost_radius: float = 0.0
 var _ghost_aura: bool = false
 var _ghost_valid: bool = true
+var _ghost_min_radius: float = 0.0
 var _others: Array[Dictionary] = []
 var _linked: Array[int] = []
 
 
 ## Shows the ghost's ring at `ghost_center` and one ring per entry of
-## `others` ({"center": Vector2, "radius": float, "aura": bool}). A
-## ghost_radius <= 0 hides everything.
-## Example: overlay.show_rings(Vector2(96, 96), 250.0, false, true, [])
+## `others` ({"center": Vector2, "radius": float, "aura": bool, and an
+## optional "min_radius": float blind zone}). A ghost_radius <= 0 hides
+## everything. `ghost_min_radius` > 0 draws the ghost's blind zone.
+## Example: overlay.show_rings(Vector2(96, 96), 250.0, false, true, [], 180.0)
 func show_rings(ghost_center: Vector2, ghost_radius: float, ghost_aura: bool, ghost_valid: bool,
-		others: Array[Dictionary]) -> void:
+		others: Array[Dictionary], ghost_min_radius: float = 0.0) -> void:
+	_ghost_min_radius = ghost_min_radius
 	_ghost_center = ghost_center
 	_ghost_radius = ghost_radius
 	_ghost_aura = ghost_aura
@@ -115,9 +123,23 @@ func _draw() -> void:
 		else:
 			draw_circle(center, radius, Color(base, OTHER_FILL_ALPHA))
 			draw_arc(center, radius, 0.0, TAU, ARC_POINTS, Color(base, OTHER_LINE_ALPHA), OTHER_LINE_WIDTH, true)
+		_draw_blind_zone(center, other.get("min_radius", 0.0) as float, 2.0)
 	var ghost: Color = GHOST_VALID_COLOR if _ghost_valid else GHOST_INVALID_COLOR
 	if _ghost_aura and _ghost_valid:
 		ghost = AURA_COLOR
 	draw_circle(_ghost_center, _ghost_radius, Color(ghost, GHOST_FILL_ALPHA))
 	draw_arc(_ghost_center, _ghost_radius, 0.0, TAU, ARC_POINTS, OUTLINE_COLOR, GHOST_LINE_WIDTH + 2.5, true)
 	draw_arc(_ghost_center, _ghost_radius, 0.0, TAU, ARC_POINTS, ghost, GHOST_LINE_WIDTH, true)
+	_draw_blind_zone(_ghost_center, _ghost_min_radius, 3.0)
+
+
+## A blind zone: a dark disc and a dashed red edge. No-op for radius <= 0.
+func _draw_blind_zone(center: Vector2, radius: float, width: float) -> void:
+	if radius <= 0.0:
+		return
+	draw_circle(center, radius, BLIND_FILL)
+	var step: float = TAU / BLIND_DASHES
+	for i: int in BLIND_DASHES:
+		var a: float = i * step
+		draw_arc(center, radius, a, a + step * 0.55, 6, OUTLINE_COLOR, width + 2.0, true)
+		draw_arc(center, radius, a, a + step * 0.55, 6, BLIND_EDGE, width, true)

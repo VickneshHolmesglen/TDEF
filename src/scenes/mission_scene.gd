@@ -1122,8 +1122,15 @@ func _update_range_overlay(center: Vector2, lift: float, valid: bool) -> void:
 			"center": vis.position if vis != null else state.world_position,
 			"radius": WorldRange.radius_px(_tower_system.reach_cells_of(state)),
 			"aura": state.weapon != null and state.weapon.projectile_type == "AURA",
+			"min_radius": _blind_radius_px(state.focus.min_range_cells if state.focus != null else 0),
 		})
-	_range_overlay.show_rings(center - Vector2(0.0, lift), WorldRange.radius_px(reach), ghost_aura, valid, others)
+	_range_overlay.show_rings(center - Vector2(0.0, lift), WorldRange.radius_px(reach), ghost_aura, valid, others,
+			_blind_radius_px(_tower_system.min_reach_cells(_selected_blueprint_id)))
+
+
+## World radius of a siege tower's blind zone; 0 when it has none.
+func _blind_radius_px(cells: int) -> float:
+	return WorldRange.radius_px(cells) if cells > 0 else 0.0
 
 
 # ---------------------------------------------------------------------------
