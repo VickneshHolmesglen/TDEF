@@ -392,6 +392,8 @@ HUD_WAVE_REPORT_TITLE,Wave %d report
 HUD_WAVE_REPORT_MORE,+%d more towers
 HUD_WAVE_REPORT_DAMAGE,%d dmg (%d%%)
 HUD_WAVE_REPORT_KILLS,%d kills
+HUD_WAVE_REPORT_KILLS_TOTAL,%d kills (%d)
+HUD_WAVE_REPORT_BEST,"Mission best: %s, %d dmg, %d kills"
 HUD_WAVE_REPORT_IDLE,%d%% idle
 HUD_WAVE_REPORT_PULSES,%d aura pulses
 HUD_TIMER,Timer: %.1fs

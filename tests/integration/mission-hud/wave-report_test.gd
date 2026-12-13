@@ -214,3 +214,63 @@ func test_wave_report_sits_right_between_status_column_and_next_wave_card() -> v
 	assert_bool(rect.position.x > 640.0).is_true()
 	column.free()
 	card.free()
+
+
+func test_wave_report_mission_totals_accumulate_across_waves_and_reset_on_scout() -> void:
+	# Arrange
+	_place(1, "weap_arrow", "ranged")
+	_report._on_wave_started(1, 5, 1.0)
+	_report._on_tower_wave_summary(_summary(1, 40.0, 4, 0))
+	_report._on_monster_died(_death(1))
+	# Act: a second wave adds to the mission totals but not the wave's.
+	_report._on_wave_started(2, 5, 1.0)
+	_report._on_tower_wave_summary(_summary(1, 60.0, 6, 0))
+	var batch: Array[MonsterDiedEvent] = [_death(1), _death(1)]
+	_report._on_monsters_died_batch(batch)
+	var rows: Array[Dictionary] = WaveReport.build_rows(_report._summaries, _report._towers,
+		_report._kills, _report._mission_damage, _report._mission_kills)
+	# Assert
+	assert_int(int(rows[0][&"kills"])).is_equal(2)
+	assert_int(int(rows[0][&"total_kills"])).is_equal(3)
+	assert_float(float(rows[0][&"damage"])).is_equal_approx(60.0, 0.001)
+	assert_float(float(rows[0][&"total_damage"])).is_equal_approx(100.0, 0.001)
+	_report._on_mission_phase_changed("DEFEAT", "SCOUT", 0.0)
+	assert_bool(_report._mission_damage.is_empty()).is_true()
+	assert_bool(_report._mission_kills.is_empty()).is_true()
+
+
+func test_wave_report_mission_best_picks_most_damage_and_keeps_sold_towers() -> void:
+	# Arrange
+	var towers: Dictionary = {1: {&"name": "Arrow"}}
+	# Act
+	var best: Dictionary = WaveReport.mission_best({1: 50.0, 2: 80.0}, {1: 9, 2: 6}, towers)
+	var tie: Dictionary = WaveReport.mission_best({3: 10.0, 1: 10.0}, {}, towers)
+	# Assert: tower 2 was sold (no record) but still wins on damage.
+	assert_int(int(best[&"tower_id"])).is_equal(2)
+	assert_str(String(best[&"name"])).is_equal("#2")
+	assert_int(int(best[&"kills"])).is_equal(6)
+	assert_int(int(tie[&"tower_id"])).is_equal(1)
+	assert_str(String(tie[&"name"])).is_equal("Arrow")
+	assert_bool(WaveReport.mission_best({}, {}, towers).is_empty()).is_true()
+	assert_bool(WaveReport.mission_best({4: 0.0}, {}, towers).is_empty()).is_true()
+
+
+func test_wave_report_kills_text_adds_mission_total_only_when_it_differs() -> void:
+	assert_str(WaveReport.kills_text(4, 4)).is_equal("4 kills")
+	assert_str(WaveReport.kills_text(4, 23)).is_equal("4 kills (23)")
+
+
+func test_wave_report_mission_best_footer_shows_from_wave_two() -> void:
+	# Arrange
+	_place(1, "weap_arrow", "ranged")
+	_report._on_wave_started(1, 5, 1.0)
+	_report._on_tower_wave_summary(_summary(1, 40.0, 4, 0))
+	# Act
+	_report.show_report()
+	# Assert: wave 1 would just repeat the top row.
+	assert_bool(_report._best.visible).is_false()
+	_report._on_wave_started(2, 5, 1.0)
+	_report._on_tower_wave_summary(_summary(1, 60.0, 6, 0))
+	_report.show_report()
+	assert_bool(_report._best.visible).is_true()
+	assert_str(_report._best.text).contains("Arrow").contains("100")

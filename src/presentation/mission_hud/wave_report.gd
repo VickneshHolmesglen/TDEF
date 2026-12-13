@@ -33,6 +33,7 @@ const BAR_WIDTH: float = 70.0
 const COLOR_IDLE_WARN: Color = Color(1.0, 0.55, 0.35)
 const COLOR_MUTED: Color = Color(0.75, 0.75, 0.75)
 const COLOR_BAR_BG: Color = Color(1, 1, 1, 0.12)
+const COLOR_BEST: Color = Color(1.0, 0.85, 0.45)
 ## Gap between the panel and its neighbours, and from the screen's right edge
 ## (MissionHud.CARD_GAP / PANEL_INSET).
 const STACK_GAP: float = 8.0
@@ -48,6 +49,11 @@ const MARKER_WORLD_OFFSET: Vector2 = Vector2(0.0, -44.0)
 var _towers: Dictionary[int, Dictionary] = {}
 ## tower_id -> kills credited this wave.
 var _kills: Dictionary[int, int] = {}
+## tower_id -> damage dealt over the whole mission so far (cleared on SCOUT).
+## Kept after a tower is sold, so the mission best stays honest.
+var _mission_damage: Dictionary[int, float] = {}
+## tower_id -> kills credited over the whole mission so far (cleared on SCOUT).
+var _mission_kills: Dictionary[int, int] = {}
 ## Summaries received since the current wave started.
 var _summaries: Array[TowerWaveSummary] = []
 var _wave_number: int = 0
@@ -61,6 +67,8 @@ var _next_wave_card: Control = null
 var _panel: PanelContainer
 var _title: Label
 var _rows: VBoxContainer
+## "Mission best" footer: the tower with the most damage so far this mission.
+var _best: Label
 ## Holds the in-world number markers (screen space, repositioned each frame).
 var _markers: Control
 ## [Label, world position] per marker shown.
@@ -129,6 +137,11 @@ func _build() -> void:
 	_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rows.add_theme_constant_override("separation", 3)
 	body.add_child(_rows)
+	_best = Label.new()
+	_best.name = &"MissionBest"
+	_best.add_theme_font_size_override("font_size", 12)
+	_best.add_theme_color_override("font_color", COLOR_BEST)
+	body.add_child(_best)
 
 
 # ---------------------------------------------------------------------------
@@ -159,6 +172,7 @@ func _on_tower_destroyed(tower_id: int, _grid_position: Vector2i, _archetype: St
 
 func _on_tower_wave_summary(payload: TowerWaveSummary) -> void:
 	_summaries.append(payload)
+	_mission_damage[payload.tower_id] = float(_mission_damage.get(payload.tower_id, 0.0)) + payload.damage_dealt
 
 
 func _on_monster_died(payload: MonsterDiedEvent) -> void:
@@ -174,6 +188,7 @@ func _on_monsters_died_batch(payloads: Array[MonsterDiedEvent]) -> void:
 func _credit_kill(payload: MonsterDiedEvent) -> void:
 	if payload.killer_tower_id >= 0:
 		_kills[payload.killer_tower_id] = int(_kills.get(payload.killer_tower_id, 0)) + 1
+		_mission_kills[payload.killer_tower_id] = int(_mission_kills.get(payload.killer_tower_id, 0)) + 1
 
 
 func _on_wave_started(wave_number: int, _total_waves: int, _difficulty: float) -> void:
@@ -196,6 +211,8 @@ func _on_mission_phase_changed(_previous_phase: String, new_phase: String, _time
 			_towers.clear()
 			_summaries.clear()
 			_kills.clear()
+			_mission_damage.clear()
+			_mission_kills.clear()
 			_set_shown(false)
 		"WAVE_ACTIVE", "MISSION_COMPLETE", "DEFEAT":
 			_set_shown(false)
@@ -213,7 +230,7 @@ func show_report() -> void:
 	for child: Node in _markers.get_children():
 		child.queue_free()
 	_marker_items.clear()
-	var rows: Array[Dictionary] = build_rows(_summaries, _towers, _kills)
+	var rows: Array[Dictionary] = build_rows(_summaries, _towers, _kills, _mission_damage, _mission_kills)
 	if rows.is_empty():
 		_set_shown(false)
 		return
@@ -231,6 +248,11 @@ func show_report() -> void:
 		more.add_theme_color_override("font_color", COLOR_MUTED)
 		more.add_theme_font_size_override("font_size", 12)
 		_rows.add_child(more)
+	var best: Dictionary = mission_best(_mission_damage, _mission_kills, _towers)
+	_best.visible = _wave_number >= 2 and not best.is_empty()
+	if _best.visible:
+		_best.text = tr("HUD_WAVE_REPORT_BEST") % [
+			String(best[&"name"]), roundi(float(best[&"damage"])), int(best[&"kills"])]
 	_set_shown(true)
 
 
@@ -299,10 +321,13 @@ func _make_marker(number: int, archetype: String) -> Label:
 
 ## One row per summary, highest damage first: {&"tower_id", &"name",
 ## &"archetype", &"rank", &"damage", &"share", &"kills", &"idle_ratio",
-## &"pulses", &"support", &"pos"}. `pos` is the tower's world centre (zero
-## when unknown). `share` is of the wave's total tower damage;
-## `support` rows (no damage, some aura pulses) report pulses instead.
-static func build_rows(summaries: Array[TowerWaveSummary], towers: Dictionary, kills: Dictionary) -> Array[Dictionary]:
+## &"pulses", &"support", &"pos", &"total_damage", &"total_kills"}. `pos` is
+## the tower's world centre (zero when unknown). `share` is of the wave's total
+## tower damage; `support` rows (no damage, some aura pulses) report pulses
+## instead. `total_*` are the mission-so-far figures from [param mission_damage]
+## / [param mission_kills] (falling back to this wave's when absent).
+static func build_rows(summaries: Array[TowerWaveSummary], towers: Dictionary, kills: Dictionary,
+		mission_damage: Dictionary = {}, mission_kills: Dictionary = {}) -> Array[Dictionary]:
 	var total: float = 0.0
 	for summary: TowerWaveSummary in summaries:
 		total += summary.damage_dealt
@@ -319,6 +344,8 @@ static func build_rows(summaries: Array[TowerWaveSummary], towers: Dictionary, k
 			&"damage": summary.damage_dealt,
 			&"share": summary.damage_dealt / total if total > 0.0 else 0.0,
 			&"kills": int(kills.get(summary.tower_id, 0)),
+			&"total_damage": float(mission_damage.get(summary.tower_id, summary.damage_dealt)),
+			&"total_kills": int(mission_kills.get(summary.tower_id, kills.get(summary.tower_id, 0))),
 			&"idle_ratio": float(summary.idle_ticks) / float(attempts) if attempts > 0 else 0.0,
 			&"pulses": summary.aura_applications_this_wave,
 			&"support": is_zero_approx(summary.damage_dealt) and summary.aura_applications_this_wave > 0,
@@ -328,6 +355,38 @@ static func build_rows(summaries: Array[TowerWaveSummary], towers: Dictionary, k
 			return float(a[&"damage"]) > float(b[&"damage"])
 		return int(a[&"tower_id"]) < int(b[&"tower_id"]))
 	return rows
+
+
+## The tower that dealt the most damage this mission so far: {&"tower_id",
+## &"name", &"damage", &"kills"}, or {} when no tower has dealt damage. Ties go
+## to the lower tower id. Sold towers still count (named "#id" once their
+## placement record is gone).
+## Example: mission_best({1: 50.0, 2: 80.0}, {2: 6}, {}) -> {tower_id 2, "#2", 80.0, 6}.
+static func mission_best(mission_damage: Dictionary, mission_kills: Dictionary, towers: Dictionary) -> Dictionary:
+	var best_id: int = -1
+	var best_damage: float = 0.0
+	for tower_id: int in mission_damage:
+		var damage: float = float(mission_damage[tower_id])
+		if damage > best_damage or (is_equal_approx(damage, best_damage) and damage > 0.0 and tower_id < best_id):
+			best_id = tower_id
+			best_damage = damage
+	if best_id < 0:
+		return {}
+	var info: Dictionary = towers.get(best_id, {})
+	return {
+		&"tower_id": best_id,
+		&"name": String(info.get(&"name", "#%d" % best_id)),
+		&"damage": best_damage,
+		&"kills": int(mission_kills.get(best_id, 0)),
+	}
+
+
+## Kills cell text: "4 kills" on the first wave a tower fights, then
+## "4 kills (23)" with the mission-so-far total once it differs.
+static func kills_text(wave_kills: int, total_kills: int) -> String:
+	if total_kills > wave_kills:
+		return TranslationServer.translate("HUD_WAVE_REPORT_KILLS_TOTAL") % [wave_kills, total_kills]
+	return TranslationServer.translate("HUD_WAVE_REPORT_KILLS") % wave_kills
 
 
 ## Fallback name when the placement payload has no display_name:
@@ -378,7 +437,7 @@ func _make_row(row: Dictionary, number: int) -> Control:
 	line.add_child(bar_bg)
 
 	line.add_child(_small_label(tr("HUD_WAVE_REPORT_DAMAGE") % [roundi(float(row[&"damage"])), roundi(float(row[&"share"]) * 100.0)], Color.WHITE))
-	line.add_child(_small_label(tr("HUD_WAVE_REPORT_KILLS") % int(row[&"kills"]), Color.WHITE))
+	line.add_child(_small_label(kills_text(int(row[&"kills"]), int(row[&"total_kills"])), Color.WHITE))
 	var idle: float = float(row[&"idle_ratio"])
 	line.add_child(_small_label(tr("HUD_WAVE_REPORT_IDLE") % roundi(idle * 100.0),
 		COLOR_IDLE_WARN if idle >= IDLE_WARN_RATIO else COLOR_MUTED))
