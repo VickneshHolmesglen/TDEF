@@ -86,3 +86,4 @@ Details for each are in `log.md`.
 81. Added a third elemental reaction, Scald: setting a frost-chilled monster on fire bursts the ice into scalding steam that hurts it and its neighbours, and the tower stats panel now tells you which reactions a fire, poison or frost tower can set off
 82. Archer and cannon shots now aim ahead of moving monsters, so arrows and shells land on fast runners instead of behind them, right as the damage hits
 83. Added the Barricade, a wooden palisade you build across the lane: monsters pile up against it and hack at it until it breaks (bosses smash straight through), bunching them up for your splash towers
+84. Added build-phase undo: towers you placed since the last wave sell back for their full price, an Undo button (or Ctrl+Z) takes back the last one, and the Sell button now shows how much gold you'll get back
