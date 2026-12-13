@@ -21,7 +21,11 @@ extends Resource
 ##   short rearm makes it a slow zone while they wade through.
 ## - "snare": roots the ground monster nearest the centre for effect_seconds
 ##   (halved on bosses, like a stun) and deals damage to it.
-@export_enum("spikes", "tar", "snare") var effect: String = "spikes"
+## - "barricade" (2026-12-14): blocks the lane. Every ground monster that
+##   reaches it is held there (movement only) while it stands; each
+##   rearm_seconds the monsters pressed against it strike it, one charge per
+##   monster (at most max_strikers). A boss smashes it at once. No damage.
+@export_enum("spikes", "tar", "snare", "barricade") var effect: String = "spikes"
 ## Gold paid when the trap is laid.
 @export var cost: int = 15
 ## Damage per trigger at wave 1 (spikes).
@@ -41,6 +45,9 @@ extends Resource
 @export var slow_value: float = 0.0
 ## Seconds the tar slow lingers after a pulse, or the snare's root time.
 @export var effect_seconds: float = 0.0
+## Barricade: most charges one strike round can take, however many monsters
+## are piled against it (only the front rank can reach the planks).
+@export var max_strikers: int = 4
 
 
 ## Damage one trigger deals during wave `wave_number` (1-based).
@@ -56,6 +63,8 @@ func summary() -> String:
 			return "%s — %dg — slows %d%% while monsters wade through (lane only)" % [display_name, cost, roundi(slow_value * 100.0)]
 		"snare":
 			return "%s — %dg — roots one monster %.1fs, %d charges (lane only)" % [display_name, cost, effect_seconds, charges]
+		"barricade":
+			return "%s — %dg — holds ground monsters until they break it, %d toughness (lane only)" % [display_name, cost, charges]
 	return "%s — %dg — %d dmg per trigger, %d charges (lane only)" % [display_name, cost, roundi(damage), charges]
 
 
@@ -72,6 +81,10 @@ func stat_lines() -> PackedStringArray:
 			lines.append("Root: %.1fs (half on bosses), %d damage (+%d%% per wave)" % [effect_seconds, roundi(damage), roundi(damage_wave_growth * 100.0)])
 			lines.append("Rearms in %.1fs, %d charges" % [rearm_seconds, charges])
 			lines.append("Catches the first ground monster")
+		"barricade":
+			lines.append("Toughness: %d (each monster at it strikes every %.1fs)" % [charges, rearm_seconds])
+			lines.append("Holds ground monsters in a pile; bosses smash it")
+			lines.append("Flyers pass over, burrowers tunnel under")
 		_:
 			lines.append("Damage: %d per trigger (+%d%% per wave)" % [roundi(damage), roundi(damage_wave_growth * 100.0)])
 			lines.append("Rearms in %.1fs, %d charges" % [rearm_seconds, charges])

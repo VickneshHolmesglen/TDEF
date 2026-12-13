@@ -14,6 +14,11 @@ extends Node
 ## monster_damage_taken (source_type 2, so a Shield-bearer's guard, which
 ## only blocks tower shots, does not apply) and kills count as tower kills.
 ##
+## Barricade (2026-12-14, Queue "Barricade piece"): holds every ground
+## monster that reaches it (MonsterManager.apply_block, refreshed each tick
+## for BLOCK_HOLD_SECONDS) until their strikes use up its charges; a boss
+## smashes it at once. Breaking it releases the pile.
+##
 ## Mission-scoped: MissionScene creates one and injects the MonsterManager.
 ## Nothing is saved; traps clear on mission_launched and at mission end.
 ##
@@ -31,15 +36,21 @@ const TRAP_PATHS: Array[String] = [
 	"res://assets/data/traps/spike_trap.tres",
 	"res://assets/data/traps/tar_pit.tres",
 	"res://assets/data/traps/bear_trap.tres",
+	"res://assets/data/traps/barricade.tres",
 ]
 const END_PHASES: Array[String] = ["MISSION_COMPLETE", "DEFEAT", "SANCTUARY"]
 ## MonsterDamageTaken.source_type for trap damage (0 tower, 1 hero, 2 other).
 const DAMAGE_SOURCE_TYPE: int = 2
+## A barricade re-holds the monsters at it every tick for this long, so the
+## hold lapses a moment after it breaks whatever the node order.
+const BLOCK_HOLD_SECONDS: float = 0.2
+## _hold()'s answer when a boss reached the barricade.
+const BOSS_AT_BARRICADE: int = -1
 
 ## The grid traps are laid on; defaults to the GGrid autoload.
 var grid: Grid = null
 ## Anything with an `active_monsters: Array[MonsterEntity]` plus
-## apply_zone_slow() and apply_stun() (the mission's MonsterManager).
+## apply_zone_slow(), apply_stun() and apply_block() (the mission's MonsterManager).
 ## Unset: traps never fire.
 var monster_manager = null
 ## Gold check; defaults to GMissionEconomy.can_afford. Tests inject a stub.
@@ -132,6 +143,17 @@ func trap_at(cell: Vector2i) -> int:
 	return _cell_to_trap.get(cell, -1)
 
 
+## True when the lane runs left-right through `cell` (a lane, spawn or goal
+## cell on its left or right), so a barricade's palisade stands across it.
+## Example: on a lane along row 3, lane_runs_horizontal(Vector2i(4, 3)) == true
+func lane_runs_horizontal(cell: Vector2i) -> bool:
+	for dx: int in [-1, 1]:
+		var t: Grid.CellType = grid.get_cell_type(cell + Vector2i(dx, 0))
+		if t == Grid.CellType.PATH or t == Grid.CellType.SPAWN or t == Grid.CellType.GOAL:
+			return true
+	return false
+
+
 ## Removes every trap (each emits trap_removed(id, false)).
 func clear_traps() -> void:
 	for trap_id: int in _traps.keys():
@@ -150,14 +172,23 @@ func tick(delta: float) -> void:
 		var trap: Dictionary = _traps[trap_id]
 		var rearm: float = float(trap["rearm"]) - delta
 		trap["rearm"] = rearm
-		if rearm > 0.0:
-			continue
 		var res: TrapResource = catalog()[trap["kind"]]
 		var center: Vector2 = trap["center"]
-		if not _any_in_reach(center, res.trigger_radius_cells * cell_size):
-			continue
-		var hits: int = _fire(res, center, res.hit_radius_cells * cell_size)
-		var left: int = int(trap["charges"]) - 1
+		var hits: int = 0
+		var left: int = 0
+		if res.effect == "barricade":
+			# Holding runs every tick; only the strike round waits for the rearm.
+			hits = _hold(center, res.trigger_radius_cells * cell_size)
+			if hits == 0 or (rearm > 0.0 and hits != BOSS_AT_BARRICADE):
+				continue
+			left = 0 if hits == BOSS_AT_BARRICADE else int(trap["charges"]) - mini(hits, res.max_strikers)
+			hits = 1 if hits == BOSS_AT_BARRICADE else hits
+		else:
+			if rearm > 0.0 or not _any_in_reach(center, res.trigger_radius_cells * cell_size):
+				continue
+			hits = _fire(res, center, res.hit_radius_cells * cell_size)
+			left = int(trap["charges"]) - 1
+		left = maxi(left, 0)
 		trap["charges"] = left
 		trap["rearm"] = res.rearm_seconds
 		GEventBus.trap_triggered.emit(trap_id, hits, left)
@@ -175,6 +206,21 @@ func _physics_process(delta: float) -> void:
 static func _can_touch(entity: MonsterEntity) -> bool:
 	return is_instance_valid(entity) and entity.lifecycle_state == MonsterEntity.State.ACTIVE \
 			and not entity.burrowed and entity.resource != null and not entity.resource.is_flying()
+
+
+## Barricade: holds every touchable monster within `radius` of `center`.
+## Returns how many are held, or BOSS_AT_BARRICADE when a boss reached it
+## (the boss is not held: it smashes straight through).
+func _hold(center: Vector2, radius: float) -> int:
+	var held: int = 0
+	for entity: MonsterEntity in monster_manager.active_monsters:
+		if not _can_touch(entity) or entity.global_position.distance_to(center) > radius:
+			continue
+		if entity.resource.tier == 2:
+			return BOSS_AT_BARRICADE
+		monster_manager.apply_block(entity.entity_id, BLOCK_HOLD_SECONDS)
+		held += 1
+	return held
 
 
 func _any_in_reach(center: Vector2, radius: float) -> bool:

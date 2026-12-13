@@ -996,6 +996,19 @@ func _draw_trap_face(face: Control, effect: String = "spikes") -> void:
 		face.draw_arc(c + Vector2(4.0, -3.0), 5.0, PI, TAU, 8, PathTrapVisual.COLOR_TAR_SHEEN, 1.5)
 		face.draw_line(c + Vector2(-11.0, -1.0), c + Vector2(-4.0, -3.0), PathTrapVisual.COLOR_TAR_SHEEN, 1.5)
 		return
+	if effect == "barricade":
+		# Four sharpened stakes on a cross beam.
+		for k: int in 4:
+			var base: Vector2 = c + Vector2(-15.0 + 10.0 * float(k), 8.0)
+			var h: float = 26.0 - float(k % 2) * 4.0
+			var stake := PackedVector2Array([base + Vector2(-3.5, 0.0), base + Vector2(-3.5, -h + 6.0),
+					base + Vector2(0.0, -h), base + Vector2(3.5, -h + 6.0), base + Vector2(3.5, 0.0)])
+			face.draw_colored_polygon(stake, PathTrapVisual.COLOR_WOOD_LIGHT if k % 2 == 0 else PathTrapVisual.COLOR_WOOD)
+			stake.append(stake[0])
+			face.draw_polyline(stake, PathTrapVisual.COLOR_OUTLINE, 1.2)
+		face.draw_line(c + Vector2(-19.0, -4.0), c + Vector2(19.0, -4.0), PathTrapVisual.COLOR_OUTLINE, 5.0)
+		face.draw_line(c + Vector2(-19.0, -4.0), c + Vector2(19.0, -4.0), PathTrapVisual.COLOR_ROPE, 2.5)
+		return
 	if effect == "snare":
 		face.draw_line(c + Vector2(-20.0, 0.0), c + Vector2(20.0, 0.0), PathTrapVisual.COLOR_OUTLINE, 4.0)
 		face.draw_line(c + Vector2(-20.0, 0.0), c + Vector2(20.0, 0.0), PathTrapVisual.COLOR_IRON, 2.0)

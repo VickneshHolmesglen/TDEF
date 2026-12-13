@@ -11,6 +11,10 @@ extends Node2D
 ## a ripple ring out and pops a bubble. Bear Trap: a pair of toothed iron
 ## jaws lying open on a chain plate; a catch snaps them shut, holds for the
 ## root time, then they spring open again.
+## Barricade (2026-12-14): a palisade of sharpened stakes lashed to a cross
+## beam, standing across the lane (set_lane_horizontal picks the axis). Each
+## strike shakes it; stakes fall away as its toughness drops (5 at full,
+## at least 2 until it breaks); breaking it crumbles it like the others.
 ##
 ## Presentation only: MissionScene spawns one per trap_placed and drives it
 ## from trap_triggered / trap_removed. Drawn with _draw() as a squashed plate
@@ -66,6 +70,21 @@ const BADGE_FONT_SIZE: int = 11
 const COLOR_BADGE: Color = Color(0.08, 0.06, 0.05, 0.85)
 const COLOR_BADGE_TEXT: Color = Color(0.98, 0.93, 0.78)
 const COLOR_BADGE_LOW: Color = Color(1.0, 0.45, 0.35)
+## Barricade stakes: count at full toughness, height and half-width (world units).
+const STAKE_COUNT: int = 5
+const STAKE_MIN: int = 2
+const STAKE_HEIGHT: float = 42.0
+const STAKE_HALF_WIDTH: float = 5.0
+## Across a left-right lane the stakes stagger this far sideways (world
+## units) so the ones behind still show between the ones in front.
+const STAKE_STAGGER: float = 5.0
+## Across a left-right lane the wall also slants (x per unit of y) so it shows
+## its width instead of lining up end-on into a single pole.
+const STAKE_SLANT: float = 0.55
+const COLOR_ROPE: Color = Color(0.72, 0.62, 0.4)
+## Barricade shake on a strike: side sway in world units and its timing.
+const SHAKE_PIXELS: float = 3.0
+const SHAKE_SECONDS: float = 0.3
 
 var kind: StringName = &""
 ## The kind's TrapResource.effect ("spikes", "tar", "snare"); picks the look.
@@ -80,6 +99,9 @@ var _extend: float = 0.0
 var _bloodied: bool = false
 var _spike_tween: Tween = null
 var _broken: bool = false
+## Barricade: true when the lane runs left-right on screen (the palisade then
+## stands front-to-back across it).
+var _lane_horizontal: bool = true
 
 
 ## Sets the trap kind and its starting charges, and plays the drop-in.
@@ -129,6 +151,9 @@ func trigger(charges_left: int, hit_count: int = 1) -> void:
 			_spike_tween.tween_method(_set_extend, _extend, 1.0, SNAP_SECONDS)
 			_spike_tween.tween_interval(_hold_seconds)
 			_spike_tween.tween_method(_set_extend, 1.0, 0.0, REOPEN_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		"barricade":
+			_extend = 1.0
+			_spike_tween.tween_method(_set_extend, 1.0, 0.0, SHAKE_SECONDS)
 		_:
 			_spike_tween.tween_method(_set_extend, _extend, 1.0, RISE_SECONDS)
 			_spike_tween.tween_interval(HOLD_SECONDS)
@@ -150,6 +175,20 @@ func remove(broken: bool) -> void:
 	tw.chain().tween_callback(queue_free)
 
 
+## Barricade: which way the lane runs through this cell, so the palisade
+## stands across it. Call after configure(); other kinds ignore it.
+func set_lane_horizontal(horizontal: bool) -> void:
+	_lane_horizontal = horizontal
+	queue_redraw()
+
+
+## Barricade stakes still standing for the shown toughness (tests).
+func stakes_standing() -> int:
+	if _broken:
+		return 0
+	return clampi(ceili(float(STAKE_COUNT) * float(_charges) / float(_max_charges)), STAKE_MIN, STAKE_COUNT)
+
+
 func _set_extend(value: float) -> void:
 	_extend = value
 	queue_redraw()
@@ -165,6 +204,8 @@ func _draw() -> void:
 			_draw_tar()
 		"snare":
 			_draw_snare()
+		"barricade":
+			_draw_barricade()
 		_:
 			_draw_plate()
 	_draw_charges_badge()
@@ -333,3 +374,69 @@ func _draw_snare() -> void:
 		draw_circle(Vector2(0.0, -JAW_RADIUS * 0.85), 4.0 * _extend, Color(1.0, 0.95, 0.8, 0.5 * _extend))
 	if low:
 		draw_line(Vector2(-6.0, 4.0), Vector2(5.0, -2.0), COLOR_OUTLINE, 1.4)
+
+
+## The palisade: STAKE_COUNT slots across the lane, back to front; slots
+## whose stake has fallen show a splintered stump. A cross beam and rope
+## lashings tie the standing stakes; a strike sways the whole wall.
+func _draw_barricade() -> void:
+	var low: bool = _broken or _charges <= LOW_CHARGES
+	var wood: Color = COLOR_WOOD.darkened(0.2) if low else COLOR_WOOD
+	var light: Color = COLOR_WOOD_LIGHT.darkened(0.2) if low else COLOR_WOOD_LIGHT
+	var sway: float = sin(_extend * PI * 5.0) * SHAKE_PIXELS * _extend
+	var standing: int = stakes_standing()
+	# Which slots keep their stake: drop them from the ends inwards, alternating.
+	var fallen: Array[int] = []
+	var order: Array[int] = [0, STAKE_COUNT - 1, 1, STAKE_COUNT - 2, 2]
+	for i: int in STAKE_COUNT - standing:
+		fallen.append(order[i])
+	# The lane is drawn unsquashed, so the wall spans most of its width:
+	# up the screen across a left-right lane, sideways across an up-down one.
+	var span: float = HALF_SIZE * 1.1
+	var bases: Array[Vector2] = []
+	for i: int in STAKE_COUNT:
+		var t: float = lerpf(-span, span, float(i) / float(STAKE_COUNT - 1))
+		var stagger: float = STAKE_STAGGER * (1.0 if i % 2 == 0 else -1.0)
+		bases.append(Vector2(t * STAKE_SLANT + stagger, t) if _lane_horizontal else Vector2(t, stagger * 0.4))
+	# Shadow strip on the ground under the wall.
+	draw_line(bases[0] + Vector2(3.0, 3.0), bases[STAKE_COUNT - 1] + Vector2(3.0, 3.0), Color(0.0, 0.0, 0.0, 0.3), 12.0)
+	var beam_y: float = -STAKE_HEIGHT * 0.45
+	var tops: Array[Vector2] = []
+	for i: int in STAKE_COUNT:
+		var base: Vector2 = bases[i]
+		if fallen.has(i):
+			# Splintered stump.
+			var stump := PackedVector2Array([base + Vector2(-STAKE_HALF_WIDTH, 0.0), base + Vector2(-STAKE_HALF_WIDTH, -6.0),
+					base + Vector2(-1.0, -9.0), base + Vector2(1.5, -5.0), base + Vector2(STAKE_HALF_WIDTH, -7.5),
+					base + Vector2(STAKE_HALF_WIDTH, 0.0)])
+			draw_colored_polygon(stump, wood.darkened(0.15))
+			stump.append(stump[0])
+			draw_polyline(stump, COLOR_OUTLINE, 1.2)
+			continue
+		# Stakes lean a little more the lower the toughness.
+		var lean: float = sway + (0.0 if not low else (2.5 if i % 2 == 0 else -2.0))
+		var height: float = STAKE_HEIGHT - float(i % 2) * 4.0
+		var tip: Vector2 = base + Vector2(lean, -height)
+		var shoulder: float = height - 7.0
+		var poly := PackedVector2Array([
+			base + Vector2(-STAKE_HALF_WIDTH, 0.0),
+			base + Vector2(-STAKE_HALF_WIDTH + lean * shoulder / height, -shoulder),
+			tip,
+			base + Vector2(STAKE_HALF_WIDTH + lean * shoulder / height, -shoulder),
+			base + Vector2(STAKE_HALF_WIDTH, 0.0)])
+		draw_colored_polygon(poly, wood)
+		# Lit left face.
+		draw_colored_polygon(PackedVector2Array([poly[0], poly[1], tip, base + Vector2(lean * 0.5, -shoulder * 0.5)]), light)
+		poly.append(poly[0])
+		draw_polyline(poly, COLOR_OUTLINE, 1.4)
+		tops.append(base + Vector2(lean * 0.45, beam_y))
+	# Cross beam and rope lashings over the standing stakes.
+	if tops.size() >= 2:
+		draw_line(tops[0], tops[tops.size() - 1], COLOR_OUTLINE, 6.0)
+		draw_line(tops[0], tops[tops.size() - 1], light.darkened(0.1), 3.5)
+		for p: Vector2 in tops:
+			draw_line(p + Vector2(-STAKE_HALF_WIDTH, -2.0), p + Vector2(STAKE_HALF_WIDTH, 2.0), COLOR_ROPE, 1.6)
+	if low and tops.size() >= 1:
+		# Crack down the middle stake.
+		var mid: Vector2 = tops[tops.size() / 2]
+		draw_polyline(PackedVector2Array([mid + Vector2(-1.0, -8.0), mid + Vector2(1.5, -2.0), mid + Vector2(-1.0, 4.0)]), COLOR_OUTLINE, 1.3)

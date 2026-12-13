@@ -10,6 +10,7 @@ const PATH_ROW := 3
 const SPIKES: StringName = &"spike_trap"
 const TAR: StringName = &"tar_pit"
 const BEAR: StringName = &"bear_trap"
+const BARRICADE: StringName = &"barricade"
 
 
 class MonsterSource:
@@ -25,6 +26,12 @@ class MonsterSource:
 
 	func apply_stun(entity_id: int, duration: float) -> void:
 		stuns.append([entity_id, duration])
+
+	## [entity_id, duration] per apply_block call (barricade).
+	var blocks: Array = []
+
+	func apply_block(entity_id: int, duration: float) -> void:
+		blocks.append([entity_id, duration])
 
 
 var _grid: Grid
@@ -341,3 +348,106 @@ func test_visual_badge_sits_on_the_plate_and_tracks_charges() -> void:
 	assert_float(absf(badge.x)).is_less_equal(PathTrapVisual.HALF_SIZE)
 	assert_float(absf(badge.y)).is_less_equal(PathTrapVisual.HALF_SIZE * PathTrapVisual.Y_SQUASH)
 	assert_int(vis.get_charges()).is_equal(3)
+
+
+# --- Barricade (2026-12-14) -----------------------------------------------------
+
+func test_barricade_catalog_ships_it_with_toughness_and_no_damage() -> void:
+	# Arrange / Act
+	var res: TrapResource = PathTraps.catalog().get(BARRICADE) as TrapResource
+	# Assert
+	assert_object(res).is_not_null()
+	assert_str(res.effect).is_equal("barricade")
+	assert_int(res.charges).is_equal(20)
+	assert_int(res.damage_for_wave(5)).is_equal(0)
+	assert_str(res.summary()).contains("holds ground monsters")
+	assert_str(res.stat_lines()[2]).contains("Toughness: 20")
+
+
+func test_barricade_holds_monsters_every_tick_and_strikes_wear_it_down() -> void:
+	# Arrange: two ground monsters at the barricade, a flyer and a far monster.
+	var trap_id: int = _traps.place_trap(BARRICADE, _lane(4))
+	var center: Vector2 = _grid.cell_to_world(_lane(4))
+	var a: MonsterEntity = _monster(center - Vector2(30.0, 0.0))
+	var b: MonsterEntity = _monster(center - Vector2(34.0, 0.0))
+	_monster(center - Vector2(20.0, 0.0), true)
+	_monster(center - Vector2(200.0, 0.0))
+	_start_wave(1)
+	# Act: first contact strikes at once.
+	_traps.tick(0.016)
+	# Assert
+	assert_int(_source.blocks.size()).is_equal(2)
+	assert_array(_source.blocks.map(func(e: Array) -> int: return e[0])).contains_exactly_in_any_order([a.entity_id, b.entity_id])
+	assert_int(_triggered.size()).is_equal(1)
+	assert_int(_traps.charges_left(trap_id)).is_equal(18)
+	assert_int(_damage.size()).is_equal(0)
+	# Act: still held mid-rearm, no new strike.
+	_traps.tick(0.5)
+	assert_int(_source.blocks.size()).is_equal(4)
+	assert_int(_triggered.size()).is_equal(1)
+	# Act: the rearm runs out: the next strike round.
+	_traps.tick(0.6)
+	assert_int(_triggered.size()).is_equal(2)
+	assert_int(_traps.charges_left(trap_id)).is_equal(16)
+
+
+func test_barricade_strikes_are_capped_and_breaking_it_frees_the_lane() -> void:
+	# Arrange: six monsters piled up; only max_strikers (4) strike per round.
+	var trap_id: int = _traps.place_trap(BARRICADE, _lane(4))
+	var center: Vector2 = _grid.cell_to_world(_lane(4))
+	for i: int in 6:
+		_monster(center - Vector2(25.0 + float(i), 0.0))
+	_start_wave(1)
+	_traps.tick(0.016)
+	assert_int(_traps.charges_left(trap_id)).is_equal(16)
+	# Act: four more rounds take the remaining 16.
+	for i: int in 4:
+		_traps.tick(1.0)
+	# Assert
+	assert_int(_traps.trap_count()).is_equal(0)
+	assert_int(_traps.trap_at(_lane(4))).is_equal(-1)
+	assert_array(_removed).contains([[trap_id, true]])
+	# Act: nothing is held any more.
+	var holds: int = _source.blocks.size()
+	_traps.tick(1.0)
+	assert_int(_source.blocks.size()).is_equal(holds)
+
+
+func test_barricade_boss_smashes_it_at_once_without_being_held() -> void:
+	# Arrange
+	var trap_id: int = _traps.place_trap(BARRICADE, _lane(4))
+	var boss: MonsterEntity = _monster(_grid.cell_to_world(_lane(4)) - Vector2(30.0, 0.0))
+	boss.resource.tier = 2
+	_start_wave(1)
+	# Act
+	_traps.tick(0.016)
+	# Assert
+	assert_int(_source.blocks.size()).is_equal(0)
+	assert_array(_triggered).contains([[trap_id, 1, 0]])
+	assert_array(_removed).contains([[trap_id, true]])
+
+
+func test_barricade_lane_axis_follows_the_neighbouring_lane_cells() -> void:
+	# Arrange / Act / Assert: the test lane runs along row PATH_ROW.
+	assert_bool(_traps.lane_runs_horizontal(_lane(4))).is_true()
+	assert_bool(_traps.lane_runs_horizontal(Vector2i(4, 0))).is_false()
+
+
+func test_visual_barricade_loses_stakes_and_shakes_on_a_strike() -> void:
+	# Arrange
+	var vis: PathTrapVisual = auto_free(PathTrapVisual.new())
+	add_child(vis)
+	vis.configure(BARRICADE, 20)
+	vis.set_lane_horizontal(false)
+	assert_int(vis.stakes_standing()).is_equal(PathTrapVisual.STAKE_COUNT)
+	# Act
+	vis.trigger(9, 3)
+	# Assert: about half the toughness -> 3 of 5 stakes; one left still shows the minimum.
+	assert_int(vis.stakes_standing()).is_equal(3)
+	assert_float(vis.get_extension()).is_greater(0.5)
+	var deadline: int = Time.get_ticks_msec() + 1000
+	while Time.get_ticks_msec() < deadline and vis.get_extension() > 0.0:
+		await get_tree().process_frame
+	assert_float(vis.get_extension()).is_equal(0.0)
+	vis.trigger(1, 1)
+	assert_int(vis.stakes_standing()).is_equal(PathTrapVisual.STAKE_MIN)

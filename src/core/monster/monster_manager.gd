@@ -573,6 +573,16 @@ func apply_stun(target_monster_id: int, duration: float) -> void:
 	entity.stun_remaining = maxf(entity.stun_remaining, duration)
 
 
+## Barricade (2026-12-14): holds the monster in place for `duration` seconds
+## (movement only; it can still attack). Never shortens an existing hold.
+## Example: `apply_block(entity_id, 0.2)`
+func apply_block(target_monster_id: int, duration: float) -> void:
+	var entity: MonsterEntity = _live_entity(target_monster_id)
+	if entity == null or duration <= 0.0:
+		return
+	entity.blocked_remaining = maxf(entity.blocked_remaining, duration)
+
+
 ## Armor shred: the monster takes (1 + bonus) x damage from every source for
 ## `duration` seconds. A new shred refreshes the timer and keeps the larger bonus.
 func apply_vulnerability(target_monster_id: int, bonus: float, duration: float) -> void:
@@ -707,7 +717,7 @@ func apply_zone_slow(target_monster_id: int, source: StringName, effect_value: f
 ## times dash/haste and the water multiplier while a ground monster wades.
 ## Never mutates entity.scaled_speed itself.
 func _effective_speed(entity: MonsterEntity) -> float:
-	if entity.stun_remaining > 0.0:
+	if entity.stun_remaining > 0.0 or entity.blocked_remaining > 0.0:
 		return 0.0
 	var multiplier: float = 1.0
 	for slow: ActiveSlowEffect in entity.active_slow_effects:
@@ -764,6 +774,8 @@ func _pass1b_status_effects(delta: float) -> void:
 		# Skill secondary effects (2026-10-07): stun and armor-shred timers.
 		if entity.stun_remaining > 0.0:
 			entity.stun_remaining = maxf(0.0, entity.stun_remaining - delta)
+		if entity.blocked_remaining > 0.0:
+			entity.blocked_remaining = maxf(0.0, entity.blocked_remaining - delta)
 		if entity.vulnerability_remaining > 0.0:
 			entity.vulnerability_remaining = maxf(0.0, entity.vulnerability_remaining - delta)
 

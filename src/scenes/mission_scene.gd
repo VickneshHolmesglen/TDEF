@@ -1146,6 +1146,7 @@ func _on_trap_placed(trap_id: int, trap_kind: StringName, world_position: Vector
 	_dynamic_visuals_root.add_child(vis)
 	vis.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
 	vis.configure(trap_kind, res.charges if res != null else 1)
+	vis.set_lane_horizontal(_path_traps.lane_runs_horizontal(GGrid.world_to_cell(world_position)))
 	_trap_visuals[trap_id] = vis
 
 

@@ -118,6 +118,10 @@ var active_slow_effects: Array[ActiveSlowEffect] = []
 ## Skill secondary effects spec (2026-10-07). Seconds left stunned: no movement,
 ## and attack scans/wind-ups are frozen until it reaches 0.
 var stun_remaining: float = 0.0
+## Barricade (2026-12-14): seconds left held up at a lane barricade. Stops
+## movement only (attacks, scans and wind-ups carry on, unlike a stun); the
+## barricade refreshes it every frame a monster presses against it.
+var blocked_remaining: float = 0.0
 ## Armor shred as vulnerability: while vulnerability_remaining > 0, every hit
 ## and DoT tick on this monster is multiplied by (1 + vulnerability_bonus).
 var vulnerability_remaining: float = 0.0
