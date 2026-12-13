@@ -89,3 +89,4 @@ Details for each are in `log.md`.
 84. Added build-phase undo: towers you placed since the last wave sell back for their full price, an Undo button (or Ctrl+Z) takes back the last one, and the Sell button now shows how much gold you'll get back
 85. While placing a tower you now see its range and every placed tower's range on the map, with the towers it would overlap (or buff, for a Support tower) outlined in gold
 86. The wave report now also shows each tower's kills for the whole mission, and from the second wave on it names your best tower of the mission so far
+87. Added the Trebuchet, a siege tower that lobs boulders far across the map with a big splash but can't hit anything close to its foot; its blind spot shows on the map while placing
