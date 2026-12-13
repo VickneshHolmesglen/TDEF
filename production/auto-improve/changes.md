@@ -85,3 +85,4 @@ Details for each are in `log.md`.
 80. Elemental reactions now sound off (a fiery whoosh-boom for Combust, a glassy crack for Shatter), and the hero's fire, poison and frost skills can set them off too
 81. Added a third elemental reaction, Scald: setting a frost-chilled monster on fire bursts the ice into scalding steam that hurts it and its neighbours, and the tower stats panel now tells you which reactions a fire, poison or frost tower can set off
 82. Archer and cannon shots now aim ahead of moving monsters, so arrows and shells land on fast runners instead of behind them, right as the damage hits
+83. Added the Barricade, a wooden palisade you build across the lane: monsters pile up against it and hack at it until it breaks (bosses smash straight through), bunching them up for your splash towers
