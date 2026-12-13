@@ -87,3 +87,4 @@ Details for each are in `log.md`.
 82. Archer and cannon shots now aim ahead of moving monsters, so arrows and shells land on fast runners instead of behind them, right as the damage hits
 83. Added the Barricade, a wooden palisade you build across the lane: monsters pile up against it and hack at it until it breaks (bosses smash straight through), bunching them up for your splash towers
 84. Added build-phase undo: towers you placed since the last wave sell back for their full price, an Undo button (or Ctrl+Z) takes back the last one, and the Sell button now shows how much gold you'll get back
+85. While placing a tower you now see its range and every placed tower's range on the map, with the towers it would overlap (or buff, for a Support tower) outlined in gold
