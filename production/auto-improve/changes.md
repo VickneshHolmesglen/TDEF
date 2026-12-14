@@ -93,3 +93,4 @@ Details for each are in `log.md`.
 88. Added the Skyhook Ballista, an anti-air tower that deals triple damage to flying monsters and shoots them first; the tower card now also says when a tower's lobbed shots can't hit flyers
 89. Goblin Menders now show their healing circle on the ground, filling up before each heal and flashing outward when they heal, with a green cross over their heads so you know to kill them first
 90. Status icons now float in a row over each monster's head and are bigger; frozen monsters show a snowflake (ready to shatter) and marked monsters a crosshair
+91. Added swarm waves: on The Broodwarrens, wave 5 now releases a swarm of 30 tiny Spore Skitterlings at once, announced with a warning and a skittering sound and shown on the Next Wave card, a job for splash towers
