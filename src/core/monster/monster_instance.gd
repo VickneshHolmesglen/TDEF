@@ -154,6 +154,16 @@ const GUARD_WALL_HALF_SPAN: float = deg_to_rad(62.0)
 const GUARD_WALL_WIDTH: float = 7.0
 const GUARD_LINK_WIDTH: float = 2.5
 const GUARD_LINK_DASH: float = 7.0
+## Healer aura (2026-12-15, Queue "Goblin Mender's heal shows as a visible
+## aura and a priority-target marker"): a healer draws its heal circle on the
+## ground (faint fill, dashed rim) with an arc that fills toward the next
+## pulse, a bright wave that sweeps out to the rim on each pulse, and a green
+## cross marker bobbing over its head that says "kill me first".
+const HEAL_AURA_COLOR: Color = Color(0.45, 1.0, 0.55)
+const HEAL_WAVE_SECONDS: float = 0.55
+const HEAL_MARK_RADIUS: float = 9.0
+const HEAL_MARK_GAP: float = 14.0
+const HEAL_RIM_DASH: float = 10.0
 const STATUS_PIP_SIZE: float = 10.0
 const STATUS_PIP_GAP: float = 3.0
 
@@ -180,6 +190,13 @@ var _statuses: Array[StringName] = []
 var _guard_wall: int = GUARD_WALL_OFF
 var _guard_link: Vector2 = Vector2.ZERO
 var _guard_time: float = 0.0
+## Healer aura: radius in cells (0 = off), 0..1 charge toward the next pulse,
+## stunned flag, the pulse wave (1 -> 0) and a clock for the marker bob.
+var _heal_radius_cells: int = 0
+var _heal_charge: float = 0.0
+var _heal_down: bool = false
+var _heal_wave_t: float = 0.0
+var _heal_time: float = 0.0
 ## Elite affix ring at the feet (elite-affixes-2026-11-04.md). &"" = none.
 var _affix: StringName = &""
 ## Shielded affix: ward left, 0..1 (0 hides the bubble).
@@ -756,6 +773,10 @@ func advance_animation(delta: float, preparing: bool = false) -> void:
 	if _guard_wall != GUARD_WALL_OFF:
 		_guard_time += delta
 		queue_redraw()  # follows the heading; pulses while guarding
+	if _heal_radius_cells > 0 or _heal_wave_t > 0.0:
+		_heal_time += delta
+		_heal_wave_t = maxf(0.0, _heal_wave_t - delta / HEAL_WAVE_SECONDS)
+		queue_redraw()  # marker bob and pulse wave
 	if _clips.is_empty() and _model == null:
 		return
 	if _burrowed:
@@ -922,6 +943,41 @@ func get_guard_wall() -> int:
 	return _guard_wall
 
 
+## Healer: shows its heal circle of `radius_cells` (0 hides the aura and the
+## marker) with `charge` (0..1) of the way to its next pulse; `down` dims it
+## while the healer is stunned. MonsterManager calls this every visual-sync
+## pass; it redraws from advance_animation while the aura is on.
+## Example: set_heal_aura(2, 0.5, false) half-way through a 3 s interval.
+func set_heal_aura(radius_cells: int, charge: float, down: bool) -> void:
+	if radius_cells == _heal_radius_cells and down == _heal_down and absf(charge - _heal_charge) < 0.01:
+		return
+	_heal_radius_cells = maxi(radius_cells, 0)
+	_heal_charge = clampf(charge, 0.0, 1.0)
+	_heal_down = down
+	queue_redraw()
+
+
+func get_heal_aura_radius() -> int:
+	return _heal_radius_cells
+
+
+func get_heal_charge() -> float:
+	return _heal_charge
+
+
+## A healer's pulse fired: a bright ring sweeps from its feet to the rim of
+## its heal circle over HEAL_WAVE_SECONDS (a single flash of the rim under
+## reduced motion).
+func play_heal_pulse() -> void:
+	_heal_wave_t = 1.0
+	queue_redraw()
+
+
+## True while the pulse wave is still on screen.
+func is_heal_wave_playing() -> bool:
+	return _heal_wave_t > 0.0
+
+
 ## Guarded monster: local offset to the bearer shielding it (ZERO hides the
 ## link). Redraws only when the offset moves by more than half a pixel.
 ## Example: set_guard_link(to_local(bearer_instance.global_position)).
@@ -972,6 +1028,49 @@ func _draw_guard_wall() -> void:
 	for k: int in 3:
 		var a: float = mid + GUARD_WALL_HALF_SPAN * 0.6 * float(k - 1)
 		draw_circle(center + Vector2(cos(a), sin(a)) * r, 1.8, Color(0.15, 0.25, 0.45, alpha))
+
+
+## Heal circle: faint green fill and a dashed rim at the WorldRange radius
+## the pulse uses, a solid arc that fills clockwise from the top as the next
+## pulse charges, and the pulse wave.
+func _draw_heal_aura() -> void:
+	var color: Color = HEAL_AURA_COLOR
+	var dim: float = 0.45 if _heal_down else 1.0
+	var r: float = WorldRange.radius_px(_heal_radius_cells)
+	if _heal_radius_cells > 0:
+		draw_circle(Vector2.ZERO, r, Color(color, (0.05 + 0.07 * _heal_charge) * dim))
+		var dashes: int = maxi(12, int(TAU * r / (HEAL_RIM_DASH * 2.0)))
+		var step: float = TAU / float(dashes)
+		for i: int in dashes:
+			var a: float = float(i) * step
+			draw_arc(Vector2.ZERO, r, a, a + step * 0.5, 3, Color(color, 0.5 * dim), 2.0, true)
+		if _heal_charge > 0.0 and not _heal_down:
+			var start: float = -PI * 0.5
+			draw_arc(Vector2.ZERO, r, start, start + TAU * _heal_charge, 48, Color(0.05, 0.2, 0.08, 0.5), 5.0, true)
+			draw_arc(Vector2.ZERO, r, start, start + TAU * _heal_charge, 48, Color(color, 0.85), 3.0, true)
+	if _heal_wave_t > 0.0:
+		var grow: float = 1.0 if ReduceMotion.enabled() else ease(1.0 - _heal_wave_t, 0.5)
+		var wave_r: float = maxf(r * grow, 4.0)
+		draw_arc(Vector2.ZERO, wave_r, 0.0, TAU, 48, Color(color.lightened(0.4), 0.9 * _heal_wave_t), 5.0, true)
+		draw_circle(Vector2.ZERO, wave_r, Color(color, 0.12 * _heal_wave_t))
+
+
+## Priority-target marker over a healer's head: a green medic cross on a
+## dark disc with a pointer underneath, bobbing gently (still under reduced
+## motion, dimmed while stunned).
+func _draw_heal_marker() -> void:
+	var bob: float = 0.0 if ReduceMotion.enabled() else 2.5 * sin(_heal_time * 4.0)
+	var c := Vector2(0.0, -_sprite_half_size.y - HEAL_MARK_GAP + bob)
+	var alpha: float = 0.55 if _heal_down else 1.0
+	var rad: float = HEAL_MARK_RADIUS
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-rad * 0.55, rad * 0.7), c + Vector2(rad * 0.55, rad * 0.7),
+			c + Vector2(0.0, rad * 1.55)]), Color(0.04, 0.12, 0.05, 0.85 * alpha))
+	draw_circle(c, rad + 2.0, Color(0.04, 0.12, 0.05, 0.85 * alpha))
+	draw_circle(c, rad, Color(HEAL_AURA_COLOR, alpha))
+	var arm: float = rad * 0.62
+	var thick: float = rad * 0.42
+	draw_rect(Rect2(c + Vector2(-arm, -thick * 0.5), Vector2(arm * 2.0, thick)), Color(1, 1, 1, alpha))
+	draw_rect(Rect2(c + Vector2(-thick * 0.5, -arm), Vector2(thick, arm * 2.0)), Color(1, 1, 1, alpha))
 
 
 ## Guard link: a dashed pale-blue line with a dark underlay from this
@@ -1046,6 +1145,8 @@ func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 func _draw() -> void:
 	if _burrow_t > 0.0 or _puff_t > 0.0:
 		_draw_burrow()
+	if _heal_radius_cells > 0 or _heal_wave_t > 0.0:
+		_draw_heal_aura()
 	if _guard_link != Vector2.ZERO:
 		_draw_guard_link()
 	if _guard_wall != GUARD_WALL_OFF:
@@ -1060,6 +1161,8 @@ func _draw() -> void:
 		_draw_vampiric_drain()
 	if not _statuses.is_empty():
 		_draw_status_pips()
+	if _heal_radius_cells > 0:
+		_draw_heal_marker()
 	match _tier:
 		1:
 			_draw_elite_badge()

@@ -1327,6 +1327,8 @@ func _pass3c_visual_sync(delta: float) -> void:
 				entity.status_bits = bits
 				entity.monster_instance.set_statuses(MonsterInstance.statuses_from_bits(bits))
 			_sync_guard_visuals(entity)
+			if entity.resource.is_healer():
+				_sync_heal_visuals(entity)
 
 
 ## Wind-up presentation spec §4.1: feeds the monster's 2D visual from the wind-up state each frame
@@ -2001,6 +2003,18 @@ func _sync_guard_visuals(entity: MonsterEntity) -> void:
 		inst.set_guard_link(Vector2.ZERO)
 
 
+## Healer aura (2026-12-15): an active, unburied healer shows its heal circle
+## charging toward the next pulse (dim while stunned); otherwise it is off.
+## Called from _pass3c_visual_sync for healers only; allocation-free.
+func _sync_heal_visuals(entity: MonsterEntity) -> void:
+	var res: MonsterResource = entity.resource
+	var radius: int = 0
+	if entity.lifecycle_state == MonsterEntity.State.ACTIVE and not entity.burrowed:
+		radius = res.heal_radius_cells
+	var charge: float = 1.0 - clampf(entity.heal_cooldown_remaining / res.heal_interval_seconds, 0.0, 1.0)
+	entity.monster_instance.set_heal_aura(radius, charge, entity.stun_remaining > 0.0)
+
+
 ## World units a monster still has to walk along its route to the gate: to
 ## its next path cell, then one CELL_SIZE per remaining step.
 ## Example: a monster on the last cell's approach, 20 px out, returns 20.0.
@@ -2045,6 +2059,8 @@ func _heal_pulse(healer: MonsterEntity) -> void:
 	var origin: Vector2 = healer.global_position
 	var radius: int = healer.resource.heal_radius_cells
 	var fraction: float = healer.resource.heal_fraction
+	if healer.monster_instance != null and is_instance_valid(healer.monster_instance):
+		healer.monster_instance.play_heal_pulse()
 	for other in active_monsters:
 		if other == healer or not is_instance_valid(other) or other.lifecycle_state != MonsterEntity.State.ACTIVE:
 			continue
