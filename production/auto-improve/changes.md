@@ -94,3 +94,4 @@ Details for each are in `log.md`.
 89. Goblin Menders now show their healing circle on the ground, filling up before each heal and flashing outward when they heal, with a green cross over their heads so you know to kill them first
 90. Status icons now float in a row over each monster's head and are bigger; frozen monsters show a snowflake (ready to shatter) and marked monsters a crosshair
 91. Added swarm waves: on The Broodwarrens, wave 5 now releases a swarm of 30 tiny Spore Skitterlings at once, announced with a warning and a skittering sound and shown on the Next Wave card, a job for splash towers
+92. Armoured monsters now have damage-type weaknesses and resistances (for example the Armored Brute takes +50% from lightning but -50% from poison, trolls burn easily), listed under each monster on the Next Wave card
