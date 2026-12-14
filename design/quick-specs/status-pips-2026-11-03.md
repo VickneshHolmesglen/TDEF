@@ -40,3 +40,14 @@ Closes "hero skill side-effects aren't shown on screen or heard".
 
 `tests/unit/monster/status_pips_test.gd` (3),
 `tests/unit/audio/audio_cue_dispatcher_hero_status_test.gd` (5).
+
+## Update 2026-12-15 (Queue "Status icons over monsters")
+
+- The pip row is centred over the monster's head (`MonsterInstance.status_row_origin`),
+  lifted by `FLY_HEIGHT_PX` for flyers and stacked above a healer's cross.
+  Pips grew 10 -> 14 px so they read at the default mission zoom.
+- New status `chill` (white-cyan snowflake): a frost slow (no zone source), the
+  state that Shatter and Scald react to. `slow` (blue chevron) now means a
+  path-trap zone slow only (Tar Pit). Both can show at once.
+- Armour shred is drawn as a purple crosshair ("marked": takes extra damage).
+- Shielded elites keep their bubble and arc; root (Bear Trap) shows as stun.

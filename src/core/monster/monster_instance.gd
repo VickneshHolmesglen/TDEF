@@ -128,16 +128,22 @@ const NAMEPLATE_Y_OFFSET: float = 10.0  ## world units above the sprite's own to
 ## Status pips (2026-11-03, design/quick-specs/status-pips-2026-11-03.md): one
 ## small glyph per active status, left to right along the sprite's top-left.
 ## Each status has its own SHAPE as well as colour (readable without colour).
-const STATUS_ORDER: Array[StringName] = [&"burn", &"poison", &"bleed", &"slow", &"stun", &"shred", &"haste", &"guard"]
+## 2026-12-15 (Queue "Status icons over monsters"): the row sits centred over
+## the monster's head (above a healer's cross), pips are bigger to read at the
+## default zoom, armour shred reads as a "marked" crosshair, and a frost chill
+## (the slow that Shatter/Scald react to) shows as a snowflake while a path-trap
+## slow keeps the chevron.
+const STATUS_ORDER: Array[StringName] = [&"burn", &"poison", &"bleed", &"slow", &"stun", &"shred", &"haste", &"guard", &"chill"]
 const STATUS_COLORS: Dictionary[StringName, Color] = {
 	&"burn": Color(1.0, 0.55, 0.15),    # flame triangle
 	&"poison": Color(0.45, 0.85, 0.3),  # drop
 	&"bleed": Color(0.85, 0.15, 0.2),   # diamond
-	&"slow": Color(0.4, 0.7, 1.0),      # down chevron
+	&"slow": Color(0.4, 0.7, 1.0),      # down chevron (path-trap slow: tar pit)
 	&"stun": Color(1.0, 0.9, 0.3),      # star
-	&"shred": Color(0.75, 0.5, 1.0),    # cross
+	&"shred": Color(0.75, 0.5, 1.0),    # crosshair: marked, takes extra damage
 	&"haste": Color(1.0, 0.45, 0.75),   # up double chevron (2026-11-04, drummer haste)
 	&"guard": Color(0.62, 0.8, 1.0),    # kite shield (2026-12-07, behind a shield-bearer)
+	&"chill": Color(0.8, 0.97, 1.0),    # snowflake: frost slow, primed for Shatter/Scald
 }
 ## Shield-bearer guard on the map (2026-12-09, Queue "Shield-bearer guard
 ## reads only as small pips"): a bearer draws a curved shield wall in front of
@@ -164,8 +170,9 @@ const HEAL_WAVE_SECONDS: float = 0.55
 const HEAL_MARK_RADIUS: float = 9.0
 const HEAL_MARK_GAP: float = 14.0
 const HEAL_RIM_DASH: float = 10.0
-const STATUS_PIP_SIZE: float = 10.0
+const STATUS_PIP_SIZE: float = 14.0
 const STATUS_PIP_GAP: float = 3.0
+const STATUS_ROW_GAP: float = 10.0  ## head top to the row's centre line
 
 
 var _tier: int = 0
@@ -1102,9 +1109,22 @@ static func statuses_from_bits(bits: int) -> Array[StringName]:
 	return out
 
 
+## Centre of the first (leftmost) pip for `count` pips: the row is centred
+## over the head, lifted for flyers and stacked above a healer's cross.
+## Example: two pips on a 40 px tall grounded monster -> x = -8.5, y = -30.
+static func status_row_origin(count: int, half_size: Vector2, flying: bool, healer_mark: bool) -> Vector2:
+	var step: float = STATUS_PIP_SIZE + STATUS_PIP_GAP
+	var y: float = -half_size.y - STATUS_ROW_GAP
+	if flying:
+		y -= FLY_HEIGHT_PX
+	if healer_mark:
+		y -= HEAL_MARK_GAP + HEAL_MARK_RADIUS * 2.0
+	return Vector2(-step * float(count - 1) * 0.5, y)
+
+
 func _draw_status_pips() -> void:
 	var step: float = STATUS_PIP_SIZE + STATUS_PIP_GAP
-	var origin := Vector2(-_sprite_half_size.x + STATUS_PIP_SIZE * 0.5, -_sprite_half_size.y + STATUS_PIP_SIZE * 0.5)
+	var origin: Vector2 = status_row_origin(_statuses.size(), _sprite_half_size, _flying, _heal_radius_cells > 0)
 	for i: int in range(_statuses.size()):
 		_draw_status_glyph(_statuses[i], origin + Vector2(step * i, 0.0))
 
@@ -1131,8 +1151,19 @@ func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 				star.append(c + Vector2(cos(a), sin(a)) * rad)
 			draw_colored_polygon(star, color)
 		&"shred":
-			draw_line(c + Vector2(-r * 0.7, -r * 0.7), c + Vector2(r * 0.7, r * 0.7), color, 2.5)
-			draw_line(c + Vector2(r * 0.7, -r * 0.7), c + Vector2(-r * 0.7, r * 0.7), color, 2.5)
+			draw_arc(c, r * 0.55, 0.0, TAU, 16, color, 2.0, true)
+			for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				draw_line(c + d * r * 0.3, c + d * r * 0.95, color, 2.0)
+			draw_circle(c, 1.5, color)
+		&"chill":
+			for k: int in range(3):
+				var d := Vector2.from_angle(PI * 0.5 + k * PI / 3.0) * r * 0.9
+				draw_line(c - d, c + d, color, 2.0)
+				var tip: Vector2 = d * 0.6
+				for sgn: float in [1.0, -1.0]:
+					var side: Vector2 = d.rotated(PI * 0.25 * sgn).normalized() * r * 0.3
+					draw_line(c + tip, c + tip + side, color, 1.5)
+					draw_line(c - tip, c - tip - side, color, 1.5)
 		&"guard":
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.75, -r * 0.8), c + Vector2(r * 0.75, -r * 0.8),
 					c + Vector2(r * 0.7, r * 0.1), c + Vector2(0, r), c + Vector2(-r * 0.7, r * 0.1)]), color)

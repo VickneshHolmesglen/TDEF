@@ -1285,7 +1285,9 @@ static func lane_offset_for(entity_id: int, tier: int) -> float:
 ## (The ADR-0038 3D swarm renderer this pass also used to feed was removed
 ## 2026-11-05 when the presentation was locked to HD-2D.)
 ## Active statuses as a MonsterInstance.STATUS_ORDER bitmask (burn, poison,
-## bleed, slow, stun, shred). Allocation-free; called per monster per frame.
+## bleed, slow, stun, shred, haste, guard, chill). A frost slow (no zone
+## source, see _is_chilled) sets chill; a path-trap zone slow sets slow.
+## Allocation-free; called per monster per frame.
 static func status_bits_for(entity: MonsterEntity) -> int:
 	var bits: int = 0
 	for effect: ActiveStatusEffect in entity.active_status_effects:
@@ -1296,8 +1298,8 @@ static func status_bits_for(entity: MonsterEntity) -> int:
 				bits |= 2
 			"bleed":
 				bits |= 4
-	if not entity.active_slow_effects.is_empty():
-		bits |= 8
+	for slow: ActiveSlowEffect in entity.active_slow_effects:
+		bits |= 256 if slow.source == &"" else 8
 	if entity.stun_remaining > 0.0:
 		bits |= 16
 	if entity.vulnerability_remaining > 0.0:
