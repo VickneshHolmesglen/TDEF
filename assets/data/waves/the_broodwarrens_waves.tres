@@ -133,26 +133,12 @@ pre_delay = 1.2
 [sub_resource type="Resource" id="Resource_broodwarrens_w5_e5"]
 script = ExtResource("3_entry")
 monster_id = &"spore_skitterling"
-pre_delay = 1.2
-
-[sub_resource type="Resource" id="Resource_broodwarrens_w5_e6"]
-script = ExtResource("3_entry")
-monster_id = &"spore_skitterling"
-pre_delay = 1.2
-
-[sub_resource type="Resource" id="Resource_broodwarrens_w5_e7"]
-script = ExtResource("3_entry")
-monster_id = &"spore_skitterling"
-pre_delay = 1.2
-
-[sub_resource type="Resource" id="Resource_broodwarrens_w5_e8"]
-script = ExtResource("3_entry")
-monster_id = &"spore_skitterling"
-pre_delay = 1.2
+pre_delay = 2.5
+swarm_count = 30
 
 [sub_resource type="Resource" id="Resource_broodwarrens_wave_5"]
 script = ExtResource("2_script")
-entries = Array[ExtResource("3_entry")]([SubResource("Resource_broodwarrens_w5_e1"), SubResource("Resource_broodwarrens_w5_e2"), SubResource("Resource_broodwarrens_w5_e3"), SubResource("Resource_broodwarrens_w5_e4"), SubResource("Resource_broodwarrens_w5_e5"), SubResource("Resource_broodwarrens_w5_e6"), SubResource("Resource_broodwarrens_w5_e7"), SubResource("Resource_broodwarrens_w5_e8")])
+entries = Array[ExtResource("3_entry")]([SubResource("Resource_broodwarrens_w5_e1"), SubResource("Resource_broodwarrens_w5_e2"), SubResource("Resource_broodwarrens_w5_e3"), SubResource("Resource_broodwarrens_w5_e4"), SubResource("Resource_broodwarrens_w5_e5")])
 
 [sub_resource type="Resource" id="Resource_broodwarrens_w6_e1"]
 script = ExtResource("3_entry")

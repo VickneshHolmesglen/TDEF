@@ -599,6 +599,9 @@ func _render_full_breakdown(composition: Array) -> void:
 			count_label.text = "x%d" % (entry["count"] as int)
 		else:
 			count_label.text = "%s x%d" % [resource.display_name, entry["count"] as int]
+		# Swarm waves (2026-12-15): a swarm row reads "x30 swarm".
+		if entry.get("swarm", false):
+			count_label.text += " " + tr("HUD_WAVE_SWARM_TAG")
 		count_label.add_theme_font_size_override("font_size", MissionHud.BODY_FONT_SIZE)
 		count_label.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
 		count_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER

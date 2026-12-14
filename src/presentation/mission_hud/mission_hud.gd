@@ -260,6 +260,7 @@ func _ready() -> void:
 	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
 	GEventBus.ambush_announced.connect(_on_ambush_announced)
+	GEventBus.swarm_released.connect(_on_swarm_released)
 	_build_skill_slots()
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_retry_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
@@ -336,6 +337,8 @@ func _exit_tree() -> void:
 	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.disconnect(_on_supply_cache_collected)
 	GEventBus.ambush_announced.disconnect(_on_ambush_announced)
+	if GEventBus.swarm_released.is_connected(_on_swarm_released):
+		GEventBus.swarm_released.disconnect(_on_swarm_released)
 	GEventBus.mission_launched.disconnect(_on_mission_launched_show_combat_cluster)
 
 
@@ -1414,6 +1417,13 @@ func _on_supply_cache_collected(_cache_id: int, _world_position: Vector2, gold: 
 ## Ambush groups (2026-12-08): warn that a pack is breaking in from the flank.
 func _on_ambush_announced(_approach: PackedVector2Array, _warning_seconds: float, pack_size: int) -> void:
 	_show_toast(tr("HUD_TOAST_AMBUSH_ANNOUNCED") % pack_size)
+
+
+## Swarm waves (2026-12-15): name the swarm pouring out of the spawn.
+func _on_swarm_released(_wave_number: int, monster_id: StringName, count: int) -> void:
+	var resource: MonsterResource = GGameDataRegistry.get_monster_resource(monster_id)
+	var monster_name: String = resource.display_name if resource != null else String(monster_id)
+	_show_toast(tr("HUD_TOAST_SWARM_RELEASED").format({"count": count, "name": monster_name}))
 
 
 func _show_toast(text: String) -> void:

@@ -329,7 +329,7 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 	ev.monster_id = entity.resource.monster_id
 	ev.tier = entity.resource.tier
 	ev.drop_table_id = entity.resource.drop_table_id
-	ev.menagerie_attraction_drop_chance = entity.resource.menagerie_attraction_drop_chance
+	ev.menagerie_attraction_drop_chance = lure_chance_for(entity)
 	ev.world_position = entity.global_position
 	ev.kill_source = kill_source
 	ev.wave_reward_scalar = entity.spawn_wave_reward_scalar
@@ -1389,8 +1389,12 @@ func _pass4_death_and_absorbed_flush() -> void:
 ## Tests can call this directly after populating _resource_table and injecting stubs.
 ## roll_affix: true only for wave spawns (_on_monster_spawn_requested), so
 ## direct calls (tests, QA drivers) get fixed, affix-free stats.
+## swarmling: a tiny swarm member (AFFIX_SWARMLING: SWARMLING_HP_FRACTION of
+## the HP, SWARMLING_BODY_SCALE body, reduced reward); never rolls an affix.
+## Example: `manager.spawn_monster(&"spore_skitterling", cell, 5, 1, 1.0, false, true)`
 func spawn_monster(monster_id: StringName, spawn_cell: Vector2i, wave_index: int,
-		difficulty_tier: int, wave_reward_scalar: float = 1.0, roll_affix: bool = false) -> MonsterEntity:
+		difficulty_tier: int, wave_reward_scalar: float = 1.0, roll_affix: bool = false,
+		swarmling: bool = false) -> MonsterEntity:
 	if not _resource_table.has(monster_id):
 		push_error("[MonsterManager] ERROR: Unknown monster_id '%s'. Aborting spawn." % monster_id)
 		return null
@@ -1403,7 +1407,7 @@ func spawn_monster(monster_id: StringName, spawn_cell: Vector2i, wave_index: int
 				MAX_ACTIVE_MONSTERS, monster_id])
 		return null
 	return _spawn_entity(_resource_table[monster_id] as MonsterResource,
-			spawn_cell, wave_index, difficulty_tier, wave_reward_scalar, {}, roll_affix)
+			spawn_cell, wave_index, difficulty_tier, wave_reward_scalar, {}, roll_affix, swarmling)
 
 
 ## Mission events (2026-12-08): spawns a monster at `route[0]` that walks
@@ -1460,6 +1464,17 @@ const AFFIX_SPLIT_BODY_SCALE: float = 0.7
 ## splits again, and each kill pays this share of a normal kill.
 const AFFIX_SPLITLING: StringName = &"splitling"
 const SPLITLING_REWARD_MULT: float = 0.25
+## Swarm waves (2026-12-15): internal affix marking a swarm member (a
+## WaveSpawnEntry with swarm_count > 0). No ring, no tag, no affix roll; it
+## has SWARMLING_HP_FRACTION of the monster's scaled HP, is drawn at
+## SWARMLING_BODY_SCALE and pays SWARMLING_REWARD_MULT of a kill. Balance:
+## The Broodwarrens wave 5 swaps 4 skitterlings for a swarm of 30, so the
+## wave pays 4 + 30 x 0.15 = 8.5 kills (was 8) and holds 4 + 30 x 0.3 = 13
+## skitterlings' HP (was 8), in many small bodies that reward splash towers.
+const AFFIX_SWARMLING: StringName = &"swarmling"
+const SWARMLING_HP_FRACTION: float = 0.3
+const SWARMLING_BODY_SCALE: float = 0.6
+const SWARMLING_REWARD_MULT: float = 0.15
 
 ## Affix roll source; seed it in tests for a fixed affix.
 var affix_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -1473,7 +1488,20 @@ static func affix_reward_multiplier(affix: StringName) -> float:
 		return 1.0
 	if affix == AFFIX_SPLITLING:
 		return SPLITLING_REWARD_MULT
+	if affix == AFFIX_SWARMLING:
+		return SWARMLING_REWARD_MULT
 	return AFFIX_REWARD_MULT
+
+
+## Menagerie lure chance a death of `entity` rolls: the monster's own chance,
+## times SWARMLING_REWARD_MULT for a swarm member (30 swarmlings would
+## otherwise roll the lure 30 times).
+## Example: `MonsterManager.lure_chance_for(entity)` -> 0.0075 for a swarmling skitterling
+static func lure_chance_for(entity: MonsterEntity) -> float:
+	var chance: float = entity.resource.menagerie_attraction_drop_chance
+	if entity.affix == AFFIX_SWARMLING:
+		chance *= SWARMLING_REWARD_MULT
+	return chance
 
 
 ## Regular (STANDARD tier) monsters roll an affix too, with a chance that
@@ -1515,7 +1543,7 @@ func _roll_affix(res: MonsterResource, is_split: bool, wave_index: int = 1) -> S
 
 func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		difficulty_tier: int, wave_reward_scalar: float, split_origin: Dictionary = {},
-		roll_affix: bool = false) -> MonsterEntity:
+		roll_affix: bool = false, swarmling: bool = false) -> MonsterEntity:
 	_current_difficulty_tier = difficulty_tier
 	# HP scaling: base_hp × (1 + rate × (wave-1)) × (1 + diff_rate × (diff-1))
 	var hp_mult := 1.0 + HP_WAVE_GROWTH_RATE * float(wave_index - 1)
@@ -1526,7 +1554,10 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	# Speed scaling: base_speed × (1 + rate × (wave-1)) × tarot_scalar
 	var speed_mult := 1.0 + SPEED_WAVE_GROWTH_RATE * float(wave_index - 1)
 	var scaled_speed := maxf(0.1, res.base_speed * speed_mult * _tarot_speed_scalar)
-	var affix: StringName = _roll_affix(res, not split_origin.is_empty(), wave_index) if roll_affix else &""
+	var affix: StringName = _roll_affix(res, not split_origin.is_empty(), wave_index) if roll_affix and not swarmling else &""
+	if swarmling:
+		scaled_hp = maxf(1.0, scaled_hp * SWARMLING_HP_FRACTION)
+		affix = AFFIX_SWARMLING
 	if split_origin.has("hp"):
 		# Splitting affix brood: a share of the parent's max HP, not the base.
 		scaled_hp = maxf(1.0, split_origin["hp"] as float)
@@ -1601,6 +1632,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		if portal != null and portal.is_open():
 			instance.set_body_scale(1.0, true)
 			portal.pulse()
+	if swarmling:
+		instance.set_body_scale(SWARMLING_BODY_SCALE, true)
 
 	var path: Array[Vector2i] = []
 	var start_step: int = 0
@@ -1641,7 +1674,7 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 
 func _on_monster_spawn_requested(payload: MonsterSpawnRequest) -> void:
 	spawn_monster(payload.monster_id, payload.spawn_cell, payload.wave_index,
-			payload.difficulty_tier, payload.wave_reward_scalar, true)
+			payload.difficulty_tier, payload.wave_reward_scalar, true, payload.swarmling)
 
 
 func _on_wave_started(wave_number: int, _total_waves: int, _wave_difficulty: float) -> void:
@@ -1692,7 +1725,7 @@ func _on_wave_completed(_wave_number: int, _enemies_remaining: int, _was_boss_br
 		ev.monster_id = entity.resource.monster_id
 		ev.tier = entity.resource.tier
 		ev.drop_table_id = entity.resource.drop_table_id
-		ev.menagerie_attraction_drop_chance = entity.resource.menagerie_attraction_drop_chance
+		ev.menagerie_attraction_drop_chance = lure_chance_for(entity)
 		ev.world_position = entity.global_position
 		ev.kill_source = &"wave_end"
 		ev.wave_reward_scalar = entity.spawn_wave_reward_scalar

@@ -244,7 +244,7 @@ class Mission:
     mission_id: str
     name: str
     growth: float
-    waves: list[list[str]]  # monster ids per wave
+    waves: list[list[tuple[str, float, int]]]  # (monster id, reward weight, swarm size) per wave
 
 
 @dataclass
@@ -259,13 +259,21 @@ class Purchase:
 
 def load_missions() -> dict[str, Mission]:
     out = {}
+    mm = (ROOT / "src/core/monster/monster_manager.gd").read_text(encoding="utf-8")
+    swarm_mult = gd_const(mm, "SWARMLING_REWARD_MULT", 0.15)
     for f in sorted((DATA / "missions/entries").glob("*.tres")):
         res, _ = parse_tres(f)
         wave_path = ROOT / s_val(res.get("wave_config_path")).replace("res://", "")
         wres, wsubs = parse_tres(wave_path)
         waves = []
         for script_id in sub_refs(wres.get("wave_scripts")):
-            waves.append([s_val(wsubs[e].get("monster_id")) for e in sub_refs(wsubs[script_id].get("entries"))])
+            # (monster id, reward weight): a swarm entry (swarm_count > 0) is
+            # swarm_count swarmlings paying SWARMLING_REWARD_MULT each, no affix.
+            wave = []
+            for e in sub_refs(wsubs[script_id].get("entries")):
+                swarm = int(n_val(wsubs[e].get("swarm_count"), 0))
+                wave.append((s_val(wsubs[e].get("monster_id")), swarm * swarm_mult if swarm > 0 else 1.0, swarm))
+            waves.append(wave)
         mid = s_val(res.get("mission_id"))
         out[mid] = Mission(mid, s_val(res.get("display_name")), n_val(wres.get("difficulty_growth_rate"), 0.2), waves)
     return out
@@ -601,16 +609,19 @@ def mission_yield(m: Mission, a: Assumptions, rules: Rules, monsters: dict, tabl
     xp = 0.0
     for w, wave in enumerate(m.waves):
         scalar = (1.0 + m.growth) ** w
-        for mid in wave:
+        for mid, weight, swarm in wave:
             mon = monsters.get(mid)
             if mon is None:
                 print(f"warning: {m.mission_id} wave {w + 1}: unknown monster {mid}", file=sys.stderr)
                 continue
-            kills[mon["tier"]] += 1
-            amult = affix_kill_mult(mon["tier"], w + 1, rules, mon.get("splitter", False)) if a.affixes else 1.0
+            kills[mon["tier"]] += swarm if swarm > 0 else 1
+            if swarm > 0:
+                amult = weight  # swarmlings never roll an affix
+            else:
+                amult = affix_kill_mult(mon["tier"], w + 1, rules, mon.get("splitter", False)) if a.affixes else 1.0
             base = rules.kill_xp.get(mon["tier"], 0)
             xp += amult * (a.hero_inner * base + a.hero_outer * math.floor(base * rules.outer_band_mult))
-            mats["menagerie_lure"] += mon["lure"]
+            mats["menagerie_lure"] += mon["lure"] * (weight if swarm > 0 else 1.0)
             table = tables.get(mon["drops"])
             if table is None:
                 continue

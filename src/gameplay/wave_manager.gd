@@ -478,12 +478,18 @@ func _build_composition_preview(wave_number: int) -> Array[Dictionary]:
 		return composition
 	var index_by_monster: Dictionary = {}
 	for entry: WaveSpawnEntry in entries:
-		if index_by_monster.has(entry.monster_id):
-			var idx: int = index_by_monster[entry.monster_id]
-			(composition[idx] as Dictionary)["count"] += 1
+		# Swarm entries get a row of their own ("swarm": true), counted in members.
+		var is_swarm: bool = entry.swarm_count > 0
+		var key: String = String(entry.monster_id) + ("#swarm" if is_swarm else "")
+		if index_by_monster.has(key):
+			var idx: int = index_by_monster[key]
+			(composition[idx] as Dictionary)["count"] += entry.spawn_count()
 		else:
-			index_by_monster[entry.monster_id] = composition.size()
-			composition.append({"monster_id": entry.monster_id, "count": 1})
+			index_by_monster[key] = composition.size()
+			var row: Dictionary = {"monster_id": entry.monster_id, "count": entry.spawn_count()}
+			if is_swarm:
+				row["swarm"] = true
+			composition.append(row)
 	return composition
 
 
@@ -684,11 +690,37 @@ func _run_spawn_sequence() -> void:
 			if not _spawn_active: return
 			if _phase != Phase.WAVE_ACTIVE: return
 		var spawn_cell: Vector2i = _resolve_spawn_cell(entry)
+		if entry.swarm_count > 0:
+			await _release_swarm(entry, spawn_cell)
+			if not is_instance_valid(self): return
+			if not _spawn_active: return
+			if _phase != Phase.WAVE_ACTIVE: return
+			continue
 		GEventBus.monster_spawn_requested.emit(
 				entry.to_payload(_wave_index, _wave_reward_scalar, spawn_cell, _is_penultimate_wave()))
 
 	_all_spawns_fired = true
 	_check_wave_clear_or_start_watchdog()
+
+
+## Swarm waves (2026-12-15): seconds between two swarm members stepping out
+## (30 members pour out in about 2.5 s).
+const SWARM_SPAWN_INTERVAL: float = 0.085
+
+
+## Releases a swarm entry: announces it (swarm_released), then emits
+## `entry.swarm_count` swarmling spawn requests at `spawn_cell`,
+## SWARM_SPAWN_INTERVAL apart. Stops early when the wave is cancelled.
+func _release_swarm(entry: WaveSpawnEntry, spawn_cell: Vector2i) -> void:
+	GEventBus.swarm_released.emit(_wave_index, entry.monster_id, entry.swarm_count)
+	for i: int in entry.swarm_count:
+		if i > 0:
+			await get_tree().create_timer(SWARM_SPAWN_INTERVAL, false).timeout
+			if not is_instance_valid(self): return
+			if not _spawn_active: return
+			if _phase != Phase.WAVE_ACTIVE: return
+		GEventBus.monster_spawn_requested.emit(
+				entry.to_payload(_wave_index, _wave_reward_scalar, spawn_cell, _is_penultimate_wave()))
 
 # =============================================================================
 # Watchdog / wave-clear

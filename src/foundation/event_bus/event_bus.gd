@@ -247,6 +247,11 @@ signal ambush_sprung(entry_position: Vector2, pack_size: int)
 ## Key subscribers: MissionScene (marker fades out).
 signal ambush_cancelled()
 
+## Swarm waves (2026-12-15): a swarm of `count` tiny `monster_id` starts
+## pouring out of a spawn in wave `wave_number`.
+## Emitter: WaveManager. Key subscribers: MissionHud (toast), audio.
+signal swarm_released(wave_number: int, monster_id: StringName, count: int)
+
 ## Emitted by Hero System each second while a skill slot is on cooldown.
 ## Key subscribers: Mission HUD (skill button fill-drain display).
 signal hero_skill_cooldown_updated(skill_slot: int, cooldown_remaining: float, cooldown_max: float)

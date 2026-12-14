@@ -48,6 +48,13 @@ extends Resource
 ## round-robin auto-assignment via WaveManager._round_robin_counter.
 @export var spawn_cell_index: int = -1
 
+## Swarm waves (2026-12-15): > 0 turns this entry into a swarm. Instead of one
+## monster it releases this many tiny copies of `monster_id` in a quick burst
+## (WaveManager.SWARM_SPAWN_INTERVAL apart), each with
+## MonsterManager.SWARMLING_HP_FRACTION of the HP and paying
+## SWARMLING_REWARD_MULT of a kill. 0 = a normal single spawn.
+@export_range(0, 60) var swarm_count: int = 0
+
 
 func _init(p_monster_id: StringName = &"", p_pre_delay: float = 0.0, p_difficulty_tier: int = 1,
 		p_spawn_cell_index: int = -1) -> void:
@@ -67,4 +74,11 @@ func to_payload(wave_index: int, wave_reward_scalar: float, spawn_cell: Vector2i
 	payload.difficulty_tier = difficulty_tier
 	payload.wave_reward_scalar = wave_reward_scalar
 	payload.is_penultimate_wave = is_penultimate_wave
+	payload.swarmling = swarm_count > 0
 	return payload
+
+
+## Monsters this entry puts on the lane: swarm_count for a swarm, else 1.
+## Example: `WaveSpawnEntry.new(&"spore_skitterling").spawn_count()` -> 1
+func spawn_count() -> int:
+	return swarm_count if swarm_count > 0 else 1

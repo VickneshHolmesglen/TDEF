@@ -21,3 +21,6 @@ extends Resource
 @export var difficulty_tier: int = 0
 @export var wave_reward_scalar: float = 1.0
 @export var is_penultimate_wave: bool = false
+## Swarm waves (2026-12-15): spawn a tiny swarm member (less HP, smaller body,
+## reduced reward, no affix roll) instead of a full monster.
+@export var swarmling: bool = false
