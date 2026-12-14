@@ -68,7 +68,7 @@ Towers
 - [x] Anti-air: towers with a bonus against flyers; some towers can't hit flyers at all. Done 2026-12-15: lobbed (BALLISTIC) weapons already couldn't hit flyers (since 2026-11-02), but nothing said so and no tower was better against them. Design note: a `flying` key in `FoundationComponent.bonus_damage_vs_tags` now matches every flying monster (`TowerSystem.FLYING_TAG`), stacking with its archetype tag's bonus. A tower with that bonus above x1 (`TowerSystem.prefers_flyers`) picks among flyers first in every targeting mode and shoots ground monsters only when no flyer is in range. New T2 blueprint Skyhook Ballista (`blueprint_skyhook_ballista.tres`, 18g, homing, 10 dmg x1.4/s, range 5, x3 vs flyers): about 22 effective DPS against ground (below the Volley Crossbow's 35) and 67 against flyers, so it is a specialist pick for maps with Ashwing Moths (7 of 12 maps). It uses the round ballista model and the arrow attack look. The stats card shows "+200% dmg vs Flying", and every lobbed weapon now shows "Lobbed: can't hit flyers".
 
 Monsters
-- [ ] Goblin Mender's heal shows as a visible aura and a priority-target marker.
+- [x] Goblin Mender's heal shows as a visible aura and a priority-target marker. Done 2026-12-15: healed monsters already flashed green, but the Mender itself showed nothing. Design note: every healer (`MonsterResource.is_healer`) now draws its heal circle at the same WorldRange radius the pulse uses (faint green fill, dashed rim), a solid arc that fills clockwise from the top toward the next pulse (heal_cooldown_remaining / heal_interval_seconds), a bright ring sweeping out to the rim over 0.55 s on every pulse, and a green medic-cross marker on a dark disc bobbing over its head (the "kill me first" cue). Dimmed while stunned, off when dead or burrowed; reduced motion stops the bob and the sweep. Visual only: tower and hero targeting are unchanged (`MonsterInstance.set_heal_aura`/`play_heal_pulse`, `MonsterManager._sync_heal_visuals`).
 - [ ] Status icons over monsters (slowed, burning, shielded, marked).
 - [ ] Swarm wave: 30 tiny Spore Skitterlings at once.
 - [ ] Damage-type resistances on armoured monsters, shown on the Next Wave card.
@@ -186,6 +186,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- `scenery_birds.gd:420` `_draw_bird` logs "Invalid polygon data, triangulation failed" now and then on The Gap (seen in the 2026-12-15 live check); probably a degenerate wing polygon at some flap angle.
 - The Trebuchet reuses the Siege Cannon's 3D hexplank model and crown (its ids contain "siege"). Give it its own crown (a throwing arm) in tower_kit.py so it reads apart from the cannon.
 - Live check 2026-12-14 (The Gap, slot 0, driver placing a tower then starting wave 1): the screenshot after wave 1 showed a different lane layout from the build-phase one, with the placed tower still standing at the same screen spot. Could be a harness artefact (the driver pressed Launch twice through the screen), but check whether the map can regenerate mid-mission.
 

@@ -91,3 +91,4 @@ Details for each are in `log.md`.
 86. The wave report now also shows each tower's kills for the whole mission, and from the second wave on it names your best tower of the mission so far
 87. Added the Trebuchet, a siege tower that lobs boulders far across the map with a big splash but can't hit anything close to its foot; its blind spot shows on the map while placing
 88. Added the Skyhook Ballista, an anti-air tower that deals triple damage to flying monsters and shoots them first; the tower card now also says when a tower's lobbed shots can't hit flyers
+89. Goblin Menders now show their healing circle on the ground, filling up before each heal and flashing outward when they heal, with a green cross over their heads so you know to kill them first
