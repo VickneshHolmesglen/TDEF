@@ -10,6 +10,7 @@ tier = 0
 archetype_tag = &""
 base_hp = 150.0
 base_speed = 0.9
+elemental_resistances = {"arcane": 0.3, "fire": -0.3}
 armor = 20.0
 evasion = 0.0
 drop_table_id = &"goblin_drops"

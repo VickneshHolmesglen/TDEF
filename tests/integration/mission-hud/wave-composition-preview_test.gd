@@ -66,7 +66,13 @@ func test_scout_mount_renders_full_per_monster_breakdown() -> void:
 	assert_object(row1).is_not_null()
 	assert_int(row0.get_child_count()).is_equal(2)  # figure + count label
 	assert_str((row0.get_child(1) as Label).text).is_equal("x3")
-	assert_str((row1.get_child(1) as Label).text).is_equal("x1")
+	# The Forest Troll has damage-type resistances (2026-12-15): its count
+	# sits on top of a column with one line per type.
+	var column := row1.get_child(1) as VBoxContainer
+	assert_object(column).is_not_null()
+	assert_str((column.get_child(0) as Label).text).is_equal("x1")
+	assert_str((column.get_child(1) as Label).text).is_equal("Fire +50%")
+	assert_str((column.get_child(2) as Label).text).is_equal("Poison -40%")
 
 
 func test_scout_rows_show_marching_3d_figures_named_by_tooltip() -> void:
@@ -82,7 +88,7 @@ func test_scout_rows_show_marching_3d_figures_named_by_tooltip() -> void:
 		assert_object(view).is_not_null()
 		assert_object(view.model).is_not_null()
 		assert_float(view.march_speed_px).is_greater(0.0)
-		assert_str(row.tooltip_text).is_equal(GGameDataRegistry.get_monster_resource(ids[i]).display_name)
+		assert_str(row.tooltip_text).starts_with(GGameDataRegistry.get_monster_resource(ids[i]).display_name)
 		assert_int(row.mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)
 
 

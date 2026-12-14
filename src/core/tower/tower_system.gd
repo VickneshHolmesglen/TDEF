@@ -1149,7 +1149,14 @@ func _resolve_element_resistance(element: String, monster_cache_entry: Dictionar
 	if element == "":
 		return 0.0
 	var resistances: Dictionary = monster_cache_entry.get("elemental_resistances", {}) as Dictionary
-	return resistances.get(element, 0.0) as float
+	return resistances.get(canonical_element(element), 0.0) as float
+
+
+## Maps a tower element onto the key monsters author resistances under:
+## towers say "frost", hero skills and monster data say "ice".
+## Example: canonical_element("frost") -> "ice"; canonical_element("fire") -> "fire".
+static func canonical_element(element: String) -> String:
+	return "ice" if element == "frost" else element
 
 
 ## Returns the entity_id of the lowest-HP monster in range, or -1 if none.

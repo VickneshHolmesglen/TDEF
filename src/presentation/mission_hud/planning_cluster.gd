@@ -605,8 +605,62 @@ func _render_full_breakdown(composition: Array) -> void:
 		count_label.add_theme_font_size_override("font_size", MissionHud.BODY_FONT_SIZE)
 		count_label.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
 		count_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(count_label)
+		var lines: Array[Dictionary] = resist_lines(resource)
+		if lines.is_empty():
+			row.add_child(count_label)
+		else:
+			# Damage-type resistances (2026-12-15): one small line per type under
+			# the count, green for a weakness, grey-red for a resistance.
+			var column := VBoxContainer.new()
+			column.add_theme_constant_override("separation", 0)
+			column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			column.add_child(count_label)
+			for line: Dictionary in lines:
+				var resist_label := Label.new()
+				resist_label.text = line["text"] as String
+				resist_label.add_theme_font_size_override("font_size", RESIST_FONT_SIZE)
+				resist_label.add_theme_color_override("font_color", line["color"] as Color)
+				column.add_child(resist_label)
+			row.add_child(column)
+			row.tooltip_text += "\n" + tr("HUD_RESIST_HINT")
 		_composition_preview_host.add_child(row)
+
+
+## Font size of the Next Wave card's resistance lines.
+const RESIST_FONT_SIZE: int = 11
+## A weakness (takes more damage of that type).
+const RESIST_WEAK_COLOR: Color = Color(0.55, 0.92, 0.45)
+## A resistance (takes less damage of that type), and armour plating.
+const RESIST_STRONG_COLOR: Color = Color(0.92, 0.55, 0.48)
+
+
+## The Next Wave card's damage-type lines for a monster, weaknesses first,
+## then resistances, each sorted by size. An "armored" archetype adds
+## "Plated -50%" (tower hits are halved before armour penetration).
+## Example: Armored Brute -> [{text "Lightning +50%", green},
+## {text "Plated -50%", red}, {text "Poison -50%", red}].
+static func resist_lines(resource: MonsterResource) -> Array[Dictionary]:
+	var weak: Array[Dictionary] = []
+	var strong: Array[Dictionary] = []
+	for element: Variant in resource.elemental_resistances:
+		var value: float = resource.elemental_resistances[element] as float
+		if is_zero_approx(value):
+			continue
+		var pct: int = roundi(absf(value) * 100.0)
+		var elem_name: String = TranslationServer.translate("SKILL_DAMAGE_TYPE_%s" % String(element).to_upper())
+		if value < 0.0:
+			weak.append({"text": "%s +%d%%" % [elem_name, pct], "color": RESIST_WEAK_COLOR, "size": pct})
+		else:
+			strong.append({"text": "%s -%d%%" % [elem_name, pct], "color": RESIST_STRONG_COLOR, "size": pct})
+	if resource.archetype_tag == &"armored":
+		var plate: int = roundi((1.0 - DamageStatus.ARMORED_MITIGATION_MULTIPLIER) * 100.0)
+		strong.append({"text": "%s -%d%%" % [TranslationServer.translate("HUD_RESIST_PLATED"), plate],
+				"color": RESIST_STRONG_COLOR, "size": plate})
+	var by_size := func(a: Dictionary, b: Dictionary) -> bool:
+		return (a["size"] as int) > (b["size"] as int) or ((a["size"] as int) == (b["size"] as int) and (a["text"] as String) < (b["text"] as String))
+	weak.sort_custom(by_size)
+	strong.sort_custom(by_size)
+	return weak + strong
 
 
 ## Wraps CompositionPreviewHost in a titled "Next Wave" card (2026-10-11

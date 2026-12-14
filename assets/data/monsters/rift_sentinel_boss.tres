@@ -10,6 +10,7 @@ tier = 2
 archetype_tag = &""
 base_hp = 550.0
 base_speed = 1.1
+elemental_resistances = {"arcane": 0.5, "ice": -0.3}
 armor = 60.0
 evasion = 0.0
 drop_table_id = &"sentinel_drops"

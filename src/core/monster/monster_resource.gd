@@ -36,7 +36,13 @@ extends Resource
 ## Magic Attack damage (Hero._on_monster_spawned() caches it for that
 ## purpose too) -- one shared resistance value per element, not a separate
 ## tower-vs-hero pair.
+## Damage-type resistances (backlog 2026-12-15): a NEGATIVE value is a
+## weakness, e.g. {"lightning": -0.5} = takes x1.5 lightning damage. Floor
+## MIN_ELEMENTAL_RESISTANCE. Frost towers ("frost") read the "ice" key.
+## Shown on the Next Wave card (PlanningCluster.resist_lines).
 @export var elemental_resistances: Dictionary = {}
+## Lowest allowed elemental_resistances value: a weakness of at most +50%.
+const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 ## Hero Combat & Stats Redesign (2026-09-18), Section 3.3: mitigates the
 ## Hero's own outgoing PHYSICAL Attack damage only (never tower damage --
 ## that stays on archetype_tag/is_armored, untouched by this field). Formula:
@@ -209,8 +215,8 @@ func validate() -> Array[String]:
 		errors.append("hero_attack_windup_seconds must not be negative (got %.2f)" % hero_attack_windup_seconds)
 	for element: Variant in elemental_resistances:
 		var resistance: float = elemental_resistances[element] as float
-		if resistance < 0.0 or resistance > 0.9:
-			errors.append("elemental_resistances[%s] must be in [0.0, 0.9] (got %.2f)" % [element, resistance])
+		if resistance < MIN_ELEMENTAL_RESISTANCE or resistance > 0.9:
+			errors.append("elemental_resistances[%s] must be in [%.1f, 0.9] (got %.2f)" % [element, MIN_ELEMENTAL_RESISTANCE, resistance])
 	if armor < 0.0:
 		errors.append("armor must not be negative (got %.2f)" % armor)
 	if evasion < 0.0 or evasion > 100.0:

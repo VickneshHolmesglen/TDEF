@@ -502,6 +502,8 @@ BOON_FLEET_FOOT_DESC,Your hero moves %s%% faster
 HUD_TOAST_AMBUSH_ANNOUNCED,Ambush! %d enemies are breaking in from the flank.
 HUD_TOAST_SWARM_RELEASED,"Swarm! {count}x {name} incoming. Splash them!"
 HUD_WAVE_SWARM_TAG,swarm
+HUD_RESIST_PLATED,Plated
+HUD_RESIST_HINT,"+% = takes more damage of that type, -% = takes less"
 HUD_SPEC_BUTTON,%s · %dg
 HUD_SPEC_TOOLTIP,"Upgrade branch: specialise this tower for the rest of the mission. One branch per tower."
 HUD_SPEC_TAKEN,Branch: %s

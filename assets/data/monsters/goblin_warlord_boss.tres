@@ -10,6 +10,7 @@ tier = 2
 archetype_tag = &""
 base_hp = 1200.0
 base_speed = 1.0
+elemental_resistances = {"lightning": -0.25, "poison": 0.3}
 armor = 50.0
 evasion = 0.0
 drop_table_id = &"warlord_drops"

@@ -10,6 +10,7 @@ tier = 0
 archetype_tag = &"armored"
 base_hp = 170.0
 base_speed = 0.9
+elemental_resistances = {"lightning": -0.5, "poison": 0.5}
 armor = 40.0
 evasion = 0.0
 drop_table_id = &"brute_drops"
