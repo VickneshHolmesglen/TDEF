@@ -90,3 +90,4 @@ Details for each are in `log.md`.
 85. While placing a tower you now see its range and every placed tower's range on the map, with the towers it would overlap (or buff, for a Support tower) outlined in gold
 86. The wave report now also shows each tower's kills for the whole mission, and from the second wave on it names your best tower of the mission so far
 87. Added the Trebuchet, a siege tower that lobs boulders far across the map with a big splash but can't hit anything close to its foot; its blind spot shows on the map while placing
+88. Added the Skyhook Ballista, an anti-air tower that deals triple damage to flying monsters and shoots them first; the tower card now also says when a tower's lobbed shots can't hit flyers
