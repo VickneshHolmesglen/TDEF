@@ -1211,6 +1211,8 @@ func _show_tower_stats(blueprint_id: StringName) -> void:
 			lines.append("Splash: %d cells" % data.weapon.aoe_radius_cells)
 		if data.focus.min_range_cells > 0:
 			lines.append("Blind spot: can't hit within %d cells" % data.focus.min_range_cells)
+		if data.weapon.projectile_type == "BALLISTIC":
+			lines.append("Lobbed: can't hit flyers")
 		if data.power != null and data.power.effect_type != "":
 			var proc_suffix: String = "" if is_equal_approx(data.weapon.status_proc_chance, 1.0) else " (%d%% chance)" % int(data.weapon.status_proc_chance * 100.0)
 			lines.append("Effect: %s%s" % [data.power.effect_type.capitalize(), proc_suffix])

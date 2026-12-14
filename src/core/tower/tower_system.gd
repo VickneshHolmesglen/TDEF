@@ -79,6 +79,10 @@ const VETERANCY_ATTACK_SPEED_PER_RANK: float = 0.05
 const CHAIN_RANGE_CELLS: int = 2
 const CHAIN_DAMAGE_FALLOFF: float = 0.65
 
+## Anti-air (backlog 2026-12-15): the FoundationComponent.bonus_damage_vs_tags
+## key every flying monster matches, whatever its archetype tag.
+const FLYING_TAG: StringName = &"flying"
+
 # ---------------------------------------------------------------------------
 # Public state — readable by tests and other mission-scene systems
 # ---------------------------------------------------------------------------
@@ -1124,11 +1128,17 @@ func _apply_aura_pulse(source_state: TowerMissionState) -> void:
 ## archetype_tag. Returns 1.0 (no bonus) if the tag is absent or the
 ## dictionary has no entry for it — missing-key-means-no-bonus is the same
 ## backward-compatible convention MonsterResource.elemental_resistances uses.
+## Anti-air (backlog 2026-12-15): a flying monster also matches the
+## FLYING_TAG key, stacking multiplicatively with its archetype tag's bonus.
+## Example: {&"flying": 3.0} on a Skyhook Ballista -> x3 vs an Ashwing Moth.
 func _resolve_vs_tag_multiplier(foundation: FoundationComponent, monster_cache_entry: Dictionary) -> float:
+	var mult: float = 1.0
 	var tag: StringName = monster_cache_entry.get("archetype_tag", &"") as StringName
-	if tag == &"":
-		return 1.0
-	return foundation.bonus_damage_vs_tags.get(tag, 1.0) as float
+	if tag != &"":
+		mult *= foundation.bonus_damage_vs_tags.get(tag, 1.0) as float
+	if monster_cache_entry.get("is_flying", false):
+		mult *= foundation.bonus_damage_vs_tags.get(FLYING_TAG, 1.0) as float
+	return mult
 
 
 ## Looks up the target's cached elemental_resistances against the weapon's
@@ -1277,7 +1287,21 @@ func _candidates_in_range(state: TowerMissionState) -> Array[int]:
 			continue  # inside a siege tower's blind zone
 		if can_target(state, entry, entity_id):
 			result.append(entity_id)
+	if prefers_flyers(state.foundation):
+		var flyers: Array[int] = []
+		for entity_id: int in result:
+			if (_monster_cache[entity_id] as Dictionary).get("is_flying", false):
+				flyers.append(entity_id)
+		if not flyers.is_empty():
+			return flyers  # anti-air: flyers first, ground only when none are in range
 	return result
+
+
+## True for an anti-air tower: its foundation pays a bonus (> x1) against the
+## FLYING_TAG, so every targeting mode picks among flyers while any is in range.
+## Example: TowerSystem.prefers_flyers(skyhook.foundation) -> true
+static func prefers_flyers(foundation: FoundationComponent) -> bool:
+	return foundation != null and (foundation.bonus_damage_vs_tags.get(FLYING_TAG, 1.0) as float) > 1.0
 
 
 ## Archetype counters (2026-11-02, enemy-variety pass), applied to every
