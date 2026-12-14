@@ -69,7 +69,7 @@ Towers
 
 Monsters
 - [x] Goblin Mender's heal shows as a visible aura and a priority-target marker. Done 2026-12-15: healed monsters already flashed green, but the Mender itself showed nothing. Design note: every healer (`MonsterResource.is_healer`) now draws its heal circle at the same WorldRange radius the pulse uses (faint green fill, dashed rim), a solid arc that fills clockwise from the top toward the next pulse (heal_cooldown_remaining / heal_interval_seconds), a bright ring sweeping out to the rim over 0.55 s on every pulse, and a green medic-cross marker on a dark disc bobbing over its head (the "kill me first" cue). Dimmed while stunned, off when dead or burrowed; reduced motion stops the bob and the sweep. Visual only: tower and hero targeting are unchanged (`MonsterInstance.set_heal_aura`/`play_heal_pulse`, `MonsterManager._sync_heal_visuals`).
-- [ ] Status icons over monsters (slowed, burning, shielded, marked).
+- [x] Status icons over monsters (slowed, burning, shielded, marked). Done 2026-12-15: status pips already existed (since 2026-11-03) on the sprite's top-left corner at 10 px, which sat on the body of 3D monsters and read too small. Design note: the row is now centred over the head (`MonsterInstance.status_row_origin`), lifted for flyers and stacked above a healer's cross, pips 14 px. A frost slow (no zone source, the state Shatter/Scald react to) gets its own white-cyan snowflake `chill` pip; the blue chevron now means a path-trap slow only. Armour shred (= "marked", takes extra damage) is a purple crosshair. Shielded elites keep their bubble and arc; the Bear Trap root shows as stun. Spec update in design/quick-specs/status-pips-2026-11-03.md.
 - [ ] Swarm wave: 30 tiny Spore Skitterlings at once.
 - [ ] Damage-type resistances on armoured monsters, shown on the Next Wave card.
 - [ ] Thief monster: grabs gold when it reaches the gate and runs back; kill it to get the gold back.
@@ -228,6 +228,7 @@ Controls, comfort and accessibility
 
 - Skyhook Ballista has no model of its own (it uses the round ballista family); a crossbow-on-a-swivel crown would make it read as anti-air at a glance.
 - The Next Wave card could warn "Flyers: lobbed towers can't hit them" when a wave has flyers.
+- [ ] Status pips on the Ashwing Moth still overlap its wings: its 3D model draws higher and wider than its 2D half-size + FLY_HEIGHT_PX. Lift flyers' row from the 3D model's screen bounds instead (found 2026-12-15).
 
 ## Needs user
 
