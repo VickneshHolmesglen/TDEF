@@ -95,3 +95,4 @@ Details for each are in `log.md`.
 90. Status icons now float in a row over each monster's head and are bigger; frozen monsters show a snowflake (ready to shatter) and marked monsters a crosshair
 91. Added swarm waves: on The Broodwarrens, wave 5 now releases a swarm of 30 tiny Spore Skitterlings at once, announced with a warning and a skittering sound and shown on the Next Wave card, a job for splash towers
 92. Armoured monsters now have damage-type weaknesses and resistances (for example the Armored Brute takes +50% from lightning but -50% from poison, trolls burn easily), listed under each monster on the Next Wave card
+93. Added the Goblin Cutpurse, a thief in The Duskwood that grabs up to 15 gold at the gate and runs back to its spawn with a loot sack over its head; kill it before it escapes to get the gold back
