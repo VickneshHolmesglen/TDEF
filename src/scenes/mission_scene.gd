@@ -236,6 +236,8 @@ func _ready() -> void:
 	GEventBus.elemental_reaction.connect(_on_elemental_reaction)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.connect(_on_tower_sabotaged)
+	GEventBus.gold_stolen.connect(_on_thief_gold_burst)
+	GEventBus.stolen_gold_recovered.connect(_on_thief_gold_burst)
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
 	GEventBus.hero_dashed.connect(_on_hero_dashed)
 	GEventBus.hero_ward_planted.connect(_on_hero_ward_planted)
@@ -274,6 +276,8 @@ func _exit_tree() -> void:
 	GEventBus.elemental_reaction.disconnect(_on_elemental_reaction)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.disconnect(_on_tower_sabotaged)
+	GEventBus.gold_stolen.disconnect(_on_thief_gold_burst)
+	GEventBus.stolen_gold_recovered.disconnect(_on_thief_gold_burst)
 	GEventBus.tower_inspected.disconnect(_on_tower_inspected)
 	GEventBus.hero_dashed.disconnect(_on_hero_dashed)
 	GEventBus.hero_ward_planted.disconnect(_on_hero_ward_planted)
@@ -505,6 +509,15 @@ func _on_tower_removed(tower_id: int, _grid_position: Vector2i, _archetype: Stri
 func _on_resources_changed_for_sell(gold: int, source: StringName) -> void:
 	if source == &"tower_sold":
 		_pending_sell_refund = gold
+
+
+## Thieves (2026-12-16): a coin burst where a thief grabs gold at the gate
+## and again where it drops it back when killed.
+func _on_thief_gold_burst(entity_id: int, amount: int, world_position: Vector2) -> void:
+	var fx := CoinBurst.new()
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = world_position
+	fx.setup(amount, SELL_COIN_START_HEIGHT_PX * 0.5, entity_id)
 
 
 func _spawn_sell_coins(vis: TowerInstance, refund: int) -> void:

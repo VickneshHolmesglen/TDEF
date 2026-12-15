@@ -160,3 +160,8 @@ var guarding_count: int = 0
 ## pulse refreshes the timer and keeps the larger multiplier; hastes never stack.
 var haste_remaining: float = 0.0
 var haste_multiplier: float = 1.0
+## Thief (2026-12-16): gold it grabbed at the gate and is carrying back to its
+## spawn (0 = none), and whether it has turned round. Returned to the player
+## when it dies; lost when it escapes.
+var carried_gold: int = 0
+var fleeing: bool = false

@@ -873,6 +873,23 @@ def shieldbearer_extra(arm):
                                     ellipsoid(0.21, -0.55, 0.25, 0.07, 0.035, 0.07, "#b8b4a8")))   # boss
 
 
+def cutpurse_extra(arm):
+    """Goblin Cutpurse (thief, 2026-12-16): a dark bandit mask across the
+    eyes and a huge patched loot sack slung over its back on a shoulder
+    strap, gold coins spilling out of the tied neck. Keeps the runner's knife."""
+    on_bone(arm, "head", lambda: limb((0.45, -0.13, 0.69), (0.45, 0.13, 0.69), 0.03, 0.03, "#1e1a18"))  # mask
+    on_bone(arm, "chest", lambda: (limb((0.22, -0.15, 0.62), (-0.12, 0.14, 0.74), 0.016, 0.016, "#5a3a22"),  # strap
+                                   ellipsoid(-0.26, 0.02, 0.66, 0.2, 0.19, 0.22, "#a8814e"),                # sack
+                                   ellipsoid(-0.3, 0.1, 0.56, 0.12, 0.11, 0.12, "#9a7444"),                 # lump
+                                   box(-0.33, -0.16, 0.62, 0.09, 0.02, 0.09, "#6e5434"),                    # patch
+                                   prism(-0.2, 0.0, 0.86, 0.06, 0.04, 0.06, "#8a6a3e", n=10),               # tied neck
+                                   limb((-0.23, -0.07, 0.88), (-0.17, 0.07, 0.88), 0.014, 0.014, "#4a2a18"),  # cord
+                                   ellipsoid(-0.21, -0.04, 0.94, 0.055, 0.055, 0.018, "#ffd040", glow=True),
+                                   ellipsoid(-0.15, 0.05, 0.96, 0.05, 0.05, 0.016, "#ffd040", glow=True),
+                                   ellipsoid(-0.26, 0.06, 0.95, 0.045, 0.045, 0.016, "#ffe070", glow=True),
+                                   ellipsoid(-0.19, 0.0, 1.0, 0.045, 0.045, 0.016, "#ffe070", glow=True)))   # coins
+
+
 goblin_variant("goblin_drummer", 33.0, 1.25, 0.95, drummer_extra, keep_knife=False)
 goblin_variant("goblin_mender", 105.0, 0.55, 0.95, mender_extra, keep_knife=False)
 goblin_variant("shade_stalker", 268.0, 0.9, 0.72, stalker_extra)
@@ -880,3 +897,4 @@ goblin_variant("goblin_warlord_boss", 82.0, 0.8, 0.72, warlord_extra, keep_knife
 goblin_variant("goblin_sapper", 42.0, 0.7, 0.8, sapper_extra, keep_knife=False)
 goblin_variant("goblin_saboteur", 300.0, 0.45, 0.85, saboteur_extra, keep_knife=False)
 goblin_variant("goblin_shieldbearer", 160.0, 0.35, 0.75, shieldbearer_extra, keep_knife=False, size=1.6)
+goblin_variant("goblin_cutpurse", 68.0, 0.6, 0.9, cutpurse_extra)

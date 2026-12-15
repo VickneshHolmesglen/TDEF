@@ -147,6 +147,10 @@ var hero_position_source: Callable = Callable()
 var tower_sabotage_sink: Callable = Callable()
 ## Seconds a saboteur waits before looking again when no tower was in reach.
 const SABOTAGE_RETRY_SECONDS: float = 0.5
+## Thieves (2026-12-16): resources_changed sources for the gold a thief grabs
+## at the gate and the gold handed back when it is killed carrying it.
+const THIEF_STOLE_SOURCE: StringName = &"thief_stole"
+const THIEF_RECOVERED_SOURCE: StringName = &"thief_recovered"
 
 ## Mission scenery (ADR-0045 creatures): monsters with a 3D model render in it.
 ## null (no scenery, or the flat 2D grid view) keeps every monster 2D. Set by
@@ -311,6 +315,11 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 	# "ACTIVE -> DEAD (current_hp <= 0)" as a real transition; this method
 	# just never performed it.
 	entity.lifecycle_state = MonsterEntity.State.DEAD
+	if entity.carried_gold > 0:
+		# A thief killed on the run drops everything it grabbed back.
+		GEventBus.resources_changed.emit(entity.carried_gold, THIEF_RECOVERED_SOURCE)
+		GEventBus.stolen_gold_recovered.emit(entity.entity_id, entity.carried_gold, entity.global_position)
+		entity.carried_gold = 0
 	if entity.affix == &"vengeful":
 		_vengeful_burst(entity)
 	if entity.resource.is_splitter():
@@ -730,6 +739,8 @@ func _effective_speed(entity: MonsterEntity) -> float:
 		multiplier *= entity.resource.burrow_speed_multiplier
 	if entity.boss_phase >= 2:
 		multiplier *= entity.resource.phase2_speed_mult
+	if entity.fleeing:
+		multiplier *= entity.resource.flee_speed_multiplier
 	# Wading (spec 2026-11-07-3d-terrain §4.3): positional, only while in water;
 	# flyers pass over. Terrain is read from the GGrid autoload, like TowerSystem.
 	if not entity.resource.is_flying() and GGrid.is_water(GGrid.world_to_cell(entity.path_anchor)):
@@ -1191,6 +1202,10 @@ func _advance_entity(entity: MonsterEntity, delta: float) -> void:
 			if entity.path_step_index >= entity.current_path.size():
 				# Reached GOAL — only BREACHED if still ACTIVE (not killed this frame)
 				if entity.lifecycle_state == MonsterEntity.State.ACTIVE:
+					if entity.resource.is_thief() and not entity.fleeing and _begin_flee(entity):
+						break
+					if entity.fleeing and entity.carried_gold > 0:
+						GEventBus.thief_escaped.emit(entity.entity_id, entity.carried_gold, entity.global_position)
 					entity.lifecycle_state = MonsterEntity.State.BREACHED
 					GEventBus.monster_breached.emit(entity.entity_id,
 							entity.resource.monster_id, entity.resource.tier)
@@ -1201,6 +1216,35 @@ func _advance_entity(entity: MonsterEntity, delta: float) -> void:
 			entity.path_anchor += dir * budget
 			budget = 0.0
 	_sync_flow_position(entity)
+
+
+## Thief at the gate (2026-12-16): grabs min(steal_gold, mission gold) and
+## turns round to run its route back to where it came from. Returns false
+## (and changes nothing) when there is no gold to take, so the caller breaches
+## it like any other monster.
+## Example: a Cutpurse (steal 15) reaching the gate with 40 gold in the
+## purse takes 15 (40 -> 25) and runs back; with 6 gold it takes all 6.
+func _begin_flee(entity: MonsterEntity) -> bool:
+	var stolen: int = mini(entity.resource.steal_gold, GMissionEconomy.get_gold_balance())
+	if stolen <= 0:
+		return false
+	entity.carried_gold = stolen
+	entity.fleeing = true
+	var path: Array[Vector2i] = entity.current_path
+	var back: Array[Vector2i] = []
+	for i: int in range(path.size() - 2, -1, -1):
+		back.append(path[i])
+	var origin_cell: Vector2i = _grid.world_to_cell(entity.route_origin)
+	if back.is_empty() or back[back.size() - 1] != origin_cell:
+		back.append(origin_cell)
+	entity.route_origin = entity.path_anchor
+	entity.current_path = back
+	entity.path_step_index = 0
+	GEventBus.resources_changed.emit(-stolen, THIEF_STOLE_SOURCE)
+	GEventBus.gold_stolen.emit(entity.entity_id, stolen, entity.global_position)
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.set_carried_gold(stolen)
+	return true
 
 
 ## Free-flow movement (ADR-0006 amendment 2026-11-04): derives the monster's

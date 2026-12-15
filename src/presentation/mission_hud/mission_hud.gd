@@ -261,6 +261,9 @@ func _ready() -> void:
 	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
 	GEventBus.ambush_announced.connect(_on_ambush_announced)
 	GEventBus.swarm_released.connect(_on_swarm_released)
+	GEventBus.gold_stolen.connect(_on_gold_stolen)
+	GEventBus.stolen_gold_recovered.connect(_on_stolen_gold_recovered)
+	GEventBus.thief_escaped.connect(_on_thief_escaped)
 	_build_skill_slots()
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_retry_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
@@ -339,6 +342,10 @@ func _exit_tree() -> void:
 	GEventBus.ambush_announced.disconnect(_on_ambush_announced)
 	if GEventBus.swarm_released.is_connected(_on_swarm_released):
 		GEventBus.swarm_released.disconnect(_on_swarm_released)
+	if GEventBus.gold_stolen.is_connected(_on_gold_stolen):
+		GEventBus.gold_stolen.disconnect(_on_gold_stolen)
+		GEventBus.stolen_gold_recovered.disconnect(_on_stolen_gold_recovered)
+		GEventBus.thief_escaped.disconnect(_on_thief_escaped)
 	GEventBus.mission_launched.disconnect(_on_mission_launched_show_combat_cluster)
 
 
@@ -1424,6 +1431,21 @@ func _on_swarm_released(_wave_number: int, monster_id: StringName, count: int) -
 	var resource: MonsterResource = GGameDataRegistry.get_monster_resource(monster_id)
 	var monster_name: String = resource.display_name if resource != null else String(monster_id)
 	_show_toast(tr("HUD_TOAST_SWARM_RELEASED").format({"count": count, "name": monster_name}))
+
+
+## Thieves (2026-12-16): a thief grabbed gold at the gate and is running back.
+func _on_gold_stolen(_entity_id: int, amount: int, _world_position: Vector2) -> void:
+	_show_toast(tr("HUD_TOAST_GOLD_STOLEN") % amount)
+
+
+## A thief was caught: its stolen gold is back in the purse.
+func _on_stolen_gold_recovered(_entity_id: int, amount: int, _world_position: Vector2) -> void:
+	_show_toast(tr("HUD_TOAST_GOLD_RECOVERED") % amount)
+
+
+## A thief made it back to its spawn: the gold is gone.
+func _on_thief_escaped(_entity_id: int, amount: int, _world_position: Vector2) -> void:
+	_show_toast(tr("HUD_TOAST_THIEF_ESCAPED") % amount)
 
 
 func _show_toast(text: String) -> void:

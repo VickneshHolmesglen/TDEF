@@ -36,10 +36,13 @@ const MONSTER_TEXTURES: Dictionary[StringName, Texture2D] = {
 	&"goblin_sapper": preload("res://assets/art/monsters/goblin_runner.png"),
 	&"goblin_saboteur": preload("res://assets/art/monsters/goblin_runner.png"),
 	&"goblin_shieldbearer": preload("res://assets/art/monsters/armored_brute.png"),
+	# Cutpurse (thief, 2026-12-16): same borrowed runner sprite as the fallback.
+	&"goblin_cutpurse": preload("res://assets/art/monsters/goblin_runner.png"),
 }
 ## Ids whose 2D fallback deliberately borrows another monster's sprite (they
 ## only ever show as their 3D model in missions with a scenery profile).
-const BORROWED_SPRITE_IDS: Array[StringName] = [&"goblin_sapper", &"goblin_saboteur", &"goblin_shieldbearer"]
+const BORROWED_SPRITE_IDS: Array[StringName] = [&"goblin_sapper", &"goblin_saboteur", &"goblin_shieldbearer",
+		&"goblin_cutpurse"]
 
 ## Target on-screen size (world units, matches MonsterManager.CELL_SIZE=64) for
 ## a sprite's longest edge, by MonsterResource.tier (0=STANDARD/1=ELITE fit one
@@ -169,6 +172,11 @@ const HEAL_AURA_COLOR: Color = Color(0.45, 1.0, 0.55)
 const HEAL_WAVE_SECONDS: float = 0.55
 const HEAL_MARK_RADIUS: float = 9.0
 const HEAL_MARK_GAP: float = 14.0
+## Thief loot sack over the head (2026-12-16): sack radius, coin gold and the
+## sack's burlap brown.
+const LOOT_SACK_RADIUS: float = 13.0
+const LOOT_GOLD_COLOR := Color(1.0, 0.82, 0.25)
+const LOOT_SACK_COLOR := Color(0.55, 0.38, 0.2)
 const HEAL_RIM_DASH: float = 10.0
 const STATUS_PIP_SIZE: float = 14.0
 const STATUS_PIP_GAP: float = 3.0
@@ -204,6 +212,10 @@ var _heal_charge: float = 0.0
 var _heal_down: bool = false
 var _heal_wave_t: float = 0.0
 var _heal_time: float = 0.0
+## Thief loot sack (2026-12-16): stolen gold carried (0 = no sack) and the
+## bob clock.
+var _carried_gold: int = 0
+var _sack_time: float = 0.0
 ## Elite affix ring at the feet (elite-affixes-2026-11-04.md). &"" = none.
 var _affix: StringName = &""
 ## Shielded affix: ward left, 0..1 (0 hides the bubble).
@@ -784,6 +796,9 @@ func advance_animation(delta: float, preparing: bool = false) -> void:
 		_heal_time += delta
 		_heal_wave_t = maxf(0.0, _heal_wave_t - delta / HEAL_WAVE_SECONDS)
 		queue_redraw()  # marker bob and pulse wave
+	if _carried_gold > 0:
+		_sack_time += delta
+		queue_redraw()  # sack bob and glint
 	if _clips.is_empty() and _model == null:
 		return
 	if _burrowed:
@@ -1122,9 +1137,50 @@ static func status_row_origin(count: int, half_size: Vector2, flying: bool, heal
 	return Vector2(-step * float(count - 1) * 0.5, y)
 
 
+## Thief (2026-12-16): show a bulging gold sack with the amount over the
+## head while it carries stolen gold (0 hides it). Called by MonsterManager
+## when the thief grabs the gold at the gate.
+## Example: set_carried_gold(15) after a Cutpurse takes 15 gold.
+func set_carried_gold(amount: int) -> void:
+	_carried_gold = maxi(amount, 0)
+	queue_redraw()
+
+
+func get_carried_gold() -> int:
+	return _carried_gold
+
+
+## Loot sack marker: a burlap sack bulging with gold coins on a dark disc,
+## a pointer underneath and the amount beside it, bobbing like the healer's
+## cross so "it has my gold, kill it" reads at a glance.
+func _draw_loot_sack() -> void:
+	var bob: float = 0.0 if ReduceMotion.enabled() else 2.5 * sin(_sack_time * 5.0)
+	var c := Vector2(0.0, -_sprite_half_size.y - HEAL_MARK_GAP - (FLY_HEIGHT_PX if _flying else 0.0) + bob)
+	var rad: float = LOOT_SACK_RADIUS
+	var dark := Color(0.12, 0.08, 0.02, 0.85)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-rad * 0.55, rad * 0.7), c + Vector2(rad * 0.55, rad * 0.7),
+			c + Vector2(0.0, rad * 1.55)]), dark)
+	draw_circle(c, rad + 3.0, dark)
+	draw_circle(c, rad + 1.0, Color(LOOT_GOLD_COLOR, 0.9))
+	draw_circle(c + Vector2(0.0, rad * 0.15), rad * 0.78, LOOT_SACK_COLOR)  # sack body
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-rad * 0.3, -rad * 0.35), c + Vector2(rad * 0.3, -rad * 0.35),
+			c + Vector2(rad * 0.5, -rad * 0.8), c + Vector2(-rad * 0.5, -rad * 0.8)]), LOOT_SACK_COLOR)  # neck
+	draw_line(c + Vector2(-rad * 0.32, -rad * 0.4), c + Vector2(rad * 0.32, -rad * 0.4), Color(0.3, 0.18, 0.08), 2.0)
+	for coin: Vector2 in [Vector2(-0.3, -0.85), Vector2(0.1, -0.95), Vector2(0.4, -0.75)]:
+		draw_circle(c + coin * rad, rad * 0.24, LOOT_GOLD_COLOR)  # coins spilling from the neck
+	var glint: float = 0.5 + 0.5 * sin(_sack_time * 6.0)
+	draw_circle(c + Vector2(-rad * 0.3, -rad * 0.05), rad * 0.16, Color(1, 0.95, 0.7, 0.4 + 0.4 * glint))
+	var font: Font = ThemeDB.fallback_font
+	var text: String = "%d" % _carried_gold
+	var pos := c + Vector2(rad + 5.0, 5.0)
+	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, 5, Color(0.12, 0.08, 0.02, 0.95))
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, LOOT_GOLD_COLOR)
+
+
 func _draw_status_pips() -> void:
 	var step: float = STATUS_PIP_SIZE + STATUS_PIP_GAP
-	var origin: Vector2 = status_row_origin(_statuses.size(), _sprite_half_size, _flying, _heal_radius_cells > 0)
+	var origin: Vector2 = status_row_origin(_statuses.size(), _sprite_half_size, _flying,
+			_heal_radius_cells > 0 or _carried_gold > 0)
 	for i: int in range(_statuses.size()):
 		_draw_status_glyph(_statuses[i], origin + Vector2(step * i, 0.0))
 
@@ -1194,6 +1250,8 @@ func _draw() -> void:
 		_draw_status_pips()
 	if _heal_radius_cells > 0:
 		_draw_heal_marker()
+	if _carried_gold > 0:
+		_draw_loot_sack()
 	match _tier:
 		1:
 			_draw_elite_badge()

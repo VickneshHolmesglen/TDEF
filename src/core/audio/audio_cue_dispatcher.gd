@@ -343,6 +343,10 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.ambush_announced, func(_a: PackedVector2Array, _b: float, _c: int) -> void: dispatch_cue(&"ambush_announced"))
 	_wire(GEventBus.ambush_sprung, func(_a: Vector2, _b: int) -> void: dispatch_cue(&"ambush_sprung"))
 	_wire(GEventBus.swarm_released, func(_a: int, _b: StringName, _c: int) -> void: dispatch_cue(&"swarm_released"))
+	# Thieves (2026-12-16) reuse cues: the grab sounds like a gate hit, the
+	# recovered gold like a pickup.
+	_wire(GEventBus.gold_stolen, func(_a: int, _b: int, _c: Vector2) -> void: dispatch_cue(&"monster_breached"))
+	_wire(GEventBus.stolen_gold_recovered, func(_a: int, _b: int, _c: Vector2) -> void: dispatch_cue(&"loot_picked_up"))
 	_wire(GEventBus.loot_picked_up, func(_a: StringName) -> void: dispatch_cue(&"loot_picked_up"))
 	_wire(GEventBus.tower_piece_landed, func(_a: int) -> void: dispatch_cue(&"tower_piece_landed"))
 	_wire(GEventBus.tower_specialized, func(tower_id: int, _b: StringName) -> void:

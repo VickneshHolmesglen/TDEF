@@ -136,6 +136,13 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 ## damage over time ignore the shield; a stunned or buried bearer guards no one.
 @export var guard_radius_cells: float = 0.0
 @export var guard_damage_reduction: float = 0.0
+## Thief (2026-12-16, monster roles): on reaching the gate it grabs up to
+## steal_gold of the player's mission gold instead of breaching, turns round
+## and runs back to its spawn at flee_speed_multiplier. Killed on the way,
+## it drops all of it back; reaching the spawn it escapes (a leak) with it.
+## With nothing to steal it breaches like any other monster. 0 = not a thief.
+@export var steal_gold: int = 0
+@export var flee_speed_multiplier: float = 1.0
 
 
 ## True when this monster flies (straight-line path, untargetable by BALLISTIC).
@@ -166,6 +173,11 @@ func is_haster() -> bool:
 ## True when this monster periodically tunnels under the lane.
 func is_burrower() -> bool:
 	return burrow_interval_seconds > 0.0 and burrow_duration_seconds > 0.0
+
+
+## True when this monster steals gold at the gate and runs back with it.
+func is_thief() -> bool:
+	return steal_gold > 0
 
 
 ## True when this monster jams nearby towers.
@@ -251,4 +263,8 @@ func validate() -> Array[String]:
 		errors.append("guard_radius_cells must not be negative")
 	if guard_damage_reduction < 0.0 or guard_damage_reduction > 0.9:
 		errors.append("guard_damage_reduction must be in [0.0, 0.9] (got %.2f)" % guard_damage_reduction)
+	if steal_gold < 0:
+		errors.append("steal_gold must not be negative")
+	if flee_speed_multiplier < 1.0 or flee_speed_multiplier > 3.0:
+		errors.append("flee_speed_multiplier must be in [1.0, 3.0] (got %.2f)" % flee_speed_multiplier)
 	return errors

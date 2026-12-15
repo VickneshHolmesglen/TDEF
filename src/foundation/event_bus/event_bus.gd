@@ -252,6 +252,18 @@ signal ambush_cancelled()
 ## Emitter: WaveManager. Key subscribers: MissionHud (toast), audio.
 signal swarm_released(wave_number: int, monster_id: StringName, count: int)
 
+## Thieves (2026-12-16): a thief reached the gate and grabbed `amount` mission
+## gold (already taken via resources_changed) and is running back with it.
+## Emitter: MonsterManager. Key subscribers: MissionHud (toast), MissionScene
+## (coin burst), audio.
+signal gold_stolen(entity_id: int, amount: int, world_position: Vector2)
+## A thief carrying `amount` stolen gold was killed: the gold is back
+## (resources_changed already sent). Same emitter and subscribers.
+signal stolen_gold_recovered(entity_id: int, amount: int, world_position: Vector2)
+## A thief got back to its spawn with `amount` gold: it is gone for good. A
+## monster_breached for it follows in the same frame.
+signal thief_escaped(entity_id: int, amount: int, world_position: Vector2)
+
 ## Emitted by Hero System each second while a skill slot is on cooldown.
 ## Key subscribers: Mission HUD (skill button fill-drain display).
 signal hero_skill_cooldown_updated(skill_slot: int, cooldown_remaining: float, cooldown_max: float)
