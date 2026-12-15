@@ -97,3 +97,4 @@ Details for each are in `log.md`.
 92. Armoured monsters now have damage-type weaknesses and resistances (for example the Armored Brute takes +50% from lightning but -50% from poison, trolls burn easily), listed under each monster on the Next Wave card
 93. Added the Goblin Cutpurse, a thief in The Duskwood that grabs up to 15 gold at the gate and runs back to its spawn with a loot sack over its head; kill it before it escapes to get the gold back
 94. Added the Goblin Necromancer, a hooded goblin with a skull staff in The Ashfields that raises fallen monsters as ghostly Risen copies at half health (each body rises only once); kill it first
+95. Added the Goblin Charger, a ram-helmed goblin on The Mirefen that plants its feet with a red arrow on the ground showing where it's about to bolt, then sprints in a burst; stun it during the wind-up to cancel the charge. Rift Hounds now leave speed streaks when they dash
