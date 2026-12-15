@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MonsterResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/monster/monster_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+monster_id = &"goblin_necromancer"
+display_name = "Goblin Necromancer"
+tier = 0
+archetype_tag = &""
+base_hp = 90.0
+base_speed = 1.0
+armor = 0.0
+evasion = 5.0
+drop_table_id = &"goblin_drops"
+menagerie_attraction_drop_chance = 0.04
+boss_attack_range_cells = 0
+base_damage = 0.0
+base_attack_interval = 0.0
+raise_interval_seconds = 7.0
+raise_radius_cells = 3
+raise_count = 2
+raise_hp_fraction = 0.5

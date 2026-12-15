@@ -125,6 +125,11 @@ var _pending_deaths: Array[MonsterDiedEvent] = []   ## ADR-0033 — frame-scoped
 ## Pass 4, BEFORE the parent's monster_died flush, so WaveManager's alive count
 ## never reaches 0 between a splitter dying and its brood appearing.
 var _pending_splits: Array[Dictionary] = []
+## Necromancer (2026-12-16): bodies of recently killed monsters a necromancer
+## can raise. Each is a _queue_split-style snapshot plus "max_hp" and
+## "died_at" (on _corpse_clock). Cleared at every wave start and launch.
+var _corpses: Array[Dictionary] = []
+var _corpse_clock: float = 0.0
 ## Difficulty tier of the current mission, for split children's HP scaling.
 var _current_difficulty_tier: int = 1
 var _entity_lookup: Dictionary = {}      # entity_id(int) -> MonsterEntity
@@ -330,6 +335,7 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 			"affix": AFFIX_SPLITLING,
 			"body_scale": AFFIX_SPLIT_BODY_SCALE,
 		})
+	_record_corpse(entity)
 	if entity.resource.tier == 2:
 		GEventBus.boss_died.emit(entity.entity_id, entity.resource.monster_id,
 				entity.wave_index, &"killed")
@@ -1519,6 +1525,16 @@ const AFFIX_SWARMLING: StringName = &"swarmling"
 const SWARMLING_HP_FRACTION: float = 0.3
 const SWARMLING_BODY_SCALE: float = 0.6
 const SWARMLING_REWARD_MULT: float = 0.15
+## Necromancer (2026-12-16): internal affix marking a raised body. Pale green
+## ring and "Risen" tag, ghostly tint; it pays RISEN_REWARD_MULT of a kill,
+## rolls no lure and leaves no corpse, so every body rises at most once.
+const AFFIX_RISEN: StringName = &"risen"
+const RISEN_REWARD_MULT: float = 0.25
+## How long a body stays raisable after its death, and how many are kept.
+const CORPSE_LIFETIME_SECONDS: float = 10.0
+const MAX_CORPSES: int = 24
+## A necromancer with no body in reach looks again after this long.
+const RAISE_RETRY_SECONDS: float = 0.5
 
 ## Affix roll source; seed it in tests for a fixed affix.
 var affix_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -1532,6 +1548,8 @@ static func affix_reward_multiplier(affix: StringName) -> float:
 		return 1.0
 	if affix == AFFIX_SPLITLING:
 		return SPLITLING_REWARD_MULT
+	if affix == AFFIX_RISEN:
+		return RISEN_REWARD_MULT
 	if affix == AFFIX_SWARMLING:
 		return SWARMLING_REWARD_MULT
 	return AFFIX_REWARD_MULT
@@ -1545,6 +1563,8 @@ static func lure_chance_for(entity: MonsterEntity) -> float:
 	var chance: float = entity.resource.menagerie_attraction_drop_chance
 	if entity.affix == AFFIX_SWARMLING:
 		chance *= SWARMLING_REWARD_MULT
+	elif entity.affix == AFFIX_RISEN:
+		chance = 0.0  # a raised body was already rolled once when it first died
 	return chance
 
 
@@ -1641,6 +1661,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		entity.sabotage_cooldown_remaining = res.sabotage_interval_seconds
 	if res.is_haster():
 		entity.heal_cooldown_remaining = res.haste_interval_seconds  # drummers reuse the pulse timer
+	if res.is_necromancer():
+		entity.raise_cooldown_remaining = res.raise_interval_seconds
 	if res.tier == 2:
 		entity.boss_scan_frames_remaining = 0
 		entity.boss_attack_cooldown_remaining = 0.0
@@ -1740,6 +1762,7 @@ func _on_wave_started(wave_number: int, _total_waves: int, _wave_difficulty: flo
 	_pending_damage.clear()
 	_pending_deaths.clear()
 	_pending_splits.clear()
+	_corpses.clear()
 	# Leftovers only exist when something spawned outside a wave (wave_completed
 	# already force-removed the last wave's monsters with events). Release them
 	# and announce it, rather than dropping the lists silently: entity ids
@@ -1814,6 +1837,7 @@ func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _d
 	_pending_damage.clear()
 	_pending_deaths.clear()
 	_pending_splits.clear()
+	_corpses.clear()
 	clear_all_entities()
 	_close_portals(true)
 
@@ -1945,6 +1969,7 @@ static func is_revealed(monster_pos: Vector2, hero_pos: Vector2, radius: int) ->
 ## Healing pulses and stealth visibility. Runs after the attack passes and
 ## before movement, over the same active_monsters array (no allocation).
 func _pass2c_archetype_behaviours(delta: float) -> void:
+	_corpse_clock += delta
 	for entity in active_monsters:
 		if not is_instance_valid(entity) or entity.lifecycle_state != MonsterEntity.State.ACTIVE:
 			continue
@@ -1977,6 +2002,8 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 			_tick_burrow(entity, delta)
 		if res.is_saboteur():
 			_tick_sabotage(entity, delta)
+		if res.is_necromancer():
+			_tick_raise(entity, delta)
 		if res.stealthed:
 			var hidden: bool = not is_revealed(entity.global_position, _hero_world_position(),
 					res.stealth_reveal_radius_cells)
@@ -2229,3 +2256,91 @@ func _spawn_pending_splits() -> void:
 			origin["position"] = (split["position"] as Vector2) + Vector2.from_angle(angle) * SPLIT_SPREAD_PX
 			_spawn_entity(res, path[0], split["wave_index"] as int, _current_difficulty_tier,
 					split["reward_scalar"] as float, origin)
+
+
+## Necromancer (2026-12-16): keeps a raisable snapshot of a killed monster.
+## Bosses, necromancers, risen bodies, swarmlings and thieves on the run
+## leave none. The oldest body is dropped past MAX_CORPSES.
+func _record_corpse(entity: MonsterEntity) -> void:
+	var res: MonsterResource = entity.resource
+	if res.tier == 2 or res.is_necromancer() or entity.fleeing or entity.current_path.is_empty():
+		return
+	if entity.affix == AFFIX_RISEN or entity.affix == AFFIX_SWARMLING:
+		return
+	if _corpses.size() >= MAX_CORPSES:
+		_corpses.pop_front()
+	_corpses.append({
+		"monster_id": res.monster_id,
+		"count": 1,
+		"position": entity.path_anchor,
+		"origin": entity.route_origin,
+		"path": entity.current_path,
+		"step": entity.path_step_index,
+		"wave_index": entity.wave_index,
+		"reward_scalar": entity.spawn_wave_reward_scalar,
+		"max_hp": entity.scaled_hp,
+		"died_at": _corpse_clock,
+		"world": entity.global_position,
+	})
+
+
+## Raise cycle: when the timer runs out the necromancer raises the bodies in
+## reach (a success restarts the full interval; none in reach retries after
+## RAISE_RETRY_SECONDS). A stun holds the timer.
+func _tick_raise(entity: MonsterEntity, delta: float) -> void:
+	if entity.stun_remaining > 0.0:
+		return
+	entity.raise_cooldown_remaining -= delta
+	if entity.raise_cooldown_remaining > 0.0:
+		return
+	var raised: int = raise_corpses(entity)
+	entity.raise_cooldown_remaining = entity.resource.raise_interval_seconds if raised > 0 \
+			else RAISE_RETRY_SECONDS
+
+
+## Queues up to the necromancer's raise_count of the nearest fresh bodies within
+## raise_radius_cells as risen copies (raise_hp_fraction of their max HP, on
+## their own route from where they fell). Each body is used up. Returns how
+## many were raised; they appear in this frame's Pass 4.
+## Example: `manager.raise_corpses(necromancer)` -> 2
+func raise_corpses(necromancer: MonsterEntity) -> int:
+	var res: MonsterResource = necromancer.resource
+	var origin: Vector2 = necromancer.global_position
+	var raised: int = 0
+	while raised < res.raise_count:
+		var best: int = -1
+		var best_dist: float = INF
+		for i: int in _corpses.size():
+			var corpse: Dictionary = _corpses[i]
+			if _corpse_clock - (corpse["died_at"] as float) > CORPSE_LIFETIME_SECONDS:
+				continue
+			var at: Vector2 = corpse["world"] as Vector2
+			if not WorldRange.within(origin, at, res.raise_radius_cells):
+				continue
+			var d: float = origin.distance_squared_to(at)
+			if d < best_dist:
+				best_dist = d
+				best = i
+		if best < 0:
+			break
+		var body: Dictionary = _corpses[best]
+		_corpses.remove_at(best)
+		body["hp"] = (body["max_hp"] as float) * res.raise_hp_fraction
+		body["affix"] = AFFIX_RISEN
+		body["body_scale"] = 1.0
+		_pending_splits.append(body)
+		raised += 1
+	if raised > 0:
+		if necromancer.monster_instance != null and is_instance_valid(necromancer.monster_instance):
+			necromancer.monster_instance.play_raise_cast()
+		GEventBus.monsters_raised.emit(necromancer.entity_id, raised, origin)
+	return raised
+
+
+## Bodies a necromancer could still raise (fresh ones only). For tests and UI.
+func get_corpse_count() -> int:
+	var n: int = 0
+	for corpse: Dictionary in _corpses:
+		if _corpse_clock - (corpse["died_at"] as float) <= CORPSE_LIFETIME_SECONDS:
+			n += 1
+	return n

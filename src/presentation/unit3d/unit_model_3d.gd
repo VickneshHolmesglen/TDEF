@@ -56,6 +56,8 @@ var _yaw: float = 0.0
 var _has_yaw: bool = false
 var _overlay: StandardMaterial3D = null
 var _overlay_tween: Tween = null
+## Lasting wash under the play_tint flashes (set_base_tint); null = none.
+var _base_overlay: StandardMaterial3D = null
 var _meshes: Array[GeometryInstance3D] = []
 var _skeleton: Skeleton3D = null
 var _alpha: float = 1.0
@@ -227,7 +229,20 @@ func play_tint(color: Color, seconds: float) -> void:
 	_overlay.albedo_color = color
 	_overlay_tween = create_tween()
 	_overlay_tween.tween_property(_overlay, "albedo_color:a", 0.0, seconds)
-	_overlay_tween.tween_callback(_set_overlay.bind(null))
+	_overlay_tween.tween_callback(func() -> void: _set_overlay(_base_overlay))
+
+
+## A lasting colour wash (a necromancer's risen body); flashes from play_tint
+## fade back to it. A transparent overlay pass, so only for a few units.
+## Example: `model.set_base_tint(Color(0.7, 1.0, 0.8, 0.35))`
+func set_base_tint(color: Color) -> void:
+	if _base_overlay == null:
+		_base_overlay = StandardMaterial3D.new()
+		_base_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_base_overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_base_overlay.albedo_color = color
+	if _overlay_tween == null or not _overlay_tween.is_valid():
+		_set_overlay(_base_overlay)
 
 
 func _set_overlay(overlay: Material) -> void:

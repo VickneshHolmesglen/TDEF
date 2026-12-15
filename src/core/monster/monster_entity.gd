@@ -165,3 +165,5 @@ var haste_multiplier: float = 1.0
 ## when it dies; lost when it escapes.
 var carried_gold: int = 0
 var fleeing: bool = false
+## Necromancer (2026-12-16): seconds until it next tries to raise the fallen.
+var raise_cooldown_remaining: float = 0.0

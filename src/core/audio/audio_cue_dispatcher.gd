@@ -347,6 +347,8 @@ func _connect_all_events() -> void:
 	# recovered gold like a pickup.
 	_wire(GEventBus.gold_stolen, func(_a: int, _b: int, _c: Vector2) -> void: dispatch_cue(&"monster_breached"))
 	_wire(GEventBus.stolen_gold_recovered, func(_a: int, _b: int, _c: Vector2) -> void: dispatch_cue(&"loot_picked_up"))
+	# Necromancer (2026-12-16) reuses the ambush warning cue for a raise.
+	_wire(GEventBus.monsters_raised, func(_a: int, _b: int, _c: Vector2) -> void: dispatch_cue(&"ambush_announced"))
 	_wire(GEventBus.loot_picked_up, func(_a: StringName) -> void: dispatch_cue(&"loot_picked_up"))
 	_wire(GEventBus.tower_piece_landed, func(_a: int) -> void: dispatch_cue(&"tower_piece_landed"))
 	_wire(GEventBus.tower_specialized, func(tower_id: int, _b: StringName) -> void:

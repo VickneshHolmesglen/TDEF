@@ -144,6 +144,16 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 @export var steal_gold: int = 0
 @export var flee_speed_multiplier: float = 1.0
 
+## Necromancer (2026-12-16): every raise_interval_seconds it raises up to
+## raise_count monsters that died within raise_radius_cells of it in the last
+## MonsterManager.CORPSE_LIFETIME_SECONDS, as "risen" copies with
+## raise_hp_fraction of their max HP. Each body rises once (risen never leave a
+## corpse). 0 interval = not a necromancer.
+@export var raise_interval_seconds: float = 0.0
+@export var raise_radius_cells: int = 0
+@export var raise_count: int = 0
+@export var raise_hp_fraction: float = 0.5
+
 
 ## True when this monster flies (straight-line path, untargetable by BALLISTIC).
 func is_flying() -> bool:
@@ -178,6 +188,11 @@ func is_burrower() -> bool:
 ## True when this monster steals gold at the gate and runs back with it.
 func is_thief() -> bool:
 	return steal_gold > 0
+
+
+## True when this monster raises fallen monsters.
+func is_necromancer() -> bool:
+	return raise_interval_seconds > 0.0 and raise_radius_cells > 0 and raise_count > 0
 
 
 ## True when this monster jams nearby towers.
@@ -267,4 +282,8 @@ func validate() -> Array[String]:
 		errors.append("steal_gold must not be negative")
 	if flee_speed_multiplier < 1.0 or flee_speed_multiplier > 3.0:
 		errors.append("flee_speed_multiplier must be in [1.0, 3.0] (got %.2f)" % flee_speed_multiplier)
+	if raise_interval_seconds < 0.0 or raise_radius_cells < 0 or raise_count < 0:
+		errors.append("raise_interval_seconds, raise_radius_cells and raise_count must not be negative")
+	if raise_hp_fraction <= 0.0 or raise_hp_fraction > 1.0:
+		errors.append("raise_hp_fraction must be in (0.0, 1.0] (got %.2f)" % raise_hp_fraction)
 	return errors

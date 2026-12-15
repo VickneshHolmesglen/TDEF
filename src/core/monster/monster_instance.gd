@@ -38,11 +38,13 @@ const MONSTER_TEXTURES: Dictionary[StringName, Texture2D] = {
 	&"goblin_shieldbearer": preload("res://assets/art/monsters/armored_brute.png"),
 	# Cutpurse (thief, 2026-12-16): same borrowed runner sprite as the fallback.
 	&"goblin_cutpurse": preload("res://assets/art/monsters/goblin_runner.png"),
+	# Necromancer (2026-12-16): borrows the Mender's sprite as its 2D fallback.
+	&"goblin_necromancer": preload("res://assets/art/monsters/goblin_mender.png"),
 }
 ## Ids whose 2D fallback deliberately borrows another monster's sprite (they
 ## only ever show as their 3D model in missions with a scenery profile).
 const BORROWED_SPRITE_IDS: Array[StringName] = [&"goblin_sapper", &"goblin_saboteur", &"goblin_shieldbearer",
-		&"goblin_cutpurse"]
+		&"goblin_cutpurse", &"goblin_necromancer"]
 
 ## Target on-screen size (world units, matches MonsterManager.CELL_SIZE=64) for
 ## a sprite's longest edge, by MonsterResource.tier (0=STANDARD/1=ELITE fit one
@@ -79,6 +81,7 @@ const AFFIX_COLORS: Dictionary[StringName, Color] = {
 	&"shielded": Color(0.45, 0.65, 1.0),
 	&"splitting": Color(0.95, 0.55, 0.95),
 	&"vampiric": Color(0.85, 0.1, 0.25),
+	&"risen": Color(0.55, 1.0, 0.75),
 }
 ## Localised adjective for each affix, shown on the elite's name tag.
 const AFFIX_NAME_KEYS: Dictionary[StringName, String] = {
@@ -89,8 +92,14 @@ const AFFIX_NAME_KEYS: Dictionary[StringName, String] = {
 	&"shielded": "MONSTER_AFFIX_SHIELDED",
 	&"splitting": "MONSTER_AFFIX_SPLITTING",
 	&"vampiric": "MONSTER_AFFIX_VAMPIRIC",
+	&"risen": "MONSTER_AFFIX_RISEN",
 }
 const AFFIX_TAG_FONT_SIZE: int = 12
+## Necromancer (2026-12-16): the lasting wash on a risen body and the flash
+## when one rises or a necromancer casts.
+const RISEN_TINT: Color = Color(0.72, 1.0, 0.8)
+const RISEN_MODEL_TINT_ALPHA: float = 0.35
+const RAISE_FLASH_SECONDS: float = 0.6
 ## Shield bubble: radius as a share of the sprite's larger half-extent; the
 ## bright arc shrinks with the ward that is left (a meter, not just a tint).
 const SHIELD_BUBBLE_RADIUS_SCALE: float = 1.15
@@ -387,6 +396,18 @@ func _apply_sprite_position() -> void:
 func set_affix(affix: StringName) -> void:
 	_affix = affix
 	_configure_nameplate(_display_name)
+	if affix == &"risen":
+		# A raised body stays ghostly: a pale green wash on sprite and model.
+		_sprite.modulate = RISEN_TINT
+		if _model != null:
+			_model.set_base_tint(Color(RISEN_TINT, RISEN_MODEL_TINT_ALPHA))
+		_play_body_tint(AFFIX_COLORS[&"risen"], RAISE_FLASH_SECONDS)
+
+
+## Necromancer: a raise flashes its body sickly green while the dead rise.
+## Example: `instance.play_raise_cast()`
+func play_raise_cast() -> void:
+	_play_body_tint(AFFIX_COLORS[&"risen"].lightened(0.2), RAISE_FLASH_SECONDS)
 
 
 ## Shielded affix: share of the ward left (0..1); 0 hides the bubble.
@@ -1319,6 +1340,12 @@ func _draw_affix_ring() -> void:
 			# A ring cracked into two halves, hinting at the two bodies inside.
 			draw_arc(Vector2.ZERO, r, 0.2, PI - 0.2, 20, color, 4.0, true)
 			draw_arc(Vector2.ZERO, r, PI + 0.2, TAU - 0.2, 20, color, 4.0, true)
+		&"risen":
+			# A broken ring of wisps: six short arcs with a dot between each.
+			for i: int in 6:
+				var a: float = TAU * float(i) / 6.0
+				draw_arc(Vector2.ZERO, r, a, a + TAU / 10.0, 6, color, 3.0, true)
+				draw_circle(Vector2(cos(a + TAU / 8.0), sin(a + TAU / 8.0)) * r, 2.5, color)
 		&"vampiric":
 			# A thin ring with fangs pointing inward.
 			draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, color, 2.0, true)

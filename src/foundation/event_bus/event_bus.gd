@@ -263,6 +263,10 @@ signal stolen_gold_recovered(entity_id: int, amount: int, world_position: Vector
 ## A thief got back to its spawn with `amount` gold: it is gone for good. A
 ## monster_breached for it follows in the same frame.
 signal thief_escaped(entity_id: int, amount: int, world_position: Vector2)
+## Necromancer (2026-12-16): a necromancer raised `count` fallen monsters as
+## risen copies (they spawn this frame). Emitter: MonsterManager. Key
+## subscribers: MissionHud (toast), audio.
+signal monsters_raised(necromancer_id: int, count: int, world_position: Vector2)
 
 ## Emitted by Hero System each second while a skill slot is on cooldown.
 ## Key subscribers: Mission HUD (skill button fill-drain display).

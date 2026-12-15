@@ -890,6 +890,26 @@ def cutpurse_extra(arm):
                                    ellipsoid(-0.19, 0.0, 1.0, 0.045, 0.045, 0.016, "#ffe070", glow=True)))   # coins
 
 
+def necromancer_extra(arm):
+    """Goblin Necromancer (raises the fallen, 2026-12-16): a deep violet
+    pointed hood with a shoulder cowl, green witch-light eyes, a tall
+    bone staff topped with a horned skull cradling a glowing green orb, and
+    a string of small skulls at the hip."""
+    on_bone(arm, "head", lambda: (ellipsoid(0.29, 0, 0.74, 0.2, 0.19, 0.14, "#3a2450"),          # hood
+                                  cone_at((0.2, 0, 0.82), 0.1, 0.2, "#3a2450", axis=(-1, 0, 1.1), n=8)))
+    for s in (-1, 1):
+        on_bone(arm, "head", lambda s=s: ellipsoid(0.47, s * 0.065, 0.675, 0.022, 0.022, 0.014, "#80ff9a", glow=True))
+    on_bone(arm, "chest", lambda: ellipsoid(0.2, 0, 0.6, 0.17, 0.21, 0.07, "#3a2450"))      # hood's shoulder cowl
+    on_bone(arm, "hand.R", lambda: (limb((0.1, -0.43, -0.02), (0.18, -0.44, 1.0), 0.016, 0.014, "#d8ccb0"),
+                                    ellipsoid(0.185, -0.44, 1.06, 0.07, 0.06, 0.065, "#e8e0c8"),          # skull
+                                    ellipsoid(0.24, -0.44, 1.05, 0.02, 0.03, 0.02, "#1e1826"),            # eye socket band
+                                    cone_at((0.17, -0.48, 1.1), 0.02, 0.1, "#d8ccb0", axis=(0, -1, 0.8), n=6),
+                                    cone_at((0.17, -0.40, 1.1), 0.02, 0.1, "#d8ccb0", axis=(0, 1, 0.8), n=6),
+                                    ellipsoid(0.2, -0.44, 1.17, 0.045, 0.045, 0.045, "#70ff90", glow=True)))   # soul orb
+    on_bone(arm, "hips", lambda: [ellipsoid(0.02 + 0.05 * i, 0.21, 0.26 - 0.02 * abs(i - 1), 0.03, 0.03, 0.032, "#e8e0c8")
+                                  for i in range(3)])                                           # skull charms
+
+
 goblin_variant("goblin_drummer", 33.0, 1.25, 0.95, drummer_extra, keep_knife=False)
 goblin_variant("goblin_mender", 105.0, 0.55, 0.95, mender_extra, keep_knife=False)
 goblin_variant("shade_stalker", 268.0, 0.9, 0.72, stalker_extra)
@@ -898,3 +918,4 @@ goblin_variant("goblin_sapper", 42.0, 0.7, 0.8, sapper_extra, keep_knife=False)
 goblin_variant("goblin_saboteur", 300.0, 0.45, 0.85, saboteur_extra, keep_knife=False)
 goblin_variant("goblin_shieldbearer", 160.0, 0.35, 0.75, shieldbearer_extra, keep_knife=False, size=1.6)
 goblin_variant("goblin_cutpurse", 68.0, 0.6, 0.9, cutpurse_extra)
+goblin_variant("goblin_necromancer", 150.0, 0.3, 0.72, necromancer_extra, keep_knife=False)
