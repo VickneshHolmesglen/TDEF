@@ -223,7 +223,22 @@ var _heal_wave_t: float = 0.0
 var _heal_time: float = 0.0
 ## Thief loot sack (2026-12-16): stolen gold carried (0 = no sack) and the
 ## bob clock.
+## Charger telegraph (2026-12-16): chevrons ahead of a winding-up Charger.
+const CHARGE_CHEVRONS: int = 3
+const CHARGE_CHEVRON_STEP: float = 16.0
+const CHARGE_CHEVRON_DEPTH: float = 10.0
+const CHARGE_CHEVRON_HALF_WIDTH: float = 13.0
+const CHARGE_CHEVRON_WIDTH: float = 4.5
+const CHARGE_IDLE_COLOR: Color = Color(1.0, 0.85, 0.45)
+const CHARGE_HOT_COLOR: Color = Color(1.0, 0.22, 0.12)
+const CHARGE_TREMBLE_PX: float = 2.5
+const CHARGE_STREAK_LENGTH: float = 30.0
 var _carried_gold: int = 0
+## Charger (2026-12-16): wind-up progress 0..1 (-1 = not winding) and
+## whether a dash burst is live (any dasher), set by MonsterManager.
+var _windup_t: float = -1.0
+var _sprinting: bool = false
+var _charge_time: float = 0.0
 var _sack_time: float = 0.0
 ## Elite affix ring at the feet (elite-affixes-2026-11-04.md). &"" = none.
 var _affix: StringName = &""
@@ -820,6 +835,9 @@ func advance_animation(delta: float, preparing: bool = false) -> void:
 	if _carried_gold > 0:
 		_sack_time += delta
 		queue_redraw()  # sack bob and glint
+	if _windup_t >= 0.0 or _sprinting:
+		_charge_time += delta
+		queue_redraw()  # arrow fill and sprint streaks
 	if _clips.is_empty() and _model == null:
 		return
 	if _burrowed:
@@ -828,6 +846,7 @@ func advance_animation(delta: float, preparing: bool = false) -> void:
 	if _model != null:
 		var lift: float = (FLY_HEIGHT_PX if _flying else 0.0) - BURROW_DEPTH_PX * _burrow_t
 		var shown: Vector2 = global_position + _knock_offset
+		shown += charge_tremble(_windup_t, _charge_time)
 		_model.advance(_scenery.to_world(shown, _scenery.ground_height(shown) + lift),
 				moved, delta, _scenery.get_z_stretch())
 	if _clips.is_empty():
@@ -1171,6 +1190,83 @@ func get_carried_gold() -> int:
 	return _carried_gold
 
 
+## Charger / dasher (2026-12-16): `windup_t` 0..1 while a Charger plants
+## its feet before a burst (-1 when not winding up); `sprinting` while any
+## dasher's burst is live. Called each tick by MonsterManager._tick_dash.
+## Example: set_charge(0.5, false) halfway through a wind-up.
+func set_charge(windup_t: float, sprinting: bool) -> void:
+	var was_live: bool = _windup_t >= 0.0 or _sprinting
+	_windup_t = clampf(windup_t, 0.0, 1.0) if windup_t >= 0.0 else -1.0
+	_sprinting = sprinting
+	if not was_live and (_windup_t >= 0.0 or _sprinting):
+		_charge_time = 0.0
+	if was_live or _windup_t >= 0.0 or _sprinting:
+		queue_redraw()
+
+
+## Wind-up progress 0..1, or -1 when not winding up (for tests).
+func get_charge_progress() -> float:
+	return _windup_t
+
+
+## True while a dash burst is live (for tests).
+func is_sprinting() -> bool:
+	return _sprinting
+
+
+## Sideways tremble of the 3D model while a Charger winds up: grows with
+## the wind-up, none with Reduce Motion or when not winding.
+## Example: charge_tremble(1.0, t) swings up to CHARGE_TREMBLE_PX.
+static func charge_tremble(windup_t: float, time: float) -> Vector2:
+	if windup_t < 0.0 or ReduceMotion.enabled():
+		return Vector2.ZERO
+	return Vector2(sin(time * 60.0) * CHARGE_TREMBLE_PX * (0.4 + 0.6 * windup_t), 0.0)
+
+
+## Charge telegraph: three chevrons on the ground along the heading, filling
+## from pale amber to hot red as the wind-up runs, with a dark underlay so
+## the shape reads on any ground. "It is about to bolt that way."
+func _draw_charge_arrow() -> void:
+	var facing: Vector2 = _heading if _heading != Vector2.ZERO else Vector2.RIGHT
+	var side: Vector2 = facing.orthogonal()
+	var foot: Vector2 = _sprite.position + Vector2(0.0, _sprite_half_size.y * 0.55)
+	var start: float = _sprite_half_size.x * 0.35
+	var half_w: float = CHARGE_CHEVRON_HALF_WIDTH
+	# A faint charge lane ties the chevrons to the monster about to bolt.
+	var lane_end: Vector2 = foot + facing * (start + CHARGE_CHEVRON_STEP * float(CHARGE_CHEVRONS) + CHARGE_CHEVRON_DEPTH)
+	draw_line(foot, lane_end, Color(0.55, 0.08, 0.04, 0.18 + 0.22 * _windup_t), half_w * 1.6, true)
+	for k: int in CHARGE_CHEVRONS:
+		var lit: float = clampf(_windup_t * float(CHARGE_CHEVRONS) - float(k), 0.0, 1.0)
+		var tip: Vector2 = foot + facing * (start + CHARGE_CHEVRON_STEP * float(k) + CHARGE_CHEVRON_DEPTH)
+		var back: Vector2 = tip - facing * CHARGE_CHEVRON_DEPTH
+		var pts := PackedVector2Array([back + side * half_w, tip, back - side * half_w])
+		draw_polyline(pts, Color(0.1, 0.03, 0.02, 0.55 + 0.3 * lit), CHARGE_CHEVRON_WIDTH + 4.0, true)
+		var col: Color = CHARGE_IDLE_COLOR.lerp(CHARGE_HOT_COLOR, lit)
+		if lit >= 1.0 and not ReduceMotion.enabled():
+			col = col.lightened(0.25 * (0.5 + 0.5 * sin(_charge_time * 18.0)))
+		draw_polyline(pts, Color(col, 0.45 + 0.55 * lit), CHARGE_CHEVRON_WIDTH, true)
+	# Dust kicked up by the pawing hind feet.
+	if not ReduceMotion.enabled():
+		for i: int in 3:
+			var ph: float = fmod(_charge_time * 2.5 + float(i) / 3.0, 1.0)
+			var p: Vector2 = foot - facing * (_sprite_half_size.x * 0.5 + 10.0 * ph) + side * (float(i - 1) * 7.0) \
+					+ Vector2(0.0, -8.0 * ph)
+			draw_circle(p, 3.0 + 4.0 * ph, Color(0.62, 0.52, 0.38, 0.5 * (1.0 - ph)))
+
+
+## Sprint streaks: pale speed lines trailing behind a dashing monster.
+func _draw_sprint_streaks() -> void:
+	var facing: Vector2 = _heading if _heading != Vector2.ZERO else Vector2.RIGHT
+	var side: Vector2 = facing.orthogonal()
+	var c: Vector2 = _sprite.position
+	for i: int in 4:
+		var off: float = (float(i) - 1.5) * _sprite_half_size.y * 0.35
+		var jig: float = 0.0 if ReduceMotion.enabled() else 6.0 * sin(_charge_time * 20.0 + float(i) * 1.7)
+		var a: Vector2 = c - facing * (_sprite_half_size.x * 0.7 + jig) + side * off
+		var b: Vector2 = a - facing * (CHARGE_STREAK_LENGTH * (0.7 + 0.3 * float(i % 2)))
+		draw_line(a, b, Color(1.0, 0.95, 0.85, 0.55), 2.5, true)
+
+
 ## Loot sack marker: a burlap sack bulging with gold coins on a dark disc,
 ## a pointer underneath and the amount beside it, bobbing like the healer's
 ## cross so "it has my gold, kill it" reads at a glance.
@@ -1273,6 +1369,10 @@ func _draw() -> void:
 		_draw_heal_marker()
 	if _carried_gold > 0:
 		_draw_loot_sack()
+	if _windup_t >= 0.0:
+		_draw_charge_arrow()
+	elif _sprinting:
+		_draw_sprint_streaks()
 	match _tier:
 		1:
 			_draw_elite_badge()

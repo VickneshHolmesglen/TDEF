@@ -63,7 +63,7 @@ pre_delay = 2.5
 
 [sub_resource type="Resource" id="Resource_mirefen_w2_e7"]
 script = ExtResource("3_entry")
-monster_id = &"goblin_runner"
+monster_id = &"goblin_charger"
 pre_delay = 2.5
 
 [sub_resource type="Resource" id="Resource_mirefen_wave_2"]
@@ -180,7 +180,7 @@ pre_delay = 2.5
 
 [sub_resource type="Resource" id="Resource_mirefen_w6_e7"]
 script = ExtResource("3_entry")
-monster_id = &"goblin_runner"
+monster_id = &"goblin_charger"
 pre_delay = 2.5
 
 [sub_resource type="Resource" id="Resource_mirefen_wave_6"]

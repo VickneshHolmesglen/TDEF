@@ -910,6 +910,30 @@ def necromancer_extra(arm):
                                   for i in range(3)])                                           # skull charms
 
 
+def charger_extra(arm):
+    """Goblin Charger (winds up, then bolts in bursts, 2026-12-16): a heavy
+    iron ram helm with a forward battering brow and two big curled bone
+    horns, an iron pauldron and a red war-paint stripe, so it reads as
+    "this one rams" from the game camera."""
+    on_bone(arm, "head", lambda: (ellipsoid(0.33, 0, 0.79, 0.19, 0.165, 0.1, "#4e5058"),          # helm
+                                  ellipsoid(0.47, 0, 0.75, 0.07, 0.14, 0.06, "#6e7078"),           # battering brow
+                                  ellipsoid(0.52, 0, 0.75, 0.025, 0.1, 0.035, "#8a8c94"),          # brow edge
+                                  ellipsoid(0.34, 0, 0.765, 0.2, 0.175, 0.02, "#34363c")))         # helm rim
+    for s in (-1, 1):
+        pts = []
+        for i in range(9):
+            t = i / 8.0
+            ang = math.radians(100.0 + 300.0 * t)       # up, back, down, forward and round
+            r = 0.13 * (1.0 - 0.55 * t)
+            pts.append(Vector((0.3 + r * math.cos(ang), s * (0.17 + 0.07 * t), 0.8 + r * math.sin(ang))))
+        for i in range(8):
+            r0 = 0.048 * (1.0 - 0.6 * i / 8.0)
+            r1 = 0.048 * (1.0 - 0.6 * (i + 1) / 8.0)
+            on_bone(arm, "head", lambda a=pts[i], b=pts[i + 1], r0=r0, r1=r1: limb(a, b, r0, r1, "#e0d0a8", n=8))
+    on_bone(arm, "upper_arm.L", lambda: (ellipsoid(0.17, 0.25, 0.55, 0.13, 0.08, 0.08, "#4e5058"),
+                                         cone_at((0.17, 0.3, 0.6), 0.025, 0.09, "#8a8c94", axis=(0, 0.5, 1), n=6)))
+    on_bone(arm, "chest", lambda: limb((0.24, -0.12, 0.66), (0.24, 0.12, 0.66), 0.02, 0.02, "#b02a1e"))  # war paint
+
 goblin_variant("goblin_drummer", 33.0, 1.25, 0.95, drummer_extra, keep_knife=False)
 goblin_variant("goblin_mender", 105.0, 0.55, 0.95, mender_extra, keep_knife=False)
 goblin_variant("shade_stalker", 268.0, 0.9, 0.72, stalker_extra)
@@ -919,3 +943,4 @@ goblin_variant("goblin_saboteur", 300.0, 0.45, 0.85, saboteur_extra, keep_knife=
 goblin_variant("goblin_shieldbearer", 160.0, 0.35, 0.75, shieldbearer_extra, keep_knife=False, size=1.6)
 goblin_variant("goblin_cutpurse", 68.0, 0.6, 0.9, cutpurse_extra)
 goblin_variant("goblin_necromancer", 150.0, 0.3, 0.72, necromancer_extra, keep_knife=False)
+goblin_variant("goblin_charger", 18.0, 0.8, 0.85, charger_extra, keep_knife=False)

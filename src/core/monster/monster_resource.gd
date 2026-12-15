@@ -96,6 +96,10 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 ##   dash_*  -- (2026-11-04) every dash_interval_seconds it runs at
 ##              dash_speed_multiplier for dash_duration_seconds. Slows multiply
 ##              on top and a stun cancels the burst, so control blunts it.
+##              dash_windup_seconds > 0 (2026-12-16, Charger): before each burst
+##              it plants its feet for that long at MonsterManager's
+##              CHARGE_WINDUP_SPEED_MULT with a ground arrow telegraph; a stun
+##              during the wind-up cancels that charge.
 ##   haste_* -- (2026-11-04) every haste_interval_seconds it hastes every OTHER
 ##              monster within haste_radius_cells (Chebyshev) to
 ##              haste_speed_multiplier for haste_duration_seconds; kill it first.
@@ -112,6 +116,8 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 @export var dash_speed_multiplier: float = 1.0
 @export var dash_duration_seconds: float = 0.0
 @export var dash_interval_seconds: float = 0.0
+## Charger wind-up before each dash (0 = bursts start at once, like the Rift Hound).
+@export var dash_windup_seconds: float = 0.0
 @export var haste_radius_cells: int = 0
 @export var haste_speed_multiplier: float = 1.0
 @export var haste_duration_seconds: float = 0.0
@@ -173,6 +179,11 @@ func is_splitter() -> bool:
 ## True when this monster dashes (periodic speed burst).
 func is_dasher() -> bool:
 	return dash_speed_multiplier > 1.0 and dash_duration_seconds > 0.0 and dash_interval_seconds > 0.0
+
+
+## True when this dasher winds up visibly before each burst (a Charger).
+func is_charger() -> bool:
+	return is_dasher() and dash_windup_seconds > 0.0
 
 
 ## True when this monster hastes nearby allies.
@@ -262,6 +273,8 @@ func validate() -> Array[String]:
 		errors.append("dash_speed_multiplier must be in [1.0, 5.0] (got %.2f)" % dash_speed_multiplier)
 	if dash_duration_seconds < 0.0 or dash_interval_seconds < 0.0:
 		errors.append("dash_* durations must not be negative")
+	if dash_windup_seconds < 0.0 or dash_windup_seconds > 3.0:
+		errors.append("dash_windup_seconds must be in [0, 3] (got %.2f)" % dash_windup_seconds)
 	if haste_speed_multiplier < 1.0 or haste_speed_multiplier > 3.0:
 		errors.append("haste_speed_multiplier must be in [1.0, 3.0] (got %.2f)" % haste_speed_multiplier)
 	if haste_radius_cells < 0 or haste_duration_seconds < 0.0 or haste_interval_seconds < 0.0:

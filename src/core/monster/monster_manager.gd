@@ -87,6 +87,9 @@ const HAEMORRHAGE_RUPTURE_MULTIPLIER: float = 1.5
 ## Skill secondary effects spec (2026-10-07): bosses take this fraction of a
 ## stun's duration and ignore knockback entirely.
 const BOSS_STUN_DURATION_SCALE: float = 0.5
+## Charger (2026-12-16): speed multiplier while it plants its feet and winds
+## up before a burst (MonsterResource.dash_windup_seconds).
+const CHARGE_WINDUP_SPEED_MULT: float = 0.15
 ## Hero skill secondary_effect values that apply bleed (HeroSkillEffectResource).
 const SKILL_BLEED_EFFECT: String = "dot_bleed"
 const SKILL_HAEMORRHAGE_EFFECT: String = "dot_haemorrhage"
@@ -739,6 +742,8 @@ func _effective_speed(entity: MonsterEntity) -> float:
 		multiplier *= slow.speed_multiplier
 	if entity.dash_remaining > 0.0:
 		multiplier *= entity.resource.dash_speed_multiplier
+	elif entity.windup_remaining > 0.0:
+		multiplier *= CHARGE_WINDUP_SPEED_MULT
 	if entity.haste_remaining > 0.0:
 		multiplier *= entity.haste_multiplier
 	if entity.burrowed:
@@ -1989,15 +1994,7 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 		if entity.affix == &"regenerating" and entity.current_hp < entity.scaled_hp:
 			entity.current_hp = minf(entity.scaled_hp, entity.current_hp + entity.scaled_hp * AFFIX_REGEN_FRACTION_PER_SECOND * delta)
 		if res.is_dasher():
-			if entity.stun_remaining > 0.0:
-				entity.dash_remaining = 0.0  # a stun cancels the burst
-			elif entity.dash_remaining > 0.0:
-				entity.dash_remaining = maxf(0.0, entity.dash_remaining - delta)
-			else:
-				entity.dash_cooldown_remaining -= delta
-				if entity.dash_cooldown_remaining <= 0.0:
-					entity.dash_cooldown_remaining += res.dash_interval_seconds
-					entity.dash_remaining = res.dash_duration_seconds
+			_tick_dash(entity, delta)
 		if res.is_burrower():
 			_tick_burrow(entity, delta)
 		if res.is_saboteur():
@@ -2139,6 +2136,36 @@ func get_guard_reduction(entity_id: int) -> float:
 	if entity == null or not is_instance_valid(entity):
 		return 0.0
 	return entity.guard_reduction
+
+
+## Dash cycle (2026-11-04) with the Charger's wind-up (2026-12-16):
+## cooldown -> [wind-up, planted at CHARGE_WINDUP_SPEED_MULT] -> burst.
+## A stun cancels a live burst or wind-up; a cancelled wind-up waits a full
+## interval for the next charge, so a well-timed stun is the counter.
+func _tick_dash(entity: MonsterEntity, delta: float) -> void:
+	var res: MonsterResource = entity.resource
+	if entity.stun_remaining > 0.0:
+		entity.dash_remaining = 0.0  # a stun cancels the burst
+		entity.windup_remaining = 0.0  # ... and the charge being wound up
+	elif entity.windup_remaining > 0.0:
+		entity.windup_remaining = maxf(0.0, entity.windup_remaining - delta)
+		if entity.windup_remaining <= 0.0:
+			entity.dash_remaining = res.dash_duration_seconds
+	elif entity.dash_remaining > 0.0:
+		entity.dash_remaining = maxf(0.0, entity.dash_remaining - delta)
+	else:
+		entity.dash_cooldown_remaining -= delta
+		if entity.dash_cooldown_remaining <= 0.0:
+			entity.dash_cooldown_remaining += res.dash_interval_seconds
+			if res.is_charger():
+				entity.windup_remaining = res.dash_windup_seconds
+			else:
+				entity.dash_remaining = res.dash_duration_seconds
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		var windup_t: float = -1.0
+		if entity.windup_remaining > 0.0:
+			windup_t = 1.0 - entity.windup_remaining / res.dash_windup_seconds
+		entity.monster_instance.set_charge(windup_t, entity.dash_remaining > 0.0)
 
 
 func _set_burrowed(entity: MonsterEntity, burrowed: bool) -> void:
