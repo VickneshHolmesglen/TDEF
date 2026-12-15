@@ -96,3 +96,4 @@ Details for each are in `log.md`.
 91. Added swarm waves: on The Broodwarrens, wave 5 now releases a swarm of 30 tiny Spore Skitterlings at once, announced with a warning and a skittering sound and shown on the Next Wave card, a job for splash towers
 92. Armoured monsters now have damage-type weaknesses and resistances (for example the Armored Brute takes +50% from lightning but -50% from poison, trolls burn easily), listed under each monster on the Next Wave card
 93. Added the Goblin Cutpurse, a thief in The Duskwood that grabs up to 15 gold at the gate and runs back to its spawn with a loot sack over its head; kill it before it escapes to get the gold back
+94. Added the Goblin Necromancer, a hooded goblin with a skull staff in The Ashfields that raises fallen monsters as ghostly Risen copies at half health (each body rises only once); kill it first
