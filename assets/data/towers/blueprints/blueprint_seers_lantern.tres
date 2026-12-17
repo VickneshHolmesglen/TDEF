@@ -39,6 +39,7 @@ script = ExtResource("4")
 component_id = "focus_lantern_t1"
 targeting_mode = "CLOSEST_TO_GOAL"
 attack_range_cells = 1
+detection_radius_cells = 3
 cone_half_angle = 180.0
 facing_direction = "N"
 damaged = false

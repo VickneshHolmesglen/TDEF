@@ -186,6 +186,8 @@ func _ready() -> void:
 	_hero.monster_targetable_source = _monster_manager.is_monster_targetable
 	# Saboteurs (2026-12-07): they jam the nearest tower in reach.
 	_monster_manager.tower_sabotage_sink = _tower_system.sabotage_nearest_tower
+	# Detection towers (2026-12-18): the Seer's Lantern reveals stealthed monsters.
+	_monster_manager.stealth_detection_source = _tower_system.is_detected
 	# Between-wave boons (wave-boons spec 2026-12-07): towers read the picks;
 	# the HUD's BoonPickPanel finds it via MissionBoons.GROUP_NAME.
 	var mission_boons := MissionBoons.new()

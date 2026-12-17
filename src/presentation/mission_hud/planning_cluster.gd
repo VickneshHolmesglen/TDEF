@@ -1276,6 +1276,8 @@ func _show_tower_stats(blueprint_id: StringName) -> void:
 			var hint: String = reaction_hint(data.power.effect_type)
 			if hint != "":
 				lines.append(hint)
+	if data.focus != null and data.focus.detection_radius_cells > 0:
+		lines.append("Reveals stealthed monsters within %d cells" % data.focus.detection_radius_cells)
 	for tag: Variant in data.foundation.bonus_damage_vs_tags:
 		var bonus_pct: int = int((data.foundation.bonus_damage_vs_tags[tag] as float - 1.0) * 100.0)
 		lines.append("+%d%% dmg vs %s" % [bonus_pct, String(tag).capitalize()])

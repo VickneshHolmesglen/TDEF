@@ -148,6 +148,10 @@ var _hero_alive: bool = false
 ## position (Vector2.INF when unknown). Injected by MissionScene; when unset,
 ## the Hero is measured from the centre of its cached cell.
 var hero_position_source: Callable = Callable()
+## Detection towers (backlog 2026-12-18): `func(world_pos: Vector2) -> bool`,
+## true when a detection tower reveals that spot (TowerSystem.is_detected).
+## Unset = only the Hero reveals stealthed monsters.
+var stealth_detection_source: Callable = Callable()
 ## Saboteurs (2026-12-07): func(source: Vector2, range_cells: float,
 ## duration: float) -> int jams the nearest free tower in reach and returns
 ## its id, or -1 when none is. Injected by MissionScene
@@ -2018,7 +2022,9 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 			_tick_carry(entity, delta)
 		if res.stealthed:
 			var hidden: bool = not is_revealed(entity.global_position, _hero_world_position(),
-					res.stealth_reveal_radius_cells)
+					res.stealth_reveal_radius_cells) \
+					and not (stealth_detection_source.is_valid()
+						and stealth_detection_source.call(entity.global_position))
 			if hidden != entity.stealth_hidden:
 				entity.stealth_hidden = hidden
 				if entity.monster_instance != null and is_instance_valid(entity.monster_instance):

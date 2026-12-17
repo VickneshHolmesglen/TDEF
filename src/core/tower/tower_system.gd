@@ -1315,7 +1315,8 @@ static func prefers_flyers(foundation: FoundationComponent) -> bool:
 ## targeting mode through _candidates_in_range():
 ##   * BALLISTIC (lobbed) weapons cannot hit flying monsters; HOMING/BEAM can.
 ##   * A stealthed monster is only targetable while the Hero is within its
-##     reveal radius (MonsterManager.is_revealed, the same rule the sprite fade uses).
+##     reveal radius (MonsterManager.is_revealed, the same rule the sprite fade uses)
+##     or inside a detection tower's circle (is_detected).
 ## `entity_id` (optional) lets the reveal rule use the monster's live position;
 ## without it the cached cell's centre is used.
 func can_target(state: TowerMissionState, entry: Dictionary, entity_id: int = -1) -> bool:
@@ -1326,8 +1327,27 @@ func can_target(state: TowerMissionState, entry: Dictionary, entity_id: int = -1
 	if entry.get("stealthed", false):
 		var pos: Vector2 = _monster_position(entity_id) if _monster_cache.has(entity_id) \
 				else _grid.cell_to_world(entry["cell"] as Vector2i)
-		return MonsterManager.is_revealed(pos, _hero_position(), entry.get("reveal_radius", 0) as int)
+		return MonsterManager.is_revealed(pos, _hero_position(), entry.get("reveal_radius", 0) as int) \
+				or is_detected(pos)
 	return true
+
+
+## Detection towers (backlog 2026-12-18): true when `world_pos` lies inside the
+## detection circle (FocusComponent.detection_radius_cells, WorldRange) of any
+## placed tower that isn't jammed. A stealthed monster there is visible to
+## every tower. MonsterManager reads the same rule (stealth_detection_source)
+## for the fade, so targeting and visuals always agree.
+## Example: _tower_system.is_detected(monster.global_position) -> true
+func is_detected(world_pos: Vector2) -> bool:
+	for id: int in placed_towers:
+		var state: TowerMissionState = placed_towers[id] as TowerMissionState
+		if state.focus == null or state.focus.detection_radius_cells <= 0:
+			continue
+		if state.sabotaged_remaining > 0.0:
+			continue
+		if WorldRange.within(world_pos, _tower_center(state), state.focus.detection_radius_cells):
+			return true
+	return false
 
 
 func _on_hero_position_changed(grid_position: Vector2i) -> void:

@@ -15,6 +15,11 @@ extends Resource
 ## can't be targeted, so a long-range lobber needs other towers covering its
 ## foot. 0 = no blind zone. Must stay below attack_range_cells.
 @export var min_range_cells: int = 0          # [0, attack_range_cells - 1]
+## Detection (backlog 2026-12-18): stealthed monsters within this many cells
+## of the tower (the WorldRange circle) are revealed to every tower, the same
+## as when the Hero stands near them. 0 = no detection. The Seer's Lantern
+## detects across its whole aura (3 cells). A jammed tower detects nothing.
+@export var detection_radius_cells: int = 0   # [0, 8]
 @export var cone_half_angle: float = 180.0    # [22.5, 180.0]
 @export var facing_direction: String = "N"    # N|NE|E|SE|S|SW|W|NW
 @export var damaged: bool = false
@@ -27,6 +32,9 @@ func validate() -> bool:
 		valid = false
 	if min_range_cells < 0 or (min_range_cells > 0 and min_range_cells >= attack_range_cells):
 		push_error("[FocusComponent] min_range_cells %d outside [0, %d]" % [min_range_cells, attack_range_cells - 1])
+		valid = false
+	if detection_radius_cells < 0 or detection_radius_cells > 8:
+		push_error("[FocusComponent] detection_radius_cells %d outside [0, 8]" % detection_radius_cells)
 		valid = false
 	if cone_half_angle < 22.5 or cone_half_angle > 180.0:
 		push_error("[FocusComponent] cone_half_angle %.1f outside [22.5, 180.0]" % cone_half_angle)
