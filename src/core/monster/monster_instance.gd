@@ -40,11 +40,15 @@ const MONSTER_TEXTURES: Dictionary[StringName, Texture2D] = {
 	&"goblin_cutpurse": preload("res://assets/art/monsters/goblin_runner.png"),
 	# Necromancer (2026-12-16): borrows the Mender's sprite as its 2D fallback.
 	&"goblin_necromancer": preload("res://assets/art/monsters/goblin_mender.png"),
+	# Bog slime family (2026-12-16): borrows the Brood Sac's blob as its 2D fallback.
+	&"bog_slime_great": preload("res://assets/art/monsters/brood_sac.png"),
+	&"bog_slime": preload("res://assets/art/monsters/brood_sac.png"),
+	&"bog_slimelet": preload("res://assets/art/monsters/brood_sac.png"),
 }
 ## Ids whose 2D fallback deliberately borrows another monster's sprite (they
 ## only ever show as their 3D model in missions with a scenery profile).
 const BORROWED_SPRITE_IDS: Array[StringName] = [&"goblin_sapper", &"goblin_saboteur", &"goblin_shieldbearer",
-		&"goblin_cutpurse", &"goblin_necromancer"]
+		&"goblin_cutpurse", &"goblin_necromancer", &"bog_slime_great", &"bog_slime", &"bog_slimelet"]
 
 ## Target on-screen size (world units, matches MonsterManager.CELL_SIZE=64) for
 ## a sprite's longest edge, by MonsterResource.tier (0=STANDARD/1=ELITE fit one

@@ -159,7 +159,7 @@ pre_delay = 1.2
 
 [sub_resource type="Resource" id="Resource_coilmarsh_w4_e10"]
 script = ExtResource("3_entry")
-monster_id = &"spore_skitterling"
+monster_id = &"bog_slime_great"
 pre_delay = 1.2
 
 [sub_resource type="Resource" id="Resource_coilmarsh_wave_4"]
@@ -301,12 +301,12 @@ pre_delay = 1.2
 
 [sub_resource type="Resource" id="Resource_coilmarsh_w8_e7"]
 script = ExtResource("3_entry")
-monster_id = &"spore_skitterling"
+monster_id = &"bog_slime_great"
 pre_delay = 1.2
 
 [sub_resource type="Resource" id="Resource_coilmarsh_w8_e8"]
 script = ExtResource("3_entry")
-monster_id = &"spore_skitterling"
+monster_id = &"bog_slime_great"
 pre_delay = 1.2
 
 [sub_resource type="Resource" id="Resource_coilmarsh_w8_e9"]

@@ -50,10 +50,31 @@ const TIER_CONFIGS: Dictionary[int, Dictionary] = {
 	},
 }
 
+## Splitter slimes (2026-12-18): a monster that splits on death bursts in a
+## goo splash, so the split reads at a glance: a squashed puddle that springs
+## out and fades, plus droplets thrown outward in short arcs.
+const GOO_COLOR := Color(0.47, 0.8, 0.32)
+const GOO_RIM_COLOR := Color(0.18, 0.36, 0.14)
+const GOO_SECONDS: float = 0.9
+const GOO_GROW_SECONDS: float = 0.14
+const GOO_FADE_SECONDS: float = 0.5
+## Puddle radius in px by tier (STANDARD, ELITE, BOSS); flattened to GOO_SQUASH.
+const GOO_PUDDLE_RADIUS: Array[float] = [24.0, 32.0, 44.0]
+const GOO_SQUASH: float = 0.45
+const GOO_PUDDLE_ALPHA: float = 0.5
+const GOO_DROPLETS: int = 9
+const GOO_DROP_SPEED_MIN: float = 70.0
+const GOO_DROP_SPEED_MAX: float = 120.0
+const GOO_DROP_FLIGHT: float = 0.45
+const GOO_DROP_ARC_PX: float = 18.0
+
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 
 var _elapsed: float = 0.0
 var _self_destruct_time: float = 0.4
+var _goo_radius: float = 0.0
+## Per droplet: {"dir": Vector2, "speed": float, "size": float}.
+var _goo_drops: Array[Dictionary] = []
 
 @onready var _particles: CPUParticles2D = $CPUParticles2D
 @onready var _dissolve_sprite: Sprite2D = $DissolveSprite
@@ -63,9 +84,12 @@ const DISSOLVE_SHADER: Shader = preload("res://src/shaders/dissolve.gdshader")
 ## monster_id/tier: from MonsterDiedEvent — tier selects TIER_CONFIGS (any
 ## unrecognized value falls back to STANDARD's config, matching this
 ## session's established unrecognized-value-fallback convention).
-func configure(monster_id: StringName, tier: int) -> void:
+## goo_splat: the monster splits on death; adds the goo splash.
+func configure(monster_id: StringName, tier: int, goo_splat: bool = false) -> void:
 	var config: Dictionary = TIER_CONFIGS.get(tier, TIER_CONFIGS[0]) as Dictionary
 	_self_destruct_time = config["duration"] as float
+	if goo_splat:
+		_start_goo_splat(tier)
 
 	_spawn_dissolve_ghost(monster_id, tier, config)
 	_spawn_particle_burst(config)
@@ -132,7 +156,63 @@ func _spawn_shockwave_ring(config: Dictionary) -> void:
 	ring.configure(radius, config["color"] as Color, "", config["ring_duration"] as float)
 
 
+## True while this burst carries a splitter's goo splash.
+func has_goo_splat() -> bool:
+	return _goo_radius > 0.0
+
+
+## Seconds this node lives before freeing itself.
+func get_lifetime() -> float:
+	return _self_destruct_time
+
+
+func _start_goo_splat(tier: int) -> void:
+	_goo_radius = GOO_PUDDLE_RADIUS[clampi(tier, 0, GOO_PUDDLE_RADIUS.size() - 1)]
+	_self_destruct_time = maxf(_self_destruct_time, GOO_SECONDS)
+	var rng := RandomNumberGenerator.new()
+	for i: int in GOO_DROPLETS:
+		var angle: float = TAU * (float(i) + rng.randf_range(-0.3, 0.3)) / float(GOO_DROPLETS)
+		_goo_drops.append({
+			"dir": Vector2.from_angle(angle),
+			"speed": rng.randf_range(GOO_DROP_SPEED_MIN, GOO_DROP_SPEED_MAX),
+			"size": rng.randf_range(2.5, 4.5),
+		})
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
 	_elapsed += delta
+	if _goo_radius > 0.0:
+		queue_redraw()
 	if _elapsed >= _self_destruct_time:
 		queue_free()
+
+
+func _draw() -> void:
+	if _goo_radius <= 0.0:
+		return
+	var fade_start: float = GOO_SECONDS - GOO_FADE_SECONDS
+	var alpha: float = 1.0 - clampf((_elapsed - fade_start) / GOO_FADE_SECONDS, 0.0, 1.0)
+	if alpha <= 0.0:
+		return
+	# Puddle: springs out (overshoots a touch), then fades in place.
+	var grow: float = clampf(_elapsed / GOO_GROW_SECONDS, 0.0, 1.0)
+	var spring: float = 1.0 + 0.15 * sin(grow * PI)
+	var radius: float = _goo_radius * grow * spring
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, GOO_SQUASH))
+	# See-through: the 2D layer draws over the 3D brood standing on it.
+	draw_circle(Vector2.ZERO, radius + 2.0, Color(GOO_RIM_COLOR, GOO_PUDDLE_ALPHA * alpha))
+	draw_circle(Vector2.ZERO, radius, Color(GOO_COLOR, GOO_PUDDLE_ALPHA * alpha))
+	draw_circle(Vector2(-radius * 0.3, -radius * 0.25), radius * 0.28,
+			Color(GOO_COLOR.lightened(0.45), 0.5 * GOO_PUDDLE_ALPHA * alpha))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Droplets: thrown outward in a short arc, then land as small blobs.
+	var t: float = clampf(_elapsed / GOO_DROP_FLIGHT, 0.0, 1.0)
+	for drop: Dictionary in _goo_drops:
+		var dir: Vector2 = drop["dir"] as Vector2
+		var travel: float = (drop["speed"] as float) * GOO_DROP_FLIGHT * (1.0 - pow(1.0 - t, 2.0))
+		var ground: Vector2 = Vector2(dir.x, dir.y * GOO_SQUASH) * travel
+		var lift: float = GOO_DROP_ARC_PX * sin(t * PI)
+		var size: float = drop["size"] as float
+		draw_circle(ground + Vector2(0.0, -lift), size + 1.0, Color(GOO_RIM_COLOR, alpha))
+		draw_circle(ground + Vector2(0.0, -lift), size, Color(GOO_COLOR, alpha))

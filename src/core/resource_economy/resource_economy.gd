@@ -468,6 +468,8 @@ static func _roll_menagerie_lure(menagerie_attraction_drop_chance: float) -> boo
 ## _unregistered_ids_seen, keyed by the drop_table_id StringName itself (AC-13 edge
 ## case: two different unregistered ids each warn once, independently).
 func _resolve_drop_table(payload: MonsterDiedEvent) -> DropTableResource:
+	if payload.drop_table_id == &"":
+		return null  # deliberately drops nothing (e.g. a slime's split brood), no warning
 	var table: DropTableResource = GGameDataRegistry.get_drop_table(payload.drop_table_id)
 	if table == null:
 		if not _unregistered_ids_seen.has(payload.drop_table_id):

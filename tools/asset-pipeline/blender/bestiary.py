@@ -638,6 +638,62 @@ POSES["brood_sac"] = bug_pose(4, swing=0.3, lift=0.3)
 BOBS["brood_sac"] = tiny_bob
 
 
+# ---------------------------------------------------------------- bog slime
+# A wobbling dome of bog jelly (tier 0, splits on death: Great Bog Slime ->
+# two Bog Slimes -> two Slimelets each). One model, drawn at three sizes in
+# game (UnitModel3D.MODEL_SCALE). Moss-green jelly with a dark skirt, a glossy
+# crown, goggle eyes, glowing marsh-gas bubbles and a lily pad riding on top.
+SLIME_SKIN = "#6fb84a"
+SLIME_DARK = "#3c7a2e"
+SLIME_SHEEN = "#b8ec8a"
+SLIME_GLOW = "#d8ff7a"
+SLIME_PARTS = [
+    ("ell", (0.0, 0, 0.2), (0.3, 0.27, 0.21)),       # the dome
+    ("ell", (0.0, 0, 0.07), (0.36, 0.32, 0.07)),     # skirt spreading on the ground
+    ("ell", (0.12, 0, 0.16), (0.16, 0.2, 0.13)),     # front bulge (its face)
+    ("ell", (-0.02, 0, 0.36), (0.16, 0.14, 0.09)),   # wobbly crown
+]
+SLIME_BONES = [
+    ("base", None, (-0.2, 0, 0.08), (0.2, 0, 0.08)),
+    ("top", "base", (0.0, 0, 0.14), (0.0, 0, 0.44)),
+]
+
+
+def slime_dress(body, arm):
+    paint_faces(body, lambda c, n: c.z < 0.075, SLIME_DARK)                       # wet skirt
+    paint_faces(body, lambda c, n: c.z > 0.33 and c.x < 0.04 and c.y > -0.06, SLIME_SHEEN)  # glossy crown
+
+
+def slime_props(arm):
+    for s in (-1, 1):  # goggle eyes on the front of the dome
+        on_bone(arm, "top", lambda s=s: (ellipsoid(0.2, s * 0.09, 0.3, 0.06, 0.06, 0.065, "#f6f4e8"),
+                                         ellipsoid(0.252, s * 0.095, 0.3, 0.022, 0.028, 0.032, "#1a2012")))
+    on_bone(arm, "base", lambda: ellipsoid(0.27, 0, 0.17, 0.03, 0.1, 0.022, "#244a1c"))   # wide mouth
+    for (x, y, z, r) in ((-0.12, 0.14, 0.27, 0.035), (0.02, -0.17, 0.24, 0.028), (-0.2, -0.06, 0.24, 0.03),
+                         (0.08, 0.18, 0.2, 0.022), (-0.08, -0.12, 0.36, 0.024)):          # marsh-gas bubbles
+        on_bone(arm, "top" if z > 0.3 else "base",
+                lambda x=x, y=y, z=z, r=r: ellipsoid(x, y, z, r, r, r, SLIME_GLOW, glow=True))
+    on_bone(arm, "top", lambda: (ellipsoid(-0.06, 0.03, 0.445, 0.1, 0.09, 0.012, "#3f8a3a"),     # lily pad
+                                 ellipsoid(-0.02, 0.05, 0.462, 0.03, 0.03, 0.022, "#f0a8c8")))  # its flower
+
+
+def slime_pose(phase):
+    """A jelly hop: the crown leans back as the body lifts, forward as it lands."""
+    if phase is None:
+        return {"top": 0.0}
+    return {"top": 0.22 * math.cos(phase)}
+
+
+def slime_bob(arm, phase):
+    arm.location.z = 0.06 * abs(math.sin(phase)) if phase is not None else 0.0
+
+
+SPECS["bog_slime"] = dict(parts=SLIME_PARTS, bones=SLIME_BONES, skin=SLIME_SKIN, sculpt=no_sculpt,
+                          dress=slime_dress, props=slime_props, size=1.0, target=(0.0, 0, 0.22), lit=True)
+POSES["bog_slime"] = slime_pose
+BOBS["bog_slime"] = slime_bob
+
+
 # ---------------------------------------------------------------- ashwing moth (flying)
 # A big ash-grey moth with ember eye-spots, a furry thorax and feathered
 # antennae (tier 0, flying). Modelled hovering: the body sits 0.5 m up and

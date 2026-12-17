@@ -331,7 +331,9 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 	if entity.affix == &"vengeful":
 		_vengeful_burst(entity)
 	if entity.resource.is_splitter():
-		_queue_split(entity, entity.resource.split_into_monster_id, entity.resource.split_count)
+		# The brood springs out of the burst body (same pop as the Splitting affix).
+		_queue_split(entity, entity.resource.split_into_monster_id, entity.resource.split_count,
+				{"body_scale": 1.0})
 	if entity.affix == &"splitting":
 		_queue_split(entity, entity.resource.monster_id, AFFIX_SPLIT_COUNT, {
 			"hp": entity.scaled_hp * AFFIX_SPLIT_HP_FRACTION,
@@ -2256,6 +2258,13 @@ func _queue_split(entity: MonsterEntity, monster_id: StringName, count: int,
 	}
 	split.merge(extra, true)
 	_pending_splits.append(split)
+
+
+## True when `monster_id` is a registered monster that splits on death (its
+## death plays a goo splash, see MonsterDeathVFX). False for unknown ids.
+func is_splitter_monster(monster_id: StringName) -> bool:
+	var res: MonsterResource = _resource_table.get(monster_id) as MonsterResource
+	return res != null and res.is_splitter()
 
 
 ## Spawns every queued brood. Children start where the parent fell, spread a

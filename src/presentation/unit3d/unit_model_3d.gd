@@ -34,6 +34,16 @@ const MODEL_SCALE: Dictionary[StringName, float] = {
 	&"ashwing_moth": 1.3,
 	&"rift_hound": 1.1,
 	&"bog_lurker_elite": 1.15,
+	# Bog slime family (2026-12-16): one model, three sizes.
+	&"bog_slime_great": 1.75,
+	&"bog_slime": 1.2,
+	&"bog_slimelet": 0.8,
+}
+## Monsters drawn with another id's model file (a family that shares one
+## mesh at different MODEL_SCALE sizes).
+const MODEL_ALIAS: Dictionary[StringName, StringName] = {
+	&"bog_slime_great": &"bog_slime",
+	&"bog_slimelet": &"bog_slime",
 }
 ## The rig's walk action: frame 1 is the rest pose, frames 2-6 one loop
 ## (phase 0, 90, 180, 270, back to 0) at 24 fps.
@@ -73,7 +83,7 @@ static func has_model(monster_id: StringName) -> bool:
 
 
 static func _path(monster_id: StringName) -> String:
-	return MODEL_DIR + String(monster_id) + ".glb"
+	return MODEL_DIR + String(MODEL_ALIAS.get(monster_id, monster_id)) + ".glb"
 
 
 ## True when an attachment (gear) model exists for this id.

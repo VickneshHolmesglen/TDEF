@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MonsterResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/monster/monster_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+monster_id = &"bog_slimelet"
+display_name = "Bog Slimelet"
+tier = 0
+archetype_tag = &""
+base_hp = 20.0
+base_speed = 1.35
+armor = 0.0
+evasion = 10.0
+elemental_resistances = {"fire": -0.4, "poison": 0.6}
+drop_table_id = &""
+menagerie_attraction_drop_chance = 0.0
+boss_attack_range_cells = 0
+base_damage = 0.0
+base_attack_interval = 0.0
+
