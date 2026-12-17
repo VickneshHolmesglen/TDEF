@@ -151,6 +151,8 @@ var burrow_remaining: float = 0.0
 var burrowed: bool = false
 ## Sabotage (2026-12-07): seconds until the next jinx bomb.
 var sabotage_cooldown_remaining: float = 0.0
+## Siege (2026-12-18): seconds until the next tower slam.
+var siege_cooldown_remaining: float = 0.0
 ## Shield-bearer guard (2026-12-07): share of tower damage blocked this frame
 ## (0 = unguarded). Recomputed every frame by MonsterManager._pass2d_shield_guard.
 var guard_reduction: float = 0.0

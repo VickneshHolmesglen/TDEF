@@ -159,6 +159,16 @@ var stealth_detection_source: Callable = Callable()
 var tower_sabotage_sink: Callable = Callable()
 ## Seconds a saboteur waits before looking again when no tower was in reach.
 const SABOTAGE_RETRY_SECONDS: float = 0.5
+## Siege (2026-12-18): Callable(source: Vector2, range_cells: float,
+## damage: float) -> int slams the nearest tower in reach and returns its id,
+## or -1 when none is in reach (TowerSystem.siege_nearest_tower); unset =
+## siege breakers never slam.
+## Example: `manager.tower_siege_sink = tower_system.siege_nearest_tower`
+var tower_siege_sink: Callable = Callable()
+## Seconds a siege breaker stands still after each slam.
+const SIEGE_HOLD_SECONDS: float = 0.8
+## Seconds a siege breaker waits before looking again when no tower was in reach.
+const SIEGE_RETRY_SECONDS: float = 0.25
 ## Flying carrier (2026-12-18): it only drops while a lane cell is within this
 ## many cells (WorldRange, about one cell) of it; otherwise it looks again after
 ## CARRY_RETRY_SECONDS. Dropped monsters fall in from CARRY_DROP_HEIGHT_PX.
@@ -1676,6 +1686,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		entity.burrow_cooldown_remaining = res.burrow_interval_seconds
 	if res.is_saboteur():
 		entity.sabotage_cooldown_remaining = res.sabotage_interval_seconds
+	if res.is_siege_breaker():
+		entity.siege_cooldown_remaining = res.siege_interval_seconds
 	if res.is_haster():
 		entity.heal_cooldown_remaining = res.haste_interval_seconds  # drummers reuse the pulse timer
 	if res.is_necromancer():
@@ -2016,6 +2028,8 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 			_tick_burrow(entity, delta)
 		if res.is_saboteur():
 			_tick_sabotage(entity, delta)
+		if res.is_siege_breaker():
+			_tick_siege(entity, delta)
 		if res.is_necromancer():
 			_tick_raise(entity, delta)
 		if res.is_carrier():
@@ -2065,6 +2079,31 @@ func _tick_sabotage(entity: MonsterEntity, delta: float) -> void:
 		tower_id = tower_sabotage_sink.call(entity.global_position, res.sabotage_range_cells,
 				res.sabotage_duration_seconds) as int
 	entity.sabotage_cooldown_remaining = res.sabotage_interval_seconds if tower_id >= 0 			else SABOTAGE_RETRY_SECONDS
+
+
+## Siege cycle: when the timer runs out the breaker slams the nearest tower
+## in reach (tower_siege_sink), then stands still for SIEGE_HOLD_SECONDS while
+## the blow lands. A hit restarts the full interval; with nothing in reach it
+## looks again after SIEGE_RETRY_SECONDS. A stun holds the timer, and it can't
+## slam while underground.
+func _tick_siege(entity: MonsterEntity, delta: float) -> void:
+	if entity.stun_remaining > 0.0 or entity.burrowed:
+		return
+	entity.siege_cooldown_remaining -= delta
+	if entity.siege_cooldown_remaining > 0.0:
+		return
+	var res: MonsterResource = entity.resource
+	var tower_id: int = -1
+	if tower_siege_sink.is_valid():
+		tower_id = tower_siege_sink.call(entity.global_position, res.siege_range_cells,
+				res.siege_damage) as int
+	if tower_id < 0:
+		entity.siege_cooldown_remaining = SIEGE_RETRY_SECONDS
+		return
+	entity.siege_cooldown_remaining = res.siege_interval_seconds
+	entity.blocked_remaining = maxf(entity.blocked_remaining, SIEGE_HOLD_SECONDS)
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.play_siege_slam()
 
 
 ## Shield-bearers guard the ground monsters behind them: every live,

@@ -55,6 +55,8 @@ const VETERANCY_NOTE_COLOR: Color = Color(1.0, 0.84, 0.32)
 ## Elemental reaction name note: world px above the burst; shake trauma per burst.
 const REACTION_NOTE_OFFSET: Vector2 = Vector2(0.0, -64.0)
 const REACTION_TRAUMA: float = 0.22
+## Siege breaker slam (2026-12-18): shake trauma per blow on a tower.
+const SIEGE_SLAM_TRAUMA: float = 0.18
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/PlacementRejectFlash.tscn")
 const TowerDestroyVFXScene: PackedScene = preload("res://src/scenes/TowerDestroyVFX.tscn")
@@ -186,6 +188,8 @@ func _ready() -> void:
 	_hero.monster_targetable_source = _monster_manager.is_monster_targetable
 	# Saboteurs (2026-12-07): they jam the nearest tower in reach.
 	_monster_manager.tower_sabotage_sink = _tower_system.sabotage_nearest_tower
+	# Siege breakers (2026-12-18): they slam the nearest tower in reach.
+	_monster_manager.tower_siege_sink = _tower_system.siege_nearest_tower
 	# Detection towers (2026-12-18): the Seer's Lantern reveals stealthed monsters.
 	_monster_manager.stealth_detection_source = _tower_system.is_detected
 	# Between-wave boons (wave-boons spec 2026-12-07): towers read the picks;
@@ -238,6 +242,7 @@ func _ready() -> void:
 	GEventBus.elemental_reaction.connect(_on_elemental_reaction)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.connect(_on_tower_sabotaged)
+	GEventBus.tower_besieged.connect(_on_tower_besieged)
 	GEventBus.gold_stolen.connect(_on_thief_gold_burst)
 	GEventBus.stolen_gold_recovered.connect(_on_thief_gold_burst)
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
@@ -278,6 +283,7 @@ func _exit_tree() -> void:
 	GEventBus.elemental_reaction.disconnect(_on_elemental_reaction)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
 	GEventBus.tower_sabotaged.disconnect(_on_tower_sabotaged)
+	GEventBus.tower_besieged.disconnect(_on_tower_besieged)
 	GEventBus.gold_stolen.disconnect(_on_thief_gold_burst)
 	GEventBus.stolen_gold_recovered.disconnect(_on_thief_gold_burst)
 	GEventBus.tower_inspected.disconnect(_on_tower_inspected)
@@ -672,6 +678,23 @@ func _on_tower_sabotaged(tower_id: int, duration: float, source_position: Vector
 	fx.name = "SabotageEffect"
 	tower_vis.add_child(fx)
 	fx.setup(source_position - tower_vis.position, duration)
+
+
+## Siege breakers (2026-12-18): cracks, dust and stone chips at the tower's
+## foot plus a small shake. Added to the dynamic visuals, not the tower, so
+## the effect survives a slam that destroys the tower.
+func _on_tower_besieged(tower_id: int, _damage: float, source_position: Vector2) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null or _dynamic_visuals_root == null:
+		return
+	var fx := SiegeSlamEffect.new()
+	fx.name = "SiegeSlamEffect"
+	_dynamic_visuals_root.add_child(fx)
+	fx.position = tower_vis.position
+	fx.setup(source_position - tower_vis.position)
+	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
+	if impact != null:
+		impact.shake(SIEGE_SLAM_TRAUMA)
 
 
 ## Dash Strike (2026-12-08): an afterimage streak back along the dash.

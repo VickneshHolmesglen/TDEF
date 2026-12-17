@@ -280,6 +280,30 @@ func sabotage_nearest_tower(source: Vector2, range_cells: float, duration: float
 	return best_id
 
 
+## Siege breakers (2026-12-18): slams the placed tower nearest `source`
+## whose centre is within `range_cells` (WorldRange) for `damage` HP.
+## Emits tower_besieged first (so its effect can find the tower), then
+## damages it via damage_tower. Returns the tower id, or -1 when none is in
+## reach. Wired to MonsterManager.tower_siege_sink by MissionScene.
+## Example: `siege_nearest_tower(monster_pos, 1.5, 25.0)`
+func siege_nearest_tower(source: Vector2, range_cells: float, damage: float) -> int:
+	var best_id: int = -1
+	var best_dist: float = INF
+	for id: int in placed_towers:
+		var centre: Vector2 = _tower_center(placed_towers[id] as TowerMissionState)
+		if not WorldRange.within(source, centre, range_cells):
+			continue
+		var dist: float = source.distance_squared_to(centre)
+		if dist < best_dist:
+			best_dist = dist
+			best_id = id
+	if best_id == -1:
+		return -1
+	GEventBus.tower_besieged.emit(best_id, damage, source)
+	damage_tower(best_id, damage)
+	return best_id
+
+
 ## True while the tower is jammed by a saboteur.
 func is_tower_sabotaged(tower_id: int) -> bool:
 	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
@@ -1502,21 +1526,29 @@ func on_projectile_arrived(tower_id: int, target_entity_id: int, arrival_cell: V
 
 func _on_boss_tower_attack_attempted(_boss_entity_id: int, target_tower_id: int,
 		base_damage: float, _wave_id: int) -> void:
-	if not placed_towers.has(target_tower_id):
-		return
-	var state: TowerMissionState = placed_towers[target_tower_id] as TowerMissionState
-	state.current_hp -= base_damage
+	damage_tower(target_tower_id, base_damage)
+
+
+## Takes `amount` HP off a placed tower. At 0 HP the tower is removed and
+## tower_destroyed fires; otherwise tower_damaged. HP refills at wave end.
+## Returns true when this hit destroyed it (false for unknown ids too).
+## Example: `damage_tower(tower_id, 25.0)`
+func damage_tower(tower_id: int, amount: float) -> bool:
+	if not placed_towers.has(tower_id) or amount <= 0.0:
+		return false
+	var state: TowerMissionState = placed_towers[tower_id] as TowerMissionState
+	state.current_hp -= amount
 	state.damaged = true
 	if state.current_hp <= 0.0:
 		state.current_hp = 0.0
-		_grid.remove_tower(target_tower_id)
-		placed_towers.erase(target_tower_id)
+		_grid.remove_tower(tower_id)
+		placed_towers.erase(tower_id)
 		var cells: Array[Vector2i] = _get_footprint_cells(state.grid_position, state.foundation.footprint)
-		GEventBus.tower_destroyed.emit(target_tower_id, state.grid_position,
+		GEventBus.tower_destroyed.emit(tower_id, state.grid_position,
 				String(state.foundation.archetype), cells, state.power.constellation_eligibility_tag)
-	else:
-		GEventBus.tower_damaged.emit(target_tower_id, base_damage,
-				state.current_hp, state.max_hp)
+		return true
+	GEventBus.tower_damaged.emit(tower_id, amount, state.current_hp, state.max_hp)
+	return false
 
 # ---------------------------------------------------------------------------
 # Monster cache (TR-tower-003: no direct MonsterEntity refs)

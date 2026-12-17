@@ -136,6 +136,13 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 @export var sabotage_interval_seconds: float = 0.0
 @export var sabotage_duration_seconds: float = 0.0
 @export var sabotage_range_cells: float = 0.0
+## Siege (2026-12-18, monster roles): every siege_interval_seconds (also the
+## delay before the first slam) it stops beside the nearest tower within
+## siege_range_cells and slams it for siege_damage tower HP, standing still
+## for MonsterManager.SIEGE_HOLD_SECONDS. With no tower in reach it keeps looking.
+@export var siege_damage: float = 0.0
+@export var siege_interval_seconds: float = 0.0
+@export var siege_range_cells: float = 0.0
 ## Shield-bearer (2026-12-07, monster roles): ground monsters within
 ## guard_radius_cells that are further back along the lane (behind the
 ## shield) take guard_damage_reduction less damage from towers. Hero hits and
@@ -221,6 +228,11 @@ func is_carrier() -> bool:
 	return carry_monster_id != &"" and carry_count > 0 and carry_drops > 0 and carry_interval_seconds > 0.0
 
 
+## True when this monster stops to slam towers beside the lane.
+func is_siege_breaker() -> bool:
+	return siege_damage > 0.0 and siege_interval_seconds > 0.0 and siege_range_cells > 0.0
+
+
 ## True when this monster jams nearby towers.
 func is_saboteur() -> bool:
 	return sabotage_interval_seconds > 0.0 and sabotage_duration_seconds > 0.0 and sabotage_range_cells > 0.0
@@ -302,6 +314,10 @@ func validate() -> Array[String]:
 		errors.append("sabotage_* fields must not be negative")
 	if is_saboteur() and sabotage_duration_seconds >= sabotage_interval_seconds:
 		errors.append("sabotage_duration_seconds must be shorter than sabotage_interval_seconds")
+	if siege_damage < 0.0 or siege_interval_seconds < 0.0 or siege_range_cells < 0.0:
+		errors.append("siege_* fields must not be negative")
+	if siege_range_cells > 4.0:
+		errors.append("siege_range_cells must be at most 4.0 (got %.2f)" % siege_range_cells)
 	if guard_radius_cells < 0.0:
 		errors.append("guard_radius_cells must not be negative")
 	if guard_damage_reduction < 0.0 or guard_damage_reduction > 0.9:

@@ -371,6 +371,10 @@ var _knock_offset: Vector2 = Vector2.ZERO
 var _drop_lift: float = 0.0
 var _land_t: float = 0.0
 var _knock_tween: Tween = null
+## Siege slam lunge (2026-12-18): pixels it rears back, then lunges forward.
+const SIEGE_REAR_PX: float = 6.0
+const SIEGE_LUNGE_PX: float = 12.0
+var _siege_slams: int = 0
 ## Last non-zero walking direction (unit vector); ZERO until the monster has moved.
 var _heading: Vector2 = Vector2.ZERO
 
@@ -493,6 +497,30 @@ func _draw_landing_dust() -> void:
 		var p: Vector2 = Vector2.from_angle(TAU * float(i) / 6.0 + 0.4) * r
 		draw_circle(p, 8.0 * _land_t + 2.0, color)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Siege breaker (2026-12-18): rears back, then lunges forward along its
+## heading as the maul comes down, and springs back. Reduce Motion skips the
+## lunge; the count still goes up.
+## Example: `instance.play_siege_slam()`
+func play_siege_slam() -> void:
+	_siege_slams += 1
+	if _heading == Vector2.ZERO or ReduceMotion.enabled():
+		return
+	if _knock_tween != null and _knock_tween.is_valid():
+		_knock_tween.kill()
+	_knock_tween = create_tween()
+	_knock_tween.tween_method(_set_knock_offset, _knock_offset, -_heading * SIEGE_REAR_PX, 0.18) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_knock_tween.tween_method(_set_knock_offset, -_heading * SIEGE_REAR_PX, _heading * SIEGE_LUNGE_PX, 0.07) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_knock_tween.tween_method(_set_knock_offset, _heading * SIEGE_LUNGE_PX, Vector2.ZERO, 0.35) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## Slams played so far (for tests).
+func get_siege_slams() -> int:
+	return _siege_slams
 
 
 ## Necromancer: a raise flashes its body sickly green while the dead rise.

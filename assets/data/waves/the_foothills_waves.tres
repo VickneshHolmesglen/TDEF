@@ -76,7 +76,7 @@ pre_delay = 1.5
 
 [sub_resource type="Resource" id="Resource_foothills_w3_e5"]
 script = ExtResource("3_entry")
-monster_id = &"armored_brute"
+monster_id = &"goblin_wallbreaker"
 pre_delay = 2.0
 
 [sub_resource type="Resource" id="Resource_foothills_wave_3"]
@@ -171,7 +171,7 @@ pre_delay = 2.5
 
 [sub_resource type="Resource" id="Resource_foothills_w6_e5"]
 script = ExtResource("3_entry")
-monster_id = &"armored_brute"
+monster_id = &"goblin_wallbreaker"
 pre_delay = 2.5
 
 [sub_resource type="Resource" id="Resource_foothills_wave_6"]

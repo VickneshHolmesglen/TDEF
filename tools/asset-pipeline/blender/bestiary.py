@@ -1016,6 +1016,21 @@ def charger_extra(arm):
                                          cone_at((0.17, 0.3, 0.6), 0.025, 0.09, "#8a8c94", axis=(0, 0.5, 1), n=6)))
     on_bone(arm, "chest", lambda: limb((0.24, -0.12, 0.66), (0.24, 0.12, 0.66), 0.02, 0.02, "#b02a1e"))  # war paint
 
+def wallbreaker_extra(arm):
+    """Goblin Wallbreaker (slams towers beside the lane, 2026-12-18): a huge
+    iron-banded stone maul carried upright in the right fist, a dented iron
+    helm with a nose guard and a leather shoulder pad, so "this one breaks
+    towers" reads from the game camera."""
+    on_bone(arm, "head", lambda: (ellipsoid(0.33, 0, 0.79, 0.175, 0.155, 0.095, "#5a5c62"),      # helm
+                                  ellipsoid(0.34, 0, 0.76, 0.2, 0.175, 0.02, "#3c3e44"),          # helm rim
+                                  box(0.5, 0, 0.66, 0.03, 0.035, 0.13, "#7a7c84")))               # nose guard
+    on_bone(arm, "upper_arm.R", lambda: ellipsoid(0.17, -0.25, 0.55, 0.13, 0.08, 0.08, "#6a4a2a"))  # leather pad
+    on_bone(arm, "hand.R", lambda: (limb((0.06, -0.43, 0.0), (0.1, -0.44, 0.78), 0.024, 0.02, "#6a4a2a"),   # haft
+                                    box(0.1, -0.44, 0.66, 0.36, 0.22, 0.22, "#76726a"),           # stone head
+                                    box(0.1, -0.44, 0.67, 0.38, 0.24, 0.04, "#3e4048"),           # iron bands
+                                    box(0.1, -0.44, 0.83, 0.38, 0.24, 0.04, "#3e4048"),
+                                    box(0.1, -0.44, 0.88, 0.2, 0.12, 0.012, "#8e897e")))          # worn top
+
 goblin_variant("goblin_drummer", 33.0, 1.25, 0.95, drummer_extra, keep_knife=False)
 goblin_variant("goblin_mender", 105.0, 0.55, 0.95, mender_extra, keep_knife=False)
 goblin_variant("shade_stalker", 268.0, 0.9, 0.72, stalker_extra)
@@ -1026,3 +1041,4 @@ goblin_variant("goblin_shieldbearer", 160.0, 0.35, 0.75, shieldbearer_extra, kee
 goblin_variant("goblin_cutpurse", 68.0, 0.6, 0.9, cutpurse_extra)
 goblin_variant("goblin_necromancer", 150.0, 0.3, 0.72, necromancer_extra, keep_knife=False)
 goblin_variant("goblin_charger", 18.0, 0.8, 0.85, charger_extra, keep_knife=False)
+goblin_variant("goblin_wallbreaker", 95.0, 0.5, 0.7, wallbreaker_extra, keep_knife=False, size=1.6)

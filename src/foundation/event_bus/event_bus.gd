@@ -369,6 +369,11 @@ signal tower_damaged(tower_id: int, damage_dealt: float, current_hp: float, max_
 ## duration seconds. Emitted by TowerSystem.sabotage_nearest_tower; MissionScene
 ## plays the thrown jinx bomb and the smoke over the tower.
 signal tower_sabotaged(tower_id: int, duration: float, source_position: Vector2)
+## Siege breakers (2026-12-18): a monster at source_position slams tower_id
+## for damage HP. Emitted by TowerSystem.siege_nearest_tower just before the
+## damage lands (tower_damaged / tower_destroyed follow); MissionScene plays
+## the impact (dust ring, stone chips, cracks, a small shake).
+signal tower_besieged(tower_id: int, damage: float, source_position: Vector2)
 
 ## Emitted by Mission HUD when player presses Sell in SCOUT or INTERMISSION.
 ## Tower System must guard against this arriving outside valid phases.
