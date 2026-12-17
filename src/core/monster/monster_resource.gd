@@ -160,6 +160,16 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 @export var raise_count: int = 0
 @export var raise_hp_fraction: float = 0.5
 
+## Flying carrier (2026-12-18): a flyer that hauls carry_count ground monsters
+## of carry_monster_id and drops them onto the lane under it every
+## carry_interval_seconds, carry_drops times in all (the first drop comes one
+## interval after it spawns). Killing it first loses the rest of its cargo.
+## Must be flying. carry_drops 0 = not a carrier.
+@export var carry_monster_id: StringName = &""
+@export var carry_count: int = 0
+@export var carry_drops: int = 0
+@export var carry_interval_seconds: float = 0.0
+
 
 ## True when this monster flies (straight-line path, untargetable by BALLISTIC).
 func is_flying() -> bool:
@@ -204,6 +214,11 @@ func is_thief() -> bool:
 ## True when this monster raises fallen monsters.
 func is_necromancer() -> bool:
 	return raise_interval_seconds > 0.0 and raise_radius_cells > 0 and raise_count > 0
+
+
+## True when this flyer drops ground monsters onto the lane as it passes.
+func is_carrier() -> bool:
+	return carry_monster_id != &"" and carry_count > 0 and carry_drops > 0 and carry_interval_seconds > 0.0
 
 
 ## True when this monster jams nearby towers.
@@ -299,4 +314,12 @@ func validate() -> Array[String]:
 		errors.append("raise_interval_seconds, raise_radius_cells and raise_count must not be negative")
 	if raise_hp_fraction <= 0.0 or raise_hp_fraction > 1.0:
 		errors.append("raise_hp_fraction must be in (0.0, 1.0] (got %.2f)" % raise_hp_fraction)
+	if carry_count < 0 or carry_count > 6 or carry_drops < 0 or carry_drops > 6:
+		errors.append("carry_count and carry_drops must be in [0, 6]")
+	if carry_interval_seconds < 0.0:
+		errors.append("carry_interval_seconds must not be negative")
+	if carry_drops > 0 and not is_flying():
+		errors.append("a carrier (carry_drops > 0) must be flying")
+	if carry_monster_id == monster_id and monster_id != &"":
+		errors.append("a carrier cannot carry its own kind")
 	return errors

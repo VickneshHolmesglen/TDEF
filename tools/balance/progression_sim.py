@@ -261,6 +261,15 @@ def load_missions() -> dict[str, Mission]:
     out = {}
     mm = (ROOT / "src/core/monster/monster_manager.gd").read_text(encoding="utf-8")
     swarm_mult = gd_const(mm, "SWARMLING_REWARD_MULT", 0.15)
+    # Flying carriers: monster id -> (cargo id, cargo per carrier). Modelled as
+    # if every drop happens (an upper bound: a carrier shot down early loses
+    # the rest); cargo kills pay like a normal kill.
+    cargo = {}
+    for mf in (DATA / "monsters").glob("*.tres"):
+        mres, _ = parse_tres(mf)
+        drops = int(n_val(mres.get("carry_drops"), 0)) * int(n_val(mres.get("carry_count"), 0))
+        if drops > 0 and s_val(mres.get("carry_monster_id")):
+            cargo[s_val(mres.get("monster_id"))] = (s_val(mres.get("carry_monster_id")), drops)
     for f in sorted((DATA / "missions/entries").glob("*.tres")):
         res, _ = parse_tres(f)
         wave_path = ROOT / s_val(res.get("wave_config_path")).replace("res://", "")
@@ -273,6 +282,9 @@ def load_missions() -> dict[str, Mission]:
             for e in sub_refs(wsubs[script_id].get("entries")):
                 swarm = int(n_val(wsubs[e].get("swarm_count"), 0))
                 wave.append((s_val(wsubs[e].get("monster_id")), swarm * swarm_mult if swarm > 0 else 1.0, swarm))
+                carried = cargo.get(s_val(wsubs[e].get("monster_id")))
+                if carried:
+                    wave.extend([(carried[0], 1.0, 0)] * carried[1])
             waves.append(wave)
         mid = s_val(res.get("mission_id"))
         out[mid] = Mission(mid, s_val(res.get("display_name")), n_val(wres.get("difficulty_growth_rate"), 0.2), waves)

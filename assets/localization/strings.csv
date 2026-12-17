@@ -507,6 +507,7 @@ HUD_TOAST_GOLD_STOLEN,Thief! %d gold stolen. Catch it before it gets away!
 HUD_TOAST_GOLD_RECOVERED,Thief caught! %d gold recovered.
 HUD_TOAST_THIEF_ESCAPED,The thief escaped with %d gold.
 HUD_TOAST_MONSTERS_RAISED,"The dead rise! %d fallen raised. Kill the Necromancer."
+HUD_TOAST_CARRIER_DROPPED,"Brood dropped! %d landed. Shoot the Broodmother down."
 HUD_RESIST_PLATED,Plated
 HUD_RESIST_HINT,"+% = takes more damage of that type, -% = takes less"
 HUD_SPEC_BUTTON,%s · %dg

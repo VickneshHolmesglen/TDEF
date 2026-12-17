@@ -715,24 +715,24 @@ MOTH_BONES = mirror_bones([
 ])
 
 
-def moth_props(arm):
+def moth_props(arm, wing=MOTH_WING, hind="#857563", ember=MOTH_EMBER, collar="#b8a88e"):
     for s in (-1, 1):
         side = "L" if s > 0 else "R"
         fw = [(0.06, 0.06, 0.58), (0.22, 0.25, 0.6), (0.14, 0.5, 0.62), (-0.04, 0.46, 0.6), (-0.07, 0.12, 0.57)]
         hw = [(-0.04, 0.06, 0.56), (-0.05, 0.3, 0.55), (-0.2, 0.38, 0.54), (-0.27, 0.18, 0.53), (-0.12, 0.06, 0.55)]
         f = lambda pts: [(x, s * y, z) for x, y, z in pts]
-        on_bone(arm, "wing_f." + side, lambda f=f, fw=fw: _solid(poly(f(fw), MOTH_WING), 0.008))
-        on_bone(arm, "wing_b." + side, lambda f=f, hw=hw: _solid(poly(f(hw), "#857563"), 0.008))
+        on_bone(arm, "wing_f." + side, lambda f=f, fw=fw: _solid(poly(f(fw), wing), 0.008))
+        on_bone(arm, "wing_b." + side, lambda f=f, hw=hw: _solid(poly(f(hw), hind), 0.008))
         # eye-spots: dark ring, ember centre (fore and hind wing)
         for bone, (x, y, z, r) in (("wing_f", (0.06, 0.32, 0.611, 0.07)), ("wing_b", (-0.15, 0.24, 0.552, 0.05))):
             on_bone(arm, "%s.%s" % (bone, side), lambda x=x, y=y, z=z, r=r, s=s: (
                 ellipsoid(x, s * y, z, r, r, 0.006, "#3a2a22"),
-                ellipsoid(x, s * y, z + 0.003, r * 0.55, r * 0.55, 0.006, MOTH_EMBER, glow=True)))
+                ellipsoid(x, s * y, z + 0.003, r * 0.55, r * 0.55, 0.006, ember, glow=True)))
         on_bone(arm, "head", lambda s=s: (cone_at((0.15, s * 0.03, 0.59), 0.02, 0.2, "#5a4a3a", axis=(0.6, s * 0.5, 0.6), n=4),
                                           ellipsoid(0.165, s * 0.035, 0.565, 0.022, 0.022, 0.022, "#1a1410")))
         for x in (0.06, 0.0, -0.06):  # dangling legs
             on_bone(arm, "body", lambda x=x, s=s: cone_at((x, s * 0.05, 0.5), 0.008, 0.12, "#4a3a2c", axis=(0.2, s * 0.3, -1), n=4))
-    on_bone(arm, "body", lambda: ellipsoid(0.04, 0, 0.6, 0.08, 0.09, 0.05, "#b8a88e"))       # pale fur collar
+    on_bone(arm, "body", lambda: ellipsoid(0.04, 0, 0.6, 0.08, 0.09, 0.05, collar))       # pale fur collar
 
 
 def moth_pose(phase):
@@ -751,6 +751,32 @@ SPECS["ashwing_moth"] = dict(parts=MOTH_PARTS, bones=MOTH_BONES, skin=MOTH_FUR, 
                              dress=no_dress, props=moth_props, size=1.3, target=(0.0, 0, 0.5), lit=True)
 POSES["ashwing_moth"] = moth_pose
 BOBS["ashwing_moth"] = moth_bob
+
+
+# ---------------------------------------------------------------- ashwing broodmother (flying carrier)
+# The carrier (2026-12-18): the moth body in sooty violet with amber
+# eye-spots, hauling a silk cocoon sac under its belly. Amber larvae glow
+# through slits in the sac; silk strands tie it to the thorax and legs. In
+# game it drops Spore Skitterlings onto the lane as it flies over.
+BROOD_FUR = "#6e5a66"
+
+
+def broodmother_props(arm):
+    moth_props(arm, wing="#6a566a", hind="#584658", ember="#ffb040", collar="#a8909a")
+    on_bone(arm, "body", lambda: (
+        ellipsoid(-0.03, 0, 0.32, 0.12, 0.105, 0.13, "#d8ccb4"),                     # cocoon sac
+        ellipsoid(-0.03, 0, 0.215, 0.06, 0.055, 0.04, "#c4b69c"),                    # knotted bottom
+        limb((0.02, 0.03, 0.5), (-0.01, 0.04, 0.43), 0.008, 0.008, "#e8e0cc"),       # silk strands
+        limb((0.02, -0.03, 0.5), (-0.01, -0.04, 0.43), 0.008, 0.008, "#e8e0cc"),
+        limb((-0.07, 0, 0.5), (-0.06, 0, 0.44), 0.008, 0.008, "#e8e0cc")))
+    for (x, y, z) in ((0.06, 0.06, 0.34), (0.03, -0.08, 0.3), (-0.06, 0.09, 0.28), (-0.1, -0.05, 0.36), (0.08, -0.02, 0.27)):
+        on_bone(arm, "body", lambda x=x, y=y, z=z: ellipsoid(x, y, z, 0.03, 0.03, 0.018, "#ffb040", glow=True))   # larvae glow
+
+
+SPECS["ashwing_broodmother"] = dict(parts=MOTH_PARTS, bones=MOTH_BONES, skin=BROOD_FUR, sculpt=no_sculpt,
+                                    dress=no_dress, props=broodmother_props, size=1.3, target=(0.0, 0, 0.45), lit=True)
+POSES["ashwing_broodmother"] = moth_pose
+BOBS["ashwing_broodmother"] = moth_bob
 
 
 # ---------------------------------------------------------------- goblin variants

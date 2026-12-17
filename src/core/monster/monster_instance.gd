@@ -44,11 +44,14 @@ const MONSTER_TEXTURES: Dictionary[StringName, Texture2D] = {
 	&"bog_slime_great": preload("res://assets/art/monsters/brood_sac.png"),
 	&"bog_slime": preload("res://assets/art/monsters/brood_sac.png"),
 	&"bog_slimelet": preload("res://assets/art/monsters/brood_sac.png"),
+	# Broodmother (flying carrier, 2026-12-18): borrows the moth sprite as its 2D fallback.
+	&"ashwing_broodmother": preload("res://assets/art/monsters/ashwing_moth.png"),
 }
 ## Ids whose 2D fallback deliberately borrows another monster's sprite (they
 ## only ever show as their 3D model in missions with a scenery profile).
 const BORROWED_SPRITE_IDS: Array[StringName] = [&"goblin_sapper", &"goblin_saboteur", &"goblin_shieldbearer",
-		&"goblin_cutpurse", &"goblin_necromancer", &"bog_slime_great", &"bog_slime", &"bog_slimelet"]
+		&"goblin_cutpurse", &"goblin_necromancer", &"bog_slime_great", &"bog_slime", &"bog_slimelet",
+		&"ashwing_broodmother"]
 
 ## Target on-screen size (world units, matches MonsterManager.CELL_SIZE=64) for
 ## a sprite's longest edge, by MonsterResource.tier (0=STANDARD/1=ELITE fit one
@@ -363,6 +366,10 @@ const KNOCKBACK_TIER_SCALE: Array[float] = [1.0, 0.6, 0.3]
 const KNOCKBACK_OUT_SECONDS: float = 0.06
 const KNOCKBACK_BACK_SECONDS: float = 0.2
 var _knock_offset: Vector2 = Vector2.ZERO
+## Flying carrier (2026-12-18): height (world units) a dropped monster still
+## has to fall, and its landing dust ring (1 at touchdown down to 0).
+var _drop_lift: float = 0.0
+var _land_t: float = 0.0
 var _knock_tween: Tween = null
 ## Last non-zero walking direction (unit vector); ZERO until the monster has moved.
 var _heading: Vector2 = Vector2.ZERO
@@ -407,7 +414,7 @@ func _set_knock_offset(offset: Vector2) -> void:
 
 
 func _apply_sprite_position() -> void:
-	_sprite.position = Vector2(0.0, -FLY_HEIGHT_PX if _flying else 0.0) + _knock_offset
+	_sprite.position = Vector2(0.0, -(FLY_HEIGHT_PX if _flying else 0.0) - _drop_lift) + _knock_offset
 
 
 ## Fades the monster while towers cannot see it; full opacity once revealed.
@@ -421,6 +428,71 @@ func set_affix(affix: StringName) -> void:
 		if _model != null:
 			_model.set_base_tint(Color(RISEN_TINT, RISEN_MODEL_TINT_ALPHA))
 		_play_body_tint(AFFIX_COLORS[&"risen"], RAISE_FLASH_SECONDS)
+
+
+# --- Flying carrier (2026-12-18) -----------------------------------------------
+const DROP_FALL_SECONDS: float = 0.32
+const LAND_DUST_SECONDS: float = 0.45
+const LAND_DUST_COLOR: Color = Color(0.97, 0.94, 0.86)
+const CARGO_RELEASE_COLOR: Color = Color(1.0, 0.72, 0.3)
+
+
+## A carrier's cargo falls in from `height` world units above its spot
+## (accelerating), then kicks up a ring of dust where it lands. Under Reduce
+## Motion it appears in place and only the dust shows.
+## Example: `instance.play_drop_in(46.0)`
+func play_drop_in(height: float) -> void:
+	if ReduceMotion.enabled() or height <= 0.0:
+		_play_landing_dust()
+		return
+	_set_drop_lift(height)
+	var tween := create_tween()
+	tween.tween_method(_set_drop_lift, height, 0.0, DROP_FALL_SECONDS) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_callback(_play_landing_dust)
+
+
+## Height still to fall (0 once landed).
+func get_drop_lift() -> float:
+	return _drop_lift
+
+
+## Landing dust progress, 1 at touchdown down to 0 (0 when idle).
+func get_landing_dust() -> float:
+	return _land_t
+
+
+## A carrier flashes amber as its sac opens and the cargo drops.
+## Example: `instance.play_cargo_release()`
+func play_cargo_release() -> void:
+	_play_body_tint(CARGO_RELEASE_COLOR, 0.35)
+
+
+func _set_drop_lift(value: float) -> void:
+	_drop_lift = value
+	_apply_sprite_position()
+
+
+func _play_landing_dust() -> void:
+	_land_t = 1.0
+	queue_redraw()
+	var tween := create_tween()
+	tween.tween_method(func(v: float) -> void:
+		_land_t = v
+		queue_redraw(), 1.0, 0.0, LAND_DUST_SECONDS).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+
+
+## A squashed dust ring that spreads and fades, with six puffs on its rim.
+func _draw_landing_dust() -> void:
+	var spread: float = 1.0 - _land_t
+	var r: float = maxf(_sprite_half_size.x, 14.0) * (0.7 + spread * 0.9)
+	var color := Color(LAND_DUST_COLOR, 0.9 * _land_t)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.45))
+	draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, color, 5.0 * _land_t + 1.5, true)
+	for i: int in 6:
+		var p: Vector2 = Vector2.from_angle(TAU * float(i) / 6.0 + 0.4) * r
+		draw_circle(p, 8.0 * _land_t + 2.0, color)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Necromancer: a raise flashes its body sickly green while the dead rise.
@@ -848,7 +920,7 @@ func advance_animation(delta: float, preparing: bool = false) -> void:
 		_burrow_time += delta
 		queue_redraw()  # crumb wobble
 	if _model != null:
-		var lift: float = (FLY_HEIGHT_PX if _flying else 0.0) - BURROW_DEPTH_PX * _burrow_t
+		var lift: float = (FLY_HEIGHT_PX if _flying else 0.0) - BURROW_DEPTH_PX * _burrow_t + _drop_lift
 		var shown: Vector2 = global_position + _knock_offset
 		shown += charge_tremble(_windup_t, _charge_time)
 		_model.advance(_scenery.to_world(shown, _scenery.ground_height(shown) + lift),
@@ -1353,6 +1425,8 @@ func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 func _draw() -> void:
 	if _burrow_t > 0.0 or _puff_t > 0.0:
 		_draw_burrow()
+	if _land_t > 0.0:
+		_draw_landing_dust()
 	if _heal_radius_cells > 0 or _heal_wave_t > 0.0:
 		_draw_heal_aura()
 	if _guard_link != Vector2.ZERO:

@@ -267,6 +267,10 @@ signal thief_escaped(entity_id: int, amount: int, world_position: Vector2)
 ## risen copies (they spawn this frame). Emitter: MonsterManager. Key
 ## subscribers: MissionHud (toast), audio.
 signal monsters_raised(necromancer_id: int, count: int, world_position: Vector2)
+## Flying carrier (2026-12-18): a carrier dropped `count` ground monsters onto
+## the lane at `world_position` (they fall in this frame). Emitter:
+## MonsterManager. Key subscribers: MissionHud (toast), audio.
+signal carrier_dropped(carrier_id: int, count: int, world_position: Vector2)
 
 ## Emitted by Hero System each second while a skill slot is on cooldown.
 ## Key subscribers: Mission HUD (skill button fill-drain display).

@@ -155,6 +155,12 @@ var hero_position_source: Callable = Callable()
 var tower_sabotage_sink: Callable = Callable()
 ## Seconds a saboteur waits before looking again when no tower was in reach.
 const SABOTAGE_RETRY_SECONDS: float = 0.5
+## Flying carrier (2026-12-18): it only drops while a lane cell is within this
+## many cells (WorldRange, about one cell) of it; otherwise it looks again after
+## CARRY_RETRY_SECONDS. Dropped monsters fall in from CARRY_DROP_HEIGHT_PX.
+const CARRY_DROP_REACH_CELLS: float = 0.5
+const CARRY_RETRY_SECONDS: float = 0.25
+const CARRY_DROP_HEIGHT_PX: float = 46.0
 ## Thieves (2026-12-16): resources_changed sources for the gold a thief grabs
 ## at the gate and the gold handed back when it is killed carrying it.
 const THIEF_STOLE_SOURCE: StringName = &"thief_stole"
@@ -1607,7 +1613,7 @@ func _roll_affix(res: MonsterResource, is_split: bool, wave_index: int = 1) -> S
 	var pool: Array[StringName] = ELITE_AFFIXES.duplicate()
 	if res.tier == 0:
 		pool.erase(&"vampiric")  # STANDARD monsters never strike the Hero
-	if res.is_splitter():
+	if res.is_splitter() or res.is_carrier():
 		pool.erase(&"splitting")
 	return pool[affix_rng.randi_range(0, pool.size() - 1)]
 
@@ -1670,6 +1676,9 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		entity.heal_cooldown_remaining = res.haste_interval_seconds  # drummers reuse the pulse timer
 	if res.is_necromancer():
 		entity.raise_cooldown_remaining = res.raise_interval_seconds
+	if res.is_carrier():
+		entity.carry_drops_left = res.carry_drops
+		entity.carry_cooldown_remaining = res.carry_interval_seconds
 	if res.tier == 2:
 		entity.boss_scan_frames_remaining = 0
 		entity.boss_attack_cooldown_remaining = 0.0
@@ -1707,6 +1716,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 			portal.pulse()
 	if swarmling:
 		instance.set_body_scale(SWARMLING_BODY_SCALE, true)
+	if split_origin.get("dropped", false):
+		instance.play_drop_in(CARRY_DROP_HEIGHT_PX)
 
 	var path: Array[Vector2i] = []
 	var start_step: int = 0
@@ -2003,6 +2014,8 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 			_tick_sabotage(entity, delta)
 		if res.is_necromancer():
 			_tick_raise(entity, delta)
+		if res.is_carrier():
+			_tick_carry(entity, delta)
 		if res.stealthed:
 			var hidden: bool = not is_revealed(entity.global_position, _hero_world_position(),
 					res.stealth_reveal_radius_cells)
@@ -2380,3 +2393,63 @@ func get_corpse_count() -> int:
 		if _corpse_clock - (corpse["died_at"] as float) <= CORPSE_LIFETIME_SECONDS:
 			n += 1
 	return n
+
+
+## Carry cycle: when the timer runs out the carrier drops its next load if a
+## lane cell is under it (a drop restarts the full interval; none in reach
+## retries after CARRY_RETRY_SECONDS). A stun holds the timer.
+func _tick_carry(entity: MonsterEntity, delta: float) -> void:
+	if entity.carry_drops_left <= 0 or entity.stun_remaining > 0.0:
+		return
+	entity.carry_cooldown_remaining -= delta
+	if entity.carry_cooldown_remaining > 0.0:
+		return
+	entity.carry_cooldown_remaining = entity.resource.carry_interval_seconds if drop_cargo(entity) \
+			else CARRY_RETRY_SECONDS
+
+
+## Drops one load (carry_count of carry_monster_id) from a carrier onto the
+## ground route cell nearest to it, if one is within CARRY_DROP_REACH_CELLS.
+## The cargo walks that lane from there to the gate, with normal wave scaling
+## and rewards, and falls in from above in this frame's Pass 4. Returns false
+## (nothing dropped) when the carrier is empty, off the lane or the cargo id is
+## unknown.
+## Example: `manager.drop_cargo(broodmother)` -> true
+func drop_cargo(carrier: MonsterEntity) -> bool:
+	var res: MonsterResource = carrier.resource
+	if carrier.carry_drops_left <= 0 or not res.is_carrier():
+		return false
+	var cargo: MonsterResource = _resource_table.get(res.carry_monster_id) as MonsterResource
+	if cargo == null or _pathfinding == null:
+		return false
+	var spawn_cell: Vector2i = _grid.world_to_cell(carrier.route_origin)
+	var route: Array[Vector2i] = _pathfinding.find_path(spawn_cell, cargo.tier)
+	if route.is_empty():
+		return false
+	var here: Vector2 = carrier.global_position
+	var best: int = -1
+	var best_dist: float = INF
+	for i: int in route.size():
+		var d: float = here.distance_squared_to(_grid.cell_to_world(route[i]))
+		if d < best_dist:
+			best_dist = d
+			best = i
+	var landing: Vector2 = _grid.cell_to_world(route[best])
+	if not WorldRange.within(here, landing, CARRY_DROP_REACH_CELLS):
+		return false
+	_pending_splits.append({
+		"monster_id": res.carry_monster_id,
+		"count": res.carry_count,
+		"position": landing,
+		"origin": carrier.route_origin,
+		"path": route,
+		"step": best,
+		"wave_index": carrier.wave_index,
+		"reward_scalar": carrier.spawn_wave_reward_scalar,
+		"dropped": true,
+	})
+	carrier.carry_drops_left -= 1
+	if carrier.monster_instance != null and is_instance_valid(carrier.monster_instance):
+		carrier.monster_instance.play_cargo_release()
+	GEventBus.carrier_dropped.emit(carrier.entity_id, res.carry_count, landing)
+	return true

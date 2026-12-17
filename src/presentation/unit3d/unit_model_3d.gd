@@ -38,6 +38,8 @@ const MODEL_SCALE: Dictionary[StringName, float] = {
 	&"bog_slime_great": 1.75,
 	&"bog_slime": 1.2,
 	&"bog_slimelet": 0.8,
+	# Broodmother (flying carrier, 2026-12-18): a bigger moth with its sac.
+	&"ashwing_broodmother": 1.75,
 }
 ## Monsters drawn with another id's model file (a family that shares one
 ## mesh at different MODEL_SCALE sizes).

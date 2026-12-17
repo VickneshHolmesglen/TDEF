@@ -170,3 +170,7 @@ var carried_gold: int = 0
 var fleeing: bool = false
 ## Necromancer (2026-12-16): seconds until it next tries to raise the fallen.
 var raise_cooldown_remaining: float = 0.0
+## Flying carrier (2026-12-18): drops of cargo still on board, and seconds
+## until the next one is ready.
+var carry_drops_left: int = 0
+var carry_cooldown_remaining: float = 0.0

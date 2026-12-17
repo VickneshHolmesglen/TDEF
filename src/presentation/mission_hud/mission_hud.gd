@@ -263,6 +263,7 @@ func _ready() -> void:
 	GEventBus.swarm_released.connect(_on_swarm_released)
 	GEventBus.gold_stolen.connect(_on_gold_stolen)
 	GEventBus.monsters_raised.connect(_on_monsters_raised)
+	GEventBus.carrier_dropped.connect(_on_carrier_dropped)
 	GEventBus.stolen_gold_recovered.connect(_on_stolen_gold_recovered)
 	GEventBus.thief_escaped.connect(_on_thief_escaped)
 	_build_skill_slots()
@@ -347,6 +348,7 @@ func _exit_tree() -> void:
 		GEventBus.gold_stolen.disconnect(_on_gold_stolen)
 	if GEventBus.monsters_raised.is_connected(_on_monsters_raised):
 		GEventBus.monsters_raised.disconnect(_on_monsters_raised)
+		GEventBus.carrier_dropped.disconnect(_on_carrier_dropped)
 		GEventBus.stolen_gold_recovered.disconnect(_on_stolen_gold_recovered)
 		GEventBus.thief_escaped.disconnect(_on_thief_escaped)
 	GEventBus.mission_launched.disconnect(_on_mission_launched_show_combat_cluster)
@@ -1444,6 +1446,11 @@ func _on_gold_stolen(_entity_id: int, amount: int, _world_position: Vector2) -> 
 ## Necromancer (2026-12-16): fallen monsters rose again.
 func _on_monsters_raised(_necromancer_id: int, count: int, _world_position: Vector2) -> void:
 	_show_toast(tr("HUD_TOAST_MONSTERS_RAISED") % count)
+
+
+## A flying carrier dropped its cargo onto the lane.
+func _on_carrier_dropped(_carrier_id: int, count: int, _world_position: Vector2) -> void:
+	_show_toast(tr("HUD_TOAST_CARRIER_DROPPED") % count)
 
 
 ## A thief was caught: its stolen gold is back in the purse.
