@@ -101,3 +101,4 @@ Details for each are in `log.md`.
 96. Added the Bog Slime family to The Coilmarsh: a Great Bog Slime bursts in a splash of green goo into two Bog Slimes, and each of those into two quick Slimelets; they burn easily but shrug off poison
 97. Added the Ashwing Broodmother to The Ashfields, a violet moth hauling a glowing cocoon that drops Spore Skitterlings onto the lane as it flies over; shoot it down early and the rest of its brood never lands
 98. The Seer's Lantern now uncovers stealthed monsters like the Shade Stalker within its aura, so your towers can shoot them even when the hero is elsewhere
+99. Added the Goblin Wallbreaker to The Foothills: a goblin with a huge stone maul that stops beside your towers and smashes them, cracking the ground and knocking off stone chips. Kill it before it reaches your defences
