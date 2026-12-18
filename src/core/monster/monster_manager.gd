@@ -1730,12 +1730,16 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	if res.is_flying():
 		instance.set_flying(true)
 	entity.monster_instance = instance
-	# Wave start: a wave spawn steps out of its lane's open portal.
+	# Wave start: a wave spawn arrives at its lane's open portal: walkers step
+	# out of the rift, critters and burrowers dig up, flyers swoop down.
 	if split_origin.is_empty():
 		var portal: SpawnPortal = get_spawn_portal(spawn_cell)
 		if portal != null and portal.is_open():
-			instance.set_body_scale(1.0, true)
-			portal.pulse()
+			var entrance: MonsterInstance.SpawnEntrance = MonsterInstance.spawn_entrance_for(
+					res.monster_id, res.is_flying(), res.is_burrower())
+			instance.play_spawn_entrance(entrance)
+			if entrance == MonsterInstance.SpawnEntrance.PORTAL:
+				portal.pulse()
 	if swarmling:
 		instance.set_body_scale(SWARMLING_BODY_SCALE, true)
 	if split_origin.get("dropped", false):

@@ -459,6 +459,71 @@ func play_drop_in(height: float) -> void:
 	tween.tween_callback(_play_landing_dust)
 
 
+# --- Spawn entrances (2026-12-19) ----------------------------------------------
+## How a wave spawn arrives at its lane's spawn cell (play_spawn_entrance).
+enum SpawnEntrance {
+	PORTAL,  ## steps out of the open rift with a scale pop (walkers, brutes)
+	BURROW,  ## bursts up out of the ground in a spray of dirt (critters, slimes, burrowers)
+	SKY,     ## swoops down from high above to its flying height (flyers)
+}
+## Sky entrance: start height above the flying height (world units) and the swoop.
+const SKY_ENTRANCE_HEIGHT_PX: float = 150.0
+const SKY_ENTRANCE_SECONDS: float = 0.55
+## Burrow entrance: the mound shows this long before the body bursts out.
+const BURROW_ENTRANCE_HOLD_SECONDS: float = 0.3
+var _entrance: SpawnEntrance = SpawnEntrance.PORTAL
+
+
+## The entrance a wave spawn plays: flyers come from the sky, burrowers and the
+## hopping or scurrying families (UnitModel3D.GaitStyle) dig up out of the
+## ground, everything else steps out of the portal.
+## Example: `MonsterInstance.spawn_entrance_for(&"rift_hound", false, false)` -> BURROW
+static func spawn_entrance_for(monster_id: StringName, flying: bool, burrower: bool) -> SpawnEntrance:
+	if flying:
+		return SpawnEntrance.SKY
+	if burrower:
+		return SpawnEntrance.BURROW
+	var model_id: StringName = UnitModel3D.MODEL_ALIAS.get(monster_id, monster_id)
+	var gait: UnitModel3D.GaitStyle = UnitModel3D.gait_style_for(model_id, false)
+	if gait == UnitModel3D.GaitStyle.HOP or gait == UnitModel3D.GaitStyle.SCURRY:
+		return SpawnEntrance.BURROW
+	return SpawnEntrance.PORTAL
+
+
+## Plays a wave spawn's arrival (see SpawnEntrance). Presentation only: the
+## monster walks and can be hit from the first frame. Reduce Motion: PORTAL and
+## SKY appear in place; BURROW only throws up its dirt.
+## Example: `instance.play_spawn_entrance(MonsterInstance.SpawnEntrance.SKY)`
+func play_spawn_entrance(entrance: SpawnEntrance) -> void:
+	_entrance = entrance
+	match entrance:
+		SpawnEntrance.SKY:
+			if ReduceMotion.enabled():
+				return
+			_set_drop_lift(SKY_ENTRANCE_HEIGHT_PX)
+			var tween := create_tween()
+			tween.tween_method(_set_drop_lift, SKY_ENTRANCE_HEIGHT_PX, 0.0, SKY_ENTRANCE_SECONDS) \
+					.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		SpawnEntrance.BURROW:
+			if ReduceMotion.enabled():
+				var puff := create_tween()
+				puff.tween_method(_set_puff_t, 1.0, 0.0, BURROW_PUFF_SECONDS)
+				return
+			_burrowed = true
+			_burrow_time = 0.0
+			_set_burrow_t(1.0)
+			var hold := create_tween()
+			hold.tween_interval(BURROW_ENTRANCE_HOLD_SECONDS)
+			hold.tween_callback(set_burrowed.bind(false))
+		_:
+			set_body_scale(_body_scale, true)
+
+
+## The last entrance played (PORTAL until play_spawn_entrance is called).
+func get_spawn_entrance() -> SpawnEntrance:
+	return _entrance
+
+
 ## Height still to fall (0 once landed).
 func get_drop_lift() -> float:
 	return _drop_lift
