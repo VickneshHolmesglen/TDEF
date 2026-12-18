@@ -759,7 +759,8 @@ func apply_zone_slow(target_monster_id: int, source: StringName, effect_value: f
 ## times dash/haste and the water multiplier while a ground monster wades.
 ## Never mutates entity.scaled_speed itself.
 func _effective_speed(entity: MonsterEntity) -> float:
-	if entity.stun_remaining > 0.0 or entity.blocked_remaining > 0.0:
+	if entity.stun_remaining > 0.0 or entity.blocked_remaining > 0.0 \
+			or entity.ambush_surface_remaining > 0.0:
 		return 0.0
 	var multiplier: float = 1.0
 	for slow: ActiveSlowEffect in entity.active_slow_effects:
@@ -1783,8 +1784,62 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 # ---------------------------------------------------------------------------
 
 func _on_monster_spawn_requested(payload: MonsterSpawnRequest) -> void:
-	spawn_monster(payload.monster_id, payload.spawn_cell, payload.wave_index,
+	var entity: MonsterEntity = spawn_monster(payload.monster_id, payload.spawn_cell, payload.wave_index,
 			payload.difficulty_tier, payload.wave_reward_scalar, true, payload.swarmling)
+	if entity != null and payload.surface_fraction > 0.0:
+		start_ambush_surface(entity, payload.surface_fraction)
+
+
+## Ambush burrowers (2026-12-19): seconds a burrower spends tremoring under its
+## surfacing spot (held, untargetable) before it bursts out, and the furthest
+## share of the route it may skip.
+const AMBUSH_TREMOR_SECONDS: float = 1.0
+const AMBUSH_MAX_FRACTION: float = 0.8
+
+
+## Route step an ambush burrower surfaces at: `fraction` of the way along a
+## route of `path_size` cells, never the first cell nor the gate cell. 0 when
+## the route is too short (it then walks out as usual).
+## Example: `MonsterManager.ambush_surface_step(21, 0.35)` -> 7
+static func ambush_surface_step(path_size: int, fraction: float) -> int:
+	if path_size < 3 or fraction <= 0.0:
+		return 0
+	var share: float = minf(fraction, AMBUSH_MAX_FRACTION)
+	return clampi(roundi(share * float(path_size - 1)), 1, path_size - 2)
+
+
+## Moves a fresh ground spawn under its route, `fraction` of the way to the
+## gate, where it tremors for AMBUSH_TREMOR_SECONDS (burrowed, held in place)
+## and then surfaces (GEventBus.burrower_surfaced). Returns false (nothing
+## changed) for flyers, monsters that aren't walking yet or a too-short route.
+## Example: `manager.start_ambush_surface(entity, 0.35)`
+func start_ambush_surface(entity: MonsterEntity, fraction: float) -> bool:
+	if entity == null or not is_instance_valid(entity) or entity.resource.is_flying() \
+			or entity.lifecycle_state != MonsterEntity.State.ACTIVE:
+		return false
+	var step: int = ambush_surface_step(entity.current_path.size(), fraction)
+	if step <= 0:
+		return false
+	entity.path_step_index = step
+	entity.path_anchor = _grid.cell_to_world(entity.current_path[step])
+	_sync_flow_position(entity)
+	entity.ambush_surface_remaining = AMBUSH_TREMOR_SECONDS
+	entity.burrowed = true
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.play_ambush_tremor()
+	return true
+
+
+## Counts down an ambush burrower's tremor; at 0 it bursts out of the ground.
+func _tick_ambush_surface(entity: MonsterEntity, delta: float) -> void:
+	entity.ambush_surface_remaining -= delta
+	if entity.ambush_surface_remaining > 0.0:
+		return
+	entity.ambush_surface_remaining = 0.0
+	if entity.resource.is_burrower():
+		entity.burrow_cooldown_remaining = entity.resource.burrow_interval_seconds
+	_set_burrowed(entity, false)
+	GEventBus.burrower_surfaced.emit(entity.entity_id, entity.global_position)
 
 
 func _on_wave_started(wave_number: int, _total_waves: int, _wave_difficulty: float) -> void:
@@ -2017,6 +2072,9 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 	for entity in active_monsters:
 		if not is_instance_valid(entity) or entity.lifecycle_state != MonsterEntity.State.ACTIVE:
 			continue
+		if entity.ambush_surface_remaining > 0.0:
+			_tick_ambush_surface(entity, delta)
+			continue  # still underground at its ambush spot: no pulses or digs
 		var res: MonsterResource = entity.resource
 		if res.is_healer() and entity.stun_remaining <= 0.0:
 			entity.heal_cooldown_remaining -= delta

@@ -55,6 +55,13 @@ extends Resource
 ## SWARMLING_REWARD_MULT of a kill. 0 = a normal single spawn.
 @export_range(0, 60) var swarm_count: int = 0
 
+## Ambush burrowers (2026-12-19): > 0 makes this monster dig under the first
+## stretch of its lane and surface this far along its route (0.35 = a third of
+## the way to the gate), past the first towers, after a
+## MonsterManager.AMBUSH_TREMOR_SECONDS tremor at that spot. Ignored for flyers
+## and swarms. 0 = it walks out of the spawn as usual.
+@export_range(0.0, 0.8) var surface_fraction: float = 0.0
+
 
 func _init(p_monster_id: StringName = &"", p_pre_delay: float = 0.0, p_difficulty_tier: int = 1,
 		p_spawn_cell_index: int = -1) -> void:
@@ -75,6 +82,7 @@ func to_payload(wave_index: int, wave_reward_scalar: float, spawn_cell: Vector2i
 	payload.wave_reward_scalar = wave_reward_scalar
 	payload.is_penultimate_wave = is_penultimate_wave
 	payload.swarmling = swarm_count > 0
+	payload.surface_fraction = surface_fraction if swarm_count <= 0 else 0.0
 	return payload
 
 

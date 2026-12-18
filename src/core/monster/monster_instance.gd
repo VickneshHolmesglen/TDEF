@@ -472,6 +472,8 @@ const SKY_ENTRANCE_SECONDS: float = 0.55
 ## Burrow entrance: the mound shows this long before the body bursts out.
 const BURROW_ENTRANCE_HOLD_SECONDS: float = 0.3
 var _entrance: SpawnEntrance = SpawnEntrance.PORTAL
+## The burrow entrance's hold-then-emerge tween (an ambush tremor cancels it).
+var _entrance_tween: Tween = null
 
 
 ## The entrance a wave spawn plays: flyers come from the sky, burrowers and the
@@ -512,11 +514,26 @@ func play_spawn_entrance(entrance: SpawnEntrance) -> void:
 			_burrowed = true
 			_burrow_time = 0.0
 			_set_burrow_t(1.0)
-			var hold := create_tween()
-			hold.tween_interval(BURROW_ENTRANCE_HOLD_SECONDS)
-			hold.tween_callback(set_burrowed.bind(false))
+			_entrance_tween = create_tween()
+			_entrance_tween.tween_interval(BURROW_ENTRANCE_HOLD_SECONDS)
+			_entrance_tween.tween_callback(set_burrowed.bind(false))
 		_:
 			set_body_scale(_body_scale, true)
+
+
+## Ambush burrowers (2026-12-19): the body starts fully underground under the
+## travelling dirt mound, whose tremor ring telegraphs the spot; the manager's
+## set_burrowed(false) bursts it out. Cancels a running spawn entrance.
+## Example: `instance.play_ambush_tremor()`
+func play_ambush_tremor() -> void:
+	if _entrance_tween != null and _entrance_tween.is_valid():
+		_entrance_tween.kill()
+	if _burrow_tween != null and _burrow_tween.is_valid():
+		_burrow_tween.kill()
+	_entrance = SpawnEntrance.BURROW
+	_burrowed = true
+	_burrow_time = 0.0
+	_set_burrow_t(1.0)
 
 
 ## The last entrance played (PORTAL until play_spawn_entrance is called).

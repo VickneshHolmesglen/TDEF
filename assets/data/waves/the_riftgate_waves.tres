@@ -431,11 +431,13 @@ pre_delay = 1.2
 script = ExtResource("3_entry")
 monster_id = &"rift_hound"
 pre_delay = 1.2
+surface_fraction = 0.35
 
 [sub_resource type="Resource" id="Resource_riftgate_w9_e14"]
 script = ExtResource("3_entry")
 monster_id = &"rift_hound"
 pre_delay = 1.2
+surface_fraction = 0.35
 
 [sub_resource type="Resource" id="Resource_riftgate_wave_9"]
 script = ExtResource("2_script")

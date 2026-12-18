@@ -149,6 +149,9 @@ var windup_remaining: float = 0.0
 var burrow_cooldown_remaining: float = 0.0
 var burrow_remaining: float = 0.0
 var burrowed: bool = false
+## Ambush burrowers (2026-12-19): seconds of tremor left before it surfaces
+## mid-lane (> 0 while it waits underground, held in place).
+var ambush_surface_remaining: float = 0.0
 ## Sabotage (2026-12-07): seconds until the next jinx bomb.
 var sabotage_cooldown_remaining: float = 0.0
 ## Siege (2026-12-18): seconds until the next tower slam.

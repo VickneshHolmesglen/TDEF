@@ -134,11 +134,13 @@ pre_delay = 1.2
 script = ExtResource("3_entry")
 monster_id = &"spore_skitterling"
 pre_delay = 1.2
+surface_fraction = 0.35
 
 [sub_resource type="Resource" id="Resource_duskwood_w5_e6"]
 script = ExtResource("3_entry")
 monster_id = &"spore_skitterling"
 pre_delay = 1.2
+surface_fraction = 0.35
 
 [sub_resource type="Resource" id="Resource_duskwood_wave_5"]
 script = ExtResource("2_script")

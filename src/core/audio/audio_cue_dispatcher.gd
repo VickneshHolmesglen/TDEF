@@ -342,6 +342,8 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.supply_cache_collected, func(_a: int, _b: Vector2, _c: int, _d: int) -> void: dispatch_cue(&"supply_cache_opened"))
 	_wire(GEventBus.ambush_announced, func(_a: PackedVector2Array, _b: float, _c: int) -> void: dispatch_cue(&"ambush_announced"))
 	_wire(GEventBus.ambush_sprung, func(_a: Vector2, _b: int) -> void: dispatch_cue(&"ambush_sprung"))
+	# Ambush burrowers (2026-12-19) burst out with the ambush cue.
+	_wire(GEventBus.burrower_surfaced, func(_a: int, _b: Vector2) -> void: dispatch_cue(&"ambush_sprung"))
 	_wire(GEventBus.swarm_released, func(_a: int, _b: StringName, _c: int) -> void: dispatch_cue(&"swarm_released"))
 	# Thieves (2026-12-16) reuse cues: the grab sounds like a gate hit, the
 	# recovered gold like a pickup.

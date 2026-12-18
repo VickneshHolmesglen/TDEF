@@ -243,6 +243,11 @@ signal ambush_announced(approach: PackedVector2Array, warning_seconds: float, pa
 ## Key subscribers: MissionScene (marker burst), audio.
 signal ambush_sprung(entry_position: Vector2, pack_size: int)
 
+## Ambush burrowers (2026-12-19): monster `entity_id` burst out of the ground
+## at `position`, partway down the lane, after its tremor.
+## Key subscribers: audio.
+signal burrower_surfaced(entity_id: int, position: Vector2)
+
 ## The announced ambush was called off before it broke in (wave or mission ended).
 ## Key subscribers: MissionScene (marker fades out).
 signal ambush_cancelled()
