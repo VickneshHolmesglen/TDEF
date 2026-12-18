@@ -85,13 +85,16 @@ const DISSOLVE_SHADER: Shader = preload("res://src/shaders/dissolve.gdshader")
 ## unrecognized value falls back to STANDARD's config, matching this
 ## session's established unrecognized-value-fallback convention).
 ## goo_splat: the monster splits on death; adds the goo splash.
-func configure(monster_id: StringName, tier: int, goo_splat: bool = false) -> void:
+## ghost: false when a 3D body plays its own death (MonsterDiedEvent.body_3d),
+## which replaces the 2D dissolve ghost.
+func configure(monster_id: StringName, tier: int, goo_splat: bool = false, ghost: bool = true) -> void:
 	var config: Dictionary = TIER_CONFIGS.get(tier, TIER_CONFIGS[0]) as Dictionary
 	_self_destruct_time = config["duration"] as float
 	if goo_splat:
 		_start_goo_splat(tier)
 
-	_spawn_dissolve_ghost(monster_id, tier, config)
+	if ghost:
+		_spawn_dissolve_ghost(monster_id, tier, config)
 	_spawn_particle_burst(config)
 	if (config.get("ring_diameter", 0.0) as float) > 0.0:
 		_spawn_shockwave_ring(config)

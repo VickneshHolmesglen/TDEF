@@ -909,7 +909,7 @@ func _spawn_monster_death_vfx(payload: MonsterDiedEvent) -> void:
 	_dynamic_visuals_root.add_child(vfx)
 	vfx.global_position = payload.world_position
 	vfx.configure(payload.monster_id, payload.tier,
-			_monster_manager.is_splitter_monster(payload.monster_id))
+			_monster_manager.is_splitter_monster(payload.monster_id), not payload.body_3d)
 	# Boss/elite kill shake and hit stop live in ImpactFeedback.
 
 

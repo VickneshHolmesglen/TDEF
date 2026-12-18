@@ -315,6 +315,7 @@ func _ready() -> void:
 func play_hit_flash() -> void:
 	if _model != null:
 		_model.play_hit_flash()
+		_model.play_flinch()
 	if _hit_flash_tween != null and _hit_flash_tween.is_valid():
 		_hit_flash_tween.kill()
 	_hit_flash_material.set_shader_parameter("flash_amount", 1.0)
@@ -820,6 +821,20 @@ func configure(monster_id: StringName, tier: int = 0, display_name: String = "")
 ## (no mission scenery) keeps the 2D sprite.
 func set_scenery(scenery: Hd2dScenery) -> void:
 	_scenery = scenery
+
+
+## Killed (not breached): the 3D body plays its death (UnitModel3D.play_death)
+## where it fell and frees itself; this instance lets go of it, so freeing the
+## monster no longer takes the body with it. Returns false (and does nothing)
+## for a 2D monster.
+## Example: `ev.body_3d = entity.monster_instance.play_death()`
+func play_death() -> bool:
+	if _model == null or not is_instance_valid(_model):
+		return false
+	var body: UnitModel3D = _model
+	_model = null
+	body.play_death(FLY_HEIGHT_PX if _flying else 0.0, _tier == 2)
+	return true
 
 
 ## The 3D model, or null when this monster renders in 2D.

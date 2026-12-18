@@ -35,3 +35,6 @@ extends Resource
 ## Elite affix the monster carried (&"" for none). Reward consumers scale
 ## XP and drop quantity by MonsterManager.affix_reward_multiplier(affix).
 @export var affix: StringName = &""
+## True when the monster's 3D body plays its own death animation
+## (UnitModel3D.play_death), so MonsterDeathVFX skips the 2D dissolve ghost.
+@export var body_3d: bool = false

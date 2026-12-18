@@ -61,7 +61,51 @@ const MOVE_EPSILON: float = 0.05
 const TURN_SPEED: float = 12.0
 const HIT_FLASH_DURATION: float = 0.18
 
+## How a monster's body goes down when it dies (play_death).
+enum DeathStyle {
+	TOPPLE,  ## two-legged: tips onto its side and sinks into the ground
+	SPLAT,   ## jelly and sacs: squashes flat and spreads out
+	FLIP,    ## small critters: hops up, flips belly-up and lands
+	FALL,    ## flyers: spirals down to the ground
+}
+## Model ids that don't topple (flyers fall whatever their id says).
+const DEATH_STYLE_BY_MODEL: Dictionary[StringName, DeathStyle] = {
+	&"bog_slime": DeathStyle.SPLAT,
+	&"brood_sac": DeathStyle.SPLAT,
+	&"spore_skitterling": DeathStyle.FLIP,
+	&"rift_hound": DeathStyle.FLIP,
+	&"mossback_toad": DeathStyle.FLIP,
+	&"duskfang_fox": DeathStyle.FLIP,
+	&"glimmer_hare": DeathStyle.FLIP,
+}
+## Death length in seconds (motion, then the last DEATH_FADE_SHARE fades out).
+const DEATH_SECONDS: float = 0.75
+const DEATH_SECONDS_BOSS: float = 1.4
+const DEATH_FADE_SHARE: float = 0.4
+## Reduce Motion: no movement, a short fade only.
+const DEATH_SECONDS_REDUCED: float = 0.25
+## Topple: sideways tilt (degrees) and how far the body sinks (metres).
+const TOPPLE_DEGREES: float = 88.0
+const TOPPLE_SINK_M: float = 0.35
+## Flip: hop height (metres) and roll (degrees, belly-up).
+const FLIP_HOP_M: float = 0.45
+const FLIP_DEGREES: float = 180.0
+## Fall: spin (degrees) and tilt on the way down to the ground.
+const FALL_SPIN_DEGREES: float = 360.0
+const FALL_TILT_DEGREES: float = 70.0
+## Hurt flinch: body squashes and leans back for FLINCH_SECONDS.
+const FLINCH_SECONDS: float = 0.14
+const FLINCH_SQUASH: float = 0.86
+const FLINCH_LEAN_DEGREES: float = 12.0
+
 var _player: AnimationPlayer = null
+## Pivot between this node and the glb: flinches and deaths move it, so they
+## never fight advance()'s placement and facing or set_body_scale().
+var _rig: Node3D = null
+var _model_id: StringName = &""
+var _flinch_tween: Tween = null
+var _death_tween: Tween = null
+var _dying: bool = false
 var _walk: StringName = &""
 var _phase: float = 0.0
 var _yaw: float = 0.0
@@ -103,7 +147,11 @@ func set_body_scale(body_scale: float) -> void:
 func build(monster_id: StringName, size_scale: float = 1.0) -> void:
 	var scene: PackedScene = load(_path(monster_id)) as PackedScene
 	var root: Node3D = scene.instantiate() as Node3D
-	add_child(root)
+	_model_id = MODEL_ALIAS.get(monster_id, monster_id)
+	_rig = Node3D.new()
+	_rig.name = "Rig"
+	add_child(_rig)
+	_rig.add_child(root)
 	_base_scale = Vector3.ONE * PX_PER_METRE * size_scale * MODEL_SCALE.get(monster_id, 1.0)
 	scale = _base_scale
 	for node: Node in root.find_children("*", "GeometryInstance3D", true, false):
@@ -199,6 +247,8 @@ func _attach(attachment_id: StringName) -> Array:
 ## rest pose. z_stretch: Hd2dScenery.get_z_stretch(), so the facing matches
 ## what the player sees.
 func advance(world: Vector3, moved: Vector2, delta: float, z_stretch: float) -> void:
+	if _dying:
+		return
 	position = world
 	visible = true
 	var dist: float = moved.length()
@@ -267,3 +317,90 @@ func set_alpha(alpha: float) -> void:
 	_alpha = alpha
 	for mesh: GeometryInstance3D in _meshes:
 		mesh.transparency = 1.0 - alpha
+
+
+## The death style for a model id; flyers always fall.
+## Example: `UnitModel3D.death_style_for(&"bog_slime", false)` -> SPLAT
+static func death_style_for(model_id: StringName, flying: bool) -> DeathStyle:
+	if flying:
+		return DeathStyle.FALL
+	return DEATH_STYLE_BY_MODEL.get(model_id, DeathStyle.TOPPLE)
+
+
+## Seconds play_death() takes before the model frees itself.
+static func death_seconds(boss: bool) -> float:
+	if ReduceMotion.enabled():
+		return DEATH_SECONDS_REDUCED
+	return DEATH_SECONDS_BOSS if boss else DEATH_SECONDS
+
+
+## A quick squash-and-lean-back when the creature is hit (skipped under
+## Reduce Motion and while dying). Rides on the rig, so the walk goes on.
+## Example: `model.play_flinch()`
+func play_flinch() -> void:
+	if _rig == null or _dying or ReduceMotion.enabled():
+		return
+	if _flinch_tween != null and _flinch_tween.is_valid():
+		_flinch_tween.kill()
+	_rig.scale = Vector3(1.0 / sqrt(FLINCH_SQUASH), FLINCH_SQUASH, 1.0 / sqrt(FLINCH_SQUASH))
+	# Models face +X: leaning back is a turn about Z.
+	_rig.rotation = Vector3(0.0, 0.0, deg_to_rad(FLINCH_LEAN_DEGREES))
+	_flinch_tween = create_tween().set_parallel(true)
+	_flinch_tween.tween_property(_rig, "scale", Vector3.ONE, FLINCH_SECONDS) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_flinch_tween.tween_property(_rig, "rotation", Vector3.ZERO, FLINCH_SECONDS) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## True once play_death() has started.
+func is_dying() -> bool:
+	return _dying
+
+
+## Plays this body's death where it stands (see DeathStyle), fades it out and
+## frees the model. The owner lets go of it first: from here the model runs
+## on its own, so it outlives the monster node.
+## fall_px: how high it flew above the ground (2D px; 0 = a ground monster),
+## a flyer falls that far; boss: a slower, heavier death.
+## Example: `model.play_death(0.0, false)`
+func play_death(fall_px: float, boss: bool) -> void:
+	if _dying:
+		return
+	_dying = true
+	if _flinch_tween != null and _flinch_tween.is_valid():
+		_flinch_tween.kill()
+	var seconds: float = death_seconds(boss)
+	_death_tween = create_tween()
+	if _rig == null or ReduceMotion.enabled():
+		_death_tween.tween_method(set_alpha, _alpha, 0.0, seconds)
+		_death_tween.tween_callback(queue_free)
+		return
+	_rig.scale = Vector3.ONE
+	_rig.rotation = Vector3.ZERO
+	var motion: float = seconds * (1.0 - DEATH_FADE_SHARE)
+	var fade: float = seconds * DEATH_FADE_SHARE
+	var moves := _death_tween.set_parallel(true)
+	match death_style_for(_model_id, fall_px > 0.0):
+		DeathStyle.SPLAT:
+			moves.tween_property(_rig, "scale", Vector3(1.5, 0.12, 1.5), motion * 0.6) \
+					.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		DeathStyle.FLIP:
+			moves.tween_property(_rig, "rotation:x", deg_to_rad(FLIP_DEGREES), motion) \
+					.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			moves.tween_property(_rig, "position:y", FLIP_HOP_M, motion * 0.4) \
+					.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			moves.tween_property(_rig, "position:y", 0.0, motion * 0.6).set_delay(motion * 0.4) \
+					.set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		DeathStyle.FALL:
+			moves.tween_property(_rig, "rotation:y", deg_to_rad(FALL_SPIN_DEGREES), motion) \
+					.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			moves.tween_property(_rig, "rotation:x", deg_to_rad(FALL_TILT_DEGREES), motion)
+			moves.tween_property(_rig, "position:y", -fall_px / maxf(scale.y, 0.001), motion) \
+					.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_:
+			# Topple onto its side (models face +X, so a roll about X).
+			moves.tween_property(_rig, "rotation:x", deg_to_rad(TOPPLE_DEGREES), motion) \
+					.set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+			moves.tween_property(_rig, "position:y", -TOPPLE_SINK_M, fade).set_delay(motion)
+	moves.tween_method(set_alpha, _alpha, 0.0, fade).set_delay(motion)
+	_death_tween.chain().tween_callback(queue_free)

@@ -375,6 +375,8 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 	ev.wave_reward_scalar = entity.spawn_wave_reward_scalar
 	ev.killer_tower_id = entity.last_hit_tower_id if kill_source == &"tower" else -1
 	ev.affix = entity.affix
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		ev.body_3d = entity.monster_instance.play_death()
 	_pending_deaths.append(ev)
 	entity.queue_free()
 
