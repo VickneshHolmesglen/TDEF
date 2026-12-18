@@ -102,3 +102,4 @@ Details for each are in `log.md`.
 97. Added the Ashwing Broodmother to The Ashfields, a violet moth hauling a glowing cocoon that drops Spore Skitterlings onto the lane as it flies over; shoot it down early and the rest of its brood never lands
 98. The Seer's Lantern now uncovers stealthed monsters like the Shade Stalker within its aura, so your towers can shoot them even when the hero is elsewhere
 99. Added the Goblin Wallbreaker to The Foothills: a goblin with a huge stone maul that stops beside your towers and smashes them, cracking the ground and knocking off stone chips. Kill it before it reaches your defences
+100. Monsters now die in a way that fits their body: goblins and brutes topple onto their side, slimes splat flat, small critters flip belly-up and flyers spiral to the ground, before fading away. Every monster also flinches when it is hit
