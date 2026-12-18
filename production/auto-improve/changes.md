@@ -106,3 +106,4 @@ Details for each are in `log.md`.
 101. Monsters now attack in a way that fits their body: goblins and brutes rear back and lunge, slimes stretch up and slam down flat, small critters pounce and flyers swoop. A monster that reaches your gate now strikes it before fading away
 102. Monsters now walk in their own way: goblins bob along, brutes and bosses sway and stomp, slimes hop with a squash and stretch, small critters scurry in quick bounds and flyers flutter up and down even while hovering
 103. Monsters held in place by a barricade, a stun or the hero no longer freeze stiffly: goblins shift their weight and glance around, brutes heave heavy breaths, slimes wobble and small critters twitch, each a little out of step with the rest
+104. Monsters now arrive in their own way at the start of the lane: flyers swoop down from the sky, slimes and small critters burst up out of the ground in a spray of dirt, and goblins and brutes step out of the glowing rift
