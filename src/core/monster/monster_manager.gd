@@ -953,6 +953,8 @@ func _pass2_boss_logic(delta: float) -> void:
 		if entity.boss_attack_prepare_remaining > 0:
 			entity.boss_attack_prepare_remaining -= 1
 			if entity.boss_attack_prepare_remaining == 0:
+				if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+					entity.monster_instance.play_attack()
 				GEventBus.boss_tower_attack_attempted.emit(
 						entity.entity_id,
 						entity.boss_locked_target_id,
@@ -1244,6 +1246,8 @@ func _advance_entity(entity: MonsterEntity, delta: float) -> void:
 					entity.lifecycle_state = MonsterEntity.State.BREACHED
 					GEventBus.monster_breached.emit(entity.entity_id,
 							entity.resource.monster_id, entity.resource.tier)
+					if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+						entity.monster_instance.play_breach()
 					entity.queue_free()
 				return
 		else:

@@ -506,6 +506,7 @@ func _draw_landing_dust() -> void:
 ## Example: `instance.play_siege_slam()`
 func play_siege_slam() -> void:
 	_siege_slams += 1
+	play_attack()
 	if _heading == Vector2.ZERO or ReduceMotion.enabled():
 		return
 	if _knock_tween != null and _knock_tween.is_valid():
@@ -837,6 +838,27 @@ func play_death() -> bool:
 	return true
 
 
+## The 3D body strikes in its family's style (UnitModel3D.play_attack): at
+## the Hero, a tower or the gate. Does nothing for a 2D monster.
+## Example: `instance.play_attack()`
+func play_attack() -> void:
+	if _model != null and is_instance_valid(_model):
+		_model.play_attack(_flying)
+
+
+## Breached (reached the gate): the 3D body strikes the gate, then fades and
+## frees itself; this instance lets go of it like play_death(). Returns false
+## (and does nothing) for a 2D monster.
+## Example: `entity.monster_instance.play_breach()`
+func play_breach() -> bool:
+	if _model == null or not is_instance_valid(_model):
+		return false
+	var body: UnitModel3D = _model
+	_model = null
+	body.play_gate_strike(_flying)
+	return true
+
+
 ## The 3D model, or null when this monster renders in 2D.
 func get_model_3d() -> UnitModel3D:
 	return _model
@@ -1065,6 +1087,7 @@ func clear_windup_telegraph() -> void:
 func play_windup_resolved(hit: bool) -> void:
 	if not is_inside_tree():
 		return
+	play_attack()
 	_kill_resolve_tween()
 	_resolve_hit = hit
 	_resolve_alpha = 1.0

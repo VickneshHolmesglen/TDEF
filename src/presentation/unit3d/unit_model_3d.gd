@@ -98,6 +98,48 @@ const FLINCH_SECONDS: float = 0.14
 const FLINCH_SQUASH: float = 0.86
 const FLINCH_LEAN_DEGREES: float = 12.0
 
+## How a monster's body strikes (play_attack): at the hero, a tower or the gate.
+enum StrikeStyle {
+	SWING,   ## two-legged: rears back, then lunges and leans into the blow
+	POUNCE,  ## small critters: crouch, then a forward leap
+	SLAM,    ## jelly and sacs: stretch tall, then flatten onto the target
+	DIVE,    ## flyers: rise, then swoop down and forward
+}
+## Model ids that don't swing (flyers dive whatever their id says).
+const STRIKE_STYLE_BY_MODEL: Dictionary[StringName, StrikeStyle] = {
+	&"bog_slime": StrikeStyle.SLAM,
+	&"brood_sac": StrikeStyle.SLAM,
+	&"spore_skitterling": StrikeStyle.POUNCE,
+	&"rift_hound": StrikeStyle.POUNCE,
+	&"mossback_toad": StrikeStyle.POUNCE,
+	&"duskfang_fox": StrikeStyle.POUNCE,
+	&"glimmer_hare": StrikeStyle.POUNCE,
+}
+## Attack beats in seconds: wind back, strike, hold the impact pose, settle.
+const ATTACK_WINDUP_SECONDS: float = 0.12
+const ATTACK_STRIKE_SECONDS: float = 0.07
+const ATTACK_HOLD_SECONDS: float = 0.06
+const ATTACK_SETTLE_SECONDS: float = 0.22
+## Swing: lean back, then lean into the blow (degrees) and step in (metres).
+const SWING_BACK_DEGREES: float = 16.0
+const SWING_FORWARD_DEGREES: float = -26.0
+const SWING_STEP_M: float = 0.18
+## Pounce: crouch squash, leap length and height (metres).
+const POUNCE_CROUCH: float = 0.78
+const POUNCE_LEAP_M: float = 0.38
+const POUNCE_HOP_M: float = 0.22
+## Slam: stretch (y) before, then the flatten (y) and spread (x/z) on impact.
+const SLAM_STRETCH: float = 1.3
+const SLAM_SQUASH: float = 0.6
+const SLAM_SPREAD: float = 1.35
+## Dive: rise, then swoop down and forward (metres), nose down (degrees).
+const DIVE_RISE_M: float = 0.15
+const DIVE_DROP_M: float = 0.3
+const DIVE_FORWARD_M: float = 0.25
+const DIVE_PITCH_DEGREES: float = -20.0
+## A breaching body fades over this long once its gate strike lands.
+const GATE_FADE_SECONDS: float = 0.25
+
 var _player: AnimationPlayer = null
 ## Pivot between this node and the glb: flinches and deaths move it, so they
 ## never fight advance()'s placement and facing or set_body_scale().
@@ -105,6 +147,8 @@ var _rig: Node3D = null
 var _model_id: StringName = &""
 var _flinch_tween: Tween = null
 var _death_tween: Tween = null
+var _attack_tween: Tween = null
+var _attacks: int = 0
 var _dying: bool = false
 var _walk: StringName = &""
 var _phase: float = 0.0
@@ -338,7 +382,7 @@ static func death_seconds(boss: bool) -> float:
 ## Reduce Motion and while dying). Rides on the rig, so the walk goes on.
 ## Example: `model.play_flinch()`
 func play_flinch() -> void:
-	if _rig == null or _dying or ReduceMotion.enabled():
+	if _rig == null or _dying or ReduceMotion.enabled() or is_attacking():
 		return
 	if _flinch_tween != null and _flinch_tween.is_valid():
 		_flinch_tween.kill()
@@ -369,6 +413,8 @@ func play_death(fall_px: float, boss: bool) -> void:
 	_dying = true
 	if _flinch_tween != null and _flinch_tween.is_valid():
 		_flinch_tween.kill()
+	if _attack_tween != null and _attack_tween.is_valid():
+		_attack_tween.kill()
 	var seconds: float = death_seconds(boss)
 	_death_tween = create_tween()
 	if _rig == null or ReduceMotion.enabled():
@@ -404,3 +450,98 @@ func play_death(fall_px: float, boss: bool) -> void:
 			moves.tween_property(_rig, "position:y", -TOPPLE_SINK_M, fade).set_delay(motion)
 	moves.tween_method(set_alpha, _alpha, 0.0, fade).set_delay(motion)
 	_death_tween.chain().tween_callback(queue_free)
+
+
+## The attack style for a model id; flyers always dive.
+## Example: `UnitModel3D.strike_style_for(&"rift_hound", false)` -> POUNCE
+static func strike_style_for(model_id: StringName, flying: bool) -> StrikeStyle:
+	if flying:
+		return StrikeStyle.DIVE
+	return STRIKE_STYLE_BY_MODEL.get(model_id, StrikeStyle.SWING)
+
+
+## Seconds one play_attack() motion takes.
+static func attack_seconds() -> float:
+	return ATTACK_WINDUP_SECONDS + ATTACK_STRIKE_SECONDS + ATTACK_HOLD_SECONDS + ATTACK_SETTLE_SECONDS
+
+
+## True while an attack motion is playing (flinches wait for it).
+func is_attacking() -> bool:
+	return _attack_tween != null and _attack_tween.is_valid() and _attack_tween.is_running()
+
+
+## Attack motions started so far (for tests; counted under Reduce Motion too).
+func get_attack_count() -> int:
+	return _attacks
+
+
+## Strikes along its facing in its family's style (see StrikeStyle): wind
+## back, strike, hold the impact, settle. Rides on the rig, so the walk and placement go on.
+## Reduce Motion skips the motion. flying: dive instead of the model's style.
+## Example: `model.play_attack(false)`
+func play_attack(flying: bool) -> void:
+	if _dying:
+		return
+	_attacks += 1
+	if _rig == null or ReduceMotion.enabled():
+		return
+	if _flinch_tween != null and _flinch_tween.is_valid():
+		_flinch_tween.kill()
+	if _attack_tween != null and _attack_tween.is_valid():
+		_attack_tween.kill()
+	_rig.position = Vector3.ZERO
+	_rig.rotation = Vector3.ZERO
+	_rig.scale = Vector3.ONE
+	_attack_tween = create_tween()
+	# Models face +X: forward is +X, leaning forward is a negative turn about Z.
+	var wind: Dictionary = {}
+	var strike: Dictionary = {}
+	match strike_style_for(_model_id, flying):
+		StrikeStyle.POUNCE:
+			wind = {"scale": Vector3(1.1, POUNCE_CROUCH, 1.1)}
+			strike = {"scale": Vector3(0.92, 1.12, 0.92),
+					"position": Vector3(POUNCE_LEAP_M, POUNCE_HOP_M, 0.0)}
+		StrikeStyle.SLAM:
+			wind = {"scale": Vector3(0.85, SLAM_STRETCH, 0.85)}
+			strike = {"scale": Vector3(SLAM_SPREAD, SLAM_SQUASH, SLAM_SPREAD),
+					"position": Vector3(SWING_STEP_M, 0.0, 0.0)}
+		StrikeStyle.DIVE:
+			wind = {"position": Vector3(-0.05, DIVE_RISE_M, 0.0),
+					"rotation": Vector3(0.0, 0.0, deg_to_rad(10.0))}
+			strike = {"position": Vector3(DIVE_FORWARD_M, -DIVE_DROP_M, 0.0),
+					"rotation": Vector3(0.0, 0.0, deg_to_rad(DIVE_PITCH_DEGREES))}
+		_:
+			wind = {"rotation": Vector3(0.0, 0.0, deg_to_rad(SWING_BACK_DEGREES)),
+					"position": Vector3(-0.05, 0.0, 0.0)}
+			strike = {"rotation": Vector3(0.0, 0.0, deg_to_rad(SWING_FORWARD_DEGREES)),
+					"position": Vector3(SWING_STEP_M, 0.0, 0.0)}
+	_tween_rig(wind, ATTACK_WINDUP_SECONDS, Tween.TRANS_SINE, Tween.EASE_OUT)
+	_tween_rig(strike, ATTACK_STRIKE_SECONDS, Tween.TRANS_QUAD, Tween.EASE_IN)
+	_attack_tween.tween_interval(ATTACK_HOLD_SECONDS)
+	_tween_rig({"position": Vector3.ZERO, "rotation": Vector3.ZERO, "scale": Vector3.ONE},
+			ATTACK_SETTLE_SECONDS, Tween.TRANS_BACK, Tween.EASE_OUT)
+
+
+## A leaking monster's last blow: it strikes the gate, then fades and frees
+## itself (the owner lets go of it first, like play_death).
+## Example: `model.play_gate_strike(false)`
+func play_gate_strike(flying: bool) -> void:
+	if _dying:
+		return
+	play_attack(flying)
+	_dying = true
+	var hold: float = 0.0 if ReduceMotion.enabled() else ATTACK_WINDUP_SECONDS + ATTACK_STRIKE_SECONDS
+	_death_tween = create_tween()
+	_death_tween.tween_method(set_alpha, _alpha, 0.0, GATE_FADE_SECONDS).set_delay(hold)
+	_death_tween.tween_callback(queue_free)
+
+
+## One beat of the attack: tweens every rig property in `to` together.
+func _tween_rig(to: Dictionary, seconds: float, trans: Tween.TransitionType,
+		ease_type: Tween.EaseType) -> void:
+	var first: bool = true
+	for property: String in to:
+		var chain: Tween = _attack_tween if first else _attack_tween.parallel()
+		chain.tween_property(_rig, property, to[property], seconds) \
+				.set_trans(trans).set_ease(ease_type)
+		first = false
