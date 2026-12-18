@@ -140,10 +140,66 @@ const DIVE_PITCH_DEGREES: float = -20.0
 ## A breaching body fades over this long once its gate strike lands.
 const GATE_FADE_SECONDS: float = 0.25
 
+## How a body moves on top of its walk cycle (advance): a per-family gait on
+## the "Gait" pivot, so the same rigged walk reads as a goblin's bob, a brute's
+## stomp, a slime's hop, a critter's scurry or a flyer's flutter.
+enum GaitStyle {
+	NONE,     ## the hero and creatures shown outside missions: walk cycle only
+	MARCH,    ## two-legged: a bob on every footfall and a light side roll
+	STOMP,    ## heavy brutes and bosses: a wide sway and a dip on each footfall
+	HOP,      ## jelly and sacs: one squash-and-stretch hop per stride
+	SCURRY,   ## small critters: quick low bounds, nose rocking up and down
+	FLUTTER,  ## flyers: bob and pitch in the air, moving or not
+}
+## Model ids that don't march (flyers flutter whatever their id says).
+const GAIT_STYLE_BY_MODEL: Dictionary[StringName, GaitStyle] = {
+	&"hero_warden": GaitStyle.NONE,
+	&"aurora_stag": GaitStyle.NONE,
+	&"armored_brute": GaitStyle.STOMP,
+	&"forest_troll_elite": GaitStyle.STOMP,
+	&"iron_colossus_elite": GaitStyle.STOMP,
+	&"bog_lurker_elite": GaitStyle.STOMP,
+	&"goblin_wallbreaker": GaitStyle.STOMP,
+	&"goblin_warlord_boss": GaitStyle.STOMP,
+	&"rift_sentinel_boss": GaitStyle.STOMP,
+	&"bog_slime": GaitStyle.HOP,
+	&"brood_sac": GaitStyle.HOP,
+	&"spore_skitterling": GaitStyle.SCURRY,
+	&"rift_hound": GaitStyle.SCURRY,
+	&"mossback_toad": GaitStyle.SCURRY,
+	&"duskfang_fox": GaitStyle.SCURRY,
+	&"glimmer_hare": GaitStyle.SCURRY,
+}
+## How fast the gait fades in when walking and out when standing (per second).
+const GAIT_BLEND_SPEED: float = 8.0
+## March: bob height (metres, twice per walk loop) and side roll (degrees).
+const MARCH_BOB_M: float = 0.05
+const MARCH_ROLL_DEGREES: float = 3.0
+## Stomp: side sway (degrees), footfall dip (metres) and a slight yaw twist.
+const STOMP_ROLL_DEGREES: float = 7.0
+const STOMP_DIP_M: float = 0.06
+const STOMP_YAW_DEGREES: float = 4.0
+## Hop: hop height (metres) and squash/stretch (share of height) per stride.
+const HOP_HEIGHT_M: float = 0.14
+const HOP_STRETCH: float = 0.18
+## Scurry: bound height (metres) and nose rock (degrees), two bounds per loop.
+const SCURRY_BOUND_M: float = 0.06
+const SCURRY_PITCH_DEGREES: float = 6.0
+## Flutter: bob height (metres), pitch (degrees) and beats per second.
+const FLUTTER_BOB_M: float = 0.08
+const FLUTTER_PITCH_DEGREES: float = 5.0
+const FLUTTER_HZ: float = 1.6
+
 var _player: AnimationPlayer = null
 ## Pivot between this node and the glb: flinches and deaths move it, so they
 ## never fight advance()'s placement and facing or set_body_scale().
 var _rig: Node3D = null
+## Gait pivot between the Rig and the glb (see GaitStyle).
+var _gait: Node3D = null
+var _gait_style: GaitStyle = GaitStyle.MARCH
+var _gait_amount: float = 0.0
+var _gait_time: float = 0.0
+var _flying: bool = false
 var _model_id: StringName = &""
 var _flinch_tween: Tween = null
 var _death_tween: Tween = null
@@ -195,7 +251,11 @@ func build(monster_id: StringName, size_scale: float = 1.0) -> void:
 	_rig = Node3D.new()
 	_rig.name = "Rig"
 	add_child(_rig)
-	_rig.add_child(root)
+	_gait = Node3D.new()
+	_gait.name = "Gait"
+	_rig.add_child(_gait)
+	_gait.add_child(root)
+	_gait_style = gait_style_for(_model_id, _flying)
 	_base_scale = Vector3.ONE * PX_PER_METRE * size_scale * MODEL_SCALE.get(monster_id, 1.0)
 	scale = _base_scale
 	for node: Node in root.find_children("*", "GeometryInstance3D", true, false):
@@ -309,6 +369,65 @@ func advance(world: Vector3, moved: Vector2, delta: float, z_stretch: float) -> 
 		_pose(LOOP_START + _phase * LOOP_LENGTH)
 	else:
 		_pose(REST_TIME)
+	_apply_gait(dist > MOVE_EPSILON, delta)
+
+
+## The model's gait (GaitStyle). Flyers always flutter.
+## Example: `UnitModel3D.gait_style_for(&"bog_slime", false)` -> HOP
+static func gait_style_for(model_id: StringName, flying: bool) -> GaitStyle:
+	if flying:
+		return GaitStyle.FLUTTER
+	return GAIT_STYLE_BY_MODEL.get(model_id, GaitStyle.MARCH) as GaitStyle
+
+
+## Tells the body it flies (MonsterInstance.set_flying): it flutters in place.
+func set_flying(flying: bool) -> void:
+	_flying = flying
+	_gait_style = gait_style_for(_model_id, flying)
+
+
+## Current gait (after set_flying).
+func get_gait_style() -> GaitStyle:
+	return _gait_style
+
+
+## Poses the Gait pivot: fades the gait in while walking (flutter always), out
+## while standing; Reduce Motion keeps the rest pose.
+func _apply_gait(moving: bool, delta: float) -> void:
+	if _gait == null:
+		return
+	var active: bool = _gait_style != GaitStyle.NONE and not ReduceMotion.enabled() \
+			and (moving or _gait_style == GaitStyle.FLUTTER)
+	_gait_amount = move_toward(_gait_amount, 1.0 if active else 0.0, GAIT_BLEND_SPEED * delta)
+	_gait_time += delta
+	var a: float = _gait_amount
+	var step: float = sin(TAU * _phase)  # 0 at each footfall, two per loop
+	var pos := Vector3.ZERO
+	var rot := Vector3.ZERO
+	var stretch: float = 1.0
+	match _gait_style:
+		GaitStyle.MARCH:
+			pos.y = absf(step) * MARCH_BOB_M
+			rot.x = step * deg_to_rad(MARCH_ROLL_DEGREES)
+		GaitStyle.STOMP:
+			pos.y = -pow(1.0 - absf(step), 4.0) * STOMP_DIP_M
+			rot.x = step * deg_to_rad(STOMP_ROLL_DEGREES)
+			rot.y = step * deg_to_rad(STOMP_YAW_DEGREES)
+		GaitStyle.HOP:
+			var air: float = sin(PI * _phase)  # one hop per stride
+			pos.y = air * HOP_HEIGHT_M
+			stretch = 1.0 + (air - 0.5) * 2.0 * HOP_STRETCH
+		GaitStyle.SCURRY:
+			pos.y = absf(sin(TAU * 2.0 * _phase)) * SCURRY_BOUND_M
+			rot.z = sin(TAU * 2.0 * _phase) * deg_to_rad(SCURRY_PITCH_DEGREES)
+		GaitStyle.FLUTTER:
+			var beat: float = sin(TAU * FLUTTER_HZ * _gait_time)
+			pos.y = beat * FLUTTER_BOB_M
+			rot.z = beat * deg_to_rad(FLUTTER_PITCH_DEGREES)
+	_gait.position = pos * a
+	_gait.rotation = rot * a
+	var sy: float = lerpf(1.0, stretch, a)
+	_gait.scale = Vector3(1.0 / sqrt(sy), sy, 1.0 / sqrt(sy))
 
 
 func _pose(time: float) -> void:
@@ -411,6 +530,8 @@ func play_death(fall_px: float, boss: bool) -> void:
 	if _dying:
 		return
 	_dying = true
+	if _gait != null:
+		_gait.transform = Transform3D.IDENTITY
 	if _flinch_tween != null and _flinch_tween.is_valid():
 		_flinch_tween.kill()
 	if _attack_tween != null and _attack_tween.is_valid():

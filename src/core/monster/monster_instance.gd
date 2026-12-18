@@ -351,6 +351,8 @@ var _heal_tween: Tween = null
 func set_flying(flying: bool) -> void:
 	_flying = flying
 	_apply_sprite_position()
+	if _model != null:
+		_model.set_flying(flying)
 
 
 # --- Heavy-hit knockback (Impact pass slice 3, 2026-12-06) --------------------
@@ -872,6 +874,7 @@ func _configure_model(monster_id: StringName, tier: int) -> void:
 	_model.name = "UnitModel3D_%d" % get_instance_id()
 	_scenery.get_dynamic_root().add_child(_model)
 	_model.build(monster_id, TARGET_LONG_EDGE_BY_TIER.get(tier, 64.0) / TARGET_LONG_EDGE_BY_TIER[0])
+	_model.set_flying(_flying)
 
 
 ## With a 3D model the sprite and its 2D contact shadow give way (the model
