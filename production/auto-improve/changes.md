@@ -107,3 +107,4 @@ Details for each are in `log.md`.
 102. Monsters now walk in their own way: goblins bob along, brutes and bosses sway and stomp, slimes hop with a squash and stretch, small critters scurry in quick bounds and flyers flutter up and down even while hovering
 103. Monsters held in place by a barricade, a stun or the hero no longer freeze stiffly: goblins shift their weight and glance around, brutes heave heavy breaths, slimes wobble and small critters twitch, each a little out of step with the rest
 104. Monsters now arrive in their own way at the start of the lane: flyers swoop down from the sky, slimes and small critters burst up out of the ground in a spray of dirt, and goblins and brutes step out of the glowing rift
+105. In a later wave on most maps, a few skitterlings or rift hounds now dig under the first towers: a rumbling dirt mound shows where they'll come up a third of the way down the lane, and a second later they burst out of the ground
