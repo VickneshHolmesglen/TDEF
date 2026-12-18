@@ -104,3 +104,4 @@ Details for each are in `log.md`.
 99. Added the Goblin Wallbreaker to The Foothills: a goblin with a huge stone maul that stops beside your towers and smashes them, cracking the ground and knocking off stone chips. Kill it before it reaches your defences
 100. Monsters now die in a way that fits their body: goblins and brutes topple onto their side, slimes splat flat, small critters flip belly-up and flyers spiral to the ground, before fading away. Every monster also flinches when it is hit
 101. Monsters now attack in a way that fits their body: goblins and brutes rear back and lunge, slimes stretch up and slam down flat, small critters pounce and flyers swoop. A monster that reaches your gate now strikes it before fading away
+102. Monsters now walk in their own way: goblins bob along, brutes and bosses sway and stomp, slimes hop with a squash and stretch, small critters scurry in quick bounds and flyers flutter up and down even while hovering
