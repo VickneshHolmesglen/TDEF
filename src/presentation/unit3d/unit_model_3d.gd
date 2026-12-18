@@ -190,6 +190,33 @@ const FLUTTER_BOB_M: float = 0.08
 const FLUTTER_PITCH_DEGREES: float = 5.0
 const FLUTTER_HZ: float = 1.6
 
+## Idle shuffle while a body stands held or blocked (on the same Gait pivot):
+## it starts after IDLE_DELAY_SECONDS of standing, so a brief stop stays still,
+## and fades in at IDLE_BLEND_SPEED. Each body gets its own phase so a held
+## crowd doesn't shuffle in step. Flyers keep fluttering instead; NONE stays.
+const IDLE_DELAY_SECONDS: float = 0.5
+const IDLE_BLEND_SPEED: float = 3.0
+## MARCH: shifts its weight from foot to foot, breathes, glances around.
+const IDLE_MARCH_ROLL_DEGREES: float = 4.0
+const IDLE_MARCH_HZ: float = 0.7
+const IDLE_LOOK_DEGREES: float = 12.0
+const IDLE_LOOK_HZ: float = 0.23
+const IDLE_BREATH: float = 0.025
+const IDLE_BREATH_HZ: float = 0.9
+## STOMP: heavy, slow breaths that heave the shoulders, a slow head turn.
+const IDLE_STOMP_BREATH: float = 0.045
+const IDLE_STOMP_HZ: float = 0.45
+const IDLE_STOMP_ROLL_DEGREES: float = 3.0
+const IDLE_STOMP_LOOK_DEGREES: float = 8.0
+## HOP: a restless jelly wobble.
+const IDLE_WOBBLE: float = 0.07
+const IDLE_WOBBLE_HZ: float = 1.8
+## SCURRY: twitchy nose bobs and quick glances.
+const IDLE_TWITCH_DEGREES: float = 5.0
+const IDLE_TWITCH_HZ: float = 3.0
+const IDLE_GLANCE_DEGREES: float = 18.0
+const IDLE_GLANCE_HZ: float = 0.4
+
 var _player: AnimationPlayer = null
 ## Pivot between this node and the glb: flinches and deaths move it, so they
 ## never fight advance()'s placement and facing or set_body_scale().
@@ -199,6 +226,10 @@ var _gait: Node3D = null
 var _gait_style: GaitStyle = GaitStyle.MARCH
 var _gait_amount: float = 0.0
 var _gait_time: float = 0.0
+var _idle_amount: float = 0.0
+var _still_seconds: float = 0.0
+## Per-body idle phase (0..1) from the instance id, so held crowds desync.
+var _idle_offset: float = 0.0
 var _flying: bool = false
 var _model_id: StringName = &""
 var _flinch_tween: Tween = null
@@ -256,6 +287,7 @@ func build(monster_id: StringName, size_scale: float = 1.0) -> void:
 	_rig.add_child(_gait)
 	_gait.add_child(root)
 	_gait_style = gait_style_for(_model_id, _flying)
+	_idle_offset = fposmod(float(get_instance_id()) * 0.618034, 1.0)
 	_base_scale = Vector3.ONE * PX_PER_METRE * size_scale * MODEL_SCALE.get(monster_id, 1.0)
 	scale = _base_scale
 	for node: Node in root.find_children("*", "GeometryInstance3D", true, false):
@@ -400,6 +432,11 @@ func _apply_gait(moving: bool, delta: float) -> void:
 			and (moving or _gait_style == GaitStyle.FLUTTER)
 	_gait_amount = move_toward(_gait_amount, 1.0 if active else 0.0, GAIT_BLEND_SPEED * delta)
 	_gait_time += delta
+	_still_seconds = 0.0 if moving else _still_seconds + delta
+	var idling: bool = not moving and _still_seconds >= IDLE_DELAY_SECONDS \
+			and not ReduceMotion.enabled() and _gait_style != GaitStyle.NONE \
+			and _gait_style != GaitStyle.FLUTTER
+	_idle_amount = move_toward(_idle_amount, 1.0 if idling else 0.0, IDLE_BLEND_SPEED * delta)
 	var a: float = _gait_amount
 	var step: float = sin(TAU * _phase)  # 0 at each footfall, two per loop
 	var pos := Vector3.ZERO
@@ -424,10 +461,35 @@ func _apply_gait(moving: bool, delta: float) -> void:
 			var beat: float = sin(TAU * FLUTTER_HZ * _gait_time)
 			pos.y = beat * FLUTTER_BOB_M
 			rot.z = beat * deg_to_rad(FLUTTER_PITCH_DEGREES)
+	var b: float = _idle_amount
+	var idle_rot := Vector3.ZERO
+	var idle_stretch: float = 1.0
+	if b > 0.0:
+		var t: float = _gait_time + _idle_offset * 10.0
+		match _gait_style:
+			GaitStyle.MARCH:
+				idle_rot.x = sin(TAU * IDLE_MARCH_HZ * t) * deg_to_rad(IDLE_MARCH_ROLL_DEGREES)
+				idle_rot.y = sin(TAU * IDLE_LOOK_HZ * t) * deg_to_rad(IDLE_LOOK_DEGREES)
+				idle_stretch = 1.0 + sin(TAU * IDLE_BREATH_HZ * t) * IDLE_BREATH
+			GaitStyle.STOMP:
+				var heave: float = sin(TAU * IDLE_STOMP_HZ * t)
+				idle_stretch = 1.0 + heave * IDLE_STOMP_BREATH
+				idle_rot.x = heave * deg_to_rad(IDLE_STOMP_ROLL_DEGREES)
+				idle_rot.y = sin(TAU * IDLE_LOOK_HZ * t) * deg_to_rad(IDLE_STOMP_LOOK_DEGREES)
+			GaitStyle.HOP:
+				idle_stretch = 1.0 + sin(TAU * IDLE_WOBBLE_HZ * t) * IDLE_WOBBLE
+			GaitStyle.SCURRY:
+				idle_rot.z = absf(sin(TAU * IDLE_TWITCH_HZ * t)) * deg_to_rad(IDLE_TWITCH_DEGREES)
+				idle_rot.y = sin(TAU * IDLE_GLANCE_HZ * t) * deg_to_rad(IDLE_GLANCE_DEGREES)
 	_gait.position = pos * a
-	_gait.rotation = rot * a
-	var sy: float = lerpf(1.0, stretch, a)
+	_gait.rotation = rot * a + idle_rot * b
+	var sy: float = lerpf(1.0, stretch, a) * lerpf(1.0, idle_stretch, b)
 	_gait.scale = Vector3(1.0 / sqrt(sy), sy, 1.0 / sqrt(sy))
+
+
+## How far the idle shuffle has faded in (0 walking, 1 fully idling).
+func get_idle_amount() -> float:
+	return _idle_amount
 
 
 func _pose(time: float) -> void:
