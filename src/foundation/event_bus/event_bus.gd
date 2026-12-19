@@ -273,6 +273,10 @@ signal stolen_gold_recovered(entity_id: int, amount: int, world_position: Vector
 ## A thief got back to its spawn with `amount` gold: it is gone for good. A
 ## monster_breached for it follows in the same frame.
 signal thief_escaped(entity_id: int, amount: int, world_position: Vector2)
+## Golden monster (2026-12-20): a rare wave spawn turned golden (fast, pays
+## MonsterManager.GOLDEN_REWARD_MULT and always drops loot). Emitter:
+## MonsterManager. Key subscribers: MissionHud (toast), audio.
+signal golden_monster_spawned(entity_id: int, monster_id: StringName, world_position: Vector2)
 ## Necromancer (2026-12-16): a necromancer raised `count` fallen monsters as
 ## risen copies (they spawn this frame). Emitter: MonsterManager. Key
 ## subscribers: MissionHud (toast), audio.

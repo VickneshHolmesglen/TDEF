@@ -358,8 +358,10 @@ func _process_drops(payload: MonsterDiedEvent) -> void:
 	# _hero_luck_drop_bonus, neither of which varies per entry -- hoisted out
 	# of the loop so it's computed once per kill instead of once per entry.
 	var boosted_drop_rate: float = clampf(table.base_drop_rate + _hero_luck_drop_bonus, 0.0, 1.0)
+	# A golden monster's kill drops every entry (MonsterManager.AFFIX_GOLDEN).
+	var always_drop: bool = payload.affix == MonsterManager.AFFIX_GOLDEN
 	for entry: DropEntry in table.entries:
-		if not _roll_drop_occurs(boosted_drop_rate):
+		if not always_drop and not _roll_drop_occurs(boosted_drop_rate):
 			continue
 		var quantity: int = _compute_drop_quantity(
 			entry.base_quantity,

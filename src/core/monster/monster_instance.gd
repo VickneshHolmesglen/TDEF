@@ -89,6 +89,7 @@ const AFFIX_COLORS: Dictionary[StringName, Color] = {
 	&"splitting": Color(0.95, 0.55, 0.95),
 	&"vampiric": Color(0.85, 0.1, 0.25),
 	&"risen": Color(0.55, 1.0, 0.75),
+	&"golden": Color(1.0, 0.82, 0.25),
 }
 ## Localised adjective for each affix, shown on the elite's name tag.
 const AFFIX_NAME_KEYS: Dictionary[StringName, String] = {
@@ -100,12 +101,19 @@ const AFFIX_NAME_KEYS: Dictionary[StringName, String] = {
 	&"splitting": "MONSTER_AFFIX_SPLITTING",
 	&"vampiric": "MONSTER_AFFIX_VAMPIRIC",
 	&"risen": "MONSTER_AFFIX_RISEN",
+	&"golden": "MONSTER_AFFIX_GOLDEN",
 }
 const AFFIX_TAG_FONT_SIZE: int = 12
 ## Necromancer (2026-12-16): the lasting wash on a risen body and the flash
 ## when one rises or a necromancer casts.
 const RISEN_TINT: Color = Color(0.72, 1.0, 0.8)
 const RISEN_MODEL_TINT_ALPHA: float = 0.35
+## Golden monster (2026-12-20): a warm gold wash on sprite and model, and a
+## ring of glints that circle the feet (GOLDEN_GLINT_SPEED rad/s).
+const GOLDEN_TINT: Color = Color(0.98, 0.7, 0.1)
+const GOLDEN_MODEL_TINT_ALPHA: float = 0.5
+const GOLDEN_GLINTS: int = 6
+const GOLDEN_GLINT_SPEED: float = 1.6
 const RAISE_FLASH_SECONDS: float = 0.6
 ## Shield bubble: radius as a share of the sprite's larger half-extent; the
 ## bright arc shrinks with the ward that is left (a meter, not just a tint).
@@ -249,6 +257,8 @@ var _charge_time: float = 0.0
 var _sack_time: float = 0.0
 ## Elite affix ring at the feet (elite-affixes-2026-11-04.md). &"" = none.
 var _affix: StringName = &""
+## Golden monster: seconds since spawn, drives the circling glints.
+var _golden_time: float = 0.0
 ## Shielded affix: ward left, 0..1 (0 hides the bubble).
 var _shield_fraction: float = 0.0
 var _body_scale: float = 1.0
@@ -435,6 +445,11 @@ func set_affix(affix: StringName) -> void:
 		if _model != null:
 			_model.set_base_tint(Color(RISEN_TINT, RISEN_MODEL_TINT_ALPHA))
 		_play_body_tint(AFFIX_COLORS[&"risen"], RAISE_FLASH_SECONDS)
+	elif affix == &"golden":
+		_sprite.modulate = GOLDEN_TINT
+		if _model != null:
+			_model.set_base_tint(Color(GOLDEN_TINT, GOLDEN_MODEL_TINT_ALPHA))
+		_play_body_tint(Color.WHITE, RAISE_FLASH_SECONDS)
 
 
 # --- Flying carrier (2026-12-18) -----------------------------------------------
@@ -1142,6 +1157,9 @@ func advance_animation(delta: float, preparing: bool = false) -> void:
 		_heal_time += delta
 		_heal_wave_t = maxf(0.0, _heal_wave_t - delta / HEAL_WAVE_SECONDS)
 		queue_redraw()  # marker bob and pulse wave
+	if _affix == &"golden":
+		_golden_time += delta
+		queue_redraw()  # circling glints
 	if _carried_gold > 0:
 		_sack_time += delta
 		queue_redraw()  # sack bob and glint
@@ -1763,6 +1781,18 @@ func _draw_affix_ring() -> void:
 				var a: float = TAU * float(i) / 6.0
 				draw_arc(Vector2.ZERO, r, a, a + TAU / 10.0, 6, color, 3.0, true)
 				draw_circle(Vector2(cos(a + TAU / 8.0), sin(a + TAU / 8.0)) * r, 2.5, color)
+		&"golden":
+			# A bright double ring with four-point glints circling it.
+			draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, color, 3.5, true)
+			draw_arc(Vector2.ZERO, r * 0.8, 0.0, TAU, 40, Color(color, 0.45), 2.0, true)
+			for i: int in GOLDEN_GLINTS:
+				var a: float = TAU * float(i) / float(GOLDEN_GLINTS) + _golden_time * GOLDEN_GLINT_SPEED
+				var at := Vector2(cos(a), sin(a)) * r
+				var s: float = 4.0 + 2.0 * sin(_golden_time * 5.0 + float(i))
+				draw_colored_polygon(PackedVector2Array([at + Vector2(0.0, -s), at + Vector2(s * 0.35, 0.0),
+						at + Vector2(0.0, s), at + Vector2(-s * 0.35, 0.0)]), Color(1.0, 0.97, 0.75))
+				draw_colored_polygon(PackedVector2Array([at + Vector2(-s, 0.0), at + Vector2(0.0, -s * 0.35),
+						at + Vector2(s, 0.0), at + Vector2(0.0, s * 0.35)]), Color(1.0, 0.97, 0.75))
 		&"vampiric":
 			# A thin ring with fangs pointing inward.
 			draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, color, 2.0, true)

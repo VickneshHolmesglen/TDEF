@@ -216,6 +216,7 @@ var _resource_table: Dictionary = {}     # StringName -> MonsterResource
 func _ready() -> void:
 	add_to_group(GROUP_NAME)
 	affix_rng.randomize()
+	golden_rng.randomize()
 	_grid = GGrid
 	_pathfinding = GPathfindingSystem
 	if _resource_table.is_empty():
@@ -1570,8 +1571,38 @@ const MAX_CORPSES: int = 24
 ## A necromancer with no body in reach looks again after this long.
 const RAISE_RETRY_SECONDS: float = 0.5
 
+## Golden monster (2026-12-20, Queue "Rare golden monster"): from wave
+## GOLDEN_FIRST_WAVE on, each STANDARD wave spawn has GOLDEN_CHANCE to turn
+## golden instead of rolling an affix, at most one per wave. It runs
+## GOLDEN_SPEED_MULT faster with GOLDEN_HP_MULT of the HP, and its kill pays
+## GOLDEN_REWARD_MULT XP and drop quantity, and every drop entry is
+## guaranteed (ResourceEconomy). Checked with tools/balance/progression_sim.py.
+const AFFIX_GOLDEN: StringName = &"golden"
+const GOLDEN_FIRST_WAVE: int = 2
+const GOLDEN_CHANCE: float = 0.02
+const GOLDEN_SPEED_MULT: float = 1.5
+const GOLDEN_HP_MULT: float = 0.8
+const GOLDEN_REWARD_MULT: float = 4.0
+
 ## Affix roll source; seed it in tests for a fixed affix.
 var affix_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Golden roll source, kept apart from affix_rng so seeded affix rolls are
+## unchanged; seed it (or set its state) in tests.
+var golden_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Wave index that already spawned a golden monster (0 = none yet).
+var _golden_wave: int = 0
+
+
+## True when a fresh wave spawn of `res` in `wave_index` turns golden: STANDARD
+## tier, from GOLDEN_FIRST_WAVE, no golden yet this wave, GOLDEN_CHANCE roll.
+## Example: `_roll_golden(goblin_runner, 1)` -> false (too early)
+func _roll_golden(res: MonsterResource, wave_index: int) -> bool:
+	if res.tier != 0 or wave_index < GOLDEN_FIRST_WAVE or wave_index == _golden_wave:
+		return false
+	if golden_rng.randf() >= GOLDEN_CHANCE:
+		return false
+	_golden_wave = wave_index
+	return true
 
 
 ## Reward multiplier for a kill carrying `affix` (1.0 when none, 0.25 for a
@@ -1586,6 +1617,8 @@ static func affix_reward_multiplier(affix: StringName) -> float:
 		return RISEN_REWARD_MULT
 	if affix == AFFIX_SWARMLING:
 		return SWARMLING_REWARD_MULT
+	if affix == AFFIX_GOLDEN:
+		return GOLDEN_REWARD_MULT
 	return AFFIX_REWARD_MULT
 
 
@@ -1652,7 +1685,12 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	# Speed scaling: base_speed × (1 + rate × (wave-1)) × tarot_scalar
 	var speed_mult := 1.0 + SPEED_WAVE_GROWTH_RATE * float(wave_index - 1)
 	var scaled_speed := maxf(0.1, res.base_speed * speed_mult * _tarot_speed_scalar)
-	var affix: StringName = _roll_affix(res, not split_origin.is_empty(), wave_index) if roll_affix and not swarmling else &""
+	var affix: StringName = &""
+	if roll_affix and not swarmling:
+		if split_origin.is_empty() and _roll_golden(res, wave_index):
+			affix = AFFIX_GOLDEN
+		else:
+			affix = _roll_affix(res, not split_origin.is_empty(), wave_index)
 	if swarmling:
 		scaled_hp = maxf(1.0, scaled_hp * SWARMLING_HP_FRACTION)
 		affix = AFFIX_SWARMLING
@@ -1664,6 +1702,9 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		scaled_speed *= AFFIX_SWIFT_SPEED_MULT
 	elif affix == &"fortified":
 		scaled_hp *= AFFIX_FORTIFIED_HP_MULT
+	elif affix == AFFIX_GOLDEN:
+		scaled_speed *= GOLDEN_SPEED_MULT
+		scaled_hp = maxf(1.0, scaled_hp * GOLDEN_HP_MULT)
 
 	_entity_id_counter += 1
 	var entity := MonsterEntity.new()
@@ -1724,6 +1765,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	instance.set_scenery(scenery)
 	instance.configure(res.monster_id, res.tier, res.display_name)
 	instance.set_affix(affix)
+	if affix == AFFIX_GOLDEN:
+		GEventBus.golden_monster_spawned.emit(entity.entity_id, res.monster_id, entity.global_position)
 	if entity.shield_hp > 0.0:
 		instance.set_shield_fraction(1.0)
 	if split_origin.has("body_scale"):

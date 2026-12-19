@@ -266,6 +266,7 @@ func _ready() -> void:
 	GEventBus.carrier_dropped.connect(_on_carrier_dropped)
 	GEventBus.stolen_gold_recovered.connect(_on_stolen_gold_recovered)
 	GEventBus.thief_escaped.connect(_on_thief_escaped)
+	GEventBus.golden_monster_spawned.connect(_on_golden_monster_spawned)
 	_build_skill_slots()
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_retry_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
@@ -351,6 +352,7 @@ func _exit_tree() -> void:
 		GEventBus.carrier_dropped.disconnect(_on_carrier_dropped)
 		GEventBus.stolen_gold_recovered.disconnect(_on_stolen_gold_recovered)
 		GEventBus.thief_escaped.disconnect(_on_thief_escaped)
+		GEventBus.golden_monster_spawned.disconnect(_on_golden_monster_spawned)
 	GEventBus.mission_launched.disconnect(_on_mission_launched_show_combat_cluster)
 
 
@@ -1461,6 +1463,11 @@ func _on_stolen_gold_recovered(_entity_id: int, amount: int, _world_position: Ve
 ## A thief made it back to its spawn: the gold is gone.
 func _on_thief_escaped(_entity_id: int, amount: int, _world_position: Vector2) -> void:
 	_show_toast(tr("HUD_TOAST_THIEF_ESCAPED") % amount)
+
+
+## Golden monster (2026-12-20): a rare, fast treasure monster is on the lane.
+func _on_golden_monster_spawned(_entity_id: int, _monster_id: StringName, _world_position: Vector2) -> void:
+	_show_toast(tr("HUD_TOAST_GOLDEN_MONSTER"))
 
 
 func _show_toast(text: String) -> void:

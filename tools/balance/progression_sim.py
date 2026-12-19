@@ -172,6 +172,12 @@ class Rules:
     std_first_wave: int = 3
     std_chance_per_wave: float = 0.04
     std_max_chance: float = 0.25
+    # Golden monster (MonsterManager.AFFIX_GOLDEN): a standard wave spawn turns
+    # golden with golden_chance from golden_first_wave (at most one per wave,
+    # not modelled: an upper bound) and pays x golden_mult instead of an affix.
+    golden_first_wave: int = 2
+    golden_chance: float = 0.02
+    golden_mult: float = 4.0
 
 
 def affix_kill_mult(tier: int, wave: int, rules: Rules, splitter: bool = False) -> float:
@@ -187,7 +193,9 @@ def affix_kill_mult(tier: int, wave: int, rules: Rules, splitter: bool = False) 
         return avg
     waves_in = wave - rules.std_first_wave + 1
     chance = 0.0 if waves_in <= 0 else min(rules.std_max_chance, rules.std_chance_per_wave * waves_in)
-    return 1.0 + chance * (avg - 1.0)
+    plain = 1.0 + chance * (avg - 1.0)
+    golden = rules.golden_chance if wave >= rules.golden_first_wave else 0.0
+    return golden * rules.golden_mult + (1.0 - golden) * plain
 
 
 def load_rules() -> Rules:
@@ -225,6 +233,9 @@ def load_rules() -> Rules:
     r.std_first_wave = gd_const(mm, "STANDARD_AFFIX_FIRST_WAVE", 3)
     r.std_chance_per_wave = gd_const(mm, "STANDARD_AFFIX_CHANCE_PER_WAVE", 0.04)
     r.std_max_chance = gd_const(mm, "STANDARD_AFFIX_MAX_CHANCE", 0.25)
+    r.golden_first_wave = gd_const(mm, "GOLDEN_FIRST_WAVE", 2)
+    r.golden_chance = gd_const(mm, "GOLDEN_CHANCE", 0.02)
+    r.golden_mult = gd_const(mm, "GOLDEN_REWARD_MULT", 4.0)
     return r
 
 
