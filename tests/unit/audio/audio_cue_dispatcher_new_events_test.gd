@@ -52,9 +52,11 @@ func test_tower_destroyed_dispatches_its_cue() -> void:
 
 
 func test_monster_deaths_in_one_burst_collapse_to_a_single_cue() -> void:
-	_dispatcher._dispatch_monster_died()
-	_dispatcher._dispatch_monster_died()
-	_dispatcher._dispatch_monster_died()
+	var death := MonsterDiedEvent.new()
+	death.monster_id = &"goblin_runner"
+	death.kill_source = "tower"
+	_dispatcher._dispatch_monster_deaths([death])
+	_dispatcher._dispatch_monster_deaths([death, death])
 	assert_int(_dispatcher.get_dispatch_count()).is_equal(1)
 	assert_that(_dispatcher.get_last_played_event()).is_equal(&"monster_died")
 

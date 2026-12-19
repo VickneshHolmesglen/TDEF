@@ -77,7 +77,8 @@ var _last_denied_event_msec: int = -DENIED_EVENT_MIN_GAP_MSEC
 ## A tower volley can kill a whole cluster in one frame; one death cue per window keeps deaths from
 ## stealing every combat_impact voice from tower hits (2026-10-05 placeholder cue pass).
 const MONSTER_DIED_MIN_GAP_MSEC: int = 70
-var _last_monster_died_msec: int = -MONSTER_DIED_MIN_GAP_MSEC
+## Last death cue time per cue name (one window per family, see _dispatch_monster_deaths).
+var _last_monster_died_msec: Dictionary[StringName, int] = {}
 
 ## Sentinel for "no hero_position_changed observed yet this mission" — distinct from any real cell.
 const UNKNOWN_CELL: Vector2i = Vector2i(-1, -1)
@@ -221,13 +222,45 @@ func _dispatch_hero_status(skill_id: StringName) -> void:
 	_dispatch_with_variant(StringName("hero_status_%s" % skill.effect_data.secondary_effect), &"hero_status_applied")
 
 
-## Collapses a burst of monster deaths (individual or batched) into one death cue per window.
-func _dispatch_monster_died() -> void:
+## The death-sound family of a monster (monster sounds, 2026-12-20): flyers are
+## &"flutter", everything else follows its 3D body's gait (UnitModel3D.GaitStyle):
+## &"march" (goblins and other walkers), &"stomp" (brutes and bosses), &"hop"
+## (slimes and sacs) or &"scurry" (small critters).
+## Example: `AudioCueDispatcher.monster_sound_family(&"bog_slime")` -> &"hop"
+static func monster_sound_family(monster_id: StringName) -> StringName:
+	var res: MonsterResource = GGameDataRegistry.get_monster_resource(monster_id)
+	var flying: bool = res != null and res.is_flying()
+	var model_id: StringName = UnitModel3D.MODEL_ALIAS.get(monster_id, monster_id)
+	match UnitModel3D.gait_style_for(model_id, flying):
+		UnitModel3D.GaitStyle.FLUTTER:
+			return &"flutter"
+		UnitModel3D.GaitStyle.STOMP:
+			return &"stomp"
+		UnitModel3D.GaitStyle.HOP:
+			return &"hop"
+		UnitModel3D.GaitStyle.SCURRY:
+			return &"scurry"
+	return &"march"
+
+
+## Plays a death cue for each killed monster in `payloads`: `monster_died_<family>`
+## (see monster_sound_family) from where it fell, or the generic `monster_died`
+## when the family has no cue. A burst collapses to one cue per family per
+## MONSTER_DIED_MIN_GAP_MSEC window, so a mixed pack still reads as goblins plus
+## slimes. Monsters swept away at wave end (kill_source "wave_end") are silent.
+func _dispatch_monster_deaths(payloads: Array) -> void:
 	var now: int = Time.get_ticks_msec()
-	if now - _last_monster_died_msec < MONSTER_DIED_MIN_GAP_MSEC:
-		return
-	_last_monster_died_msec = now
-	dispatch_cue(&"monster_died")
+	for payload: MonsterDiedEvent in payloads:
+		if payload == null or payload.kill_source == "wave_end":
+			continue
+		var variant := StringName("monster_died_%s" % monster_sound_family(payload.monster_id))
+		var cue: StringName = variant if _lookup.has(variant) else &"monster_died"
+		if now - _last_monster_died_msec.get(cue, -MONSTER_DIED_MIN_GAP_MSEC) < MONSTER_DIED_MIN_GAP_MSEC:
+			continue
+		_last_monster_died_msec[cue] = now
+		var cell := Vector2i(floori(payload.world_position.x / MonsterManager.CELL_SIZE),
+				floori(payload.world_position.y / MonsterManager.CELL_SIZE))
+		dispatch_cue(cue, _hero_distance_to(cell))
 
 
 ## Every attempt (first launch or a Retry) starts the spatial cache clean — a tower cell or Hero
@@ -411,8 +444,8 @@ func _connect_all_events() -> void:
 	# dispatch_cue(); the sound itself is data (assets/data/audio/cues/<event>.tres).
 	_wire(GEventBus.wave_started, func(_a: int, _b: int, _c: float) -> void: dispatch_cue(&"wave_started"))
 	_wire(GEventBus.wave_completed, func(_a: int, _b: int, _c: bool) -> void: dispatch_cue(&"wave_completed"))
-	_wire(GEventBus.monster_died, func(_a: MonsterDiedEvent) -> void: _dispatch_monster_died())
-	_wire(GEventBus.monsters_died_batch, func(_a: Array) -> void: _dispatch_monster_died())
+	_wire(GEventBus.monster_died, func(payload: MonsterDiedEvent) -> void: _dispatch_monster_deaths([payload]))
+	_wire(GEventBus.monsters_died_batch, func(payloads: Array) -> void: _dispatch_monster_deaths(payloads))
 	_wire(GEventBus.monster_breached, func(_a: int, _b: StringName, _c: int) -> void: dispatch_cue(&"monster_breached"))
 	_wire(GEventBus.hero_ultimate_activated, func() -> void: dispatch_cue(&"hero_ultimate_activated"))
 	_wire(GEventBus.hero_leveled_up, func(_a: int) -> void: dispatch_cue(&"hero_leveled_up"))
