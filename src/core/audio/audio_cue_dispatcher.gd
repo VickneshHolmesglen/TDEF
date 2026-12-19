@@ -87,6 +87,14 @@ var _last_monster_died_msec: Dictionary[StringName, int] = {}
 const MONSTER_GRUNT_MIN_GAP_MSEC: int = 120
 const MONSTER_HURT_MIN_GAP_MSEC: int = 250
 var _last_monster_vocal_msec: Dictionary[StringName, int] = {}
+## Footsteps (monster sounds slice 3, 2026-12-20): the stomp family (brutes, elites, bosses) thuds
+## once per lane cell entered, spatial, at most one footfall per MONSTER_FOOTSTEP_MIN_GAP_MSEC
+## across all stompers, so a pack reads as a steady rumble instead of a machine gun.
+const MONSTER_FOOTSTEP_MIN_GAP_MSEC: int = 160
+const MONSTER_FOOTSTEP_CUE: StringName = &"monster_footstep_stomp"
+var _last_monster_footstep_msec: int = -MONSTER_FOOTSTEP_MIN_GAP_MSEC
+## Entity ids of live stomp-family monsters, filled on spawn (one family lookup per monster).
+var _stomper_ids: Dictionary[int, bool] = {}
 ## Live monsters, cached from monster_spawned / monster_cell_entered (the attack events only carry
 ## an entity id): monster id, last cell and max HP. Erased on death and breach.
 var _monster_ids: Dictionary[int, StringName] = {}
@@ -290,13 +298,32 @@ func _on_monster_spawned(payload: MonsterSpawnedEvent) -> void:
 	_monster_ids[payload.entity_id] = payload.monster_id
 	_monster_cells[payload.entity_id] = payload.grid_position
 	_monster_hp_max[payload.entity_id] = payload.hp_max
+	if monster_sound_family(payload.monster_id) == &"stomp":
+		_stomper_ids[payload.entity_id] = true
 
 
 func _forget_monster(entity_id: int) -> void:
 	_monster_ids.erase(entity_id)
 	_monster_cells.erase(entity_id)
 	_monster_hp_max.erase(entity_id)
+	_stomper_ids.erase(entity_id)
 	_pending_hurt.erase(entity_id)
+
+
+## Updates a live monster's cell and, for the stomp family, plays a footfall from that cell
+## (throttled across all stompers, see MONSTER_FOOTSTEP_MIN_GAP_MSEC).
+## Example: `_on_monster_cell_entered(7, Vector2i(4, 2))` thuds if monster 7 is a brute.
+func _on_monster_cell_entered(entity_id: int, grid_cell: Vector2i) -> void:
+	if not _monster_ids.has(entity_id):
+		return
+	_monster_cells[entity_id] = grid_cell
+	if not _stomper_ids.has(entity_id) or not _lookup.has(MONSTER_FOOTSTEP_CUE):
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - _last_monster_footstep_msec < MONSTER_FOOTSTEP_MIN_GAP_MSEC:
+		return
+	_last_monster_footstep_msec = now
+	dispatch_cue(MONSTER_FOOTSTEP_CUE, _hero_distance_to(grid_cell))
 
 
 ## Plays `monster_<kind>_<family>` for a known live monster from its last cell, at most once per
@@ -351,6 +378,7 @@ func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _d
 	_monster_ids.clear()
 	_monster_cells.clear()
 	_monster_hp_max.clear()
+	_stomper_ids.clear()
 	_pending_hurt.clear()
 
 
@@ -501,8 +529,7 @@ func _connect_all_events() -> void:
 	# Monster vocals (2026-12-20): cache who is where, yelp on heavy hits.
 	_wire(GEventBus.monster_spawned, _on_monster_spawned)
 	_wire(GEventBus.monster_cell_entered, func(entity_id: int, grid_cell: Vector2i, _step: int) -> void:
-			if _monster_ids.has(entity_id):
-				_monster_cells[entity_id] = grid_cell)
+			_on_monster_cell_entered(entity_id, grid_cell))
 	_wire(GEventBus.monster_damage_number_requested, func(entity_id: int, pos: Vector2, amount: int, _crit: bool) -> void:
 			_on_monster_hit(entity_id, pos, amount))
 	_wire(GEventBus.tower_placement_blocked, func(_cells: Array, _cell: Vector2i) -> void: _dispatch_denied_event())
