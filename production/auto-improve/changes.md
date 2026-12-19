@@ -112,3 +112,4 @@ Details for each are in `log.md`.
 107. Added rare golden monsters: from wave 2, a regular monster sometimes turns golden, glowing gold with a sparkling ring and a "Golden" name tag, and runs much faster. Catch it before it reaches the gate for four times the XP and loot, and it always drops its loot
 108. Monsters now die with their own sound: goblins yelp, brutes groan and crash to the ground, slimes splat, small critters squeak and moths screech in a flurry of wings, louder when they fall near the hero
 109. Monsters now grunt when they land a blow on the hero and cry out in pain when a big hit doesn't kill them, each family with its own voice: goblin barks, brute bellows, slime blorps, critter squeals and moth squawks
+110. Big monsters can now be heard coming: brutes, elite giants and bosses thud with heavy footsteps as they walk the lane, louder the closer they are to the hero
