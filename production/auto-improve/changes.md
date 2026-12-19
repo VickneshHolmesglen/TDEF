@@ -109,3 +109,4 @@ Details for each are in `log.md`.
 104. Monsters now arrive in their own way at the start of the lane: flyers swoop down from the sky, slimes and small critters burst up out of the ground in a spray of dirt, and goblins and brutes step out of the glowing rift
 105. In a later wave on most maps, a few skitterlings or rift hounds now dig under the first towers: a rumbling dirt mound shows where they'll come up a third of the way down the lane, and a second later they burst out of the ground
 106. In a later wave on maps with moths, two Ashwing Moths now dive in halfway down the lane: a shadow with a red ring grows on the ground for a moment, then the moths swoop down onto it, past your first towers
+107. Added rare golden monsters: from wave 2, a regular monster sometimes turns golden, glowing gold with a sparkling ring and a "Golden" name tag, and runs much faster. Catch it before it reaches the gate for four times the XP and loot, and it always drops its loot
