@@ -80,6 +80,23 @@ const MONSTER_DIED_MIN_GAP_MSEC: int = 70
 ## Last death cue time per cue name (one window per family, see _dispatch_monster_deaths).
 var _last_monster_died_msec: Dictionary[StringName, int] = {}
 
+## Monster vocals (monster sounds slice 2, 2026-12-20): a family grunt when a monster's attack lands
+## on the hero, a pained yelp when one hit deals a heavy share of its max HP (ImpactFeedback's
+## HEAVY_HIT_FRACTION, the same hits that shake the camera and knock the body back) and leaves it
+## alive. One cue per family per window each.
+const MONSTER_GRUNT_MIN_GAP_MSEC: int = 120
+const MONSTER_HURT_MIN_GAP_MSEC: int = 250
+var _last_monster_vocal_msec: Dictionary[StringName, int] = {}
+## Live monsters, cached from monster_spawned / monster_cell_entered (the attack events only carry
+## an entity id): monster id, last cell and max HP. Erased on death and breach.
+var _monster_ids: Dictionary[int, StringName] = {}
+var _monster_cells: Dictionary[int, Vector2i] = {}
+var _monster_hp_max: Dictionary[int, float] = {}
+## Heavy hits waiting one frame (entity id -> hit position), so a hit that killed is dropped once
+## its death arrives and only the death cue plays. `_pending_hurt_frame` is the frame they came in.
+var _pending_hurt: Dictionary[int, Vector2] = {}
+var _pending_hurt_frame: int = -1
+
 ## Sentinel for "no hero_position_changed observed yet this mission" — distinct from any real cell.
 const UNKNOWN_CELL: Vector2i = Vector2i(-1, -1)
 ## Formula F2's "camera focus point": the Hero's last known grid cell, tracked via the existing
@@ -178,6 +195,7 @@ func _build_player_pool() -> void:
 ## bespoke pause-handling needed here.
 func _process(delta: float) -> void:
 	voice_limiter.tick_sidechain(delta)
+	flush_pending_hurt()
 
 
 func _exit_tree() -> void:
@@ -251,6 +269,8 @@ static func monster_sound_family(monster_id: StringName) -> StringName:
 func _dispatch_monster_deaths(payloads: Array) -> void:
 	var now: int = Time.get_ticks_msec()
 	for payload: MonsterDiedEvent in payloads:
+		if payload != null:
+			_forget_monster(payload.entity_id)
 		if payload == null or payload.kill_source == "wave_end":
 			continue
 		var variant := StringName("monster_died_%s" % monster_sound_family(payload.monster_id))
@@ -263,6 +283,64 @@ func _dispatch_monster_deaths(payloads: Array) -> void:
 		dispatch_cue(cue, _hero_distance_to(cell))
 
 
+## Remembers a spawned monster's id, cell and HP for its later grunt and yelp cues.
+func _on_monster_spawned(payload: MonsterSpawnedEvent) -> void:
+	if payload == null:
+		return
+	_monster_ids[payload.entity_id] = payload.monster_id
+	_monster_cells[payload.entity_id] = payload.grid_position
+	_monster_hp_max[payload.entity_id] = payload.hp_max
+
+
+func _forget_monster(entity_id: int) -> void:
+	_monster_ids.erase(entity_id)
+	_monster_cells.erase(entity_id)
+	_monster_hp_max.erase(entity_id)
+	_pending_hurt.erase(entity_id)
+
+
+## Plays `monster_<kind>_<family>` for a known live monster from its last cell, at most once per
+## family per `min_gap_msec`. Unknown monsters and unauthored families stay silent.
+## Example: `_dispatch_monster_vocal(7, &"grunt", MONSTER_GRUNT_MIN_GAP_MSEC)`
+func _dispatch_monster_vocal(entity_id: int, kind: StringName, min_gap_msec: int) -> void:
+	if not _monster_ids.has(entity_id):
+		return
+	var cue := StringName("monster_%s_%s" % [kind, monster_sound_family(_monster_ids[entity_id])])
+	if not _lookup.has(cue):
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - _last_monster_vocal_msec.get(cue, -min_gap_msec) < min_gap_msec:
+		return
+	_last_monster_vocal_msec[cue] = now
+	dispatch_cue(cue, _hero_distance_to(_monster_cells.get(entity_id, _hero_cell)))
+
+
+## Queues a pained yelp for a heavy hit (at least ImpactFeedback.HEAVY_HIT_FRACTION of the
+## monster's max HP, as dealt after guard and before shields); flush_pending_hurt plays it a frame
+## later if the monster is still alive.
+func _on_monster_hit(entity_id: int, world_position: Vector2, amount: int) -> void:
+	if not _monster_hp_max.has(entity_id):
+		return
+	if float(amount) < ImpactFeedback.HEAVY_HIT_FRACTION * _monster_hp_max[entity_id]:
+		return
+	if _pending_hurt.is_empty():
+		_pending_hurt_frame = Engine.get_process_frames()
+	_pending_hurt[entity_id] = world_position
+
+
+## Plays the queued yelps of monsters that survived their heavy hit (deaths erase theirs), from
+## where they were hit. Runs every frame from _process; entries from the current frame wait.
+func flush_pending_hurt(force: bool = false) -> void:
+	if _pending_hurt.is_empty() or (not force and Engine.get_process_frames() <= _pending_hurt_frame):
+		return
+	for entity_id: int in _pending_hurt:
+		var pos: Vector2 = _pending_hurt[entity_id]
+		_monster_cells[entity_id] = Vector2i(floori(pos.x / MonsterManager.CELL_SIZE),
+				floori(pos.y / MonsterManager.CELL_SIZE))
+		_dispatch_monster_vocal(entity_id, &"hurt", MONSTER_HURT_MIN_GAP_MSEC)
+	_pending_hurt.clear()
+
+
 ## Every attempt (first launch or a Retry) starts the spatial cache clean — a tower cell or Hero
 ## position cached from a previous attempt must never leak into the next one.
 func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
@@ -270,6 +348,10 @@ func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _d
 	_tower_cells.clear()
 	_trap_cells.clear()
 	_trap_effects.clear()
+	_monster_ids.clear()
+	_monster_cells.clear()
+	_monster_hp_max.clear()
+	_pending_hurt.clear()
 
 
 ## Remembers a laid trap's cell and effect for its trigger cue.
@@ -411,9 +493,18 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.boss_phase_changed, func(_a: int, _b: StringName, _c: int, _d: Vector2) -> void: dispatch_cue(&"boss_phase_changed"))
 	_wire(GEventBus.hero_damage_taken, func(_a: int, _b: int) -> void: dispatch_cue(&"hero_damage_taken"))
 	_wire(GEventBus.monster_hero_attack_winding_up, func(_a: int, _b: float) -> void: _dispatch_windup_warning())
-	_wire(GEventBus.monster_hero_attack_resolved, func(_a: int, hit: bool) -> void:
-			if not hit:
+	_wire(GEventBus.monster_hero_attack_resolved, func(entity_id: int, hit: bool) -> void:
+			if hit:
+				_dispatch_monster_vocal(entity_id, &"grunt", MONSTER_GRUNT_MIN_GAP_MSEC)
+			else:
 				dispatch_cue(&"monster_attack_whiff"))
+	# Monster vocals (2026-12-20): cache who is where, yelp on heavy hits.
+	_wire(GEventBus.monster_spawned, _on_monster_spawned)
+	_wire(GEventBus.monster_cell_entered, func(entity_id: int, grid_cell: Vector2i, _step: int) -> void:
+			if _monster_ids.has(entity_id):
+				_monster_cells[entity_id] = grid_cell)
+	_wire(GEventBus.monster_damage_number_requested, func(entity_id: int, pos: Vector2, amount: int, _crit: bool) -> void:
+			_on_monster_hit(entity_id, pos, amount))
 	_wire(GEventBus.tower_placement_blocked, func(_cells: Array, _cell: Vector2i) -> void: _dispatch_denied_event())
 	_wire(GEventBus.item_pickup_rejected, func(_a: String, _b: String, _c: int, _d: String) -> void: _dispatch_denied_event())
 	_wire(GEventBus.hero_died, func() -> void: dispatch_cue(&"hero_died"))
@@ -446,7 +537,9 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.wave_completed, func(_a: int, _b: int, _c: bool) -> void: dispatch_cue(&"wave_completed"))
 	_wire(GEventBus.monster_died, func(payload: MonsterDiedEvent) -> void: _dispatch_monster_deaths([payload]))
 	_wire(GEventBus.monsters_died_batch, func(payloads: Array) -> void: _dispatch_monster_deaths(payloads))
-	_wire(GEventBus.monster_breached, func(_a: int, _b: StringName, _c: int) -> void: dispatch_cue(&"monster_breached"))
+	_wire(GEventBus.monster_breached, func(entity_id: int, _b: StringName, _c: int) -> void:
+			_forget_monster(entity_id)
+			dispatch_cue(&"monster_breached"))
 	_wire(GEventBus.hero_ultimate_activated, func() -> void: dispatch_cue(&"hero_ultimate_activated"))
 	_wire(GEventBus.hero_leveled_up, func(_a: int) -> void: dispatch_cue(&"hero_leveled_up"))
 	_wire(GEventBus.tower_sell_requested, func(_a: int) -> void: dispatch_cue(&"tower_sell_requested"))
