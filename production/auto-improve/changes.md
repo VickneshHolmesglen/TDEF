@@ -110,3 +110,4 @@ Details for each are in `log.md`.
 105. In a later wave on most maps, a few skitterlings or rift hounds now dig under the first towers: a rumbling dirt mound shows where they'll come up a third of the way down the lane, and a second later they burst out of the ground
 106. In a later wave on maps with moths, two Ashwing Moths now dive in halfway down the lane: a shadow with a red ring grows on the ground for a moment, then the moths swoop down onto it, past your first towers
 107. Added rare golden monsters: from wave 2, a regular monster sometimes turns golden, glowing gold with a sparkling ring and a "Golden" name tag, and runs much faster. Catch it before it reaches the gate for four times the XP and loot, and it always drops its loot
+108. Monsters now die with their own sound: goblins yelp, brutes groan and crash to the ground, slimes splat, small critters squeak and moths screech in a flurry of wings, louder when they fall near the hero
