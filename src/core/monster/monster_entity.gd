@@ -179,3 +179,9 @@ var raise_cooldown_remaining: float = 0.0
 ## until the next one is ready.
 var carry_drops_left: int = 0
 var carry_cooldown_remaining: float = 0.0
+## Curler (2026-12-20): recent damage in the leaky bucket, seconds left rolled
+## up (> 0 while curled: held in place, hits reduced) and seconds before it
+## can curl again.
+var curl_recent_damage: float = 0.0
+var curl_remaining: float = 0.0
+var curl_cooldown_remaining: float = 0.0

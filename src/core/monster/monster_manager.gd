@@ -169,6 +169,9 @@ var tower_siege_sink: Callable = Callable()
 const SIEGE_HOLD_SECONDS: float = 0.8
 ## Seconds a siege breaker waits before looking again when no tower was in reach.
 const SIEGE_RETRY_SECONDS: float = 0.25
+## Curler (2026-12-20): seconds for the recent-damage bucket to drain a full
+## trigger's worth, so the trigger means "this share of max HP in ~1.5 s".
+const CURL_WINDOW_SECONDS: float = 1.5
 ## Flying carrier (2026-12-18): it only drops while a lane cell is within this
 ## many cells (WorldRange, about one cell) of it; otherwise it looks again after
 ## CARRY_RETRY_SECONDS. Dropped monsters fall in from CARRY_DROP_HEIGHT_PX.
@@ -288,7 +291,12 @@ func _pass1_damage() -> void:
 		if dmg.source_type == 0 and entity.guard_reduction > 0.0:
 			# Shield-bearer: tower hits on a guarded monster lose the guard share.
 			dealt = roundi(float(dmg.amount) * (1.0 - entity.guard_reduction))
+		if entity.curl_remaining > 0.0:
+			# Curler rolled up: tower and hero hits glance off the stone ball.
+			dealt = roundi(float(dealt) * (1.0 - entity.resource.curl_damage_reduction))
 		entity.current_hp -= _absorb_with_shield(entity, float(dealt) * _vulnerability_multiplier(entity))
+		if entity.current_hp > 0.0 and entity.resource.is_curler():
+			_note_curl_damage(entity, float(dealt))
 		entity.last_hit_source = &"hero" if dmg.source_type == 1 else &"tower"
 		if dmg.source_type == 0 and dmg.source_tower_id >= 0:
 			entity.last_hit_tower_id = dmg.source_tower_id
@@ -2184,6 +2192,8 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 			_tick_raise(entity, delta)
 		if res.is_carrier():
 			_tick_carry(entity, delta)
+		if res.is_curler():
+			_tick_curl(entity, delta)
 		if res.stealthed:
 			var hidden: bool = not is_revealed(entity.global_position, _hero_world_position(),
 					res.stealth_reveal_radius_cells) \
@@ -2254,6 +2264,49 @@ func _tick_siege(entity: MonsterEntity, delta: float) -> void:
 	entity.blocked_remaining = maxf(entity.blocked_remaining, SIEGE_HOLD_SECONDS)
 	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 		entity.monster_instance.play_siege_slam()
+
+
+## Curler: adds a hit to the recent-damage bucket; when the bucket reaches
+## curl_trigger_fraction of max HP (and it is not curled or cooling down) it
+## rolls up: held in place for curl_duration_seconds, hits reduced.
+func _note_curl_damage(entity: MonsterEntity, amount: float) -> void:
+	if entity.curl_remaining > 0.0 or entity.curl_cooldown_remaining > 0.0 or entity.burrowed:
+		return
+	var res: MonsterResource = entity.resource
+	entity.curl_recent_damage += amount
+	if entity.curl_recent_damage < res.curl_trigger_fraction * entity.scaled_hp:
+		return
+	entity.curl_recent_damage = 0.0
+	entity.curl_remaining = res.curl_duration_seconds
+	entity.blocked_remaining = maxf(entity.blocked_remaining, res.curl_duration_seconds)
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.set_curled(true)
+
+
+## Curl cycle: the recent-damage bucket drains over CURL_WINDOW_SECONDS; a
+## curled monster counts down, then unrolls and starts curl_cooldown_seconds.
+func _tick_curl(entity: MonsterEntity, delta: float) -> void:
+	var res: MonsterResource = entity.resource
+	if entity.curl_remaining > 0.0:
+		entity.curl_remaining -= delta
+		if entity.curl_remaining <= 0.0:
+			entity.curl_remaining = 0.0
+			entity.curl_cooldown_remaining = res.curl_cooldown_seconds
+			if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+				entity.monster_instance.set_curled(false)
+		return
+	if entity.curl_cooldown_remaining > 0.0:
+		entity.curl_cooldown_remaining = maxf(0.0, entity.curl_cooldown_remaining - delta)
+	if entity.curl_recent_damage > 0.0:
+		var drain: float = res.curl_trigger_fraction * entity.scaled_hp * delta / CURL_WINDOW_SECONDS
+		entity.curl_recent_damage = maxf(0.0, entity.curl_recent_damage - drain)
+
+
+## True while this monster is rolled up into a ball (Curler).
+## Example: `if manager.is_curled(id): show_glance_hint()`
+func is_curled(entity_id: int) -> bool:
+	var entity: MonsterEntity = _entity_lookup.get(entity_id) as MonsterEntity
+	return entity != null and is_instance_valid(entity) and entity.curl_remaining > 0.0
 
 
 ## Shield-bearers guard the ground monsters behind them: every live,

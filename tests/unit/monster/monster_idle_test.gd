@@ -25,7 +25,7 @@ func _build(model_id: StringName) -> UnitModel3D:
 
 
 func _gait(model: UnitModel3D) -> Node3D:
-	return model.get_node(^"Rig/Gait") as Node3D
+	return model.get_node(^"Rig/Curl/Gait") as Node3D
 
 
 func _stand(model: UnitModel3D, seconds: float) -> void:

@@ -113,3 +113,4 @@ Details for each are in `log.md`.
 108. Monsters now die with their own sound: goblins yelp, brutes groan and crash to the ground, slimes splat, small critters squeak and moths screech in a flurry of wings, louder when they fall near the hero
 109. Monsters now grunt when they land a blow on the hero and cry out in pain when a big hit doesn't kill them, each family with its own voice: goblin barks, brute bellows, slime blorps, critter squeals and moth squawks
 110. Big monsters can now be heard coming: brutes, elite giants and bosses thud with heavy footsteps as they walk the lane, louder the closer they are to the hero
+111. The Narrows has a monster of its own: the Cragcurl, a slate-plated crawler that rolls up into a stone ball when hit hard, stopping but shrugging off most damage until it unrolls; poison and burns still get through

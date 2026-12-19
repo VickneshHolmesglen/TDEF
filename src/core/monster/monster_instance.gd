@@ -161,6 +161,9 @@ const NAMEPLATE_Y_OFFSET: float = 10.0  ## world units above the sprite's own to
 ## (the slow that Shatter/Scald react to) shows as a snowflake while a path-trap
 ## slow keeps the chevron.
 const STATUS_ORDER: Array[StringName] = [&"burn", &"poison", &"bleed", &"slow", &"stun", &"shred", &"haste", &"guard", &"chill"]
+## Curler plates under a rolled-up monster: slate with a pale rim.
+const CURL_PLATE_COLOR := Color(0.55, 0.52, 0.47, 0.85)
+const CURL_PLATE_EDGE := Color(0.9, 0.86, 0.76, 0.7)
 const STATUS_COLORS: Dictionary[StringName, Color] = {
 	&"burn": Color(1.0, 0.55, 0.15),    # flame triangle
 	&"poison": Color(0.45, 0.85, 0.3),  # drop
@@ -263,6 +266,8 @@ var _golden_time: float = 0.0
 var _shield_fraction: float = 0.0
 var _body_scale: float = 1.0
 var _enraged: bool = false
+## Curler (2026-12-20): rolled up into a stone ball (stone plates ring its feet).
+var _curled: bool = false
 ## Break burst: 1 -> 0 while the ring expands and fades.
 var _shield_break_t: float = 0.0
 ## Vampiric drain progress, 1 at the start of the drain down to 0.
@@ -706,6 +711,21 @@ func play_siege_slam() -> void:
 ## Slams played so far (for tests).
 func get_siege_slams() -> int:
 	return _siege_slams
+
+
+## Curler: rolls the body up into a stone ball (or back out) and rings its
+## feet with stone plates while curled, so "hits glance off" reads.
+## Example: `instance.set_curled(true)`
+func set_curled(curled: bool) -> void:
+	_curled = curled
+	if _model != null and is_instance_valid(_model):
+		_model.set_curled(curled)
+	queue_redraw()
+
+
+## True while the curled look is on (for tests).
+func is_curled() -> bool:
+	return _curled
 
 
 ## Necromancer: a raise flashes its body sickly green while the dead rise.
@@ -1694,6 +1714,8 @@ func _draw() -> void:
 		_draw_affix_ring()
 	if _enraged:
 		_draw_enrage_ring()
+	if _curled:
+		_draw_curl_plates()
 	if _shield_fraction > 0.0 or _shield_break_t > 0.0:
 		_draw_shield_bubble()
 	if _drain_t > 0.0:
@@ -1750,6 +1772,19 @@ func _draw_progress_bar() -> void:
 
 ## Flattened ring under the feet (drawn first, so it sits under the sprite
 ## like a ground aura).
+## Six slate plates in a ring at the feet of a curled Curler.
+func _draw_curl_plates() -> void:
+	# Around the body, not at the sprite's feet: the curled ball sits low.
+	var r: float = _sprite_half_size.x * 0.6
+	var feet := Vector2(0.0, _sprite_half_size.y * 0.3)
+	draw_set_transform(feet, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
+	for i: int in 6:
+		var a: float = TAU * float(i) / 6.0
+		draw_arc(Vector2.ZERO, r, a + 0.08, a + TAU / 6.0 - 0.08, 6, CURL_PLATE_COLOR, 7.0, true)
+		draw_arc(Vector2.ZERO, r + 3.5, a + 0.1, a + TAU / 6.0 - 0.1, 6, CURL_PLATE_EDGE, 1.5, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _draw_affix_ring() -> void:
 	var color: Color = AFFIX_COLORS[_affix]
 	var r: float = _sprite_half_size.x * 0.9

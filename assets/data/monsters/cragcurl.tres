@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MonsterResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/monster/monster_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+monster_id = &"cragcurl"
+display_name = "Cragcurl"
+tier = 0
+archetype_tag = &""
+base_hp = 160.0
+base_speed = 1.1
+elemental_resistances = {"fire": 0.3, "poison": -0.3}
+armor = 25.0
+evasion = 0.0
+drop_table_id = &"brute_drops"
+menagerie_attraction_drop_chance = 0.06
+boss_attack_range_cells = 0
+base_damage = 0.0
+base_attack_interval = 0.0
+curl_trigger_fraction = 0.18
+curl_duration_seconds = 2.0
+curl_damage_reduction = 0.6
+curl_cooldown_seconds = 4.0

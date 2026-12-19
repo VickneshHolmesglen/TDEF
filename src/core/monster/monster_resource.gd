@@ -177,6 +177,18 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 @export var carry_drops: int = 0
 @export var carry_interval_seconds: float = 0.0
 
+## Curler (2026-12-20, The Narrows' Cragcurl): when the damage it took recently
+## (a leaky bucket that drains curl_trigger_fraction of its max HP every
+## MonsterManager.CURL_WINDOW_SECONDS) reaches curl_trigger_fraction of its max
+## HP, it rolls up into a stone ball for curl_duration_seconds: it stops and
+## takes curl_damage_reduction less damage from tower and hero hits (damage
+## over time seeps through). Then it unrolls and can't curl again for
+## curl_cooldown_seconds. 0 trigger = not a curler.
+@export_range(0.0, 1.0, 0.01) var curl_trigger_fraction: float = 0.0
+@export var curl_duration_seconds: float = 0.0
+@export_range(0.0, 0.9, 0.01) var curl_damage_reduction: float = 0.0
+@export var curl_cooldown_seconds: float = 0.0
+
 
 ## True when this monster flies (straight-line path, untargetable by BALLISTIC).
 func is_flying() -> bool:
@@ -241,6 +253,11 @@ func is_saboteur() -> bool:
 ## True when this monster shields the monsters marching behind it.
 func is_shieldbearer() -> bool:
 	return guard_radius_cells > 0.0 and guard_damage_reduction > 0.0
+
+
+## True when this monster rolls up into a ball after a burst of damage.
+func is_curler() -> bool:
+	return curl_trigger_fraction > 0.0 and curl_duration_seconds > 0.0
 
 
 ## Load-time validation. Called by GameDataRegistry at boot (ADR-0009).
@@ -338,4 +355,10 @@ func validate() -> Array[String]:
 		errors.append("a carrier (carry_drops > 0) must be flying")
 	if carry_monster_id == monster_id and monster_id != &"":
 		errors.append("a carrier cannot carry its own kind")
+	if curl_trigger_fraction < 0.0 or curl_trigger_fraction > 1.0:
+		errors.append("curl_trigger_fraction must be in [0.0, 1.0] (got %.2f)" % curl_trigger_fraction)
+	if curl_damage_reduction < 0.0 or curl_damage_reduction > 0.9:
+		errors.append("curl_damage_reduction must be in [0.0, 0.9] (got %.2f)" % curl_damage_reduction)
+	if curl_duration_seconds < 0.0 or curl_cooldown_seconds < 0.0:
+		errors.append("curl_duration_seconds and curl_cooldown_seconds must not be negative")
 	return errors

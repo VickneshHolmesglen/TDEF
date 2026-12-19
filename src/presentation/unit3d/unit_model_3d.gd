@@ -40,6 +40,8 @@ const MODEL_SCALE: Dictionary[StringName, float] = {
 	&"bog_slimelet": 0.8,
 	# Broodmother (flying carrier, 2026-12-18): a bigger moth with its sac.
 	&"ashwing_broodmother": 1.75,
+	# Cragcurl (The Narrows, 2026-12-20): a chunky plated crawler.
+	&"cragcurl": 1.3,
 }
 ## Monsters drawn with another id's model file (a family that shares one
 ## mesh at different MODEL_SCALE sizes).
@@ -111,6 +113,7 @@ const STRIKE_STYLE_BY_MODEL: Dictionary[StringName, StrikeStyle] = {
 	&"brood_sac": StrikeStyle.SLAM,
 	&"spore_skitterling": StrikeStyle.POUNCE,
 	&"rift_hound": StrikeStyle.POUNCE,
+	&"cragcurl": StrikeStyle.POUNCE,
 	&"mossback_toad": StrikeStyle.POUNCE,
 	&"duskfang_fox": StrikeStyle.POUNCE,
 	&"glimmer_hare": StrikeStyle.POUNCE,
@@ -166,6 +169,7 @@ const GAIT_STYLE_BY_MODEL: Dictionary[StringName, GaitStyle] = {
 	&"brood_sac": GaitStyle.HOP,
 	&"spore_skitterling": GaitStyle.SCURRY,
 	&"rift_hound": GaitStyle.SCURRY,
+	&"cragcurl": GaitStyle.SCURRY,
 	&"mossback_toad": GaitStyle.SCURRY,
 	&"duskfang_fox": GaitStyle.SCURRY,
 	&"glimmer_hare": GaitStyle.SCURRY,
@@ -221,7 +225,12 @@ var _player: AnimationPlayer = null
 ## Pivot between this node and the glb: flinches and deaths move it, so they
 ## never fight advance()'s placement and facing or set_body_scale().
 var _rig: Node3D = null
-## Gait pivot between the Rig and the glb (see GaitStyle).
+## Curl pivot between the Rig and the Gait: a Curler rolls up into a ball on
+## it (set_curled), so flinches on the Rig play over the curled pose.
+var _curl: Node3D = null
+var _curl_tween: Tween = null
+var _curled: bool = false
+## Gait pivot between the Curl pivot and the glb (see GaitStyle).
 var _gait: Node3D = null
 var _gait_style: GaitStyle = GaitStyle.MARCH
 var _gait_amount: float = 0.0
@@ -282,9 +291,12 @@ func build(monster_id: StringName, size_scale: float = 1.0) -> void:
 	_rig = Node3D.new()
 	_rig.name = "Rig"
 	add_child(_rig)
+	_curl = Node3D.new()
+	_curl.name = "Curl"
+	_rig.add_child(_curl)
 	_gait = Node3D.new()
 	_gait.name = "Gait"
-	_rig.add_child(_gait)
+	_curl.add_child(_gait)
 	_gait.add_child(root)
 	_gait_style = gait_style_for(_model_id, _flying)
 	_idle_offset = fposmod(float(get_instance_id()) * 0.618034, 1.0)
@@ -575,6 +587,42 @@ func play_flinch() -> void:
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_flinch_tween.tween_property(_rig, "rotation", Vector3.ZERO, FLINCH_SECONDS) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## Curled pose: short and round (models face +X, so X is the body length),
+## head tucked down by a turn about Z.
+const CURL_SCALE: Vector3 = Vector3(0.5, 1.15, 0.95)
+const CURL_TUCK_DEGREES: float = -38.0
+const CURL_SECONDS: float = 0.22
+const UNCURL_SECONDS: float = 0.3
+
+
+## Rolls the creature up into a ball (true) or back out (false) on the Curl
+## pivot; a quick squash in, a springy unroll. Reduce Motion snaps.
+## Example: `model.set_curled(true)`
+func set_curled(curled: bool) -> void:
+	if _curl == null or curled == _curled:
+		return
+	_curled = curled
+	if _curl_tween != null and _curl_tween.is_valid():
+		_curl_tween.kill()
+	var to_scale: Vector3 = CURL_SCALE if curled else Vector3.ONE
+	var to_rot := Vector3(0.0, 0.0, deg_to_rad(CURL_TUCK_DEGREES) if curled else 0.0)
+	if ReduceMotion.enabled():
+		_curl.scale = to_scale
+		_curl.rotation = to_rot
+		return
+	var seconds: float = CURL_SECONDS if curled else UNCURL_SECONDS
+	_curl_tween = create_tween().set_parallel(true)
+	_curl_tween.tween_property(_curl, "scale", to_scale, seconds) \
+			.set_trans(Tween.TRANS_QUAD if curled else Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_curl_tween.tween_property(_curl, "rotation", to_rot, seconds) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## True while rolled up (set_curled).
+func is_curled() -> bool:
+	return _curled
 
 
 ## True once play_death() has started.

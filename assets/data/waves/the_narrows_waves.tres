@@ -48,7 +48,7 @@ pre_delay = 1.5
 
 [sub_resource type="Resource" id="Resource_narrows_w2_e4"]
 script = ExtResource("3_entry")
-monster_id = &"armored_brute"
+monster_id = &"cragcurl"
 pre_delay = 2.5
 
 [sub_resource type="Resource" id="Resource_narrows_wave_2"]
@@ -113,7 +113,7 @@ monster_id = &"armored_brute"
 
 [sub_resource type="Resource" id="Resource_narrows_w5_e2"]
 script = ExtResource("3_entry")
-monster_id = &"armored_brute"
+monster_id = &"cragcurl"
 pre_delay = 2.5
 
 [sub_resource type="Resource" id="Resource_narrows_w5_e3"]
@@ -158,7 +158,7 @@ pre_delay = 2.5
 
 [sub_resource type="Resource" id="Resource_narrows_w6_e6"]
 script = ExtResource("3_entry")
-monster_id = &"armored_brute"
+monster_id = &"cragcurl"
 pre_delay = 2.5
 
 [sub_resource type="Resource" id="Resource_narrows_wave_6"]

@@ -1,5 +1,5 @@
 ## 3D monster walk gaits (2026-12-19, animation variety slice 3): on top of
-## the rigged walk cycle each family moves its own way on the "Gait" pivot.
+## the rigged walk cycle each family moves its own way on the "Gait" pivot (Rig/Curl/Gait).
 ## A quarter stride is 8.5 px (UnitModel3D.STRIDE_PX / 4), the peak of a step.
 extends GdUnitTestSuite
 
@@ -18,7 +18,7 @@ func _build(model_id: StringName) -> Node3D:
 	_model = UnitModel3D.new()
 	add_child(_model)
 	_model.build(model_id)
-	return _model.get_node(^"Rig/Gait") as Node3D
+	return _model.get_node(^"Rig/Curl/Gait") as Node3D
 
 
 func test_gait_style_matches_body_shape() -> void:

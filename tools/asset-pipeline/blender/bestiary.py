@@ -1042,3 +1042,98 @@ goblin_variant("goblin_cutpurse", 68.0, 0.6, 0.9, cutpurse_extra)
 goblin_variant("goblin_necromancer", 150.0, 0.3, 0.72, necromancer_extra, keep_knife=False)
 goblin_variant("goblin_charger", 18.0, 0.8, 0.85, charger_extra, keep_knife=False)
 goblin_variant("goblin_wallbreaker", 95.0, 0.5, 0.7, wallbreaker_extra, keep_knife=False, size=1.6)
+
+
+# ---------------------------------------------------------------- cragcurl (The Narrows)
+# A squat canyon crawler under rows of overlapping slate plates (tier 0). When
+# it takes a burst of damage it rolls up into a stone ball (done in game, not
+# keyed here). Low arched back, small pointed snout, four stubby clawed legs,
+# a plated tail; amber eyes and ochre lichen on the plates.
+CRAG_SKIN = "#5a4e46"
+CRAG_BELLY = "#c2a888"
+CRAG_PLATE = "#6c6a66"
+CRAG_PLATE_DARK = "#45434a"
+CRAG_LICHEN = "#c8902c"
+CRAG_PARTS = [
+    ("ell", (0.0, 0, 0.26), (0.3, 0.2, 0.19)),            # arched body
+    ("ell", (-0.22, 0, 0.24), (0.18, 0.18, 0.16)),        # rump
+    ("ell", (0.3, 0, 0.2), (0.1, 0.085, 0.085)),          # head
+    ("cap", (0.36, 0, 0.19), (0.48, 0, 0.14), 0.05, 0.022),  # snout
+    ("cap", (0.15, 0.13, 0.2), (0.17, 0.14, 0.04), 0.05, 0.04),   # front leg
+    ("ell", (0.2, 0.14, 0.025), (0.05, 0.035, 0.025)),
+    ("cap", (-0.2, 0.13, 0.2), (-0.2, 0.14, 0.04), 0.055, 0.042),  # hind leg
+    ("ell", (-0.17, 0.14, 0.025), (0.05, 0.035, 0.025)),
+    ("cap", (-0.36, 0, 0.22), (-0.62, 0, 0.08), 0.085, 0.03),     # plated tail
+]
+CRAG_BONES = mirror_bones([
+    ("hips", None, (-0.3, 0, 0.24), (0.0, 0, 0.26)),
+    ("spine", "hips", (0.0, 0, 0.26), (0.25, 0, 0.23)),
+    ("head", "spine", (0.25, 0, 0.21), (0.48, 0, 0.14)),
+    ("tail", "hips", (-0.36, 0, 0.22), (-0.62, 0, 0.08)),
+    ("front.L", "spine", (0.15, 0.13, 0.2), (0.17, 0.14, 0.04)),
+    ("hind.L", "hips", (-0.2, 0.13, 0.2), (-0.2, 0.14, 0.04)),
+])
+
+
+def crag_dress(body, arm):
+    paint_faces(body, lambda c, n: n.z < -0.4 and c.z > 0.08, CRAG_BELLY)   # soft underside
+    paint_faces(body, lambda c, n: c.z < 0.06, "#3e3832")                    # dark feet
+
+
+def _plate(p, nrm, rx, ry, key):
+    """One flat scale lying on the surface at p, its face turned to nrm."""
+    from mathutils import Vector
+    o = ellipsoid(p.x, p.y, p.z, rx, ry, 0.022, key, seg=10, rings=6)
+    o.rotation_mode = "QUATERNION"
+    o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(Vector(nrm).normalized())
+    return o
+
+
+def crag_props(arm):
+    from mathutils import Vector
+    body = bpy.data.objects["body"]
+    # Rows of slate plates over the back, front to rump, each row overlapping
+    # the one behind it; alternate rows darker, a few lichen-spotted.
+    for row, x in enumerate((0.22, 0.13, 0.04, -0.05, -0.14, -0.23, -0.32)):
+        for k, a in enumerate((-1.15, -0.6, 0.0, 0.6, 1.15)):
+            d = Vector((0.0, math.sin(a), math.cos(a)))
+            centre = Vector((x, 0.0, 0.2))
+            p, _ = _ray_out(body, centre + d * 1.0, centre)
+            nrm = Vector((0.25, 0.0, 0.0)) + d
+            key = CRAG_PLATE_DARK if row % 2 else CRAG_PLATE
+            bone = "spine" if x > 0.0 else "hips"
+            on_bone(arm, bone, lambda p=p + d * 0.012, nrm=nrm, key=key: _plate(p, nrm, 0.075, 0.085, key))
+            if (row * 5 + k) % 7 == 3:
+                q = p + d * 0.034
+                on_bone(arm, bone, lambda q=q: ellipsoid(q.x, q.y, q.z, 0.022, 0.022, 0.01, CRAG_LICHEN))
+    for i, x in enumerate((-0.4, -0.48, -0.56)):   # tail plates
+        z = 0.22 - (x + 0.36) * -0.54
+        on_bone(arm, "tail", lambda x=x, z=z, i=i: _plate(Vector((x, 0.0, z + 0.07 - i * 0.012)),
+                                                          (0.35, 0.0, 1.0), 0.06, 0.06,
+                                                          CRAG_PLATE if i % 2 == 0 else CRAG_PLATE_DARK))
+    on_bone(arm, "head", lambda: _plate(Vector((0.3, 0.0, 0.28)), (0.4, 0.0, 1.0), 0.08, 0.075, CRAG_PLATE))  # brow plate
+    for s in (-1, 1):
+        p, _ = _ray_out(body, (0.6, s * 0.06, 0.22), (0.3, s * 0.06, 0.22))
+        on_bone(arm, "head", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.016, 0.014, 0.014, "#ffb040", glow=True))
+        on_bone(arm, "head", lambda s=s: cone_at((0.47, s * 0.012, 0.13), 0.006, 0.025, "#2e2620",
+                                                 axis=(0.3, s * 0.4, -1), n=5))   # whiskers / feelers
+        for leg, x in (("front", 0.22), ("hind", -0.15)):
+            for dy in (-0.02, 0.0, 0.02):   # digging claws
+                on_bone(arm, "%s.%s" % (leg, "L" if s > 0 else "R"),
+                        lambda x=x, dy=dy, s=s: cone_at((x, s * 0.14 + dy, 0.02), 0.009, 0.04, "#e6dcc4",
+                                                        axis=(1, 0, -0.35), n=5))
+
+
+def crag_pose(phase):
+    """A low waddle: diagonal legs step together, body and tail rock."""
+    if phase is None:
+        return {"tail": 0.05}
+    s, c = math.sin(phase), math.cos(phase)
+    return {"spine": 0.04 * c, "head": -0.06 * c, "tail": 0.18 * s,
+            "front.L": 0.6 * s, "hind.R": 0.6 * s, "front.R": -0.6 * s, "hind.L": -0.6 * s}
+
+
+SPECS["cragcurl"] = dict(parts=CRAG_PARTS, bones=CRAG_BONES, skin=CRAG_SKIN, sculpt=no_sculpt,
+                         dress=crag_dress, props=crag_props, size=1.0, target=(0.0, 0, 0.24), lit=True)
+POSES["cragcurl"] = crag_pose
+BOBS["cragcurl"] = tiny_bob
