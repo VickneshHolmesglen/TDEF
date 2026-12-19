@@ -58,8 +58,10 @@ extends Resource
 ## Ambush burrowers (2026-12-19): > 0 makes this monster dig under the first
 ## stretch of its lane and surface this far along its route (0.35 = a third of
 ## the way to the gate), past the first towers, after a
-## MonsterManager.AMBUSH_TREMOR_SECONDS tremor at that spot. Ignored for flyers
-## and swarms. 0 = it walks out of the spawn as usual.
+## MonsterManager.AMBUSH_TREMOR_SECONDS tremor at that spot. A flyer instead
+## dives in at that point of its flight line after a
+## MonsterManager.SKY_DROP_WARN_SECONDS shadow warning (sky drop, 2026-12-20).
+## Ignored for swarms. 0 = it leaves the spawn as usual.
 @export_range(0.0, 0.8) var surface_fraction: float = 0.0
 
 

@@ -207,11 +207,13 @@ pre_delay = 2.5
 script = ExtResource("3_entry")
 monster_id = &"ashwing_moth"
 pre_delay = 2.5
+surface_fraction = 0.5
 
 [sub_resource type="Resource" id="Resource_duskwood_w7_e7"]
 script = ExtResource("3_entry")
 monster_id = &"ashwing_moth"
 pre_delay = 2.5
+surface_fraction = 0.5
 
 [sub_resource type="Resource" id="Resource_duskwood_wave_7"]
 script = ExtResource("2_script")

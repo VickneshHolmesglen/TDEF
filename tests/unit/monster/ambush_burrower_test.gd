@@ -125,10 +125,11 @@ func test_ambush_spawn_surfaces_after_tremor() -> void:
 	assert_bool(entity.monster_instance.is_burrowed()).is_false()
 
 
-func test_ambush_ignored_for_flyers_and_zero_fraction() -> void:
+func test_ambush_flyers_never_tremor_and_zero_fraction_walks_out() -> void:
+	# A flyer with a fraction sky-drops instead (sky_drop_test.gd): no mound.
 	var bat: MonsterEntity = _request(&"test_bat", 0.35)
-	assert_bool(bat.burrowed).is_false()
-	assert_float(bat.ambush_surface_remaining).is_equal(0.0)
+	assert_bool(bat.monster_instance.is_burrowed()).is_false()
+	assert_int(bat.monster_instance.get_spawn_entrance()).is_equal(MonsterInstance.SpawnEntrance.SKY)
 	var walker: MonsterEntity = _request(&"test_mole", 0.0)
 	assert_bool(walker.burrowed).is_false()
 	assert_int(walker.path_step_index).is_less(2)
@@ -140,7 +141,7 @@ func test_ambush_shipped_waves_put_two_ground_ambushers_on_each_map() -> void:
 		var count: int = 0
 		for wave: WaveScript in config.wave_scripts:
 			for entry: WaveSpawnEntry in wave.entries:
-				if entry.surface_fraction > 0.0:
+				if entry.surface_fraction > 0.0 and entry.monster_id != &"ashwing_moth":
 					count += 1
 					assert_float(entry.surface_fraction).is_between(0.2, 0.5)
 					assert_int(entry.swarm_count).is_equal(0)

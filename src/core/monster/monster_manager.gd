@@ -1787,7 +1787,10 @@ func _on_monster_spawn_requested(payload: MonsterSpawnRequest) -> void:
 	var entity: MonsterEntity = spawn_monster(payload.monster_id, payload.spawn_cell, payload.wave_index,
 			payload.difficulty_tier, payload.wave_reward_scalar, true, payload.swarmling)
 	if entity != null and payload.surface_fraction > 0.0:
-		start_ambush_surface(entity, payload.surface_fraction)
+		if entity.resource.is_flying():
+			start_sky_drop(entity, payload.surface_fraction)
+		else:
+			start_ambush_surface(entity, payload.surface_fraction)
 
 
 ## Ambush burrowers (2026-12-19): seconds a burrower spends tremoring under its
@@ -1830,12 +1833,48 @@ func start_ambush_surface(entity: MonsterEntity, fraction: float) -> bool:
 	return true
 
 
-## Counts down an ambush burrower's tremor; at 0 it bursts out of the ground.
+## Sky drops (2026-12-20): seconds a diving flyer's shadow grows on the lane
+## (the flyer overhead, out of reach) before it swoops down onto that spot.
+const SKY_DROP_WARN_SECONDS: float = 1.2
+
+
+## Moves a fresh flyer `fraction` of the way along its flight line, where it
+## circles out of reach for SKY_DROP_WARN_SECONDS while its shadow grows on the
+## ground, then dives in (GEventBus.sky_drop_landed). It is held and
+## untargetable meanwhile (the `burrowed` reach flag, without the dirt mound).
+## Returns false (nothing changed) for ground monsters, flyers that aren't
+## flying yet or a too-short line.
+## Example: `manager.start_sky_drop(entity, 0.5)`
+func start_sky_drop(entity: MonsterEntity, fraction: float) -> bool:
+	if entity == null or not is_instance_valid(entity) or not entity.resource.is_flying() \
+			or entity.lifecycle_state != MonsterEntity.State.ACTIVE:
+		return false
+	var step: int = ambush_surface_step(entity.current_path.size(), fraction)
+	if step <= 0:
+		return false
+	entity.path_step_index = step
+	entity.path_anchor = _grid.cell_to_world(entity.current_path[step])
+	_sync_flow_position(entity)
+	entity.ambush_surface_remaining = SKY_DROP_WARN_SECONDS
+	entity.burrowed = true
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.play_sky_drop_warning(SKY_DROP_WARN_SECONDS)
+	return true
+
+
+## Counts down an ambush burrower's tremor (or a diving flyer's shadow); at 0
+## it bursts out of the ground (or swoops down).
 func _tick_ambush_surface(entity: MonsterEntity, delta: float) -> void:
 	entity.ambush_surface_remaining -= delta
 	if entity.ambush_surface_remaining > 0.0:
 		return
 	entity.ambush_surface_remaining = 0.0
+	if entity.resource.is_flying():
+		entity.burrowed = false
+		if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+			entity.monster_instance.land_sky_drop()
+		GEventBus.sky_drop_landed.emit(entity.entity_id, entity.global_position)
+		return
 	if entity.resource.is_burrower():
 		entity.burrow_cooldown_remaining = entity.resource.burrow_interval_seconds
 	_set_burrowed(entity, false)

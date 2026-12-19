@@ -24,6 +24,6 @@ extends Resource
 ## Swarm waves (2026-12-15): spawn a tiny swarm member (less HP, smaller body,
 ## reduced reward, no affix roll) instead of a full monster.
 @export var swarmling: bool = false
-## Ambush burrowers (2026-12-19): > 0 = surface this far along the route
-## (WaveSpawnEntry.surface_fraction).
+## Ambush burrowers (2026-12-19): > 0 = surface this far along the route; a
+## flyer dives in there instead (WaveSpawnEntry.surface_fraction).
 @export var surface_fraction: float = 0.0

@@ -503,8 +503,8 @@ func play_spawn_entrance(entrance: SpawnEntrance) -> void:
 			if ReduceMotion.enabled():
 				return
 			_set_drop_lift(SKY_ENTRANCE_HEIGHT_PX)
-			var tween := create_tween()
-			tween.tween_method(_set_drop_lift, SKY_ENTRANCE_HEIGHT_PX, 0.0, SKY_ENTRANCE_SECONDS) \
+			_entrance_tween = create_tween()
+			_entrance_tween.tween_method(_set_drop_lift, SKY_ENTRANCE_HEIGHT_PX, 0.0, SKY_ENTRANCE_SECONDS) \
 					.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		SpawnEntrance.BURROW:
 			if ReduceMotion.enabled():
@@ -534,6 +534,90 @@ func play_ambush_tremor() -> void:
 	_burrowed = true
 	_burrow_time = 0.0
 	_set_burrow_t(1.0)
+
+
+# --- Sky drops (2026-12-20) -----------------------------------------------------
+## The landing shadow: full-grown radius (world units) and colour at full growth.
+const SKY_DROP_SHADOW_RADIUS_PX: float = 20.0
+const SKY_DROP_SHADOW_COLOR: Color = Color(0.07, 0.05, 0.12, 0.5)
+const SKY_DROP_RING_COLOR: Color = Color(1.0, 0.42, 0.3, 0.85)
+## The shadow fades out over this long once the flyer has swooped down.
+const SKY_DROP_SHADOW_FADE_SECONDS: float = 0.25
+## 0..1 growth of the landing shadow (0 = none).
+var _sky_shadow_t: float = 0.0
+## True while the flyer circles out of sight above its landing spot.
+var _sky_overhead: bool = false
+var _sky_tween: Tween = null
+
+
+## A diving flyer waits out of sight overhead while its shadow grows on the
+## lane over `seconds`, with a warning ring marking where it will land;
+## land_sky_drop() then swoops it down. Cancels a running spawn entrance.
+## Example: `instance.play_sky_drop_warning(1.2)`
+func play_sky_drop_warning(seconds: float) -> void:
+	if _entrance_tween != null and _entrance_tween.is_valid():
+		_entrance_tween.kill()
+	if _sky_tween != null and _sky_tween.is_valid():
+		_sky_tween.kill()
+	_entrance = SpawnEntrance.SKY
+	_sky_overhead = true
+	_set_drop_lift(SKY_ENTRANCE_HEIGHT_PX)
+	if _model != null:
+		_model.visible = false
+	else:
+		_sprite.visible = false
+	_set_sky_shadow_t(0.0)
+	_sky_tween = create_tween()
+	_sky_tween.tween_method(_set_sky_shadow_t, 0.0, 1.0, maxf(seconds, 0.01)) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+## The flyer swoops down from overhead onto its shadow, which then fades.
+## Under Reduce Motion it appears at its flying height in place.
+## Example: `instance.land_sky_drop()`
+func land_sky_drop() -> void:
+	if _sky_tween != null and _sky_tween.is_valid():
+		_sky_tween.kill()
+	_sky_overhead = false
+	if _model == null:
+		_sprite.visible = true
+	_sky_tween = create_tween()
+	if ReduceMotion.enabled():
+		_set_drop_lift(0.0)
+	else:
+		_sky_tween.tween_method(_set_drop_lift, _drop_lift, 0.0, SKY_ENTRANCE_SECONDS) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_sky_tween.tween_method(_set_sky_shadow_t, _sky_shadow_t, 0.0, SKY_DROP_SHADOW_FADE_SECONDS)
+
+
+## True while a diving flyer is still out of sight overhead.
+func is_sky_drop_overhead() -> bool:
+	return _sky_overhead
+
+
+## Landing shadow growth, 0 (none) to 1 (full size, about to dive).
+func get_sky_drop_shadow() -> float:
+	return _sky_shadow_t
+
+
+func _set_sky_shadow_t(value: float) -> void:
+	_sky_shadow_t = value
+	queue_redraw()
+
+
+## A dark oval that grows on the lane under the flyer, with a pulsing warning
+## ring at the full landing size.
+func _draw_sky_drop_shadow() -> void:
+	var r: float = SKY_DROP_SHADOW_RADIUS_PX
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
+	var fill: Color = SKY_DROP_SHADOW_COLOR
+	fill.a *= _sky_shadow_t
+	draw_circle(Vector2.ZERO, r * lerpf(0.25, 1.0, _sky_shadow_t), fill)
+	if _sky_overhead:
+		var ring: Color = SKY_DROP_RING_COLOR
+		ring.a *= 0.5 + 0.5 * sin(_sky_shadow_t * TAU * 3.0)
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, ring, 2.0, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## The last entrance played (PORTAL until play_spawn_entrance is called).
@@ -1075,6 +1159,8 @@ func advance_animation(delta: float, preparing: bool = false) -> void:
 		shown += charge_tremble(_windup_t, _charge_time)
 		_model.advance(_scenery.to_world(shown, _scenery.ground_height(shown) + lift),
 				moved, delta, _scenery.get_z_stretch())
+		if _sky_overhead:
+			_model.visible = false  # a diving flyer stays out of sight until it swoops
 	if _clips.is_empty():
 		return
 	if absf(moved.x) > WALK_MOVE_EPSILON:
@@ -1578,6 +1664,8 @@ func _draw() -> void:
 		_draw_burrow()
 	if _land_t > 0.0:
 		_draw_landing_dust()
+	if _sky_shadow_t > 0.0:
+		_draw_sky_drop_shadow()
 	if _heal_radius_cells > 0 or _heal_wave_t > 0.0:
 		_draw_heal_aura()
 	if _guard_link != Vector2.ZERO:

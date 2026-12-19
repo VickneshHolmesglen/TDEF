@@ -248,6 +248,11 @@ signal ambush_sprung(entry_position: Vector2, pack_size: int)
 ## Key subscribers: audio.
 signal burrower_surfaced(entity_id: int, position: Vector2)
 
+## Sky drops (2026-12-20): flyer `entity_id` dove down onto the lane at
+## `position`, partway to the gate, after its shadow warning.
+## Key subscribers: audio.
+signal sky_drop_landed(entity_id: int, position: Vector2)
+
 ## The announced ambush was called off before it broke in (wave or mission ended).
 ## Key subscribers: MissionScene (marker fades out).
 signal ambush_cancelled()
