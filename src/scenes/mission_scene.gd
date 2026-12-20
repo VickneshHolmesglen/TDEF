@@ -174,6 +174,11 @@ func _ready() -> void:
 	impact.name = "ImpactFeedback"
 	impact.setup(_camera, _monster_manager.get_monster_max_hp)
 	_gameplay_root.add_child(impact)
+	# Boss entrance: the camera eases in on a spawning boss while its name card plays.
+	var boss_entrance := BossEntranceCamera.new()
+	boss_entrance.name = "BossEntranceCamera"
+	boss_entrance.setup(_camera)
+	_gameplay_root.add_child(boss_entrance)
 	hero_feedback.set_impact(impact)
 	_gameplay_root.add_child(hero_feedback)
 	# Gridless ranges (option C, ADR-0005 amendment 2026-11-04): range, splash,
