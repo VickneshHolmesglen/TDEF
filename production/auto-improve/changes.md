@@ -117,3 +117,4 @@ Details for each are in `log.md`.
 112. The Shardplain has a monster of its own: the Shardback, a crystal-backed beetle whose crystals grow with every hit and soften later ones, so rapid fire alone wears thin; one big hit shatters the crystals, and poison and burns ignore them
 113. The Riftgate has a monster of its own: the Rift Warper, a stilt-legged rift strider that tears through the rift and reappears two cells further down the lane every few seconds, unless a slow, stun or block pins it in place
 114. The Gap has a monster of its own: the Runeling, a small mossy stone critter whose amber rune ward swallows the first hit it takes ("Warded!") and re-forms if it is left alone for a few seconds
+115. Bosses make an entrance: when a boss spawns, the camera eases in close on it while its name card plays, then glides back to the full map
