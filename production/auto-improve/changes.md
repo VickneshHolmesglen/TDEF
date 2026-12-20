@@ -115,3 +115,4 @@ Details for each are in `log.md`.
 110. Big monsters can now be heard coming: brutes, elite giants and bosses thud with heavy footsteps as they walk the lane, louder the closer they are to the hero
 111. The Narrows has a monster of its own: the Cragcurl, a slate-plated crawler that rolls up into a stone ball when hit hard, stopping but shrugging off most damage until it unrolls; poison and burns still get through
 112. The Shardplain has a monster of its own: the Shardback, a crystal-backed beetle whose crystals grow with every hit and soften later ones, so rapid fire alone wears thin; one big hit shatters the crystals, and poison and burns ignore them
+113. The Riftgate has a monster of its own: the Rift Warper, a stilt-legged rift strider that tears through the rift and reappears two cells further down the lane every few seconds, unless a slow, stun or block pins it in place
