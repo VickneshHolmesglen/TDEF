@@ -46,6 +46,8 @@ const MODEL_SCALE: Dictionary[StringName, float] = {
 	&"shardback": 1.3,
 	# Rift Warper (The Riftgate, 2026-12-21): a tall stilt-legged rift strider.
 	&"rift_warper": 1.2,
+	# Runeling (The Gap, 2026-12-21): a small round stone critter.
+	&"runeling": 1.15,
 }
 ## Monsters drawn with another id's model file (a family that shares one
 ## mesh at different MODEL_SCALE sizes).
@@ -82,6 +84,7 @@ const DEATH_STYLE_BY_MODEL: Dictionary[StringName, DeathStyle] = {
 	&"rift_hound": DeathStyle.FLIP,
 	&"shardback": DeathStyle.FLIP,
 	&"rift_warper": DeathStyle.FLIP,
+	&"runeling": DeathStyle.FLIP,
 	&"mossback_toad": DeathStyle.FLIP,
 	&"duskfang_fox": DeathStyle.FLIP,
 	&"glimmer_hare": DeathStyle.FLIP,
@@ -122,6 +125,7 @@ const STRIKE_STYLE_BY_MODEL: Dictionary[StringName, StrikeStyle] = {
 	&"cragcurl": StrikeStyle.POUNCE,
 	&"shardback": StrikeStyle.POUNCE,
 	&"rift_warper": StrikeStyle.POUNCE,
+	&"runeling": StrikeStyle.POUNCE,
 	&"mossback_toad": StrikeStyle.POUNCE,
 	&"duskfang_fox": StrikeStyle.POUNCE,
 	&"glimmer_hare": StrikeStyle.POUNCE,
@@ -180,6 +184,7 @@ const GAIT_STYLE_BY_MODEL: Dictionary[StringName, GaitStyle] = {
 	&"cragcurl": GaitStyle.SCURRY,
 	&"shardback": GaitStyle.SCURRY,
 	&"rift_warper": GaitStyle.SCURRY,
+	&"runeling": GaitStyle.SCURRY,
 	&"mossback_toad": GaitStyle.SCURRY,
 	&"duskfang_fox": GaitStyle.SCURRY,
 	&"glimmer_hare": GaitStyle.SCURRY,

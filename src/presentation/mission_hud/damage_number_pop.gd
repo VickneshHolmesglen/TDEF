@@ -59,10 +59,21 @@ static func text_for(amount: int, is_crit: bool) -> String:
 ## Adds a popping damage number to [param host] at [param screen_pos] and
 ## starts its animation. Returns the label (it frees itself when done).
 static func spawn(host: Control, screen_pos: Vector2, amount: int, is_crit: bool) -> Label:
+	return _spawn_label(host, screen_pos, text_for(amount, is_crit), CRIT_COLOR if is_crit else NORMAL_COLOR, is_crit)
+
+
+## Adds a popping word (e.g. "Warded!") in [param color] with the normal
+## (non-crit) bounce. Returns the label (it frees itself when done).
+## Example: `DamageNumberPop.spawn_text(host, pos, tr("HUD_WARD_BLOCKED"), WARD_COLOR)`
+static func spawn_text(host: Control, screen_pos: Vector2, text: String, color: Color) -> Label:
+	return _spawn_label(host, screen_pos, text, color, false)
+
+
+static func _spawn_label(host: Control, screen_pos: Vector2, text: String, color: Color, is_crit: bool) -> Label:
 	var number := Label.new()
-	number.text = text_for(amount, is_crit)
+	number.text = text
 	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	number.modulate = CRIT_COLOR if is_crit else NORMAL_COLOR
+	number.modulate = color
 	number.add_theme_font_size_override("font_size", FONT_SIZE)
 	number.add_theme_constant_override("outline_size", OUTLINE_SIZE)
 	number.add_theme_color_override("font_outline_color", OUTLINE_COLOR)

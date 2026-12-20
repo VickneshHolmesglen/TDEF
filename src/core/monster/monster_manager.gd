@@ -299,6 +299,12 @@ func _pass1_damage() -> void:
 		if entity.resource.is_shardback():
 			# Shardback: its crystals cut the hit, then grow (or shatter).
 			dealt = _apply_shard_hide(entity, dealt)
+		var ward_swallowed: bool = false
+		if entity.resource.is_warded():
+			# Runeling: an intact rune ward swallows the whole hit.
+			var before_ward: int = dealt
+			dealt = _apply_ward(entity, dealt)
+			ward_swallowed = before_ward > 0 and dealt == 0
 		entity.current_hp -= _absorb_with_shield(entity, float(dealt) * _vulnerability_multiplier(entity))
 		if entity.current_hp > 0.0 and entity.resource.is_curler():
 			_note_curl_damage(entity, float(dealt))
@@ -310,13 +316,14 @@ func _pass1_damage() -> void:
 		# comment) -- this is the one place monster_damage_taken's entity_id
 		# still resolves to a live entity with a real global_position, so the
 		# HUD-facing position is sourced from here instead.
-		GEventBus.monster_damage_number_requested.emit(entity.entity_id, entity.global_position, dealt, dmg.is_crit)
+		if not ward_swallowed:  # the ward pop and "Warded!" stand in for the number
+			GEventBus.monster_damage_number_requested.emit(entity.entity_id, entity.global_position, dealt, dmg.is_crit)
 		# Art & Animation Pipeline Upgrade, vertical slice (design/art/
 		# animation-pipeline.md §2 "Monsters: procedural first") -- monster_
 		# instance.gd previously had zero Tween usage at all despite being
 		# the highest on-screen-frequency entity in the game; this is the
 		# closest existing call site to "a monster just took a hit."
-		if entity.monster_instance != null:
+		if entity.monster_instance != null and not ward_swallowed:
 			entity.monster_instance.play_hit_flash()
 			# Impact pass slice 3: heavy hits (ImpactFeedback's definition) shove
 			# the visible body back along the lane; the path position is untouched.
@@ -1745,6 +1752,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		entity.dash_cooldown_remaining = res.dash_interval_seconds
 	if res.is_blinker():
 		entity.blink_cooldown_remaining = res.blink_interval_seconds
+	if res.is_warded():
+		entity.ward_remaining = res.ward_hits
 	if res.is_burrower():
 		entity.burrow_cooldown_remaining = res.burrow_interval_seconds
 	if res.is_saboteur():
@@ -1788,6 +1797,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		instance.set_body_scale(split_origin["body_scale"] as float, true)
 	if res.is_flying():
 		instance.set_flying(true)
+	if res.is_warded():
+		instance.set_ward(entity.ward_remaining)
 	entity.monster_instance = instance
 	# Wave start: a wave spawn arrives at its lane's open portal: walkers step
 	# out of the rift, critters and burrowers dig up, flyers swoop down.
@@ -2205,6 +2216,8 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 			_tick_shard_hide(entity, delta)
 		if res.is_blinker():
 			_tick_blink(entity, delta)
+		if res.is_warded():
+			_tick_ward(entity, delta)
 		if res.stealthed:
 			var hidden: bool = not is_revealed(entity.global_position, _hero_world_position(),
 					res.stealth_reveal_radius_cells) \
@@ -2404,6 +2417,41 @@ func blink_forward(entity: MonsterEntity, cells: float) -> float:
 		entity.path_step_index += 1
 	_sync_flow_position(entity)
 	return moved
+
+
+## Warded: an intact ward swallows the hit (returns 0) and loses a charge;
+## any hit restarts the countdown to re-forming a broken ward.
+func _apply_ward(entity: MonsterEntity, dealt: int) -> int:
+	entity.ward_regrow_remaining = entity.resource.ward_regrow_seconds
+	if entity.ward_remaining <= 0 or dealt <= 0:
+		return dealt
+	entity.ward_remaining -= 1
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.play_ward_pop(entity.ward_remaining)
+	GEventBus.monster_ward_broken.emit(entity.entity_id, entity.global_position, entity.ward_remaining)
+	return 0
+
+
+## Warded: a broken ward re-forms in full after ward_regrow_seconds unhit.
+func _tick_ward(entity: MonsterEntity, delta: float) -> void:
+	var res: MonsterResource = entity.resource
+	if entity.ward_remaining >= res.ward_hits or res.ward_regrow_seconds <= 0.0:
+		return
+	entity.ward_regrow_remaining -= delta
+	if entity.ward_regrow_remaining > 0.0:
+		return
+	entity.ward_remaining = res.ward_hits
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.set_ward(entity.ward_remaining)
+
+
+## Hits a warded monster's rune ward still swallows (0 for anything else).
+## Example: `if manager.ward_remaining(id) > 0: aim_a_cheap_shot_first()`
+func ward_remaining(entity_id: int) -> int:
+	var entity: MonsterEntity = _entity_lookup.get(entity_id) as MonsterEntity
+	if entity == null or not is_instance_valid(entity):
+		return 0
+	return entity.ward_remaining
 
 
 ## Crystals on a Shardback's back right now (0 for anything else).

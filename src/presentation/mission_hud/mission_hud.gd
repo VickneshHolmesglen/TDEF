@@ -248,6 +248,7 @@ func _ready() -> void:
 	GEventBus.hero_skill_cooldown_updated.connect(_on_skill_cooldown_display_updated)
 	GEventBus.boss_hp_changed.connect(_on_boss_hp_changed)
 	GEventBus.monster_damage_number_requested.connect(_on_monster_damage_number_requested)
+	GEventBus.monster_ward_broken.connect(_on_monster_ward_broken)
 	GEventBus.wave_started.connect(_on_wave_started)
 	GEventBus.phase_timer_tick.connect(_on_phase_timer_tick)
 	GEventBus.wave_countdown_warning.connect(_on_wave_countdown_warning)
@@ -331,6 +332,7 @@ func _exit_tree() -> void:
 	GEventBus.hero_skill_cooldown_updated.disconnect(_on_skill_cooldown_display_updated)
 	GEventBus.boss_hp_changed.disconnect(_on_boss_hp_changed)
 	GEventBus.monster_damage_number_requested.disconnect(_on_monster_damage_number_requested)
+	GEventBus.monster_ward_broken.disconnect(_on_monster_ward_broken)
 	GEventBus.wave_started.disconnect(_on_wave_started)
 	GEventBus.phase_timer_tick.disconnect(_on_phase_timer_tick)
 	GEventBus.wave_countdown_warning.disconnect(_on_wave_countdown_warning)
@@ -1063,6 +1065,15 @@ func _on_monster_damage_number_requested(_entity_id: int, world_position: Vector
 	var screen_pos: Vector2 = get_viewport().get_canvas_transform() * world_position
 	# Impact pass slice 2 (2026-12-06): pops in with a bounce, crits bigger.
 	DamageNumberPop.spawn(_damage_number_host, screen_pos, amount, is_crit)
+
+
+## Warded (Runeling): the rune ward swallowed a hit, so an amber "Warded!"
+## pops where the damage number would have been.
+func _on_monster_ward_broken(_entity_id: int, world_position: Vector2, _remaining: int) -> void:
+	if _terminal:
+		return
+	var screen_pos: Vector2 = get_viewport().get_canvas_transform() * world_position
+	DamageNumberPop.spawn_text(_damage_number_host, screen_pos, tr("HUD_WARD_BLOCKED"), MonsterInstance.WARD_COLOR)
 
 
 ## AC-63 (PC-4, wave half).

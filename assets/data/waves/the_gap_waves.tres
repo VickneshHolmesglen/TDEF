@@ -71,7 +71,7 @@ pre_delay = 2.0
 
 [sub_resource type="Resource" id="Resource_gap_w3_e4"]
 script = ExtResource("3_entry")
-monster_id = &"goblin_runner"
+monster_id = &"runeling"
 pre_delay = 2.0
 
 [sub_resource type="Resource" id="Resource_gap_w3_e5"]
@@ -128,7 +128,7 @@ pre_delay = 1.2
 
 [sub_resource type="Resource" id="Resource_gap_w5_e3"]
 script = ExtResource("3_entry")
-monster_id = &"goblin_runner"
+monster_id = &"runeling"
 pre_delay = 1.2
 
 [sub_resource type="Resource" id="Resource_gap_w5_e4"]
@@ -148,7 +148,7 @@ pre_delay = 1.2
 
 [sub_resource type="Resource" id="Resource_gap_w5_e7"]
 script = ExtResource("3_entry")
-monster_id = &"goblin_runner"
+monster_id = &"runeling"
 pre_delay = 1.2
 
 [sub_resource type="Resource" id="Resource_gap_w5_e8"]

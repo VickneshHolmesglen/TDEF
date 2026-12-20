@@ -1291,3 +1291,72 @@ SPECS["rift_warper"] = dict(parts=WARP_PARTS, bones=WARP_BONES, skin=WARP_HIDE, 
                             dress=warp_dress, props=warp_props, size=1.0, target=(0.0, 0, 0.45), lit=True)
 POSES["rift_warper"] = warp_pose
 BOBS["rift_warper"] = tiny_bob
+
+# ---------------------------------------------------------------- runeling (The Gap)
+# A small, round stone critter (tier 0) from the pass: a mossy grey boulder
+# of a body on four stubby legs, two blunt horn nubs, amber eyes and a glowing
+# amber rune carved on its front. In game an amber ward ring is drawn round
+# it that swallows the first hit; the model itself stays friendly and simple,
+# since The Gap is the first map.
+RUNE_STONE = "#6e685e"
+RUNE_STONE_DARK = "#4a453e"
+RUNE_MOSS = "#5a7434"
+RUNE_AMBER = "#ffb84a"
+RUNE_PARTS = [
+    ("ell", (0.0, 0, 0.24), (0.22, 0.2, 0.19)),            # boulder body
+    ("ell", (0.16, 0, 0.22), (0.1, 0.12, 0.1)),             # brow / face block
+    ("ell", (-0.04, 0, 0.37), (0.13, 0.12, 0.06)),          # moss cap
+    # four stubby legs
+    ("cap", (0.1, 0.12, 0.14), (0.13, 0.15, 0.02), 0.055, 0.045),
+    ("cap", (-0.1, 0.12, 0.14), (-0.13, 0.15, 0.02), 0.055, 0.045),
+]
+RUNE_BONES = mirror_bones([
+    ("hips", None, (-0.15, 0, 0.24), (0.0, 0, 0.24)),
+    ("spine", "hips", (0.0, 0, 0.24), (0.16, 0, 0.24)),
+    ("head", "spine", (0.16, 0, 0.24), (0.27, 0, 0.26)),
+    ("front.L", "spine", (0.1, 0.12, 0.14), (0.13, 0.15, 0.02)),
+    ("hind.L", "hips", (-0.1, 0.12, 0.14), (-0.13, 0.15, 0.02)),
+])
+
+
+def rune_dress(body, arm):
+    paint_faces(body, lambda c, n: c.z > 0.38 and n.z > 0.5, RUNE_MOSS)
+    paint_faces(body, lambda c, n: c.z < 0.1, RUNE_STONE_DARK)
+    paint_faces(body, lambda c, n: n.z < -0.4 and c.z > 0.1, RUNE_STONE_DARK)
+
+
+def rune_props(arm):
+    body = bpy.data.objects["body"]
+    # Amber eyes under the brow.
+    for s in (-1, 1):
+        p, _ = _ray_out(body, (0.5, s * 0.07, 0.27), (0.1, s * 0.07, 0.27))
+        on_bone(arm, "head", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.022, 0.02, 0.024, RUNE_AMBER, glow=True))
+        # Blunt horn nubs.
+        on_bone(arm, "head", lambda s=s: cone_at((0.12, s * 0.1, 0.34), 0.035, 0.09, RUNE_STONE_DARK,
+                                                 axis=(0.3, s * 0.5, 1.0), n=6))
+    # The rune: a glowing amber mark (a bar and two ticks) on the chest.
+    p, _ = _ray_out(body, (0.6, 0.0, 0.17), (0.1, 0.0, 0.17))
+    on_bone(arm, "spine", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.016, 0.022, 0.06, RUNE_AMBER, glow=True))
+    for s in (-1, 1):
+        p, _ = _ray_out(body, (0.6, s * 0.05, 0.2), (0.1, s * 0.05, 0.2))
+        on_bone(arm, "spine", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.014, 0.03, 0.016, RUNE_AMBER, glow=True))
+    # A few moss tufts and pebbles on the back.
+    for (x, y, r) in ((-0.06, 0.06, 0.04), (0.02, -0.07, 0.035), (-0.12, -0.02, 0.03)):
+        p, _ = _ray_out(body, (x, y, 0.9), (x, y, 0.2))
+        on_bone(arm, "hips", lambda p=p, r=r: ellipsoid(p.x, p.y, p.z, r, r, r * 0.6, RUNE_MOSS))
+
+
+def rune_pose(phase):
+    """A stubby trot: diagonal leg pairs swing together, body rocks a little."""
+    if phase is None:
+        return {}
+    s, c = math.sin(phase), math.cos(phase)
+    return {"spine": 0.05 * c, "head": -0.06 * c,
+            "front.L": 0.6 * s, "hind.R": 0.6 * s,
+            "front.R": -0.6 * s, "hind.L": -0.6 * s}
+
+
+SPECS["runeling"] = dict(parts=RUNE_PARTS, bones=RUNE_BONES, skin=RUNE_STONE, sculpt=no_sculpt,
+                         dress=rune_dress, props=rune_props, size=1.0, target=(0.0, 0, 0.22), lit=True)
+POSES["runeling"] = rune_pose
+BOBS["runeling"] = tiny_bob

@@ -168,6 +168,11 @@ const CURL_PLATE_EDGE := Color(0.9, 0.86, 0.76, 0.7)
 const SHARD_CRYSTAL_COLOR := Color(0.56, 0.92, 0.9, 0.9)
 const SHARD_CRYSTAL_EDGE := Color(0.95, 1.0, 1.0, 0.85)
 const SHARD_SHATTER_SECONDS: float = 0.35
+## Warded (Runeling): an amber rune ring with three glyph marks while the ward
+## holds; on a hit the ring bursts into shards that fly out and fade.
+const WARD_COLOR := Color(1.0, 0.74, 0.3, 0.85)
+const WARD_GLOW := Color(1.0, 0.88, 0.55, 0.35)
+const WARD_POP_SECONDS: float = 0.4
 ## Blinker: the rift tear left behind and the ring at the arrival point.
 const BLINK_COLOR := Color(0.72, 0.42, 1.0, 0.9)
 const BLINK_CORE_COLOR := Color(0.95, 0.85, 1.0, 0.95)
@@ -281,6 +286,10 @@ var _curled: bool = false
 var _shard_stacks: int = 0
 var _shard_shatter_t: float = 0.0
 var _shard_shatter_count: int = 0
+## Warded: hits the ward still swallows (0 hides the ring) and the life of
+## the last pop (1 -> 0 while its shards fly out).
+var _ward_charges: int = 0
+var _ward_pop_t: float = 0.0
 ## Blinker: where the last blink started (world) and the tear's life (1 -> 0).
 var _blink_from: Vector2 = Vector2.ZERO
 var _blink_t: float = 0.0
@@ -767,6 +776,35 @@ func play_shard_shatter() -> void:
 	tween.tween_method(func(v: float) -> void:
 		_shard_shatter_t = v
 		queue_redraw(), 1.0, 0.0, SHARD_SHATTER_SECONDS)
+
+
+## Warded: shows the amber rune ring while `charges` > 0 (0 hides it).
+## Example: `instance.set_ward(1)`
+func set_ward(charges: int) -> void:
+	_ward_charges = maxi(0, charges)
+	queue_redraw()
+
+
+## Hits the drawn ward still swallows (for tests).
+func get_ward_charges() -> int:
+	return _ward_charges
+
+
+## Warded: the ward swallowed a hit; the ring bursts into amber shards that
+## fly out and fade (fade in place under Reduce Motion), leaving `remaining`.
+## Example: `instance.play_ward_pop(0)`
+func play_ward_pop(remaining: int) -> void:
+	_ward_charges = maxi(0, remaining)
+	_ward_pop_t = 1.0
+	var tween := create_tween()
+	tween.tween_method(func(v: float) -> void:
+		_ward_pop_t = v
+		queue_redraw(), 1.0, 0.0, WARD_POP_SECONDS)
+
+
+## Life of the last ward pop, 1 -> 0 (for tests).
+func get_ward_pop_t() -> float:
+	return _ward_pop_t
 
 
 ## Blinker: a violet tear closes where the monster stood (`from_world`), a
@@ -1779,6 +1817,8 @@ func _draw() -> void:
 		_draw_shard_crystals()
 	if _blink_t > 0.0:
 		_draw_blink_tear()
+	if _ward_charges > 0 or _ward_pop_t > 0.0:
+		_draw_ward()
 	if _shield_fraction > 0.0 or _shield_break_t > 0.0:
 		_draw_shield_bubble()
 	if _drain_t > 0.0:
@@ -1881,6 +1921,27 @@ func _draw_shard_crystals() -> void:
 		draw_polyline(outline, Color(SHARD_CRYSTAL_EDGE, SHARD_CRYSTAL_EDGE.a * alpha), 1.5, true)
 		# Glint down the middle facet.
 		draw_line(base + Vector2(0.0, -h * 0.35), tip, Color(SHARD_CRYSTAL_EDGE, 0.6 * alpha), 1.0, true)
+
+
+## Warded: an amber ring round the body with three glyph ticks; a pop throws eight arc shards outward as it fades.
+func _draw_ward() -> void:
+	var r: float = _sprite_half_size.x * 0.7
+	var centre := Vector2(0.0, _sprite_half_size.y * 0.1)
+	draw_set_transform(centre, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH + 0.2))
+	if _ward_charges > 0:
+		draw_arc(Vector2.ZERO, r + 2.0, 0.0, TAU, 32, WARD_GLOW, 6.0, true)
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, WARD_COLOR, 2.0, true)
+		for i: int in 3:
+			var a: float = -PI * 0.5 + TAU * float(i) / 3.0
+			var dir := Vector2(cos(a), sin(a))
+			draw_line(dir * (r - 5.0), dir * (r + 5.0), WARD_COLOR, 3.0, true)
+	if _ward_pop_t > 0.0:
+		var fly: float = 0.0 if ReduceMotion.enabled() else (1.0 - _ward_pop_t) * r * 0.8
+		var c := Color(WARD_COLOR, WARD_COLOR.a * _ward_pop_t)
+		for i: int in 8:
+			var a: float = TAU * float(i) / 8.0
+			draw_arc(Vector2.ZERO, r + fly, a + 0.12, a + TAU / 8.0 - 0.12, 4, c, 3.0, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Flattened ring under the feet (drawn first, so it sits under the sprite

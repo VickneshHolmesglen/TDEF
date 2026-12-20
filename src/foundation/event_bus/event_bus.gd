@@ -281,6 +281,10 @@ signal golden_monster_spawned(entity_id: int, monster_id: StringName, world_posi
 ## `from_position` to `to_position` (world). Emitter: MonsterManager.
 ## Key subscribers: audio (rift whoosh).
 signal monster_blinked(entity_id: int, from_position: Vector2, to_position: Vector2)
+## Warded (2026-12-21): a Runeling's rune ward swallowed a hit at `position`
+## (world); `remaining` hits it still swallows. Emitter: MonsterManager.
+## Key subscribers: audio (ward pop), future HUD hints.
+signal monster_ward_broken(entity_id: int, position: Vector2, remaining: int)
 ## Necromancer (2026-12-16): a necromancer raised `count` fallen monsters as
 ## risen copies (they spawn this frame). Emitter: MonsterManager. Key
 ## subscribers: MissionHud (toast), audio.

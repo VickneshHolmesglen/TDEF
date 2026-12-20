@@ -207,6 +207,12 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 ## MonsterManager.BLINK_RETRY_SECONDS. 0 cells or 0 interval = not a blinker.
 @export var blink_cells: float = 0.0
 @export var blink_interval_seconds: float = 0.0
+## Warded (2026-12-21, The Gap's Runeling): a rune ward swallows the next
+## ward_hits tower or hero hits whole (damage over time is not stopped). Once
+## broken, the ward re-forms in full after ward_regrow_seconds without a hit
+## (0 = never re-forms). 0 hits = not warded.
+@export var ward_hits: int = 0
+@export var ward_regrow_seconds: float = 0.0
 
 
 ## True when this monster flies (straight-line path, untargetable by BALLISTIC).
@@ -282,6 +288,12 @@ func is_curler() -> bool:
 ## True when this monster grows damage-cutting crystals under rapid hits.
 func is_shardback() -> bool:
 	return shard_stack_reduction > 0.0 and shard_max_stacks > 0
+
+
+## True when a rune ward swallows its first hits (ward_hits > 0).
+## Example: `if res.is_warded(): entity.ward_remaining = res.ward_hits`
+func is_warded() -> bool:
+	return ward_hits > 0
 
 
 ## True when this monster blinks forward along its path on a timer.
@@ -395,6 +407,10 @@ func validate() -> Array[String]:
 	if shard_stack_reduction * float(shard_max_stacks) > 0.8:
 		errors.append("shard_stack_reduction x shard_max_stacks must be at most 0.8 (got %.2f)"
 				% (shard_stack_reduction * float(shard_max_stacks)))
+	if ward_hits < 0 or ward_hits > 3:
+		errors.append("ward_hits must be 0-3 (got %d)" % ward_hits)
+	if ward_regrow_seconds < 0.0:
+		errors.append("ward_regrow_seconds must not be negative")
 	if is_shardback() and shard_decay_seconds <= 0.0:
 		errors.append("a shardback needs shard_decay_seconds > 0 or its crystals never shed")
 	if blink_cells < 0.0 or blink_interval_seconds < 0.0:

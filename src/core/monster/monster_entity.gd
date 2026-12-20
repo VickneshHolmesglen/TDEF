@@ -190,5 +190,10 @@ var curl_cooldown_remaining: float = 0.0
 var shard_stacks: int = 0
 var shard_decay_remaining: float = 0.0
 
+## Warded (2026-12-21): hits the rune ward still swallows, and seconds
+## without a hit until a broken ward re-forms.
+var ward_remaining: int = 0
+var ward_regrow_remaining: float = 0.0
+
 ## Blinker: seconds until the next blink attempt.
 var blink_cooldown_remaining: float = 0.0
