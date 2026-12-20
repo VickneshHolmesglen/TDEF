@@ -1439,3 +1439,76 @@ SPECS["mire_matriarch_boss"] = dict(parts=MATRIARCH_PARTS, bones=MATRIARCH_BONES
                                     size=1.5, target=(0.0, 0, 0.38), lit=True)
 POSES["mire_matriarch_boss"] = slime_pose
 BOBS["mire_matriarch_boss"] = matriarch_bob
+
+
+# ---------------------------------------------------------------- cairn ogre (boss)
+# The Foothills' own boss (2026-12-21): a hunched hill ogre (~1.55 m) in ruddy
+# hide with a leather kilt, a heavy brow, tusks and amber eyes. A cairn of
+# stacked field stones is strapped to its back, the top stone glowing with an
+# amber rune, and it drags a boulder maul it slams into towers (siege role).
+OGRE_SKIN = "#7f7556"
+OGRE_BELLY = "#ab9e74"
+OGRE_LEATHER = "#5a3e28"
+CAIRN_STONE = "#8f8b80"
+CAIRN_DARK = "#6c695f"
+OGRE_MOSS = "#667a34"
+OGRE_GLOW = "#ffb040"
+OGRE_PARTS = [
+    ("ell", (0.0, 0, 0.72), (0.2, 0.24, 0.14)),
+    ("ell", (0.08, 0, 0.92), (0.28, 0.3, 0.24)),             # pot belly
+    ("ell", (0.08, 0, 1.12), (0.26, 0.36, 0.2)),
+    ("ell", (-0.06, 0, 1.24), (0.22, 0.3, 0.14)),            # hunched back
+    ("cap", (0.2, 0, 1.2), (0.32, 0, 1.26), 0.1, 0.09),      # bull neck
+    ("ell", (0.39, 0, 1.33), (0.14, 0.135, 0.135)),          # head
+    ("ell", (0.46, 0, 1.23), (0.11, 0.12, 0.065)),           # underbite jaw
+    ("ell", (0.47, 0, 1.4), (0.065, 0.12, 0.04)),            # heavy brow
+    ("ell", (0.06, 0.42, 1.16), (0.15, 0.15, 0.15)),
+    ("cap", (0.06, 0.44, 1.12), (0.12, 0.5, 0.84), 0.11, 0.1),
+    ("cap", (0.12, 0.5, 0.84), (0.22, 0.52, 0.56), 0.1, 0.12),
+    ("ell", (0.25, 0.52, 0.47), (0.12, 0.11, 0.11)),         # big fists
+    ("cap", (0.0, 0.15, 0.68), (0.08, 0.19, 0.38), 0.12, 0.1),
+    ("cap", (0.08, 0.19, 0.38), (0.02, 0.2, 0.08), 0.09, 0.1),
+    ("cap", (0.02, 0.2, 0.05), (0.2, 0.21, 0.05), 0.08, 0.07),
+]
+OGRE_BONES = biped_bones((0.0, 0, 0.72), ((0.04, 0, 0.92), (0.08, 0, 1.12), (0.16, 0, 1.22)),
+                         ((0.28, 0, 1.26), (0.5, 0, 1.3)),
+                         (0.06, 0.44, 1.12), (0.12, 0.5, 0.84), (0.22, 0.52, 0.56), (0.28, 0.52, 0.42),
+                         (0.0, 0.15, 0.68), (0.08, 0.19, 0.38), (0.02, 0.2, 0.08), (0.22, 0.21, 0.03))
+
+
+def ogre_dress(body, arm):
+    paint_faces(body, lambda c, n: n.x > 0.4 and 0.8 < c.z < 1.05 and abs(c.y) < 0.2, OGRE_BELLY)
+    shell(body, arm, "loin", lambda c, n: 0.6 < c.z < 0.82 and abs(c.y) < 0.26, OGRE_LEATHER, push=0.02, thick=0.025)
+
+
+def ogre_props(arm):
+    body = bpy.data.objects["body"]
+    for s in (-1, 1):
+        side = "L" if s > 0 else "R"
+        on_bone(arm, "head", lambda s=s: cone_at((0.53, s * 0.075, 1.25), 0.026, 0.12, "#efe3c2", axis=(0.3, s * 0.15, 1), n=6))
+        p, _ = _ray_out(body, (1.0, s * 0.06, 1.35), (0.4, s * 0.06, 1.35))
+        on_bone(arm, "head", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.02, 0.018, 0.014, OGRE_GLOW, glow=True))
+        # flat stone pauldrons with a moss cap
+        on_bone(arm, "upper_arm." + side, lambda s=s: (ellipsoid(0.05, s * 0.43, 1.25, 0.17, 0.15, 0.07, CAIRN_STONE),
+                                                     ellipsoid(0.02, s * 0.43, 1.3, 0.1, 0.09, 0.03, OGRE_MOSS)))
+        on_bone(arm, "forearm." + side, lambda s=s: limb((0.14, s * 0.505, 0.76), (0.18, s * 0.51, 0.66), 0.115, 0.12, OGRE_LEATHER))
+    # the cairn strapped to its back: stones getting smaller to the top
+    for (x, y, z, rx, ry, rz, col) in ((-0.28, 0.0, 1.14, 0.15, 0.22, 0.12, CAIRN_DARK),
+                                       (-0.3, 0.03, 1.33, 0.14, 0.18, 0.1, CAIRN_STONE),
+                                       (-0.29, -0.03, 1.5, 0.11, 0.15, 0.09, CAIRN_DARK),
+                                       (-0.27, 0.01, 1.65, 0.09, 0.11, 0.075, CAIRN_STONE)):
+        on_bone(arm, "chest", lambda x=x, y=y, z=z, rx=rx, ry=ry, rz=rz, col=col: ellipsoid(x, y, z, rx, ry, rz, col))
+    on_bone(arm, "chest", lambda: (ellipsoid(-0.19, 0.0, 1.66, 0.012, 0.05, 0.035, OGRE_GLOW, glow=True),   # rune on the top stone
+                                   ellipsoid(-0.28, 0.0, 1.74, 0.07, 0.08, 0.025, OGRE_MOSS),
+                                   ellipsoid(0.08, 0, 1.17, 0.275, 0.37, 0.03, OGRE_LEATHER)))               # strap round the chest
+    # boulder maul in the right fist, its head resting low and forward
+    on_bone(arm, "hand.R", lambda: (limb((0.26, -0.52, 0.62), (0.5, -0.56, 0.12), 0.035, 0.04, OGRE_LEATHER),
+                                    ellipsoid(0.52, -0.56, 0.12, 0.17, 0.14, 0.13, CAIRN_STONE),
+                                    ellipsoid(0.47, -0.56, 0.15, 0.05, 0.15, 0.14, "#4a4640")))             # iron band
+
+
+SPECS["cairn_ogre_boss"] = dict(parts=OGRE_PARTS, bones=OGRE_BONES, skin=OGRE_SKIN, sculpt=no_sculpt,
+                                dress=ogre_dress, props=ogre_props, size=2.1, target=(0.08, 0, 0.85), lit=True)
+POSES["cairn_ogre_boss"] = lambda ph: biped_pose(ph, stride=0.42, knee=0.65, arm=0.3, sway=0.06,
+                                                 idle={"upper_arm.L": 0.1, "upper_arm.R": 0.1})
+BOBS["cairn_ogre_boss"] = heavy_bob

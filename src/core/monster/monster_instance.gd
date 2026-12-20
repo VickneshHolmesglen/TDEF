@@ -48,12 +48,14 @@ const MONSTER_TEXTURES: Dictionary[StringName, Texture2D] = {
 	&"ashwing_broodmother": preload("res://assets/art/monsters/ashwing_moth.png"),
 	# Mire Matriarch (The Mirefen boss, 2026-12-21): borrows the Brood Sac's blob as its 2D fallback.
 	&"mire_matriarch_boss": preload("res://assets/art/monsters/brood_sac.png"),
+	# Cairn Ogre (The Foothills boss, 2026-12-21): borrows the Forest Troll as its 2D fallback.
+	&"cairn_ogre_boss": preload("res://assets/art/monsters/forest_troll_elite.png"),
 }
 ## Ids whose 2D fallback deliberately borrows another monster's sprite (they
 ## only ever show as their 3D model in missions with a scenery profile).
 const BORROWED_SPRITE_IDS: Array[StringName] = [&"goblin_sapper", &"goblin_saboteur", &"goblin_shieldbearer",
 		&"goblin_cutpurse", &"goblin_necromancer", &"bog_slime_great", &"bog_slime", &"bog_slimelet",
-		&"ashwing_broodmother", &"mire_matriarch_boss"]
+		&"ashwing_broodmother", &"mire_matriarch_boss", &"cairn_ogre_boss"]
 
 ## Target on-screen size (world units, matches MonsterManager.CELL_SIZE=64) for
 ## a sprite's longest edge, by MonsterResource.tier (0=STANDARD/1=ELITE fit one
