@@ -195,6 +195,43 @@ func test_boss_died_dismounts_the_bar() -> void:
 	assert_bool(_hud._boss_bar_label.visible).is_false()
 
 
+func test_boss_spawn_mounts_the_top_health_bar_with_phase_notch() -> void:
+	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
+
+	_hud._on_monster_spawned(_boss_spawn(1, 500.0))
+
+	var bar: BossHealthBar = _hud._boss_health_bar
+	assert_bool(bar.visible).is_true()
+	assert_str(bar.get_name_text()).is_equal("Goblin Warlord")
+	assert_str(bar.get_hp_text()).is_equal("500 / 500")
+	# goblin_warlord_boss.tres: phase2_hp_fraction = 0.5
+	assert_array(bar.get_phase_marks()).is_equal([0.5])
+	assert_str(bar.get_phase_text()).is_equal("Phase 1/2")
+
+
+func test_boss_hp_changed_drives_the_top_bar_through_its_phase() -> void:
+	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
+	_hud._on_monster_spawned(_boss_spawn(1, 500.0))
+
+	GEventBus.boss_hp_changed.emit(1, 200.0, 500.0)
+
+	var bar: BossHealthBar = _hud._boss_health_bar
+	assert_float(bar.get_hp_fraction()).is_equal_approx(0.4, 0.0001)
+	assert_int(bar.get_phases_passed()).is_equal(1)
+	assert_str(bar.get_phase_text()).is_equal("Phase 2/2")
+
+
+func test_boss_died_and_mission_end_hide_the_top_bar() -> void:
+	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
+	_hud._on_monster_spawned(_boss_spawn(1, 500.0))
+	_hud._on_boss_died(1, &"goblin_warlord_boss", 1, "hero_attack")
+	assert_bool(_hud._boss_health_bar.visible).is_false()
+
+	_hud._on_monster_spawned(_boss_spawn(2, 500.0))
+	_hud._enter_terminal("DEFEAT")
+	assert_bool(_hud._boss_health_bar.visible).is_false()
+
+
 func test_stray_boss_hp_changed_with_empty_state_is_discarded() -> void:
 	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
 

@@ -181,6 +181,8 @@ var _planning_cluster: PlanningCluster = null
 var _enemies_alive_display: int = 0
 var _breach_count: int = 0
 var _active_tower_hp_bars: Dictionary[int, Vector2] = {}
+## Top-centre boss bar (boss health bar, 2026-12-21); mirrors _boss_state.
+var _boss_health_bar: BossHealthBar = null
 var _boss_state: Dictionary = {}  ## {} = null-equivalent; else {entity_id, display_name, current_hp, max_hp}
 ## Story 006 populates/consumes this — declared and reset here per Rule 4,
 ## since it must survive every Planning Cluster re-instantiation cycle.
@@ -299,6 +301,9 @@ func _ready() -> void:
 	_build_effect_list()
 	_build_right_column()
 	_build_speed_button()
+	# Top-centre boss HP bar with phase notches; driven from _boss_state below.
+	_boss_health_bar = BossHealthBar.new()
+	add_child(_boss_health_bar)
 	# Center-screen wave/boss ceremony; self-subscribing, see WaveCallout's doc comment.
 	add_child(WaveCallout.new())
 	# Post-wave tower breakdown (wave-report spec 2026-11-05); self-subscribing like WaveCallout.
@@ -441,6 +446,7 @@ func _enter_scout() -> void:
 ## contract (Rule 25 is DEFEAT-only) — unmounts exactly as before.
 func _enter_terminal(new_phase: String) -> void:
 	_terminal = true
+	_hide_boss_health_bar()
 	if new_phase == "DEFEAT":
 		_combat_cluster.visible = false
 		# The MissionOutcomeScreen owns Retry when a mission scene hosts one.
@@ -503,6 +509,7 @@ func _reset_local_state() -> void:
 	_clear_tower_hp_bar_labels()
 	_boss_state.clear()
 	_boss_bar_label.visible = false
+	_hide_boss_health_bar()
 	_boss_telegraph_cell = Vector2i(-1, -1)
 	_terminal = false
 	_materials_tally.clear()
@@ -550,6 +557,11 @@ func _on_monster_spawned(payload: MonsterSpawnedEvent) -> void:
 		"max_hp": payload.hp_max,
 	}
 	_render_boss_bar()  # AC-60: mounts on the transition to non-empty
+	if _boss_health_bar != null:
+		var marks: Array[float] = []
+		if resource.phase2_hp_fraction > 0.0:
+			marks.append(resource.phase2_hp_fraction)
+		_boss_health_bar.show_boss(tr(resource.display_name), payload.hp_max, marks)
 
 
 func _on_monster_died(_payload: MonsterDiedEvent) -> void:
@@ -617,6 +629,7 @@ func _on_boss_died(entity_id: int, _monster_id: StringName, _wave_index: int, _c
 		return
 	_boss_state.clear()
 	_boss_bar_label.visible = false  # AC-60: dismounts
+	_hide_boss_health_bar()
 
 
 # ---------------------------------------------------------------------------
@@ -947,6 +960,11 @@ func _on_skill_cooldown_display_updated(skill_slot: int, cooldown_remaining: flo
 		countdown.text = ""
 
 
+func _hide_boss_health_bar() -> void:
+	if _boss_health_bar != null:
+		_boss_health_bar.hide_bar()
+
+
 func _render_boss_bar() -> void:
 	if _boss_state.is_empty():
 		_boss_bar_label.visible = false
@@ -968,6 +986,8 @@ func _on_boss_hp_changed(entity_id: int, current_hp: float, max_hp: float) -> vo
 	_boss_state["current_hp"] = current_hp
 	_boss_state["max_hp"] = max_hp
 	_render_boss_bar()
+	if _boss_health_bar != null:
+		_boss_health_bar.set_hp(current_hp, max_hp)
 
 
 ## AC-59.
