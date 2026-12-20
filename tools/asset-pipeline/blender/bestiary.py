@@ -1137,3 +1137,78 @@ SPECS["cragcurl"] = dict(parts=CRAG_PARTS, bones=CRAG_BONES, skin=CRAG_SKIN, scu
                          dress=crag_dress, props=crag_props, size=1.0, target=(0.0, 0, 0.24), lit=True)
 POSES["cragcurl"] = crag_pose
 BOBS["cragcurl"] = tiny_bob
+
+
+# ---------------------------------------------------------------- shardback (The Shardplain)
+# A broad, low crystal beetle (tier 0) from the shard fields. Under rapid fire
+# it grows more crystals (drawn round it in game); here it carries its resting
+# crown of pale aqua shards on a dark plum shell, with a blunt horned head and
+# six short legs. Faint aqua glow in the shard roots and the eyes.
+SHARD_SHELL = "#3e3448"
+SHARD_SHELL_DARK = "#2a2232"
+SHARD_BELLY = "#7a6a78"
+SHARD_CRYSTAL = "#9ae8e2"
+SHARD_CRYSTAL_DEEP = "#5ab8c8"
+SHARD_PARTS = [
+    ("ell", (0.0, 0, 0.22), (0.32, 0.24, 0.16)),           # domed shell
+    ("ell", (0.27, 0, 0.18), (0.11, 0.13, 0.09)),           # pronotum
+    ("ell", (0.38, 0, 0.15), (0.08, 0.085, 0.07)),          # head
+    ("cap", (0.42, 0, 0.17), (0.56, 0, 0.24), 0.04, 0.015),  # horn
+    ("cap", (0.18, 0.16, 0.16), (0.24, 0.27, 0.03), 0.032, 0.022),   # front leg
+    ("cap", (0.0, 0.18, 0.16), (0.0, 0.3, 0.03), 0.032, 0.022),      # mid leg
+    ("cap", (-0.18, 0.16, 0.16), (-0.26, 0.27, 0.03), 0.032, 0.022),  # hind leg
+]
+SHARD_BONES = mirror_bones([
+    ("hips", None, (-0.3, 0, 0.22), (0.0, 0, 0.22)),
+    ("spine", "hips", (0.0, 0, 0.22), (0.27, 0, 0.18)),
+    ("head", "spine", (0.3, 0, 0.16), (0.56, 0, 0.24)),
+    ("front.L", "spine", (0.18, 0.16, 0.16), (0.24, 0.27, 0.03)),
+    ("mid.L", "hips", (0.0, 0.18, 0.16), (0.0, 0.3, 0.03)),
+    ("hind.L", "hips", (-0.18, 0.16, 0.16), (-0.26, 0.27, 0.03)),
+])
+
+
+def shard_dress(body, arm):
+    paint_faces(body, lambda c, n: n.z < -0.3 and c.z > 0.07, SHARD_BELLY)
+    paint_faces(body, lambda c, n: c.z < 0.06, "#1e1824")
+    paint_faces(body, lambda c, n: abs(c.y) < 0.018 and c.z > 0.3 and c.x < 0.2, SHARD_SHELL_DARK)  # wing seam
+
+
+def shard_props(arm):
+    from mathutils import Vector
+    body = bpy.data.objects["body"]
+    # A crown of shards along the shell: tall ones on the ridge, shorter ones
+    # leaning out to the sides, each rooted in a glowing socket.
+    for (x, a, h) in ((0.12, 0.0, 0.2), (-0.02, 0.0, 0.26), (-0.16, 0.0, 0.18),
+                      (0.06, 0.7, 0.14), (0.06, -0.7, 0.13), (-0.1, 0.75, 0.16), (-0.1, -0.75, 0.15),
+                      (-0.24, 0.5, 0.1), (-0.24, -0.5, 0.1), (0.18, 0.45, 0.09), (0.18, -0.45, 0.09)):
+        d = Vector((0.0, math.sin(a), math.cos(a)))
+        centre = Vector((x, 0.0, 0.18))
+        p, _ = _ray_out(body, centre + d * 1.0, centre)
+        lean = Vector((-0.25, 0.0, 0.0)) + d * 1.4
+        key = SHARD_CRYSTAL if h >= 0.14 else SHARD_CRYSTAL_DEEP
+        bone = "spine" if x > 0.05 else "hips"
+        on_bone(arm, bone, lambda p=p - d * 0.01, h=h, lean=lean, key=key:
+                cone_at((p.x, p.y, p.z), 0.04 if h > 0.15 else 0.03, h, key, axis=tuple(lean), n=5))
+        on_bone(arm, bone, lambda p=p: ellipsoid(p.x, p.y, p.z, 0.03, 0.03, 0.012, SHARD_CRYSTAL, glow=True))
+    for s in (-1, 1):
+        p, _ = _ray_out(body, (0.6, s * 0.05, 0.17), (0.38, s * 0.05, 0.17))
+        on_bone(arm, "head", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.016, 0.014, 0.014, "#c8fff8", glow=True))
+        on_bone(arm, "head", lambda s=s: cone_at((0.44, s * 0.06, 0.12), 0.008, 0.05, "#d8d0e0",
+                                                 axis=(1, s * 0.6, -0.4), n=5))   # mandibles
+
+
+def shard_pose(phase):
+    """A tripod scuttle: front/hind of one side step with the middle leg of the other."""
+    if phase is None:
+        return {}
+    s, c = math.sin(phase), math.cos(phase)
+    return {"spine": 0.03 * c, "head": -0.05 * c,
+            "front.L": 0.55 * s, "hind.L": 0.55 * s, "mid.R": 0.55 * s,
+            "front.R": -0.55 * s, "hind.R": -0.55 * s, "mid.L": -0.55 * s}
+
+
+SPECS["shardback"] = dict(parts=SHARD_PARTS, bones=SHARD_BONES, skin=SHARD_SHELL, sculpt=no_sculpt,
+                          dress=shard_dress, props=shard_props, size=1.0, target=(0.0, 0, 0.22), lit=True)
+POSES["shardback"] = shard_pose
+BOBS["shardback"] = tiny_bob

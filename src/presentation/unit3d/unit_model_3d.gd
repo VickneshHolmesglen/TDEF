@@ -42,6 +42,8 @@ const MODEL_SCALE: Dictionary[StringName, float] = {
 	&"ashwing_broodmother": 1.75,
 	# Cragcurl (The Narrows, 2026-12-20): a chunky plated crawler.
 	&"cragcurl": 1.3,
+	# Shardback (The Shardplain, 2026-12-20): a broad crystal-backed beetle.
+	&"shardback": 1.3,
 }
 ## Monsters drawn with another id's model file (a family that shares one
 ## mesh at different MODEL_SCALE sizes).
@@ -76,6 +78,7 @@ const DEATH_STYLE_BY_MODEL: Dictionary[StringName, DeathStyle] = {
 	&"brood_sac": DeathStyle.SPLAT,
 	&"spore_skitterling": DeathStyle.FLIP,
 	&"rift_hound": DeathStyle.FLIP,
+	&"shardback": DeathStyle.FLIP,
 	&"mossback_toad": DeathStyle.FLIP,
 	&"duskfang_fox": DeathStyle.FLIP,
 	&"glimmer_hare": DeathStyle.FLIP,
@@ -114,6 +117,7 @@ const STRIKE_STYLE_BY_MODEL: Dictionary[StringName, StrikeStyle] = {
 	&"spore_skitterling": StrikeStyle.POUNCE,
 	&"rift_hound": StrikeStyle.POUNCE,
 	&"cragcurl": StrikeStyle.POUNCE,
+	&"shardback": StrikeStyle.POUNCE,
 	&"mossback_toad": StrikeStyle.POUNCE,
 	&"duskfang_fox": StrikeStyle.POUNCE,
 	&"glimmer_hare": StrikeStyle.POUNCE,
@@ -170,6 +174,7 @@ const GAIT_STYLE_BY_MODEL: Dictionary[StringName, GaitStyle] = {
 	&"spore_skitterling": GaitStyle.SCURRY,
 	&"rift_hound": GaitStyle.SCURRY,
 	&"cragcurl": GaitStyle.SCURRY,
+	&"shardback": GaitStyle.SCURRY,
 	&"mossback_toad": GaitStyle.SCURRY,
 	&"duskfang_fox": GaitStyle.SCURRY,
 	&"glimmer_hare": GaitStyle.SCURRY,

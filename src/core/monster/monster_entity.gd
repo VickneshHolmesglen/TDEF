@@ -185,3 +185,7 @@ var carry_cooldown_remaining: float = 0.0
 var curl_recent_damage: float = 0.0
 var curl_remaining: float = 0.0
 var curl_cooldown_remaining: float = 0.0
+## Shardback (2026-12-20): crystals on its back (each cuts later hits) and
+## seconds until the next one sheds.
+var shard_stacks: int = 0
+var shard_decay_remaining: float = 0.0

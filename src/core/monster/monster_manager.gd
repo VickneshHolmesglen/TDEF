@@ -294,6 +294,9 @@ func _pass1_damage() -> void:
 		if entity.curl_remaining > 0.0:
 			# Curler rolled up: tower and hero hits glance off the stone ball.
 			dealt = roundi(float(dealt) * (1.0 - entity.resource.curl_damage_reduction))
+		if entity.resource.is_shardback():
+			# Shardback: its crystals cut the hit, then grow (or shatter).
+			dealt = _apply_shard_hide(entity, dealt)
 		entity.current_hp -= _absorb_with_shield(entity, float(dealt) * _vulnerability_multiplier(entity))
 		if entity.current_hp > 0.0 and entity.resource.is_curler():
 			_note_curl_damage(entity, float(dealt))
@@ -2194,6 +2197,8 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 			_tick_carry(entity, delta)
 		if res.is_curler():
 			_tick_curl(entity, delta)
+		if res.is_shardback():
+			_tick_shard_hide(entity, delta)
 		if res.stealthed:
 			var hidden: bool = not is_revealed(entity.global_position, _hero_world_position(),
 					res.stealth_reveal_radius_cells) \
@@ -2307,6 +2312,50 @@ func _tick_curl(entity: MonsterEntity, delta: float) -> void:
 func is_curled(entity_id: int) -> bool:
 	var entity: MonsterEntity = _entity_lookup.get(entity_id) as MonsterEntity
 	return entity != null and is_instance_valid(entity) and entity.curl_remaining > 0.0
+
+
+## Shardback: returns the hit after its crystals cut it, then adds a crystal
+## (up to shard_max_stacks). A hit of at least shard_shatter_fraction of max HP
+## (measured before the cut) shatters them all instead and lands in full.
+func _apply_shard_hide(entity: MonsterEntity, dealt: int) -> int:
+	var res: MonsterResource = entity.resource
+	if res.shard_shatter_fraction > 0.0 and float(dealt) >= res.shard_shatter_fraction * entity.scaled_hp:
+		if entity.shard_stacks > 0:
+			entity.shard_stacks = 0
+			if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+				entity.monster_instance.play_shard_shatter()
+		return dealt
+	var cut: float = res.shard_stack_reduction * float(entity.shard_stacks)
+	var reduced: int = roundi(float(dealt) * (1.0 - cut))
+	if entity.shard_stacks < res.shard_max_stacks:
+		entity.shard_stacks += 1
+		if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+			entity.monster_instance.set_shard_stacks(entity.shard_stacks)
+	entity.shard_decay_remaining = res.shard_decay_seconds
+	return reduced
+
+
+## Shardback: one crystal sheds every shard_decay_seconds without a new hit
+## resetting the clock.
+func _tick_shard_hide(entity: MonsterEntity, delta: float) -> void:
+	if entity.shard_stacks <= 0:
+		return
+	entity.shard_decay_remaining -= delta
+	if entity.shard_decay_remaining > 0.0:
+		return
+	entity.shard_stacks -= 1
+	entity.shard_decay_remaining = entity.resource.shard_decay_seconds
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.set_shard_stacks(entity.shard_stacks)
+
+
+## Crystals on a Shardback's back right now (0 for anything else).
+## Example: `var cut := manager.shard_stacks(id) * res.shard_stack_reduction`
+func shard_stacks(entity_id: int) -> int:
+	var entity: MonsterEntity = _entity_lookup.get(entity_id) as MonsterEntity
+	if entity == null or not is_instance_valid(entity):
+		return 0
+	return entity.shard_stacks
 
 
 ## Shield-bearers guard the ground monsters behind them: every live,

@@ -164,6 +164,10 @@ const STATUS_ORDER: Array[StringName] = [&"burn", &"poison", &"bleed", &"slow", 
 ## Curler plates under a rolled-up monster: slate with a pale rim.
 const CURL_PLATE_COLOR := Color(0.55, 0.52, 0.47, 0.85)
 const CURL_PLATE_EDGE := Color(0.9, 0.86, 0.76, 0.7)
+## Shardback crystals round its feet: pale aqua with a white glint.
+const SHARD_CRYSTAL_COLOR := Color(0.56, 0.92, 0.9, 0.9)
+const SHARD_CRYSTAL_EDGE := Color(0.95, 1.0, 1.0, 0.85)
+const SHARD_SHATTER_SECONDS: float = 0.35
 const STATUS_COLORS: Dictionary[StringName, Color] = {
 	&"burn": Color(1.0, 0.55, 0.15),    # flame triangle
 	&"poison": Color(0.45, 0.85, 0.3),  # drop
@@ -268,6 +272,11 @@ var _body_scale: float = 1.0
 var _enraged: bool = false
 ## Curler (2026-12-20): rolled up into a stone ball (stone plates ring its feet).
 var _curled: bool = false
+## Shardback (2026-12-20): crystals grown on its back, and the shatter burst
+## (1 -> 0 while the shards fly out and fade) with how many there were.
+var _shard_stacks: int = 0
+var _shard_shatter_t: float = 0.0
+var _shard_shatter_count: int = 0
 ## Break burst: 1 -> 0 while the ring expands and fades.
 var _shield_break_t: float = 0.0
 ## Vampiric drain progress, 1 at the start of the drain down to 0.
@@ -726,6 +735,31 @@ func set_curled(curled: bool) -> void:
 ## True while the curled look is on (for tests).
 func is_curled() -> bool:
 	return _curled
+
+
+## Shardback: shows `count` crystals standing round its feet (one per
+## stack), so a hide hardening under fast fire reads at a glance.
+## Example: `instance.set_shard_stacks(3)`
+func set_shard_stacks(count: int) -> void:
+	_shard_stacks = maxi(0, count)
+	queue_redraw()
+
+
+## Crystals shown right now (for tests).
+func get_shard_stacks() -> int:
+	return _shard_stacks
+
+
+## Shardback: a heavy hit breaks every crystal; the shards fly outward and
+## fade. Under Reduce Motion they fade where they stood.
+## Example: `instance.play_shard_shatter()`
+func play_shard_shatter() -> void:
+	_shard_shatter_count = maxi(_shard_stacks, 3)
+	_shard_stacks = 0
+	var tween := create_tween()
+	tween.tween_method(func(v: float) -> void:
+		_shard_shatter_t = v
+		queue_redraw(), 1.0, 0.0, SHARD_SHATTER_SECONDS)
 
 
 ## Necromancer: a raise flashes its body sickly green while the dead rise.
@@ -1716,6 +1750,8 @@ func _draw() -> void:
 		_draw_enrage_ring()
 	if _curled:
 		_draw_curl_plates()
+	if _shard_stacks > 0 or _shard_shatter_t > 0.0:
+		_draw_shard_crystals()
 	if _shield_fraction > 0.0 or _shield_break_t > 0.0:
 		_draw_shield_bubble()
 	if _drain_t > 0.0:
@@ -1768,6 +1804,30 @@ func _draw_progress_bar() -> void:
 	draw_rect(Rect2(top_left, TELEGRAPH_BAR_SIZE), Color(0.14, 0.12, 0.09), true)
 	draw_rect(Rect2(top_left, Vector2(TELEGRAPH_BAR_SIZE.x * _telegraph_progress, TELEGRAPH_BAR_SIZE.y)), TELEGRAPH_COLOR, true)
 	draw_rect(Rect2(top_left, TELEGRAPH_BAR_SIZE), TELEGRAPH_COLOR, false, 1.0)
+
+
+## Shardback: one standing crystal per stack in a ring round the feet, the
+## ring filling clockwise; a shatter throws them outward as they fade.
+func _draw_shard_crystals() -> void:
+	var r: float = _sprite_half_size.x * 0.62
+	var feet := Vector2(0.0, _sprite_half_size.y * 0.35)
+	var count: int = _shard_stacks if _shard_shatter_t <= 0.0 else _shard_shatter_count
+	var fly: float = 0.0
+	var alpha: float = 1.0
+	if _shard_shatter_t > 0.0:
+		alpha = _shard_shatter_t
+		fly = 0.0 if ReduceMotion.enabled() else (1.0 - _shard_shatter_t) * _sprite_half_size.x * 0.9
+	for i: int in count:
+		var a: float = -PI * 0.5 + TAU * float(i) / 6.0
+		var base := feet + Vector2(cos(a), sin(a) * AFFIX_RING_Y_SQUASH) * (r + fly)
+		var h: float = 13.0 + float(i % 2) * 4.0
+		var w: float = 4.5
+		var tip := base + Vector2(0.0, -h - fly * 0.4)
+		var outline := PackedVector2Array([base + Vector2(-w, 0.0), tip, base + Vector2(w, 0.0)])
+		draw_colored_polygon(outline, Color(SHARD_CRYSTAL_COLOR, SHARD_CRYSTAL_COLOR.a * alpha))
+		draw_polyline(outline, Color(SHARD_CRYSTAL_EDGE, SHARD_CRYSTAL_EDGE.a * alpha), 1.5, true)
+		# Glint down the middle facet.
+		draw_line(base + Vector2(0.0, -h * 0.35), tip, Color(SHARD_CRYSTAL_EDGE, 0.6 * alpha), 1.0, true)
 
 
 ## Flattened ring under the feet (drawn first, so it sits under the sprite

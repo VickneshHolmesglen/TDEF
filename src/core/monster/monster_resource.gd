@@ -189,6 +189,17 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 @export_range(0.0, 0.9, 0.01) var curl_damage_reduction: float = 0.0
 @export var curl_cooldown_seconds: float = 0.0
 
+## Shardback (2026-12-20, The Shardplain's Shardback): every tower or hero hit
+## grows one crystal on its back, up to shard_max_stacks; each crystal cuts
+## later tower and hero hits by shard_stack_reduction (damage over time is not
+## cut). One crystal sheds every shard_decay_seconds. A single hit of at least
+## shard_shatter_fraction of its max HP shatters every crystal and lands in
+## full. 0 reduction or 0 stacks = not a shardback.
+@export_range(0.0, 0.2, 0.01) var shard_stack_reduction: float = 0.0
+@export var shard_max_stacks: int = 0
+@export var shard_decay_seconds: float = 0.0
+@export_range(0.0, 1.0, 0.01) var shard_shatter_fraction: float = 0.0
+
 
 ## True when this monster flies (straight-line path, untargetable by BALLISTIC).
 func is_flying() -> bool:
@@ -258,6 +269,11 @@ func is_shieldbearer() -> bool:
 ## True when this monster rolls up into a ball after a burst of damage.
 func is_curler() -> bool:
 	return curl_trigger_fraction > 0.0 and curl_duration_seconds > 0.0
+
+
+## True when this monster grows damage-cutting crystals under rapid hits.
+func is_shardback() -> bool:
+	return shard_stack_reduction > 0.0 and shard_max_stacks > 0
 
 
 ## Load-time validation. Called by GameDataRegistry at boot (ADR-0009).
@@ -361,4 +377,11 @@ func validate() -> Array[String]:
 		errors.append("curl_damage_reduction must be in [0.0, 0.9] (got %.2f)" % curl_damage_reduction)
 	if curl_duration_seconds < 0.0 or curl_cooldown_seconds < 0.0:
 		errors.append("curl_duration_seconds and curl_cooldown_seconds must not be negative")
+	if shard_max_stacks < 0 or shard_decay_seconds < 0.0:
+		errors.append("shard_max_stacks and shard_decay_seconds must not be negative")
+	if shard_stack_reduction * float(shard_max_stacks) > 0.8:
+		errors.append("shard_stack_reduction x shard_max_stacks must be at most 0.8 (got %.2f)"
+				% (shard_stack_reduction * float(shard_max_stacks)))
+	if is_shardback() and shard_decay_seconds <= 0.0:
+		errors.append("a shardback needs shard_decay_seconds > 0 or its crystals never shed")
 	return errors
