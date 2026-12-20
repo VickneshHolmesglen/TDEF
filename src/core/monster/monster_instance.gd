@@ -168,6 +168,10 @@ const CURL_PLATE_EDGE := Color(0.9, 0.86, 0.76, 0.7)
 const SHARD_CRYSTAL_COLOR := Color(0.56, 0.92, 0.9, 0.9)
 const SHARD_CRYSTAL_EDGE := Color(0.95, 1.0, 1.0, 0.85)
 const SHARD_SHATTER_SECONDS: float = 0.35
+## Blinker: the rift tear left behind and the ring at the arrival point.
+const BLINK_COLOR := Color(0.72, 0.42, 1.0, 0.9)
+const BLINK_CORE_COLOR := Color(0.95, 0.85, 1.0, 0.95)
+const BLINK_SECONDS: float = 0.45
 const STATUS_COLORS: Dictionary[StringName, Color] = {
 	&"burn": Color(1.0, 0.55, 0.15),    # flame triangle
 	&"poison": Color(0.45, 0.85, 0.3),  # drop
@@ -277,6 +281,9 @@ var _curled: bool = false
 var _shard_stacks: int = 0
 var _shard_shatter_t: float = 0.0
 var _shard_shatter_count: int = 0
+## Blinker: where the last blink started (world) and the tear's life (1 -> 0).
+var _blink_from: Vector2 = Vector2.ZERO
+var _blink_t: float = 0.0
 ## Break burst: 1 -> 0 while the ring expands and fades.
 var _shield_break_t: float = 0.0
 ## Vampiric drain progress, 1 at the start of the drain down to 0.
@@ -760,6 +767,24 @@ func play_shard_shatter() -> void:
 	tween.tween_method(func(v: float) -> void:
 		_shard_shatter_t = v
 		queue_redraw(), 1.0, 0.0, SHARD_SHATTER_SECONDS)
+
+
+## Blinker: a violet tear closes where the monster stood (`from_world`), a
+## streak fades between the two points and a ring bursts at its feet. Under
+## Reduce Motion the rings fade without growing or shrinking.
+## Example: `instance.play_blink(old_world_position)`
+func play_blink(from_world: Vector2) -> void:
+	_blink_from = from_world
+	_blink_t = 1.0
+	var tween := create_tween()
+	tween.tween_method(func(v: float) -> void:
+		_blink_t = v
+		queue_redraw(), 1.0, 0.0, BLINK_SECONDS)
+
+
+## Life of the current blink tear, 1 -> 0 (for tests).
+func get_blink_t() -> float:
+	return _blink_t
 
 
 ## Necromancer: a raise flashes its body sickly green while the dead rise.
@@ -1752,6 +1777,8 @@ func _draw() -> void:
 		_draw_curl_plates()
 	if _shard_stacks > 0 or _shard_shatter_t > 0.0:
 		_draw_shard_crystals()
+	if _blink_t > 0.0:
+		_draw_blink_tear()
 	if _shield_fraction > 0.0 or _shield_break_t > 0.0:
 		_draw_shield_bubble()
 	if _drain_t > 0.0:
@@ -1804,6 +1831,32 @@ func _draw_progress_bar() -> void:
 	draw_rect(Rect2(top_left, TELEGRAPH_BAR_SIZE), Color(0.14, 0.12, 0.09), true)
 	draw_rect(Rect2(top_left, Vector2(TELEGRAPH_BAR_SIZE.x * _telegraph_progress, TELEGRAPH_BAR_SIZE.y)), TELEGRAPH_COLOR, true)
 	draw_rect(Rect2(top_left, TELEGRAPH_BAR_SIZE), TELEGRAPH_COLOR, false, 1.0)
+
+
+## Blinker: the closing tear at the start point, the streak to here and the
+## arrival ring at the feet (all squashed flat like the other ground rings).
+func _draw_blink_tear() -> void:
+	var t: float = _blink_t
+	var still: bool = ReduceMotion.enabled()
+	var feet := Vector2(0.0, _sprite_half_size.y * 0.35)
+	var origin: Vector2 = to_local(_blink_from) + feet
+	var r: float = _sprite_half_size.x * 0.55
+	var glow := Color(BLINK_COLOR, BLINK_COLOR.a * t)
+	var core := Color(BLINK_CORE_COLOR, BLINK_CORE_COLOR.a * t)
+	draw_line(origin, feet, Color(BLINK_COLOR, 0.45 * t), 6.0 * t + 1.0, true)
+	draw_line(origin, feet, Color(BLINK_CORE_COLOR, 0.5 * t), 2.0, true)
+	# Departure: a slit that pinches shut.
+	var tear_h: float = r * 1.4 * (1.0 if still else t)
+	var tear := PackedVector2Array([origin + Vector2(0.0, -tear_h), origin + Vector2(r * 0.28, 0.0),
+			origin + Vector2(0.0, tear_h * 0.35), origin + Vector2(-r * 0.28, 0.0)])
+	draw_colored_polygon(tear, glow)
+	draw_polyline(tear + PackedVector2Array([tear[0]]), core, 1.5, true)
+	# Arrival: a ring bursting outward.
+	var grow: float = 1.6 if still else (1.0 - t) * 1.4 + 0.8
+	draw_set_transform(feet, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
+	draw_arc(Vector2.ZERO, r * grow, 0.0, TAU, 24, glow, 4.0, true)
+	draw_arc(Vector2.ZERO, r * grow * 0.7, 0.0, TAU, 20, core, 1.5, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Shardback: one standing crystal per stack in a ring round the feet, the

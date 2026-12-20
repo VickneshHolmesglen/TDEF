@@ -277,6 +277,10 @@ signal thief_escaped(entity_id: int, amount: int, world_position: Vector2)
 ## MonsterManager.GOLDEN_REWARD_MULT and always drops loot). Emitter:
 ## MonsterManager. Key subscribers: MissionHud (toast), audio.
 signal golden_monster_spawned(entity_id: int, monster_id: StringName, world_position: Vector2)
+## Blinker (2026-12-21): a Rift Warper tore through the rift from
+## `from_position` to `to_position` (world). Emitter: MonsterManager.
+## Key subscribers: audio (rift whoosh).
+signal monster_blinked(entity_id: int, from_position: Vector2, to_position: Vector2)
 ## Necromancer (2026-12-16): a necromancer raised `count` fallen monsters as
 ## risen copies (they spawn this frame). Emitter: MonsterManager. Key
 ## subscribers: MissionHud (toast), audio.

@@ -189,3 +189,6 @@ var curl_cooldown_remaining: float = 0.0
 ## seconds until the next one sheds.
 var shard_stacks: int = 0
 var shard_decay_remaining: float = 0.0
+
+## Blinker: seconds until the next blink attempt.
+var blink_cooldown_remaining: float = 0.0

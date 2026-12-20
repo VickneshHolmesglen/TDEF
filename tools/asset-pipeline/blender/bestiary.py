@@ -1212,3 +1212,82 @@ SPECS["shardback"] = dict(parts=SHARD_PARTS, bones=SHARD_BONES, skin=SHARD_SHELL
                           dress=shard_dress, props=shard_props, size=1.0, target=(0.0, 0, 0.22), lit=True)
 POSES["shardback"] = shard_pose
 BOBS["shardback"] = tiny_bob
+
+# ---------------------------------------------------------------- rift warper (The Riftgate)
+# A gaunt rift strider (tier 0) that blinks ahead along the lane. A small
+# hunched indigo body high up on four long stilt legs, a hooded head with one
+# violet eye, a glowing rift slit down its chest and a few rift shards
+# floating over its back. Reads tall and spidery next to the low Rift Hound.
+WARP_HIDE = "#3a2c5c"
+WARP_DARK = "#1e1630"
+WARP_CHALK = "#8a7aa8"
+WARP_EYE = "#e2b8ff"
+WARP_PARTS = [
+    ("ell", (0.0, 0, 0.62), (0.2, 0.13, 0.14)),             # hunched body
+    ("ell", (-0.16, 0, 0.6), (0.12, 0.1, 0.1)),             # rump
+    ("ell", (0.24, 0, 0.72), (0.1, 0.085, 0.09)),           # hooded head
+    ("cap", (0.2, 0, 0.78), (0.06, 0, 0.92), 0.06, 0.018),  # hood point, swept back
+    ("cap", (-0.22, 0, 0.6), (-0.46, 0, 0.5), 0.05, 0.01),  # wisp tail
+    # stilt legs: up and out to a high knee, then a long shin to the ground
+    ("cap", (0.12, 0.09, 0.62), (0.22, 0.24, 0.8), 0.04, 0.03),
+    ("cap", (0.22, 0.24, 0.8), (0.3, 0.32, 0.02), 0.03, 0.012),
+    ("cap", (-0.12, 0.09, 0.62), (-0.22, 0.24, 0.8), 0.04, 0.03),
+    ("cap", (-0.22, 0.24, 0.8), (-0.3, 0.32, 0.02), 0.03, 0.012),
+]
+WARP_BONES = mirror_bones([
+    ("hips", None, (-0.2, 0, 0.62), (0.0, 0, 0.62)),
+    ("spine", "hips", (0.0, 0, 0.62), (0.18, 0, 0.68)),
+    ("head", "spine", (0.18, 0, 0.7), (0.34, 0, 0.72)),
+    ("tail", "hips", (-0.22, 0, 0.6), (-0.46, 0, 0.5)),
+    ("front_up.L", "spine", (0.12, 0.09, 0.62), (0.22, 0.24, 0.8)),
+    ("front_lo.L", "front_up.L", (0.22, 0.24, 0.8), (0.3, 0.32, 0.02)),
+    ("hind_up.L", "hips", (-0.12, 0.09, 0.62), (-0.22, 0.24, 0.8)),
+    ("hind_lo.L", "hind_up.L", (-0.22, 0.24, 0.8), (-0.3, 0.32, 0.02)),
+])
+
+
+def warp_dress(body, arm):
+    paint_faces(body, lambda c, n: n.z < -0.4 and c.z > 0.45, WARP_CHALK)   # pale underside
+    paint_faces(body, lambda c, n: c.z < 0.3, WARP_DARK)                    # dark shins
+    paint_faces(body, lambda c, n: n.z > 0.5 and c.z > 0.8, WARP_DARK)       # hood crown
+
+
+def warp_props(arm):
+    body = bpy.data.objects["body"]
+    # one big eye under the hood
+    p, _ = _ray_out(body, (0.6, 0.0, 0.72), (0.24, 0.0, 0.72))
+    on_bone(arm, "head", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.035, 0.045, 0.035, WARP_EYE, glow=True))
+    # the rift slit down its chest
+    p, _ = _ray_out(body, (0.6, 0.0, 0.56), (0.0, 0.0, 0.58))
+    on_bone(arm, "spine", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.03, 0.035, 0.12, RIFT_GLOW, glow=True))
+    # rift shards hanging over the back
+    for i, (x, z, h) in enumerate(((0.04, 0.86, 0.09), (-0.1, 0.84, 0.12), (-0.24, 0.8, 0.08))):
+        bone = "spine" if x > 0.0 else "hips"
+        on_bone(arm, bone, lambda x=x, z=z, h=h, i=i: cone_at((x, 0.0, z), 0.025, h, RIFT_GLOW,
+                                                          axis=(-0.3, 0.2 * (1 if i % 2 else -1), 1), n=5, glow=True))
+    # needle toes
+    for s in (-1, 1):
+        for bone, x in (("front_lo", 0.3), ("hind_lo", -0.3)):
+            on_bone(arm, "%s.%s" % (bone, "L" if s > 0 else "R"),
+                    lambda x=x, s=s: cone_at((x, s * 0.32, 0.03), 0.012, 0.05, WARP_DARK,
+                                             axis=(0.2 * (1 if x > 0 else -1), 0, -1), n=5))
+
+
+def warp_pose(phase):
+    """A high stilt walk: diagonal pairs, knees lifting, body barely bobbing."""
+    if phase is None:
+        return {"head": -0.05, "tail": 0.1}
+    s, c = math.sin(phase), math.cos(phase)
+    return {
+        "spine": 0.03 * c, "head": -0.04 * c, "tail": 0.3 * s,
+        "front_up.L": 0.4 * s, "front_lo.L": -0.35 * max(0.0, -c),
+        "front_up.R": -0.4 * s, "front_lo.R": -0.35 * max(0.0, c),
+        "hind_up.R": 0.4 * s, "hind_lo.R": 0.35 * max(0.0, -c),
+        "hind_up.L": -0.4 * s, "hind_lo.L": 0.35 * max(0.0, c),
+    }
+
+
+SPECS["rift_warper"] = dict(parts=WARP_PARTS, bones=WARP_BONES, skin=WARP_HIDE, sculpt=no_sculpt,
+                            dress=warp_dress, props=warp_props, size=1.0, target=(0.0, 0, 0.45), lit=True)
+POSES["rift_warper"] = warp_pose
+BOBS["rift_warper"] = tiny_bob

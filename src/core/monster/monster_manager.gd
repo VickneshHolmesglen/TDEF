@@ -172,6 +172,8 @@ const SIEGE_RETRY_SECONDS: float = 0.25
 ## Curler (2026-12-20): seconds for the recent-damage bucket to drain a full
 ## trigger's worth, so the trigger means "this share of max HP in ~1.5 s".
 const CURL_WINDOW_SECONDS: float = 1.5
+## Blinker: a pinned (slowed, stunned or blocked) blink tries again this soon.
+const BLINK_RETRY_SECONDS: float = 0.5
 ## Flying carrier (2026-12-18): it only drops while a lane cell is within this
 ## many cells (WorldRange, about one cell) of it; otherwise it looks again after
 ## CARRY_RETRY_SECONDS. Dropped monsters fall in from CARRY_DROP_HEIGHT_PX.
@@ -1741,6 +1743,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		entity.heal_cooldown_remaining = res.heal_interval_seconds
 	if res.is_dasher():
 		entity.dash_cooldown_remaining = res.dash_interval_seconds
+	if res.is_blinker():
+		entity.blink_cooldown_remaining = res.blink_interval_seconds
 	if res.is_burrower():
 		entity.burrow_cooldown_remaining = res.burrow_interval_seconds
 	if res.is_saboteur():
@@ -2199,6 +2203,8 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 			_tick_curl(entity, delta)
 		if res.is_shardback():
 			_tick_shard_hide(entity, delta)
+		if res.is_blinker():
+			_tick_blink(entity, delta)
 		if res.stealthed:
 			var hidden: bool = not is_revealed(entity.global_position, _hero_world_position(),
 					res.stealth_reveal_radius_cells) \
@@ -2347,6 +2353,57 @@ func _tick_shard_hide(entity: MonsterEntity, delta: float) -> void:
 	entity.shard_decay_remaining = entity.resource.shard_decay_seconds
 	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 		entity.monster_instance.set_shard_stacks(entity.shard_stacks)
+
+
+## Blinker: counts down to the next blink. When it is due, a slowed, stunned
+## or blocked monster is pinned (no blink, retry in BLINK_RETRY_SECONDS);
+## otherwise it jumps blink_cells ahead and its instance plays the rift tear.
+func _tick_blink(entity: MonsterEntity, delta: float) -> void:
+	entity.blink_cooldown_remaining -= delta
+	if entity.blink_cooldown_remaining > 0.0:
+		return
+	if is_blink_pinned(entity):
+		entity.blink_cooldown_remaining = BLINK_RETRY_SECONDS
+		return
+	entity.blink_cooldown_remaining = entity.resource.blink_interval_seconds
+	var from: Vector2 = entity.global_position
+	if blink_forward(entity, entity.resource.blink_cells) <= 0.0:
+		return
+	GEventBus.monster_blinked.emit(entity.entity_id, from, entity.global_position)
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.play_blink(from)
+
+
+## True when a slow, stun or block holds a Blinker in place this frame.
+## Example: `if manager.is_blink_pinned(entity): show_pinned_hint()`
+func is_blink_pinned(entity: MonsterEntity) -> bool:
+	return entity.stun_remaining > 0.0 or entity.blocked_remaining > 0.0 \
+			or not entity.active_slow_effects.is_empty()
+
+
+## Moves the monster `cells` cells forward along its path, stopping one cell
+## short of the gate (a blink never breaches). Emits monster_cell_entered for
+## each cell it passes, like walking would. Returns the world distance moved.
+## Example: `blink_forward(entity, 2.0)` skips two cells of a straight lane.
+func blink_forward(entity: MonsterEntity, cells: float) -> float:
+	var budget: float = cells * CELL_SIZE
+	var moved: float = 0.0
+	var last: int = entity.current_path.size() - 1
+	while budget > 0.0 and entity.path_step_index < last:
+		var cell: Vector2i = entity.current_path[entity.path_step_index]
+		var target_world: Vector2 = _grid.cell_to_world(cell)
+		var dist: float = entity.path_anchor.distance_to(target_world)
+		if budget < dist:
+			entity.path_anchor = entity.path_anchor.move_toward(target_world, budget)
+			moved += budget
+			break
+		entity.path_anchor = target_world
+		budget -= dist
+		moved += dist
+		GEventBus.monster_cell_entered.emit(entity.entity_id, cell, entity.path_step_index)
+		entity.path_step_index += 1
+	_sync_flow_position(entity)
+	return moved
 
 
 ## Crystals on a Shardback's back right now (0 for anything else).

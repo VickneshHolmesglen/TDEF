@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MonsterResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/monster/monster_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+monster_id = &"rift_warper"
+display_name = "Rift Warper"
+tier = 0
+archetype_tag = &""
+base_hp = 85.0
+base_speed = 0.9
+elemental_resistances = {"ice": -0.3, "lightning": 0.3}
+armor = 0.0
+evasion = 5.0
+drop_table_id = &"hound_drops"
+menagerie_attraction_drop_chance = 0.04
+boss_attack_range_cells = 0
+base_damage = 0.0
+base_attack_interval = 0.0
+blink_cells = 2.0
+blink_interval_seconds = 4.0

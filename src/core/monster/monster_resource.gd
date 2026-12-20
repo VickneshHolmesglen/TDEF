@@ -200,6 +200,14 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 @export var shard_decay_seconds: float = 0.0
 @export_range(0.0, 1.0, 0.01) var shard_shatter_fraction: float = 0.0
 
+## Blinker (2026-12-21, The Riftgate's Rift Warper): every
+## blink_interval_seconds it tears through the rift and reappears blink_cells
+## further along its path (never onto the gate cell). A slow, stun or block
+## pins it: the blink fizzles and it tries again after
+## MonsterManager.BLINK_RETRY_SECONDS. 0 cells or 0 interval = not a blinker.
+@export var blink_cells: float = 0.0
+@export var blink_interval_seconds: float = 0.0
+
 
 ## True when this monster flies (straight-line path, untargetable by BALLISTIC).
 func is_flying() -> bool:
@@ -274,6 +282,11 @@ func is_curler() -> bool:
 ## True when this monster grows damage-cutting crystals under rapid hits.
 func is_shardback() -> bool:
 	return shard_stack_reduction > 0.0 and shard_max_stacks > 0
+
+
+## True when this monster blinks forward along its path on a timer.
+func is_blinker() -> bool:
+	return blink_cells > 0.0 and blink_interval_seconds > 0.0
 
 
 ## Load-time validation. Called by GameDataRegistry at boot (ADR-0009).
@@ -384,4 +397,8 @@ func validate() -> Array[String]:
 				% (shard_stack_reduction * float(shard_max_stacks)))
 	if is_shardback() and shard_decay_seconds <= 0.0:
 		errors.append("a shardback needs shard_decay_seconds > 0 or its crystals never shed")
+	if blink_cells < 0.0 or blink_interval_seconds < 0.0:
+		errors.append("blink_cells and blink_interval_seconds must not be negative")
+	if blink_cells > 4.0:
+		errors.append("blink_cells must be at most 4.0 (got %.2f)" % blink_cells)
 	return errors

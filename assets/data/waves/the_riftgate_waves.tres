@@ -131,7 +131,7 @@ pre_delay = 1.2
 
 [sub_resource type="Resource" id="Resource_riftgate_w3_e9"]
 script = ExtResource("3_entry")
-monster_id = &"rift_hound"
+monster_id = &"rift_warper"
 pre_delay = 1.2
 
 [sub_resource type="Resource" id="Resource_riftgate_wave_3"]
@@ -421,12 +421,12 @@ pre_delay = 1.2
 
 [sub_resource type="Resource" id="Resource_riftgate_w9_e11"]
 script = ExtResource("3_entry")
-monster_id = &"rift_hound"
+monster_id = &"rift_warper"
 pre_delay = 1.2
 
 [sub_resource type="Resource" id="Resource_riftgate_w9_e12"]
 script = ExtResource("3_entry")
-monster_id = &"rift_hound"
+monster_id = &"rift_warper"
 pre_delay = 1.2
 
 [sub_resource type="Resource" id="Resource_riftgate_w9_e13"]
