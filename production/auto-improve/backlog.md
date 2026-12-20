@@ -87,7 +87,7 @@ Monsters
 
 Bosses
 - [x] Boss entrance: short camera pan and a name card. Done 2026-12-21: the name card already existed (WaveCallout shows the boss name with "HUD_CALLOUT_BOSS"); the pan was missing. Design note: `BossEntranceCamera` (src/core/visual_presentation/) eases the mission Camera2D in on a spawning BOSS-tier monster (0.45 s smoothstep, zoom x1.4, centre clamped so the close-up stays inside the map), holds 1.1 s while the name card plays, eases back over 0.55 s. Moves position/zoom only (ImpactFeedback owns offset, so shake still layers on top), real time, gameplay keeps running, skipped under ReduceMotion, a second boss during a pan is ignored, a retry/new mission cancels it without restoring the old view.
-- [ ] Boss health bar at the top of the screen with phase markers.
+- [x] Boss health bar at the top of the screen with phase markers. Done 2026-12-21. Design note: `BossHealthBar` (src/presentation/mission_hud/), a 560 px bar centred at the top, driven by MissionHud's existing `_boss_state` (so it inherits the stale-event guards): boss name, Phase N/M, HP text at the right end, a gold notch at each `phase2_hp_fraction` that dims once crossed, a pale damage chip that waits 0.35 s then drains over 0.45 s, a 0.5 s flash and a deeper red fill from phase 2. Slides in on spawn (snaps under ReduceMotion), hides on death, SCOUT reset and mission end. The old "BOSS name: hp/max" line in the side card stays (its tests pin it).
 - [ ] A boss for every map that lacks one, one per run.
 - [ ] Boss attack warnings: red ground markings before slams and charges.
 - [ ] Mini-bosses in mid-campaign waves.
@@ -252,6 +252,7 @@ Controls, comfort and accessibility
 - [ ] Status pips on the Ashwing Moth still overlap its wings: its 3D model draws higher and wider than its 2D half-size + FLY_HEIGHT_PX. Lift flyers' row from the 3D model's screen bounds instead (found 2026-12-15).
 
 - Thieves: an escaping thief's breach flashes the gate-side screen edge (MissionHud picks the goal side), though it escapes at the spawn. "First" targeting ranks a fleeing thief by its distance to the gate, so towers on First treat it as last; a thief-aware priority (fleeing with gold = first) would help. Only The Duskwood ships cutpurses; more maps could use one (found 2026-12-16).
+- [ ] Boss bar: the side card still has the old "BOSS name: hp/max" text line, now duplicated by the top bar; retire it (and update combat-cluster-live-data_test's AC-60 tests to the new bar). The top bar also overlaps nothing at 1280x720 but would sit under any future top-centre HUD element (found 2026-12-21).
 
 ## Needs user
 

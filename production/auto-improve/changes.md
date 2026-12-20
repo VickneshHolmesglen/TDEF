@@ -118,3 +118,4 @@ Details for each are in `log.md`.
 113. The Riftgate has a monster of its own: the Rift Warper, a stilt-legged rift strider that tears through the rift and reappears two cells further down the lane every few seconds, unless a slow, stun or block pins it in place
 114. The Gap has a monster of its own: the Runeling, a small mossy stone critter whose amber rune ward swallows the first hit it takes ("Warded!") and re-forms if it is left alone for a few seconds
 115. Bosses make an entrance: when a boss spawns, the camera eases in close on it while its name card plays, then glides back to the full map
+116. Bosses have a big health bar at the top of the screen, with a gold marker where they enrage, a trailing chunk that drains after each hit, and a red flash when they enter their second phase
