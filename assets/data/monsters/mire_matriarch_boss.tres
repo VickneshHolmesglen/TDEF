@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="MonsterResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/monster/monster_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+monster_id = &"mire_matriarch_boss"
+display_name = "Mire Matriarch"
+tier = 2
+archetype_tag = &""
+base_hp = 600.0
+base_speed = 0.9
+elemental_resistances = {"fire": -0.3, "poison": 0.6}
+armor = 30.0
+evasion = 0.0
+drop_table_id = &"sentinel_drops"
+menagerie_attraction_drop_chance = 0.35
+boss_attack_range_cells = 2
+base_damage = 22.0
+base_attack_interval = 2.4
+hero_attack_windup_seconds = 0.9
+phase2_hp_fraction = 0.5
+phase2_summon_id = &"bog_slimelet"
+phase2_summon_count = 4
+phase2_speed_mult = 1.25
+phase2_attack_interval_mult = 0.65
+phase2_title_key = "BOSS_PHASE_MATRIARCH"
+split_into_monster_id = &"bog_slime_great"
+split_count = 2

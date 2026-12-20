@@ -1360,3 +1360,82 @@ SPECS["runeling"] = dict(parts=RUNE_PARTS, bones=RUNE_BONES, skin=RUNE_STONE, sc
                          dress=rune_dress, props=rune_props, size=1.0, target=(0.0, 0, 0.22), lit=True)
 POSES["runeling"] = rune_pose
 BOBS["runeling"] = tiny_bob
+
+
+# ---------------------------------------------------------------- mire matriarch (The Mirefen boss)
+# The mother of every bog slime (tier 2, The Mirefen's own boss): a huge
+# murky dome of bog jelly, half again the slime's size, with a crown of
+# gnarled bog-wood roots dripping moss, three glowing marsh-gas eyes, a wide
+# drooling maw, old bones sunk in the jelly and slimelet "eggs" glowing in
+# its skirt. Phase 2 it spawns slimelets; on death it bursts into two Great
+# Bog Slimes. Reuses the slime hop rig (base + top bones).
+MATRIARCH_SKIN = "#3f7348"
+MATRIARCH_DARK = "#22402a"
+MATRIARCH_SHEEN = "#9fd08a"
+MATRIARCH_WOOD = "#4a3626"
+MATRIARCH_MOSS = "#6f8a3a"
+MATRIARCH_PARTS = [
+    ("ell", (0.0, 0, 0.3), (0.45, 0.41, 0.31)),       # the great dome
+    ("ell", (0.0, 0, 0.09), (0.55, 0.5, 0.09)),       # skirt spreading on the ground
+    ("ell", (0.18, 0, 0.24), (0.24, 0.3, 0.19)),      # front bulge (its face)
+    ("ell", (-0.04, 0, 0.54), (0.24, 0.21, 0.12)),    # wobbly crown
+    ("ell", (-0.24, 0.2, 0.2), (0.16, 0.14, 0.13)),   # side lobes: lumpy, not a ball
+    ("ell", (-0.22, -0.22, 0.18), (0.15, 0.13, 0.12)),
+]
+MATRIARCH_BONES = [
+    ("base", None, (-0.3, 0, 0.1), (0.3, 0, 0.1)),
+    ("top", "base", (0.0, 0, 0.2), (0.0, 0, 0.66)),
+]
+
+
+def matriarch_dress(body, arm):
+    paint_faces(body, lambda c, n: c.z < 0.1, MATRIARCH_DARK)                           # wet skirt
+    paint_faces(body, lambda c, n: c.z > 0.5 and c.x < 0.06 and c.y > -0.1, MATRIARCH_SHEEN)  # glossy crown
+
+
+def matriarch_props(arm):
+    # three marsh-gas eyes across the face, the middle one higher and larger
+    for (y, z, r) in ((-0.15, 0.44, 0.07), (0.0, 0.5, 0.09), (0.15, 0.44, 0.07)):
+        on_bone(arm, "top", lambda y=y, z=z, r=r: (
+            ellipsoid(0.34 - abs(y) * 0.35, y, z, r * 0.8, r, r, "#e8ff7a", glow=True),
+            ellipsoid(0.34 - abs(y) * 0.35 + r * 0.7, y, z, r * 0.2, r * 0.32, r * 0.62, "#1a2012")))
+    on_bone(arm, "base", lambda: (
+        ellipsoid(0.42, 0, 0.22, 0.05, 0.2, 0.05, "#16301c"),                               # wide maw
+        ellipsoid(0.45, 0.08, 0.15, 0.02, 0.02, 0.05, MATRIARCH_SHEEN),                     # drool
+        ellipsoid(0.44, -0.1, 0.16, 0.018, 0.018, 0.04, MATRIARCH_SHEEN)))
+    # crown of gnarled bog-wood roots: three branching prongs, moss hanging off
+    for (y, lean) in ((0.0, 0.0), (0.14, 0.5), (-0.14, -0.5)):
+        def prong(y=y, lean=lean):
+            root = (-0.06, y, 0.6)
+            tip = (-0.12, y + lean * 0.2, 0.98 if y == 0 else 0.88)
+            fork = (-0.02, y + lean * 0.26 + (0.06 if lean >= 0 else -0.06), 0.8)
+            mid = ((root[0] + tip[0]) / 2, (root[1] + tip[1]) / 2, (root[2] + tip[2]) / 2)
+            return (limb(root, tip, 0.06, 0.018, MATRIARCH_WOOD),
+                    limb(mid, fork, 0.034, 0.012, MATRIARCH_WOOD),
+                    ellipsoid(mid[0] - 0.02, mid[1], mid[2] - 0.04, 0.035, 0.03, 0.06, MATRIARCH_MOSS))
+        on_bone(arm, "top", prong)
+    # old bones sunk in the jelly: a skull and a rib on its flank
+    on_bone(arm, "base", lambda: (
+        ellipsoid(0.1, -0.4, 0.3, 0.06, 0.05, 0.065, "#e6dcc0"),
+        ellipsoid(0.15, -0.43, 0.31, 0.014, 0.016, 0.018, "#2a2418"),
+        ellipsoid(0.07, -0.445, 0.31, 0.014, 0.016, 0.018, "#2a2418"),
+        limb((-0.3, -0.34, 0.32), (-0.1, -0.4, 0.22), 0.018, 0.014, "#e6dcc0")))
+    # glowing slimelet eggs in the skirt and gas bubbles on the dome
+    for (x, y, z, r) in ((0.3, 0.36, 0.1, 0.05), (-0.2, 0.44, 0.09, 0.045), (0.12, -0.44, 0.1, 0.05),
+                         (-0.42, -0.1, 0.1, 0.045), (-0.16, -0.18, 0.5, 0.03), (0.06, 0.28, 0.5, 0.028),
+                         (-0.3, 0.06, 0.42, 0.034)):
+        on_bone(arm, "top" if z > 0.3 else "base",
+                lambda x=x, y=y, z=z, r=r: ellipsoid(x, y, z, r, r, r, SLIME_GLOW, glow=True))
+    on_bone(arm, "base", lambda: (ellipsoid(-0.18, -0.3, 0.38, 0.12, 0.1, 0.012, "#3f8a3a"),   # lily pad
+                                  ellipsoid(-0.15, -0.28, 0.4, 0.035, 0.035, 0.025, "#f0a8c8")))
+
+
+def matriarch_bob(arm, phase):
+    arm.location.z = 0.05 * abs(math.sin(phase)) if phase is not None else 0.0
+
+
+SPECS["mire_matriarch_boss"] = dict(parts=MATRIARCH_PARTS, bones=MATRIARCH_BONES, skin=MATRIARCH_SKIN,
+                                    sculpt=no_sculpt, dress=matriarch_dress, props=matriarch_props,
+                                    size=1.5, target=(0.0, 0, 0.38), lit=True)
+POSES["mire_matriarch_boss"] = slime_pose
+BOBS["mire_matriarch_boss"] = matriarch_bob

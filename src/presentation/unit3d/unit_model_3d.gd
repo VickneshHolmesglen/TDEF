@@ -48,6 +48,8 @@ const MODEL_SCALE: Dictionary[StringName, float] = {
 	&"rift_warper": 1.2,
 	# Runeling (The Gap, 2026-12-21): a small round stone critter.
 	&"runeling": 1.15,
+	# Mire Matriarch (The Mirefen boss, 2026-12-21): the mother of the bog slimes.
+	&"mire_matriarch_boss": 1.3,
 }
 ## Monsters drawn with another id's model file (a family that shares one
 ## mesh at different MODEL_SCALE sizes).
@@ -80,6 +82,7 @@ enum DeathStyle {
 const DEATH_STYLE_BY_MODEL: Dictionary[StringName, DeathStyle] = {
 	&"bog_slime": DeathStyle.SPLAT,
 	&"brood_sac": DeathStyle.SPLAT,
+	&"mire_matriarch_boss": DeathStyle.SPLAT,
 	&"spore_skitterling": DeathStyle.FLIP,
 	&"rift_hound": DeathStyle.FLIP,
 	&"shardback": DeathStyle.FLIP,
@@ -120,6 +123,7 @@ enum StrikeStyle {
 const STRIKE_STYLE_BY_MODEL: Dictionary[StringName, StrikeStyle] = {
 	&"bog_slime": StrikeStyle.SLAM,
 	&"brood_sac": StrikeStyle.SLAM,
+	&"mire_matriarch_boss": StrikeStyle.SLAM,
 	&"spore_skitterling": StrikeStyle.POUNCE,
 	&"rift_hound": StrikeStyle.POUNCE,
 	&"cragcurl": StrikeStyle.POUNCE,
@@ -179,6 +183,7 @@ const GAIT_STYLE_BY_MODEL: Dictionary[StringName, GaitStyle] = {
 	&"rift_sentinel_boss": GaitStyle.STOMP,
 	&"bog_slime": GaitStyle.HOP,
 	&"brood_sac": GaitStyle.HOP,
+	&"mire_matriarch_boss": GaitStyle.HOP,
 	&"spore_skitterling": GaitStyle.SCURRY,
 	&"rift_hound": GaitStyle.SCURRY,
 	&"cragcurl": GaitStyle.SCURRY,
