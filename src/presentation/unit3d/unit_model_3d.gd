@@ -54,6 +54,8 @@ const MODEL_SCALE: Dictionary[StringName, float] = {
 	&"gloamhart_boss": 1.1,
 	# Sporemaw (The Coilmarsh boss, 2026-12-22): a huge fungus-backed bog toad.
 	&"sporemaw_boss": 1.15,
+	# Hollowbark Elder (The Hollow boss, 2026-12-22): the troll build grown old and tree-like.
+	&"hollowbark_elder_boss": 1.3,
 }
 ## Monsters drawn with another id's model file (a family that shares one
 ## mesh at different MODEL_SCALE sizes).
@@ -192,6 +194,7 @@ const GAIT_STYLE_BY_MODEL: Dictionary[StringName, GaitStyle] = {
 	&"boulderback_boss": GaitStyle.STOMP,
 	&"gloamhart_boss": GaitStyle.STOMP,
 	&"sporemaw_boss": GaitStyle.STOMP,
+	&"hollowbark_elder_boss": GaitStyle.STOMP,
 	&"bog_slime": GaitStyle.HOP,
 	&"brood_sac": GaitStyle.HOP,
 	&"mire_matriarch_boss": GaitStyle.HOP,

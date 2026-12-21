@@ -56,13 +56,16 @@ const MONSTER_TEXTURES: Dictionary[StringName, Texture2D] = {
 	&"gloamhart_boss": preload("res://assets/art/monsters/shade_stalker.png"),
 	# Sporemaw (The Coilmarsh boss, 2026-12-22): borrows the Bog Lurker as its 2D fallback.
 	&"sporemaw_boss": preload("res://assets/art/monsters/bog_lurker_elite.png"),
+	# Hollowbark Elder (The Hollow boss, 2026-12-22): borrows the Forest Troll as its 2D fallback.
+	&"hollowbark_elder_boss": preload("res://assets/art/monsters/forest_troll_elite.png"),
 }
 ## Ids whose 2D fallback deliberately borrows another monster's sprite (they
 ## only ever show as their 3D model in missions with a scenery profile).
 const BORROWED_SPRITE_IDS: Array[StringName] = [&"goblin_sapper", &"goblin_saboteur", &"goblin_shieldbearer",
 		&"goblin_cutpurse", &"goblin_necromancer", &"bog_slime_great", &"bog_slime", &"bog_slimelet",
 		&"ashwing_broodmother", &"mire_matriarch_boss", &"cairn_ogre_boss",
-		&"boulderback_boss", &"gloamhart_boss", &"sporemaw_boss"]
+		&"boulderback_boss", &"gloamhart_boss", &"sporemaw_boss",
+		&"hollowbark_elder_boss"]
 
 ## Target on-screen size (world units, matches MonsterManager.CELL_SIZE=64) for
 ## a sprite's longest edge, by MonsterResource.tier (0=STANDARD/1=ELITE fit one

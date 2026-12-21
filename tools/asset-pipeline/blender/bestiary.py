@@ -1841,3 +1841,77 @@ SPECS["sporemaw_boss"] = dict(parts=SPORE_PARTS, bones=SPORE_BONES, skin=SPORE_S
                               voxel=0.009 * SPORE_K)   # same density as the Bog Lurker
 POSES["sporemaw_boss"] = lurker_pose
 BOBS["sporemaw_boss"] = heavy_bob
+
+
+# ---------------------------------------------------------------- hollowbark elder (boss)
+# The Hollow's own boss (2026-12-22): the oldest Forest Troll, so old it has
+# half turned into a tree. The troll build (scaled up in game), but its hide is
+# grey-brown bark, a crown of dead branches grows from its shoulders with a
+# few autumn leaf clumps and pale spirit lanterns hanging from the twigs, a
+# long moss beard hangs from its jaw and it leans on a twisted root staff
+# tipped with a spirit light. Necromancer role: it calls fallen monsters back
+# up, so the spirit glow (pale green) is its accent colour.
+ELDER_BARK = "#6a5a48"
+ELDER_DARK = "#3e3228"
+ELDER_MOSS = "#4a6a28"
+ELDER_LEAF = "#c08a2e"
+ELDER_LEAF_DARK = "#8a5a22"
+ELDER_GLOW = "#a8ffc0"
+
+
+def elder_dress(body, arm):
+    paint_faces(body, lambda c, n: n.z < -0.5 and c.z > 0.85, "#8a7a62")     # paler underside
+    paint_faces(body, lambda c, n: n.x < -0.5 and c.z > 0.9, ELDER_DARK)     # deep bark on the back
+    shell(body, arm, "loin", lambda c, n: 0.66 < c.z < 0.86 and abs(c.y) < 0.24, ELDER_MOSS, push=0.02, thick=0.025)
+
+
+def elder_props(arm):
+    body = bpy.data.objects["body"]
+    for s in (-1, 1):
+        side = "L" if s > 0 else "R"
+        # glowing spirit eyes under a heavy bark brow
+        p, _ = _ray_out(body, (1.0, s * 0.05, 1.42), (0.4, s * 0.05, 1.42))
+        on_bone(arm, "head", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.024, 0.02, 0.018, ELDER_GLOW, glow=True))
+        on_bone(arm, "head", lambda s=s: ellipsoid(0.49, s * 0.06, 1.45, 0.05, 0.065, 0.022, ELDER_DARK))
+        # tusks
+        on_bone(arm, "head", lambda s=s: cone_at((0.52, s * 0.06, 1.27), 0.02, 0.09, "#e6dcbc", axis=(0.3, s * 0.2, 1), n=6))
+        # bark plates on the shoulders and forearms
+        on_bone(arm, "upper_arm." + side, lambda s=s: ellipsoid(0.12, s * 0.34, 1.3, 0.13, 0.12, 0.06, ELDER_DARK))
+        on_bone(arm, "forearm." + side, lambda s=s: limb((0.17, s * 0.425, 0.88), (0.21, s * 0.435, 0.7), 0.085, 0.09, ELDER_DARK))
+        # the branch crown: two big forks per side rising from the shoulders
+        for (bx, by, bz, ax, ay, az, h) in ((0.02, 0.22, 1.36, -0.25, 0.45, 1.0, 0.62),
+                                            (-0.1, 0.12, 1.36, -0.55, 0.2, 1.0, 0.52)):
+            tip = (bx + ax * h * 0.75, s * (by + ay * h * 0.75), bz + az * h * 0.75)
+            on_bone(arm, "chest", lambda bx=bx, by=by, bz=bz, tip=tip, s=s: limb((bx, s * by, bz), tip, 0.045, 0.018, ELDER_BARK))
+            for (tx, ty, tz) in ((0.18, 0.2, 0.22), (-0.2, 0.12, 0.2)):
+                end = (tip[0] + tx, tip[1] + s * ty, tip[2] + tz)
+                on_bone(arm, "chest", lambda tip=tip, end=end: limb(tip, end, 0.018, 0.008, ELDER_BARK))
+            # an autumn leaf clump on each fork, and a spirit lantern hanging under it
+            for (lx, ly, lz, lr, col) in ((0.0, 0.0, 0.06, 0.15, ELDER_LEAF), (-0.08, 0.07, 0.12, 0.11, ELDER_LEAF_DARK),
+                                          (0.07, -0.06, 0.13, 0.1, ELDER_LEAF), (0.1, 0.12, 0.2, 0.08, ELDER_LEAF_DARK),
+                                          (-0.12, -0.1, 0.22, 0.08, ELDER_LEAF)):
+                on_bone(arm, "chest", lambda tip=tip, lx=lx, ly=ly, lz=lz, lr=lr, col=col, s=s:
+                        ellipsoid(tip[0] + lx, tip[1] + s * ly, tip[2] + lz, lr, lr, lr * 0.7, col))
+            on_bone(arm, "chest", lambda tip=tip: (limb((tip[0] + 0.06, tip[1], tip[2] - 0.02), (tip[0] + 0.06, tip[1], tip[2] - 0.12), 0.004, 0.004, ELDER_DARK),
+                                                   ellipsoid(tip[0] + 0.06, tip[1], tip[2] - 0.17, 0.05, 0.05, 0.065, ELDER_GLOW, glow=True)))
+    # moss mats on the back and a long moss beard
+    for dx, dz, r in ((0.0, 1.4, 0.12), (-0.1, 1.3, 0.1)):
+        on_bone(arm, "chest", lambda dx=dx, dz=dz, r=r: ellipsoid(dx, 0, dz, r, r * 1.6, r * 0.45, ELDER_MOSS))
+    for dy in (-0.06, 0.0, 0.06):
+        on_bone(arm, "head", lambda dy=dy: cone_at((0.5, dy, 1.24), 0.05, 0.3, ELDER_MOSS, axis=(0.1, 0, -1), n=5))
+    # twisted root staff in the right hand, a spirit light at its top
+    on_bone(arm, "hand.R", lambda: (limb((0.36, -0.46, 0.04), (0.3, -0.44, 0.62), 0.045, 0.04, ELDER_BARK),
+                                    limb((0.3, -0.44, 0.62), (0.34, -0.42, 0.98), 0.04, 0.032, ELDER_BARK),
+                                    limb((0.34, -0.42, 0.98), (0.4, -0.38, 1.05), 0.02, 0.012, ELDER_BARK),
+                                    limb((0.34, -0.42, 0.98), (0.28, -0.48, 1.06), 0.02, 0.012, ELDER_BARK),
+                                    ellipsoid(0.34, -0.43, 1.07, 0.08, 0.08, 0.09, ELDER_GLOW, glow=True)))
+    # the hollow in its chest: a dark knot-hole with a spirit light inside
+    p, _ = _ray_out(body, (1.0, 0.0, 1.12), (0.0, 0.0, 1.12))
+    on_bone(arm, "chest", lambda p=p: (ellipsoid(p.x, p.y, p.z, 0.03, 0.11, 0.13, ELDER_DARK),
+                                       ellipsoid(p.x + 0.015, p.y, p.z, 0.025, 0.07, 0.085, ELDER_GLOW, glow=True)))
+
+
+SPECS["hollowbark_elder_boss"] = dict(parts=TROLL_PARTS, bones=TROLL_BONES, skin=ELDER_BARK, sculpt=no_sculpt,
+                                      dress=elder_dress, props=elder_props, size=2.7, target=(0.05, 0, 1.0), lit=True)
+POSES["hollowbark_elder_boss"] = lambda ph: biped_pose(ph, stride=0.4, knee=0.7, arm=0.25, sway=0.05)
+BOBS["hollowbark_elder_boss"] = heavy_bob
