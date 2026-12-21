@@ -123,3 +123,4 @@ Details for each are in `log.md`.
 118. The Foothills has a boss of its own: the Cairn Ogre, a hill ogre carrying a cairn of stones that smashes nearby towers with its boulder maul and calls in Goblin Wallbreakers when enraged
 119. The Narrows has a boss of its own: Boulderback, a huge spiked rock beast that rolls up into a stone ball when hit hard and calls a rockslide of Cragcurls when enraged
 120. The Duskwood has a boss of its own: the Gloamhart, a shadow stag with glowing antlers that walks unseen, so towers can only hit it while your hero is close, and calls Shade Stalkers from the trees when enraged
+121. The Coilmarsh has a boss of its own: the Sporemaw, a giant bog toad with a garden of glowing mushrooms on its back that dives under the mud to slip past your towers and hatches Spore Skitterlings when enraged
