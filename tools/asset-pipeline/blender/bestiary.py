@@ -1979,3 +1979,74 @@ SPECS["pyrewing_boss"] = dict(parts=MOTH_PARTS, bones=MOTH_BONES, skin=PYRE_FUR,
                               dress=no_dress, props=pyrewing_props, size=1.3, target=(0.0, 0, 0.5), lit=True)
 POSES["pyrewing_boss"] = moth_pose
 BOBS["pyrewing_boss"] = moth_bob
+
+
+# ---------------------------------------------------------------- warren queen (boss)
+# The Broodwarrens' own boss (2026-12-22): the queen the brood sacs come from.
+# A six-legged chitin bug with a plated thorax, a crown of bone horns, heavy
+# mandibles and four glowing eyes, dragging a huge swollen egg abdomen behind
+# it: eggs press through the skin and some glow, rust-capped fungus grows on
+# the abdomen's back, and a glowing ovipositor at the tail drops the sacs she
+# lays on the lane. Egg-layer role (a ground carrier), so the egg pink glow is
+# its accent colour.
+QUEEN_CHITIN = "#4a2a3a"
+QUEEN_PLATE = "#6a3a50"
+QUEEN_BELLY = "#b0607e"
+QUEEN_BONE = "#e0d0a8"
+_wq_parts, _wq_bones = bug_legs([(0.34, 0.1), (0.22, 0.12), (0.1, 0.11)], 0.36, 0.34, (0.22, 0.04, -0.16))
+_wq_parts = [(k, a, b, r0 * 1.9, r1 * 1.9) for k, a, b, r0, r1 in _wq_parts]   # sturdier legs for her bulk
+QUEEN_PARTS = [
+    ("ell", (0.22, 0, 0.36), (0.2, 0.15, 0.13)),             # thorax
+    ("ell", (0.44, 0, 0.36), (0.1, 0.11, 0.09)),             # head
+    ("ell", (0.02, 0, 0.36), (0.09, 0.1, 0.09)),             # waist
+    ("ell", (-0.32, 0, 0.36), (0.34, 0.27, 0.25)),           # egg abdomen
+    ("ell", (-0.62, 0, 0.3), (0.08, 0.08, 0.07)),            # ovipositor base
+] + _wq_parts
+QUEEN_BONES = mirror_bones([("abdomen", None, (-0.6, 0, 0.32), (0.0, 0, 0.36)),
+                            ("body", "abdomen", (0.0, 0, 0.36), (0.38, 0, 0.36)),
+                            ("head", "body", (0.38, 0, 0.36), (0.56, 0, 0.34))] + _wq_bones)
+
+
+def queen_dress(body, arm):
+    paint_faces(body, lambda c, n: c.x < -0.04 and c.z < 0.3, QUEEN_BELLY)                   # pale egg belly
+    paint_faces(body, lambda c, n: c.x < -0.04 and c.z > 0.4 and (c.x * 8) % 1.0 < 0.16, "#7a3050")  # bands
+
+
+def queen_props(arm):
+    import random
+    rng = random.Random(11)
+    body = bpy.data.objects["body"]
+    for i in range(30):  # eggs pressing through the abdomen, every third glowing
+        a, b = rng.uniform(0, math.tau), rng.uniform(0.4, 1.9)
+        d = (math.cos(a) * math.sin(b), math.sin(a) * math.sin(b), math.cos(b))
+        p, _ = _ray_out(body, (-0.32 + d[0] * 0.9, d[1] * 0.9, 0.36 + d[2] * 0.9), (-0.32, 0, 0.36))
+        r = rng.uniform(0.04, 0.065)
+        glow = i % 3 == 0
+        on_bone(arm, "abdomen", lambda p=p, r=r, glow=glow: ellipsoid(
+            p.x, p.y, p.z, r, r, r * 0.8, SAC_GLOW if glow else SAC_LIGHT, glow=glow))
+    for x, y, h in ((-0.2, 0.08, 0.1), (-0.38, -0.1, 0.08), (-0.28, -0.02, 0.12)):  # fungus on her back
+        on_bone(arm, "abdomen", lambda x=x, y=y, h=h: (
+            cone_at((x, y, 0.56), 0.015, h, "#e8dcc0", n=6),
+            ellipsoid(x, y, 0.56 + h, 0.07, 0.07, 0.03, "#b0502a"),
+            ellipsoid(x + 0.02, y + 0.02, 0.58 + h, 0.015, 0.015, 0.008, "#f4ead0")))
+    on_bone(arm, "abdomen", lambda: (
+        cone_at((-0.64, 0, 0.3), 0.08, 0.2, QUEEN_BELLY, axis=(-0.8, 0, -0.6), n=8),          # ovipositor
+        ellipsoid(-0.8, 0, 0.17, 0.07, 0.07, 0.06, SAC_GLOW, glow=True)))                      # egg about to drop
+    for x in (0.3, 0.2, 0.1):  # dorsal plates down the thorax
+        on_bone(arm, "body", lambda x=x: ellipsoid(x, 0, 0.47, 0.07, 0.11, 0.035, QUEEN_PLATE))
+    for s in (-1, 1):
+        for i, (ay, h) in enumerate(((0.3, 0.32), (0.7, 0.24), (1.2, 0.17))):  # bone horn crown
+            base = (0.42 - 0.035 * i, s * (0.03 + 0.03 * i), 0.42)
+            on_bone(arm, "head", lambda base=base, ay=ay, h=h, s=s: cone_at(
+                base, 0.04, h, QUEEN_BONE, axis=(-0.6, s * ay, 1.0), n=6))
+        on_bone(arm, "head", lambda s=s: (
+            cone_at((0.5, s * 0.07, 0.3), 0.04, 0.2, QUEEN_BONE, axis=(1.0, -s * 0.5, -0.3), n=6),   # mandible
+            ellipsoid(0.51, s * 0.055, 0.4, 0.028, 0.028, 0.028, "#ffe060", glow=True),                # eyes
+            ellipsoid(0.48, s * 0.09, 0.37, 0.022, 0.022, 0.022, "#ffe060", glow=True)))
+
+
+SPECS["warren_queen_boss"] = dict(parts=QUEEN_PARTS, bones=QUEEN_BONES, skin=QUEEN_CHITIN, sculpt=no_sculpt,
+                                  dress=queen_dress, props=queen_props, size=1.6, target=(-0.1, 0, 0.35),
+                                  lit=True, voxel=0.011)
+POSES["warren_queen_boss"] = bug_pose(3, swing=0.3, lift=0.3)
+BOBS["warren_queen_boss"] = heavy_bob

@@ -171,7 +171,9 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 ## of carry_monster_id and drops them onto the lane under it every
 ## carry_interval_seconds, carry_drops times in all (the first drop comes one
 ## interval after it spawns). Killing it first loses the rest of its cargo.
-## Must be flying. carry_drops 0 = not a carrier.
+## Must be flying, except a BOSS (2026-12-22, the Warren Queen): a ground boss
+## carrier lays its load on the lane where it walks (no fall-in).
+## carry_drops 0 = not a carrier.
 @export var carry_monster_id: StringName = &""
 @export var carry_count: int = 0
 @export var carry_drops: int = 0
@@ -392,8 +394,8 @@ func validate() -> Array[String]:
 		errors.append("carry_count and carry_drops must be in [0, 6]")
 	if carry_interval_seconds < 0.0:
 		errors.append("carry_interval_seconds must not be negative")
-	if carry_drops > 0 and not is_flying():
-		errors.append("a carrier (carry_drops > 0) must be flying")
+	if carry_drops > 0 and not is_flying() and tier != 2:
+		errors.append("a carrier (carry_drops > 0) must be flying or a BOSS")
 	if carry_monster_id == monster_id and monster_id != &"":
 		errors.append("a carrier cannot carry its own kind")
 	if curl_trigger_fraction < 0.0 or curl_trigger_fraction > 1.0:

@@ -60,6 +60,8 @@ const MONSTER_TEXTURES: Dictionary[StringName, Texture2D] = {
 	&"hollowbark_elder_boss": preload("res://assets/art/monsters/forest_troll_elite.png"),
 	# Pyrewing (The Ashfields boss, 2026-12-22): borrows the moth sprite as its 2D fallback.
 	&"pyrewing_boss": preload("res://assets/art/monsters/ashwing_moth.png"),
+	# Warren Queen (The Broodwarrens boss, 2026-12-22): borrows the Brood Sac as its 2D fallback.
+	&"warren_queen_boss": preload("res://assets/art/monsters/brood_sac.png"),
 }
 ## Ids whose 2D fallback deliberately borrows another monster's sprite (they
 ## only ever show as their 3D model in missions with a scenery profile).
@@ -67,7 +69,7 @@ const BORROWED_SPRITE_IDS: Array[StringName] = [&"goblin_sapper", &"goblin_sabot
 		&"goblin_cutpurse", &"goblin_necromancer", &"bog_slime_great", &"bog_slime", &"bog_slimelet",
 		&"ashwing_broodmother", &"mire_matriarch_boss", &"cairn_ogre_boss",
 		&"boulderback_boss", &"gloamhart_boss", &"sporemaw_boss",
-		&"hollowbark_elder_boss", &"pyrewing_boss"]
+		&"hollowbark_elder_boss", &"pyrewing_boss", &"warren_queen_boss"]
 
 ## Target on-screen size (world units, matches MonsterManager.CELL_SIZE=64) for
 ## a sprite's longest edge, by MonsterResource.tier (0=STANDARD/1=ELITE fit one

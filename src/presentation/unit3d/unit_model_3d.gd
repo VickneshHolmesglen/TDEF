@@ -58,6 +58,8 @@ const MODEL_SCALE: Dictionary[StringName, float] = {
 	&"hollowbark_elder_boss": 1.3,
 	# Pyrewing (The Ashfields boss, 2026-12-22): a great ember moth, wider than the Broodmother.
 	&"pyrewing_boss": 2.2,
+	# Warren Queen (The Broodwarrens boss, 2026-12-22): the egg-laden bug queen, about two brood sacs long.
+	&"warren_queen_boss": 1.6,
 }
 ## Monsters drawn with another id's model file (a family that shares one
 ## mesh at different MODEL_SCALE sizes).
@@ -91,6 +93,7 @@ const DEATH_STYLE_BY_MODEL: Dictionary[StringName, DeathStyle] = {
 	&"bog_slime": DeathStyle.SPLAT,
 	&"brood_sac": DeathStyle.SPLAT,
 	&"mire_matriarch_boss": DeathStyle.SPLAT,
+	&"warren_queen_boss": DeathStyle.SPLAT,
 	&"spore_skitterling": DeathStyle.FLIP,
 	&"rift_hound": DeathStyle.FLIP,
 	&"shardback": DeathStyle.FLIP,
@@ -138,6 +141,7 @@ const STRIKE_STYLE_BY_MODEL: Dictionary[StringName, StrikeStyle] = {
 	&"boulderback_boss": StrikeStyle.POUNCE,
 	&"gloamhart_boss": StrikeStyle.POUNCE,
 	&"sporemaw_boss": StrikeStyle.POUNCE,
+	&"warren_queen_boss": StrikeStyle.POUNCE,
 	&"shardback": StrikeStyle.POUNCE,
 	&"rift_warper": StrikeStyle.POUNCE,
 	&"runeling": StrikeStyle.POUNCE,
@@ -197,6 +201,7 @@ const GAIT_STYLE_BY_MODEL: Dictionary[StringName, GaitStyle] = {
 	&"gloamhart_boss": GaitStyle.STOMP,
 	&"sporemaw_boss": GaitStyle.STOMP,
 	&"hollowbark_elder_boss": GaitStyle.STOMP,
+	&"warren_queen_boss": GaitStyle.STOMP,
 	&"bog_slime": GaitStyle.HOP,
 	&"brood_sac": GaitStyle.HOP,
 	&"mire_matriarch_boss": GaitStyle.HOP,

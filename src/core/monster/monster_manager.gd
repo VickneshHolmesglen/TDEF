@@ -2813,7 +2813,8 @@ func _tick_carry(entity: MonsterEntity, delta: float) -> void:
 ## Drops one load (carry_count of carry_monster_id) from a carrier onto the
 ## ground route cell nearest to it, if one is within CARRY_DROP_REACH_CELLS.
 ## The cargo walks that lane from there to the gate, with normal wave scaling
-## and rewards, and falls in from above in this frame's Pass 4. Returns false
+## and rewards, and falls in from above in this frame's Pass 4 (a ground boss
+## carrier lays it in place instead: no fall-in). Returns false
 ## (nothing dropped) when the carrier is empty, off the lane or the cargo id is
 ## unknown.
 ## Example: `manager.drop_cargo(broodmother)` -> true
@@ -2848,7 +2849,7 @@ func drop_cargo(carrier: MonsterEntity) -> bool:
 		"step": best,
 		"wave_index": carrier.wave_index,
 		"reward_scalar": carrier.spawn_wave_reward_scalar,
-		"dropped": true,
+		"dropped": res.is_flying(),
 	})
 	carrier.carry_drops_left -= 1
 	if carrier.monster_instance != null and is_instance_valid(carrier.monster_instance):

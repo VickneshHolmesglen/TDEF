@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="MonsterResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/monster/monster_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+monster_id = &"warren_queen_boss"
+display_name = "Warren Queen"
+tier = 2
+archetype_tag = &""
+base_hp = 950.0
+base_speed = 0.7
+elemental_resistances = {"fire": -0.4, "poison": 0.4}
+armor = 35.0
+evasion = 0.0
+drop_table_id = &"warlord_drops"
+menagerie_attraction_drop_chance = 0.5
+boss_attack_range_cells = 2
+base_damage = 30.0
+base_attack_interval = 2.6
+hero_attack_windup_seconds = 1.0
+phase2_hp_fraction = 0.5
+phase2_summon_id = &"spore_skitterling"
+phase2_summon_count = 6
+phase2_speed_mult = 1.2
+phase2_attack_interval_mult = 0.7
+phase2_title_key = "BOSS_PHASE_WARREN_QUEEN"
+carry_monster_id = &"brood_sac"
+carry_count = 1
+carry_drops = 5
+carry_interval_seconds = 6.0

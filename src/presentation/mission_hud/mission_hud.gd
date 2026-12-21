@@ -1477,13 +1477,25 @@ func _on_gold_stolen(_entity_id: int, amount: int, _world_position: Vector2) -> 
 
 
 ## Necromancer (2026-12-16): fallen monsters rose again.
-func _on_monsters_raised(_necromancer_id: int, count: int, _world_position: Vector2) -> void:
+func _on_monsters_raised(necromancer_id: int, count: int, _world_position: Vector2) -> void:
+	if _is_tracked_boss(necromancer_id):
+		_show_toast(tr("HUD_TOAST_BOSS_RAISED") % [count, _boss_state["display_name"]])
+		return
 	_show_toast(tr("HUD_TOAST_MONSTERS_RAISED") % count)
 
 
-## A flying carrier dropped its cargo onto the lane.
-func _on_carrier_dropped(_carrier_id: int, count: int, _world_position: Vector2) -> void:
+## A carrier dropped its cargo onto the lane: a flyer drops a brood, a boss
+## (the Warren Queen) lays a brood sac and the toast names it.
+func _on_carrier_dropped(carrier_id: int, count: int, _world_position: Vector2) -> void:
+	if _is_tracked_boss(carrier_id):
+		_show_toast(tr("HUD_TOAST_BOSS_LAID") % _boss_state["display_name"])
+		return
 	_show_toast(tr("HUD_TOAST_CARRIER_DROPPED") % count)
+
+
+## True when entity_id is the boss the top bar is tracking.
+func _is_tracked_boss(entity_id: int) -> bool:
+	return not _boss_state.is_empty() and _boss_state["entity_id"] == entity_id
 
 
 ## A thief was caught: its stolen gold is back in the purse.
