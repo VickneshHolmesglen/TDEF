@@ -321,7 +321,7 @@ pre_delay = 4.0
 
 [sub_resource type="Resource" id="Resource_duskwood_w10_e6"]
 script = ExtResource("3_entry")
-monster_id = &"rift_sentinel_boss"
+monster_id = &"gloamhart_boss"
 pre_delay = 5.0
 
 [sub_resource type="Resource" id="Resource_duskwood_wave_10"]

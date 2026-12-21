@@ -437,6 +437,7 @@ BOSS_PHASE_SENTINEL,Rift Surge: hounds pour through the tear
 BOSS_PHASE_MATRIARCH,Brood Burst: slimelets spill from the mire
 BOSS_PHASE_CAIRN,Siege Horn: wallbreakers charge the towers
 BOSS_PHASE_BOULDERBACK,Rockslide: cragcurls tumble down the canyon walls
+BOSS_PHASE_GLOAMHART,Nightfall: shade stalkers slip from the trees
 MAIN_MENU_RECOVERY_TITLE,Interrupted Mission
 DEFENSE_CARD_REQUIRES,Requires %s
 DEFENSE_CARD_UNLOCKS,Unlocks %s

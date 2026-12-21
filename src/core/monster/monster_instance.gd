@@ -52,13 +52,15 @@ const MONSTER_TEXTURES: Dictionary[StringName, Texture2D] = {
 	&"cairn_ogre_boss": preload("res://assets/art/monsters/forest_troll_elite.png"),
 	# Boulderback (The Narrows boss, 2026-12-22): borrows the Armored Brute as its 2D fallback.
 	&"boulderback_boss": preload("res://assets/art/monsters/armored_brute.png"),
+	# Gloamhart (The Duskwood boss, 2026-12-22): borrows the Shade Stalker as its 2D fallback.
+	&"gloamhart_boss": preload("res://assets/art/monsters/shade_stalker.png"),
 }
 ## Ids whose 2D fallback deliberately borrows another monster's sprite (they
 ## only ever show as their 3D model in missions with a scenery profile).
 const BORROWED_SPRITE_IDS: Array[StringName] = [&"goblin_sapper", &"goblin_saboteur", &"goblin_shieldbearer",
 		&"goblin_cutpurse", &"goblin_necromancer", &"bog_slime_great", &"bog_slime", &"bog_slimelet",
 		&"ashwing_broodmother", &"mire_matriarch_boss", &"cairn_ogre_boss",
-		&"boulderback_boss"]
+		&"boulderback_boss", &"gloamhart_boss"]
 
 ## Target on-screen size (world units, matches MonsterManager.CELL_SIZE=64) for
 ## a sprite's longest edge, by MonsterResource.tier (0=STANDARD/1=ELITE fit one

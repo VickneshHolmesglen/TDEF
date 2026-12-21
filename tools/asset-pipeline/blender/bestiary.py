@@ -1625,3 +1625,114 @@ SPECS["boulderback_boss"] = dict(parts=BOULDER_PARTS, bones=BOULDER_BONES, skin=
                                  dress=boulder_dress, props=boulder_props, size=2.3, target=(-0.15, 0, 0.5), lit=True)
 POSES["boulderback_boss"] = crag_pose
 BOBS["boulderback_boss"] = heavy_bob
+
+
+# ---------------------------------------------------------------- gloamhart (boss)
+# The Duskwood's own boss (2026-12-22): a tall shadow stag that walks the
+# wood unseen. Ink-dark hide fading to violet, a ragged mane of shadow
+# spikes down its neck, antlers like dead branches with pale wisp lights
+# caught in their tips, teal ghost-light eyes and a hollow chest that glows
+# from inside. In game it is stealthed (towers can't target it unless the
+# Hero is close or a Seer's Lantern sees it); not keyed here.
+GLOAM_K = 1.45
+GLOAM_HIDE = "#2b2740"
+GLOAM_DARK = "#15121f"
+GLOAM_BELLY = "#4a4266"
+GLOAM_ANTLER = "#c9bfa6"
+GLOAM_GLOW = "#9af2dc"
+
+
+def _g(v):
+    return tuple(c * GLOAM_K for c in v)
+
+
+GLOAM_PARTS = [
+    ("ell", _g((0.22, 0, 0.78)), _g((0.25, 0.16, 0.2))),           # deep chest
+    ("ell", _g((-0.05, 0, 0.78)), _g((0.22, 0.13, 0.15))),         # waist
+    ("ell", _g((-0.3, 0, 0.8)), _g((0.17, 0.14, 0.17))),           # haunch
+    ("cap", _g((0.3, 0, 0.88)), _g((0.42, 0, 1.12)), 0.11 * GLOAM_K, 0.07 * GLOAM_K),  # neck
+    ("ell", _g((0.47, 0, 1.15)), _g((0.11, 0.075, 0.085))),        # skull
+    ("cap", _g((0.5, 0, 1.13)), _g((0.67, 0, 1.06)), 0.06 * GLOAM_K, 0.035 * GLOAM_K),  # long muzzle
+    ("ell", _g((0.25, 0.1, 0.72)), _g((0.08, 0.05, 0.09))),        # shoulder
+    ("cap", _g((0.25, 0.1, 0.7)), _g((0.27, 0.1, 0.38)), 0.06 * GLOAM_K, 0.035 * GLOAM_K),
+    ("cap", _g((0.27, 0.1, 0.38)), _g((0.26, 0.1, 0.06)), 0.032 * GLOAM_K, 0.025 * GLOAM_K),
+    ("ell", _g((0.28, 0.1, 0.03)), _g((0.04, 0.03, 0.035))),       # front hoof
+    ("cap", _g((-0.3, 0.1, 0.8)), _g((-0.22, 0.11, 0.46)), 0.1 * GLOAM_K, 0.05 * GLOAM_K),  # thigh
+    ("cap", _g((-0.22, 0.11, 0.46)), _g((-0.36, 0.11, 0.22)), 0.045 * GLOAM_K, 0.03 * GLOAM_K),
+    ("cap", _g((-0.36, 0.11, 0.22)), _g((-0.33, 0.11, 0.05)), 0.03 * GLOAM_K, 0.025 * GLOAM_K),
+    ("ell", _g((-0.31, 0.11, 0.03)), _g((0.04, 0.03, 0.035))),     # hind hoof
+    ("cap", _g((-0.44, 0, 0.88)), _g((-0.56, 0, 0.8)), 0.045 * GLOAM_K, 0.02 * GLOAM_K),  # short tail
+]
+GLOAM_BONES = mirror_bones([
+    ("hips", None, _g((-0.3, 0, 0.8)), _g((-0.05, 0, 0.78))),
+    ("spine", "hips", _g((-0.05, 0, 0.78)), _g((0.25, 0, 0.82))),
+    ("neck", "spine", _g((0.25, 0, 0.85)), _g((0.43, 0, 1.13))),
+    ("head", "neck", _g((0.43, 0, 1.13)), _g((0.67, 0, 1.06))),
+    ("tail", "hips", _g((-0.44, 0, 0.88)), _g((-0.56, 0, 0.8))),
+    ("upper_front.L", "spine", _g((0.25, 0.1, 0.7)), _g((0.27, 0.1, 0.38))),
+    ("lower_front.L", "upper_front.L", _g((0.27, 0.1, 0.38)), _g((0.26, 0.1, 0.06))),
+    ("paw_front.L", "lower_front.L", _g((0.26, 0.1, 0.06)), _g((0.32, 0.1, 0.02))),
+    ("thigh.L", "hips", _g((-0.3, 0.1, 0.8)), _g((-0.22, 0.11, 0.46))),
+    ("hock.L", "thigh.L", _g((-0.22, 0.11, 0.46)), _g((-0.36, 0.11, 0.22))),
+    ("paw_hind.L", "hock.L", _g((-0.36, 0.11, 0.22)), _g((-0.3, 0.11, 0.02))),
+])
+
+
+def gloam_dress(body, arm):
+    paint_faces(body, lambda c, n: n.z < -0.4 and c.z > 0.5, GLOAM_BELLY)   # violet underside
+    paint_faces(body, lambda c, n: c.z < 0.3, GLOAM_DARK)                    # ink-dark legs
+    paint_faces(body, lambda c, n: n.z > 0.5 and c.z > 1.1, GLOAM_DARK)      # dark saddle
+
+
+def gloam_props(arm):
+    from mathutils import Vector
+    body = bpy.data.objects["body"]
+    K = GLOAM_K
+    # Ragged mane of shadow spikes down the neck and spine.
+    for i, t in enumerate((0.0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9)):
+        x = 0.42 - t * 0.5
+        z = 1.12 - t * 0.3
+        p, _ = _ray_out(body, (x * K, 0.0, (z + 1.0) * K), (x * K, 0.0, z * K - 0.3))
+        h = 0.2 + 0.1 * (1.0 - abs(t - 0.3))
+        for s in (-1, 1):
+            on_bone(arm, "neck" if t < 0.5 else "spine",
+                    lambda p=p, h=h, s=s, i=i: cone_at((p.x, s * 0.03, p.z - 0.02), 0.05, h,
+                                                       GLOAM_DARK if i % 2 else GLOAM_HIDE,
+                                                       axis=(-0.9, s * 0.35, 0.6), n=5))
+    # Hollow chest glowing from inside.
+    p, _ = _ray_out(body, (1.2 * K, 0.0, 0.8 * K), (0.2 * K, 0.0, 0.8 * K))
+    on_bone(arm, "spine", lambda p=p: ellipsoid(p.x - 0.03, p.y, p.z, 0.06, 0.09, 0.13, GLOAM_GLOW, glow=True))
+    for s in (-1, 1):
+        side = "L" if s > 0 else "R"
+        # teal ghost-light eyes
+        p, _ = _ray_out(body, (0.56 * K, s * 0.3 * K, 1.17 * K), (0.56 * K, 0.0, 1.17 * K))
+        on_bone(arm, "head", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.04, 0.025, 0.025, GLOAM_GLOW, glow=True))
+        # long ears
+        on_bone(arm, "head", lambda s=s: cone_at((0.44 * K, s * 0.07 * K, 1.2 * K), 0.04, 0.17, GLOAM_HIDE,
+                                                 axis=(-0.5, s * 0.9, 0.3), n=6))
+        # antlers: a main beam swept up and back, dead-branch tines, wisp tips
+        b0 = Vector((0.45 * K, s * 0.05 * K, 1.22 * K))
+        b1 = Vector((0.36 * K, s * 0.2 * K, 1.5 * K))
+        b2 = Vector((0.22 * K, s * 0.3 * K, 1.78 * K))
+        on_bone(arm, "head", lambda b0=b0, b1=b1: limb(b0, b1, 0.06, 0.048, GLOAM_ANTLER))
+        on_bone(arm, "head", lambda b1=b1, b2=b2: limb(b1, b2, 0.048, 0.032, GLOAM_ANTLER))
+        tips = [b2]
+        for (base, ax, h) in ((b0.lerp(b1, 0.5), (0.8, s * 0.3, 0.6), 0.22),
+                              (b1, (0.6, s * 0.2, 0.9), 0.3),
+                              (b1.lerp(b2, 0.55), (0.3, s * 0.6, 0.8), 0.26),
+                              (b1.lerp(b2, 0.3), (-0.6, s * 0.4, 0.8), 0.22)):
+            on_bone(arm, "head", lambda base=base, ax=ax, h=h: cone_at(tuple(base), 0.04, h, GLOAM_ANTLER,
+                                                                       axis=ax, n=5))
+            tips.append(base + Vector(ax).normalized() * h)
+        for q in tips:
+            on_bone(arm, "head", lambda q=q: ellipsoid(q.x, q.y, q.z, 0.075, 0.075, 0.075, GLOAM_GLOW, glow=True))
+        # wisps trailing off the haunch
+        for (x, z, r) in ((-0.42, 0.95, 0.07), (-0.52, 1.04, 0.055), (-0.36, 1.06, 0.045)):
+            on_bone(arm, "hips", lambda x=x, z=z, r=r, s=s: ellipsoid(x * K, s * 0.12 * K, z * K, r, r, r,
+                                                                      GLOAM_GLOW, glow=True))
+
+
+SPECS["gloamhart_boss"] = dict(parts=GLOAM_PARTS, bones=GLOAM_BONES, skin=GLOAM_HIDE, sculpt=no_sculpt,
+                               dress=gloam_dress, props=gloam_props, size=3.6, target=(0.0, 0, 1.25), lit=True)
+POSES["gloamhart_boss"] = hound_pose
+BOBS["gloamhart_boss"] = heavy_bob

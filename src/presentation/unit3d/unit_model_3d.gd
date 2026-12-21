@@ -50,6 +50,8 @@ const MODEL_SCALE: Dictionary[StringName, float] = {
 	&"runeling": 1.15,
 	# Mire Matriarch (The Mirefen boss, 2026-12-21): the mother of the bog slimes.
 	&"mire_matriarch_boss": 1.3,
+	# Gloamhart (The Duskwood boss, 2026-12-22): a tall shadow stag.
+	&"gloamhart_boss": 1.1,
 }
 ## Monsters drawn with another id's model file (a family that shares one
 ## mesh at different MODEL_SCALE sizes).
@@ -128,6 +130,7 @@ const STRIKE_STYLE_BY_MODEL: Dictionary[StringName, StrikeStyle] = {
 	&"rift_hound": StrikeStyle.POUNCE,
 	&"cragcurl": StrikeStyle.POUNCE,
 	&"boulderback_boss": StrikeStyle.POUNCE,
+	&"gloamhart_boss": StrikeStyle.POUNCE,
 	&"shardback": StrikeStyle.POUNCE,
 	&"rift_warper": StrikeStyle.POUNCE,
 	&"runeling": StrikeStyle.POUNCE,
@@ -184,6 +187,7 @@ const GAIT_STYLE_BY_MODEL: Dictionary[StringName, GaitStyle] = {
 	&"rift_sentinel_boss": GaitStyle.STOMP,
 	&"cairn_ogre_boss": GaitStyle.STOMP,
 	&"boulderback_boss": GaitStyle.STOMP,
+	&"gloamhart_boss": GaitStyle.STOMP,
 	&"bog_slime": GaitStyle.HOP,
 	&"brood_sac": GaitStyle.HOP,
 	&"mire_matriarch_boss": GaitStyle.HOP,
