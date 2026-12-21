@@ -2050,3 +2050,62 @@ SPECS["warren_queen_boss"] = dict(parts=QUEEN_PARTS, bones=QUEEN_BONES, skin=QUE
                                   lit=True, voxel=0.011)
 POSES["warren_queen_boss"] = bug_pose(3, swing=0.3, lift=0.3)
 BOBS["warren_queen_boss"] = heavy_bob
+
+
+# ---------------------------------------------------------------- prismhorn (boss)
+# The Shardplain's own boss (2026-12-22): the old matriarch of the Shardback
+# beds, a great geode beetle. The shardback build (scaled up in game), its
+# shell split open along the ridge into a forest of tall aqua and violet
+# crystals, a single huge crystal horn on its head, four glowing eyes, crystal
+# spurs on its legs and glowing seams down its flanks. Shardback role: under
+# rapid fire it grows more crystals (drawn round it in game); one heavy blow
+# shatters them.
+PRISM_SHELL = "#352c40"
+PRISM_VIOLET = "#b48cff"
+
+
+def prism_props(arm):
+    from mathutils import Vector
+    body = bpy.data.objects["body"]
+    # Crown: three rows of crystals, the ridge row tallest, the outer rows
+    # leaning out; every few a violet one for depth.
+    rows = []
+    for i, x in enumerate((0.2, 0.1, 0.0, -0.1, -0.2)):
+        rows.append((x, 0.0, (0.26, 0.34, 0.38, 0.32, 0.22)[i]))
+        for s in (-1, 1):
+            rows.append((x + 0.03, s * 0.55, (0.16, 0.22, 0.24, 0.2, 0.14)[i]))
+            rows.append((x - 0.02, s * 1.0, (0.1, 0.13, 0.14, 0.12, 0.09)[i]))
+    for j, (x, a, h) in enumerate(rows):
+        d = Vector((0.0, math.sin(a), math.cos(a)))
+        centre = Vector((x, 0.0, 0.18))
+        p, _ = _ray_out(body, centre + d * 1.0, centre)
+        lean = Vector((-0.2, 0.0, 0.0)) + d * 1.3
+        key = PRISM_VIOLET if j % 4 == 1 else (SHARD_CRYSTAL if h >= 0.16 else SHARD_CRYSTAL_DEEP)
+        bone = "spine" if x > 0.05 else "hips"
+        on_bone(arm, bone, lambda p=p - d * 0.012, h=h, lean=lean, key=key:
+                cone_at((p.x, p.y, p.z), 0.05 if h > 0.2 else 0.035, h, key, axis=tuple(lean), n=5))
+        on_bone(arm, bone, lambda p=p: ellipsoid(p.x, p.y, p.z, 0.035, 0.035, 0.014, SHARD_CRYSTAL, glow=True))
+    for s in (-1, 1):
+        # four eyes
+        for (y, z, r) in ((0.04, 0.18, 0.017), (0.065, 0.145, 0.013)):
+            p, _ = _ray_out(body, (0.6, s * y, z), (0.36, s * y, z))
+            on_bone(arm, "head", lambda p=p, r=r: ellipsoid(p.x, p.y, p.z, r, r, r, "#c8fff8", glow=True))
+        on_bone(arm, "head", lambda s=s: cone_at((0.45, s * 0.06, 0.12), 0.01, 0.07, "#d8d0e0",
+                                                 axis=(1, s * 0.6, -0.4), n=5))   # mandibles
+        # crystal spurs on the legs
+        for bone, base in (("front.", (0.22, 0.24, 0.07)), ("mid.", (0.0, 0.27, 0.07)),
+                           ("hind.", (-0.24, 0.24, 0.07))):
+            on_bone(arm, bone + ("L" if s > 0 else "R"), lambda base=base, s=s: cone_at(
+                (base[0], s * base[1], base[2]), 0.018, 0.08, SHARD_CRYSTAL_DEEP, axis=(0, s * 0.5, 1), n=5))
+    # the great horn: one long crystal sweeping up from the brow
+    on_bone(arm, "head", lambda: (
+        cone_at((0.44, 0, 0.2), 0.055, 0.26, SHARD_CRYSTAL, axis=(0.7, 0, 1.0), n=6),
+        cone_at((0.42, 0.04, 0.2), 0.03, 0.14, PRISM_VIOLET, axis=(0.5, 0.6, 1.0), n=5),
+        cone_at((0.42, -0.04, 0.2), 0.03, 0.14, PRISM_VIOLET, axis=(0.5, -0.6, 1.0), n=5),
+        ellipsoid(0.44, 0, 0.21, 0.04, 0.045, 0.02, SHARD_CRYSTAL, glow=True)))
+
+
+SPECS["prismhorn_boss"] = dict(parts=SHARD_PARTS, bones=SHARD_BONES, skin=PRISM_SHELL, sculpt=no_sculpt,
+                               dress=shard_dress, props=prism_props, size=1.3, target=(0.05, 0, 0.25), lit=True)
+POSES["prismhorn_boss"] = shard_pose
+BOBS["prismhorn_boss"] = heavy_bob

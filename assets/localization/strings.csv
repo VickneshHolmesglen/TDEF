@@ -442,6 +442,7 @@ BOSS_PHASE_SPOREMAW,Spore Bloom: skitterlings hatch from its fungal back
 BOSS_PHASE_HOLLOWBARK,Call of the Hollow: forest trolls lumber out of the trees
 BOSS_PHASE_PYREWING,Ashstorm: ashwing moths swarm from its burning wings
 BOSS_PHASE_WARREN_QUEEN,Swarm Hatch: skitterlings burst from the queen's egg sac
+BOSS_PHASE_PRISMHORN,Shard Storm: shardbacks crack out of the crystal fields
 MAIN_MENU_RECOVERY_TITLE,Interrupted Mission
 DEFENSE_CARD_REQUIRES,Requires %s
 DEFENSE_CARD_UNLOCKS,Unlocks %s

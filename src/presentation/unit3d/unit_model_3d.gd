@@ -60,6 +60,8 @@ const MODEL_SCALE: Dictionary[StringName, float] = {
 	&"pyrewing_boss": 2.2,
 	# Warren Queen (The Broodwarrens boss, 2026-12-22): the egg-laden bug queen, about two brood sacs long.
 	&"warren_queen_boss": 1.6,
+	# Prismhorn (The Shardplain boss, 2026-12-22): the shardback build grown into a great geode beetle.
+	&"prismhorn_boss": 2.3,
 }
 ## Monsters drawn with another id's model file (a family that shares one
 ## mesh at different MODEL_SCALE sizes).
@@ -97,6 +99,7 @@ const DEATH_STYLE_BY_MODEL: Dictionary[StringName, DeathStyle] = {
 	&"spore_skitterling": DeathStyle.FLIP,
 	&"rift_hound": DeathStyle.FLIP,
 	&"shardback": DeathStyle.FLIP,
+	&"prismhorn_boss": DeathStyle.FLIP,
 	&"rift_warper": DeathStyle.FLIP,
 	&"runeling": DeathStyle.FLIP,
 	&"mossback_toad": DeathStyle.FLIP,
@@ -142,6 +145,7 @@ const STRIKE_STYLE_BY_MODEL: Dictionary[StringName, StrikeStyle] = {
 	&"gloamhart_boss": StrikeStyle.POUNCE,
 	&"sporemaw_boss": StrikeStyle.POUNCE,
 	&"warren_queen_boss": StrikeStyle.POUNCE,
+	&"prismhorn_boss": StrikeStyle.POUNCE,
 	&"shardback": StrikeStyle.POUNCE,
 	&"rift_warper": StrikeStyle.POUNCE,
 	&"runeling": StrikeStyle.POUNCE,
@@ -202,6 +206,7 @@ const GAIT_STYLE_BY_MODEL: Dictionary[StringName, GaitStyle] = {
 	&"sporemaw_boss": GaitStyle.STOMP,
 	&"hollowbark_elder_boss": GaitStyle.STOMP,
 	&"warren_queen_boss": GaitStyle.STOMP,
+	&"prismhorn_boss": GaitStyle.STOMP,
 	&"bog_slime": GaitStyle.HOP,
 	&"brood_sac": GaitStyle.HOP,
 	&"mire_matriarch_boss": GaitStyle.HOP,
