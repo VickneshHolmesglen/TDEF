@@ -416,7 +416,7 @@ pre_delay = 4.0
 
 [sub_resource type="Resource" id="Resource_coilmarsh_w10_e7"]
 script = ExtResource("3_entry")
-monster_id = &"rift_sentinel_boss"
+monster_id = &"sporemaw_boss"
 pre_delay = 5.0
 
 [sub_resource type="Resource" id="Resource_coilmarsh_wave_10"]

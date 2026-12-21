@@ -52,6 +52,8 @@ const MODEL_SCALE: Dictionary[StringName, float] = {
 	&"mire_matriarch_boss": 1.3,
 	# Gloamhart (The Duskwood boss, 2026-12-22): a tall shadow stag.
 	&"gloamhart_boss": 1.1,
+	# Sporemaw (The Coilmarsh boss, 2026-12-22): a huge fungus-backed bog toad.
+	&"sporemaw_boss": 1.15,
 }
 ## Monsters drawn with another id's model file (a family that shares one
 ## mesh at different MODEL_SCALE sizes).
@@ -131,6 +133,7 @@ const STRIKE_STYLE_BY_MODEL: Dictionary[StringName, StrikeStyle] = {
 	&"cragcurl": StrikeStyle.POUNCE,
 	&"boulderback_boss": StrikeStyle.POUNCE,
 	&"gloamhart_boss": StrikeStyle.POUNCE,
+	&"sporemaw_boss": StrikeStyle.POUNCE,
 	&"shardback": StrikeStyle.POUNCE,
 	&"rift_warper": StrikeStyle.POUNCE,
 	&"runeling": StrikeStyle.POUNCE,
@@ -188,6 +191,7 @@ const GAIT_STYLE_BY_MODEL: Dictionary[StringName, GaitStyle] = {
 	&"cairn_ogre_boss": GaitStyle.STOMP,
 	&"boulderback_boss": GaitStyle.STOMP,
 	&"gloamhart_boss": GaitStyle.STOMP,
+	&"sporemaw_boss": GaitStyle.STOMP,
 	&"bog_slime": GaitStyle.HOP,
 	&"brood_sac": GaitStyle.HOP,
 	&"mire_matriarch_boss": GaitStyle.HOP,

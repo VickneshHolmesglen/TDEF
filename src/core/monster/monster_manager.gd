@@ -963,8 +963,8 @@ func _pass2_boss_logic(delta: float) -> void:
 			continue
 		if entity.resource.tier != 2:
 			continue
-		if entity.stun_remaining > 0.0:
-			continue  # stunned: scans, prepares and wind-ups freeze where they are
+		if entity.stun_remaining > 0.0 or entity.burrowed:
+			continue  # stunned or underground: scans, prepares and wind-ups freeze where they are
 		# Step 1: decrement scan throttle (if > 0), then check scan
 		if entity.boss_scan_frames_remaining > 0:
 			entity.boss_scan_frames_remaining -= 1

@@ -716,7 +716,7 @@ def build_rigged(mid):
         if a.users == 0:
             bpy.data.armatures.remove(a)
     if "parts" in spec:
-        body = union_body(spec["parts"], spec["skin"])
+        body = union_body(spec["parts"], spec["skin"], voxel=spec.get("voxel", 0.009))
     else:
         body = skin_body(spec["nodes"], spec["edges"], spec["skin"], spec["root"])
     spec["sculpt"](body)

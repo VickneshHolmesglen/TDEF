@@ -1736,3 +1736,108 @@ SPECS["gloamhart_boss"] = dict(parts=GLOAM_PARTS, bones=GLOAM_BONES, skin=GLOAM_
                                dress=gloam_dress, props=gloam_props, size=3.6, target=(0.0, 0, 1.25), lit=True)
 POSES["gloamhart_boss"] = hound_pose
 BOBS["gloamhart_boss"] = heavy_bob
+
+
+# ---------------------------------------------------------------- sporemaw (boss)
+# The Coilmarsh's own boss (2026-12-22): a huge old bog toad on the Bog
+# Lurker's build (x2.1) whose back has rotted into a garden of rust-capped
+# fungus with pale gills and spots, glowing spore sacs swelling between them.
+# A wide toothy maw, four sickly-green eyes on top of the head. In game it
+# dives under the mud every few seconds (burrow role) and hatches Spore
+# Skitterlings when enraged; not keyed here.
+SPORE_K = 2.1
+SPORE_SKIN = "#3d5636"
+SPORE_BELLY = "#a89a68"
+SPORE_DARK = "#26361f"
+SPORE_CAP = "#b5582e"
+SPORE_CAP_DARK = "#7e3a22"
+SPORE_GILL = "#e6d7a0"
+SPORE_GLOW = "#c6f25a"
+
+
+def _s(v):
+    return tuple(c * SPORE_K for c in v)
+
+
+SPORE_PARTS = [(p[0], _s(p[1]), _s(p[2])) if p[0] == "ell" else
+               (p[0], _s(p[1]), _s(p[2]), p[3] * SPORE_K, p[4] * SPORE_K) for p in LURKER_PARTS] + [
+    ("ell", _s((-0.08, 0, 0.52)), _s((0.26, 0.19, 0.1))),        # broader, rotting hump
+]
+SPORE_BONES = [(n, par, _s(a), _s(b)) for (n, par, a, b) in LURKER_BONES]
+
+
+def spore_dress(body, arm):
+    paint_faces(body, lambda c, n: n.z < -0.4 and c.z > 0.3, SPORE_BELLY)
+    paint_faces(body, lambda c, n: n.z > 0.6 and ((c.x * 6.0) % 2.0 < 0.6) and abs(c.y) > 0.1, SPORE_DARK)  # mottling
+    paint_faces(body, lambda c, n: c.z < 0.12, SPORE_DARK)                                                # muddy feet
+
+
+def _mushroom(base, up, h, r, cap, spots):
+    """A stalk from `base` along `up`, a domed cap with pale gills and spots."""
+    from mathutils import Vector
+    up = Vector(up).normalized()
+    top = Vector(base) + up * h
+    parts = [limb(tuple(base), tuple(top), r * 0.35, r * 0.28, SPORE_GILL),
+             ellipsoid(top.x, top.y, top.z - r * 0.05, r * 0.95, r * 0.95, r * 0.18, SPORE_GILL),
+             ellipsoid(top.x, top.y, top.z + r * 0.08, r, r, r * 0.45, cap)]
+    for k in range(spots):
+        a = k * 2.4
+        q = top + Vector((math.cos(a) * r * 0.55, math.sin(a) * r * 0.55, r * 0.33))
+        parts.append(ellipsoid(q.x, q.y, q.z, r * 0.14, r * 0.14, r * 0.08, SPORE_GILL))
+    return tuple(parts)
+
+
+def spore_props(arm):
+    from mathutils import Vector
+    body = bpy.data.objects["body"]
+    K = SPORE_K
+    # The fungal garden: big caps up the hump, smaller ones around them.
+    for (x, y, h, r, cap) in ((-0.06, 0.0, 0.34, 0.2, SPORE_CAP), (0.1, 0.09, 0.22, 0.13, SPORE_CAP_DARK),
+                              (-0.2, -0.1, 0.24, 0.14, SPORE_CAP_DARK), (0.12, -0.11, 0.17, 0.1, SPORE_CAP),
+                              (-0.24, 0.1, 0.16, 0.09, SPORE_CAP), (0.02, -0.15, 0.13, 0.08, SPORE_CAP),
+                              (-0.32, -0.02, 0.12, 0.07, SPORE_CAP_DARK)):
+        centre = Vector((x * K, 0.0, 0.4 * K))
+        d = Vector((0.0, y * 5.0, 1.0)).normalized()
+        p, _ = _ray_out(body, centre + d * 3.0, centre)
+        on_bone(arm, "spine" if x > 0.0 else "hips",
+                lambda p=p, d=d, h=h, r=r, cap=cap: _mushroom(p - d * 0.03, d + Vector((0, 0, 0.6)), h * 1.25, r * 1.3, cap, 5))
+    # Glowing spore sacs swelling between the caps and down the flanks.
+    for (x, y, z, r) in ((0.04, 0.16, 0.5, 0.07), (-0.14, -0.17, 0.48, 0.08), (-0.3, 0.14, 0.44, 0.06),
+                         (0.18, -0.06, 0.55, 0.05), (-0.1, 0.2, 0.42, 0.055), (0.22, 0.17, 0.46, 0.05)):
+        p, _ = _ray_out(body, (x * K, y * K * 4.0, z * K + 1.0), (x * K, 0.0, 0.38 * K))
+        p = p + (p - Vector((x * K, 0.0, 0.38 * K))).normalized() * r * 1.2   # swell out of the skin
+        r *= 1.6
+        on_bone(arm, "spine" if x > 0.0 else "hips",
+                lambda p=p, r=r: ellipsoid(p.x, p.y, p.z, r, r, r * 0.85, SPORE_GLOW, glow=True))
+    for s in (-1, 1):
+        side = "L" if s > 0 else "R"
+        # four sickly-green eyes on top of the head, the back pair smaller
+        for (x, y, r) in ((0.52, 0.11, 0.05), (0.44, 0.07, 0.035)):
+            p, _ = _ray_out(body, (x * K, s * y * K, 2.5), (x * K, s * y * K, 0.3))
+            on_bone(arm, "head", lambda p=p, r=r: (
+                ellipsoid(p.x, p.y, p.z + r * K * 0.3, r * K * 1.1, r * K * 1.1, r * K, SPORE_SKIN),
+                ellipsoid(p.x + r * K * 0.45, p.y, p.z + r * K * 0.55, r * K * 0.75, r * K * 0.8, r * K * 0.7,
+                          SPORE_GLOW, glow=True),
+                ellipsoid(p.x + r * K * 1.0, p.y, p.z + r * K * 0.6, r * K * 0.2, r * K * 0.3, r * K * 0.45,
+                          "#141008")))
+        # webbed claws
+        for bone, x in (("paw_front", 0.53), ("paw_hind", 0.1)):
+            for dy in (-0.05, 0.0, 0.05):
+                on_bone(arm, "%s.%s" % (bone, side),
+                        lambda x=x, dy=dy, s=s: cone_at((x * K, s * 0.31 * K + dy, 0.04), 0.025, 0.1, "#d8d0a8",
+                                                        axis=(1, 0, -0.2), n=5))
+    # a wide maw: a row of crooked teeth along the jaw
+    for dy in (-0.13, -0.08, -0.03, 0.03, 0.08, 0.13):
+        on_bone(arm, "head", lambda dy=dy: cone_at((0.64 * K, dy * K, 0.45 * K), 0.05, 0.16 + abs(dy) * 0.3,
+                                                   "#ece2c4", axis=(0.25, 0, -1), n=5))
+    # drooping moss beard under the chin
+    for dy in (-0.08, 0.0, 0.08):
+        on_bone(arm, "head", lambda dy=dy: cone_at((0.56 * K, dy * K, 0.38 * K), 0.07, 0.26, "#5d7a2e",
+                                                   axis=(0, 0, -1), n=5))
+
+
+SPECS["sporemaw_boss"] = dict(parts=SPORE_PARTS, bones=SPORE_BONES, skin=SPORE_SKIN, sculpt=no_sculpt,
+                              dress=spore_dress, props=spore_props, size=2.8, target=(0.0, 0, 0.75), lit=True,
+                              voxel=0.009 * SPORE_K)   # same density as the Bog Lurker
+POSES["sporemaw_boss"] = lurker_pose
+BOBS["sporemaw_boss"] = heavy_bob
