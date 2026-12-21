@@ -1512,3 +1512,116 @@ SPECS["cairn_ogre_boss"] = dict(parts=OGRE_PARTS, bones=OGRE_BONES, skin=OGRE_SK
 POSES["cairn_ogre_boss"] = lambda ph: biped_pose(ph, stride=0.42, knee=0.65, arm=0.3, sway=0.06,
                                                  idle={"upper_arm.L": 0.1, "upper_arm.R": 0.1})
 BOBS["cairn_ogre_boss"] = heavy_bob
+
+
+# ---------------------------------------------------------------- boulderback (boss)
+# The Narrows' own boss (2026-12-22): the old bull of the Cragcurl herd, about
+# twice their size. Same low plated build, but its back has grown into a
+# boulder hump studded with field stones and moss, a ridge of jagged slate
+# spikes runs from brow to tail, two curled horns sweep back from its head and
+# amber light glows from four eyes and the cracks between its plates. In game
+# it rolls up into a stone ball under burst damage (curl role, not keyed here).
+BOULDER_K = 1.9
+BOULDER_SKIN = "#4a3f3a"
+BOULDER_BELLY = "#b39a7c"
+BOULDER_PLATE = "#5e5c62"
+BOULDER_PLATE_DARK = "#3a3840"
+BOULDER_RUST = "#b0582c"
+BOULDER_MOSS = "#5f7232"
+BOULDER_GLOW = "#ff9a30"
+
+
+def _k(v):
+    return tuple(c * BOULDER_K for c in v)
+
+
+BOULDER_PARTS = [
+    ("ell", _k((0.0, 0, 0.26)), _k((0.3, 0.21, 0.2))),           # arched body
+    ("ell", _k((-0.22, 0, 0.25)), _k((0.19, 0.19, 0.17))),       # rump
+    ("ell", _k((-0.04, 0, 0.36)), _k((0.24, 0.17, 0.14))),       # boulder hump
+    ("ell", _k((0.31, 0, 0.2)), _k((0.11, 0.095, 0.09))),        # head
+    ("cap", _k((0.37, 0, 0.19)), _k((0.47, 0, 0.14)), 0.06 * BOULDER_K, 0.03 * BOULDER_K),  # blunt snout
+    ("cap", _k((0.15, 0.14, 0.2)), _k((0.18, 0.16, 0.04)), 0.065 * BOULDER_K, 0.05 * BOULDER_K),  # front leg
+    ("ell", _k((0.21, 0.16, 0.025)), _k((0.065, 0.045, 0.028))),
+    ("cap", _k((-0.2, 0.14, 0.2)), _k((-0.2, 0.15, 0.04)), 0.07 * BOULDER_K, 0.052 * BOULDER_K),  # hind leg
+    ("ell", _k((-0.17, 0.15, 0.025)), _k((0.065, 0.045, 0.028))),
+    ("cap", _k((-0.36, 0, 0.22)), _k((-0.6, 0, 0.07)), 0.095 * BOULDER_K, 0.04 * BOULDER_K),  # club tail
+    ("ell", _k((-0.6, 0, 0.07)), _k((0.07, 0.07, 0.06))),        # tail club
+]
+BOULDER_BONES = mirror_bones([
+    ("hips", None, _k((-0.3, 0, 0.24)), _k((0.0, 0, 0.26))),
+    ("spine", "hips", _k((0.0, 0, 0.26)), _k((0.25, 0, 0.23))),
+    ("head", "spine", _k((0.25, 0, 0.21)), _k((0.48, 0, 0.14))),
+    ("tail", "hips", _k((-0.36, 0, 0.22)), _k((-0.62, 0, 0.07))),
+    ("front.L", "spine", _k((0.15, 0.14, 0.2)), _k((0.18, 0.16, 0.04))),
+    ("hind.L", "hips", _k((-0.2, 0.14, 0.2)), _k((-0.2, 0.15, 0.04))),
+])
+
+
+def boulder_dress(body, arm):
+    paint_faces(body, lambda c, n: n.z < -0.4 and c.z > 0.15, BOULDER_BELLY)   # soft underside
+    paint_faces(body, lambda c, n: c.z < 0.1, "#2e2824")                        # dark feet
+
+
+def boulder_props(arm):
+    from mathutils import Vector
+    body = bpy.data.objects["body"]
+    K = BOULDER_K
+    # Rows of big slate plates over the back; glowing cracks in a few seams.
+    for row, x in enumerate((0.24, 0.15, 0.06, -0.03, -0.12, -0.21, -0.3)):
+        for k, a in enumerate((-1.2, -0.62, 0.0, 0.62, 1.2)):
+            d = Vector((0.0, math.sin(a), math.cos(a)))
+            centre = Vector((x * K, 0.0, 0.26 * K))
+            p, _ = _ray_out(body, centre + d * 2.0, centre)
+            nrm = Vector((0.25, 0.0, 0.0)) + d
+            key = BOULDER_PLATE_DARK if row % 2 else BOULDER_PLATE
+            bone = "spine" if x > 0.0 else "hips"
+            on_bone(arm, bone, lambda p=p + d * 0.02, nrm=nrm, key=key: _plate(p, nrm, 0.15, 0.17, key))
+            if (row * 5 + k) % 6 == 2:
+                q = p + d * 0.05
+                on_bone(arm, bone, lambda q=q: ellipsoid(q.x, q.y, q.z, 0.04, 0.04, 0.016, BOULDER_RUST))
+            if (row * 5 + k) % 4 == 1:
+                q = p + d * 0.03
+                on_bone(arm, bone, lambda q=q: ellipsoid(q.x, q.y, q.z, 0.07, 0.016, 0.018, BOULDER_GLOW, glow=True))
+    # Field stones grown into the hump, moss-capped.
+    for (x, y, rx, col) in ((0.02, 0.1, 0.13, "#7d776c"), (-0.14, -0.08, 0.11, "#6b665d"), (-0.02, -0.12, 0.09, "#8a8478")):
+        centre = Vector((x * K, 0.0, 0.3 * K))
+        d = Vector((0.0, y * 4.0, 1.0)).normalized()
+        p, _ = _ray_out(body, centre + d * 2.0, centre)
+        on_bone(arm, "hips" if x < 0 else "spine",
+                lambda p=p, rx=rx, col=col: (ellipsoid(p.x, p.y, p.z + 0.04, rx, rx * 0.9, rx * 0.75, col),
+                                             ellipsoid(p.x - 0.01, p.y, p.z + 0.04 + rx * 0.6, rx * 0.7, rx * 0.6, rx * 0.25, BOULDER_MOSS)))
+    # Jagged spike ridge from brow to tail.
+    for i, x in enumerate((0.2, 0.08, -0.04, -0.16, -0.28)):
+        centre = Vector((x * K, 0.0, 0.3 * K))
+        p, _ = _ray_out(body, centre + Vector((0, 0, 2.0)), centre)
+        h = (0.3, 0.42, 0.48, 0.38, 0.28)[i]
+        on_bone(arm, "spine" if x > 0 else "hips",
+                lambda p=p, h=h, i=i: cone_at((p.x, 0.0, p.z - 0.02), 0.085, h, BOULDER_PLATE_DARK if i % 2 else BOULDER_PLATE,
+                                              axis=(-0.35, 0, 1), n=5))
+    for i, x in enumerate((-0.44, -0.52)):   # tail spikes
+        on_bone(arm, "tail", lambda x=x: cone_at((x * K, 0.0, (0.22 - (x + 0.36) * -0.6) * K + 0.06), 0.05, 0.13,
+                                                 BOULDER_PLATE_DARK, axis=(-0.5, 0, 1), n=5))
+    on_bone(arm, "tail", lambda: _plate(Vector((-0.6 * K, 0.0, 0.07 * K + 0.1)), (0.0, 0.0, 1.0), 0.12, 0.12, BOULDER_PLATE))
+    on_bone(arm, "head", lambda: _plate(Vector((0.31 * K, 0.0, 0.29 * K)), (0.4, 0.0, 1.0), 0.17, 0.16, BOULDER_PLATE))  # brow plate
+    for s in (-1, 1):
+        side = "L" if s > 0 else "R"
+        # two curled horns sweeping back and out
+        on_bone(arm, "head", lambda s=s: (limb((0.3 * K, s * 0.07 * K, 0.27 * K), (0.2 * K, s * 0.19 * K, 0.36 * K), 0.06, 0.04, "#d8ccb0"),
+                                          cone_at((0.2 * K, s * 0.19 * K, 0.36 * K), 0.04, 0.22, "#d8ccb0",
+                                                  axis=(-0.6, s * 0.3, -0.5), n=6)))
+        # four amber eyes, the upper pair smaller
+        for (x, y, z, r) in ((0.62, 0.075, 0.225, 0.022), (0.62, 0.045, 0.255, 0.015)):
+            p, _ = _ray_out(body, (x * K, s * y * K, z * K), (0.3 * K, s * y * K, z * K))
+            on_bone(arm, "head", lambda p=p, r=r: ellipsoid(p.x, p.y, p.z, r * K, r * K * 0.85, r * K * 0.85, BOULDER_GLOW, glow=True))
+        for leg, x in (("front", 0.23), ("hind", -0.15)):
+            for dy in (-0.035, 0.0, 0.035):   # digging claws
+                on_bone(arm, "%s.%s" % (leg, side),
+                        lambda x=x, dy=dy, s=s: cone_at((x * K, s * 0.16 * K + dy, 0.03), 0.02, 0.09, "#e6dcc4",
+                                                        axis=(1, 0, -0.35), n=5))
+
+
+SPECS["boulderback_boss"] = dict(parts=BOULDER_PARTS, bones=BOULDER_BONES, skin=BOULDER_SKIN, sculpt=no_sculpt,
+                                 dress=boulder_dress, props=boulder_props, size=2.3, target=(-0.15, 0, 0.5), lit=True)
+POSES["boulderback_boss"] = crag_pose
+BOBS["boulderback_boss"] = heavy_bob
