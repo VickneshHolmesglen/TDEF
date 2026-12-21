@@ -125,3 +125,4 @@ Details for each are in `log.md`.
 120. The Duskwood has a boss of its own: the Gloamhart, a shadow stag with glowing antlers that walks unseen, so towers can only hit it while your hero is close, and calls Shade Stalkers from the trees when enraged
 121. The Coilmarsh has a boss of its own: the Sporemaw, a giant bog toad with a garden of glowing mushrooms on its back that dives under the mud to slip past your towers and hatches Spore Skitterlings when enraged
 122. The Hollow has a boss of its own: the Hollowbark Elder, an ancient troll half turned into a tree, with autumn leaves and spirit lanterns in its branches, who raises fallen monsters back to their feet and calls two Forest Trolls when enraged
+123. The Ashfields has a boss of its own: the Pyrewing, a great ember moth with burning wings that flies straight over your maze, speeds up the monsters around it with its wingbeats and calls a swarm of Ashwing Moths when enraged
