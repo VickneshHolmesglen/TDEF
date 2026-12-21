@@ -121,3 +121,4 @@ Details for each are in `log.md`.
 116. Bosses have a big health bar at the top of the screen, with a gold marker where they enrage, a trailing chunk that drains after each hit, and a red flash when they enter their second phase
 117. The Mirefen has a boss of its own: the Mire Matriarch, a huge crowned mother slime that spills slimelets when enraged and bursts into two Great Bog Slimes when it dies
 118. The Foothills has a boss of its own: the Cairn Ogre, a hill ogre carrying a cairn of stones that smashes nearby towers with its boulder maul and calls in Goblin Wallbreakers when enraged
+119. The Narrows has a boss of its own: Boulderback, a huge spiked rock beast that rolls up into a stone ball when hit hard and calls a rockslide of Cragcurls when enraged
