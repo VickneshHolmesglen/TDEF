@@ -56,6 +56,8 @@ const MODEL_SCALE: Dictionary[StringName, float] = {
 	&"sporemaw_boss": 1.15,
 	# Hollowbark Elder (The Hollow boss, 2026-12-22): the troll build grown old and tree-like.
 	&"hollowbark_elder_boss": 1.3,
+	# Pyrewing (The Ashfields boss, 2026-12-22): a great ember moth, wider than the Broodmother.
+	&"pyrewing_boss": 2.2,
 }
 ## Monsters drawn with another id's model file (a family that shares one
 ## mesh at different MODEL_SCALE sizes).

@@ -1915,3 +1915,67 @@ SPECS["hollowbark_elder_boss"] = dict(parts=TROLL_PARTS, bones=TROLL_BONES, skin
                                       dress=elder_dress, props=elder_props, size=2.7, target=(0.05, 0, 1.0), lit=True)
 POSES["hollowbark_elder_boss"] = lambda ph: biped_pose(ph, stride=0.4, knee=0.7, arm=0.25, sway=0.05)
 BOBS["hollowbark_elder_boss"] = heavy_bob
+
+
+# ---------------------------------------------------------------- pyrewing (boss)
+# The Ashfields' own boss (2026-12-22): a great ember moth, the queen the
+# ashwing swarms rise from. The moth build (scaled up in game, flying), its
+# wings charred black with glowing ember veins and burning eye-spots, a crown
+# of flame-tipped antlers on its head, a shaggy ash mane round the thorax and
+# a smouldering abdomen tip. Haste role: its wingbeats fan the flames and
+# speed up every monster around it, so ember orange is its accent colour.
+PYRE_FUR = "#4a3e38"
+PYRE_WING = "#2e2622"
+PYRE_HIND = "#3a2e28"
+PYRE_EMBER = "#ff8a2a"
+PYRE_HOT = "#ffd060"
+PYRE_ASH = "#8a8078"
+
+
+def _vein(p0, p1, w, z_lift, key):
+    """A thin flat glowing strip from p0 to p1 lying on a wing."""
+    dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+    ln = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / ln * w, dx / ln * w
+    pts = [(p0[0] + nx, p0[1] + ny, p0[2] + z_lift), (p1[0] + nx * 0.3, p1[1] + ny * 0.3, p1[2] + z_lift),
+           (p1[0] - nx * 0.3, p1[1] - ny * 0.3, p1[2] + z_lift), (p0[0] - nx, p0[1] - ny, p0[2] + z_lift)]
+    return poly(pts, key, glow=True)
+
+
+def pyrewing_props(arm):
+    moth_props(arm, wing=PYRE_WING, hind=PYRE_HIND, ember=PYRE_HOT, collar=PYRE_ASH)
+    for s in (-1, 1):
+        side = "L" if s > 0 else "R"
+        fore = [((0.05, 0.08, 0.585), (0.2, 0.27, 0.605)), ((0.05, 0.08, 0.585), (0.13, 0.47, 0.62)),
+                ((0.03, 0.08, 0.582), (-0.03, 0.43, 0.6)), ((0.2, 0.27, 0.605), (0.13, 0.47, 0.62))]
+        for p0, p1 in fore:
+            on_bone(arm, "wing_f." + side, lambda p0=p0, p1=p1, s=s: _vein(
+                (p0[0], s * p0[1], p0[2]), (p1[0], s * p1[1], p1[2]), 0.012, 0.009, PYRE_EMBER))
+        hind = [((-0.05, 0.08, 0.565), (-0.18, 0.35, 0.545)), ((-0.05, 0.08, 0.565), (-0.25, 0.18, 0.535))]
+        for p0, p1 in hind:
+            on_bone(arm, "wing_b." + side, lambda p0=p0, p1=p1, s=s: _vein(
+                (p0[0], s * p0[1], p0[2]), (p1[0], s * p1[1], p1[2]), 0.01, 0.009, PYRE_EMBER))
+        # flame-tipped antlers: a dark tine with a glowing tip, swept back
+        for i, (ay, az, h) in enumerate(((0.6, 0.8, 0.2), (1.2, 0.5, 0.16), (0.25, 1.0, 0.14))):
+            base = (0.15 - 0.03 * i, s * (0.03 + 0.012 * i), 0.6)
+            ax = (-0.4, s * ay, az)
+            ln = math.sqrt(ax[0] ** 2 + ax[1] ** 2 + ax[2] ** 2)
+            tip = tuple(base[k] + ax[k] / ln * h for k in range(3))
+            on_bone(arm, "head", lambda base=base, ax=ax, h=h, tip=tip: (
+                cone_at(base, 0.014, h, "#2a201c", axis=ax, n=5),
+                ellipsoid(tip[0], tip[1], tip[2], 0.011, 0.011, 0.018, PYRE_HOT, glow=True)))
+        # shaggy ash mane tufts round the thorax
+        for x, y, z in ((0.08, 0.07, 0.6), (0.0, 0.085, 0.6), (-0.06, 0.07, 0.58), (0.05, 0.06, 0.52)):
+            on_bone(arm, "body", lambda x=x, y=y, z=z, s=s: ellipsoid(x, s * y, z, 0.05, 0.04, 0.045, PYRE_ASH))
+    on_bone(arm, "head", lambda: ellipsoid(0.17, 0, 0.6, 0.02, 0.05, 0.015, PYRE_EMBER, glow=True))  # brow flame
+    on_bone(arm, "abdomen", lambda: (
+        ellipsoid(-0.29, 0, 0.49, 0.04, 0.035, 0.035, PYRE_EMBER, glow=True),                 # smouldering tip
+        ellipsoid(-0.2, 0, 0.515, 0.03, 0.065, 0.02, PYRE_EMBER, glow=True),                  # ember bands
+        ellipsoid(-0.11, 0, 0.535, 0.03, 0.075, 0.02, PYRE_EMBER, glow=True),
+        cone_at((-0.31, 0, 0.49), 0.03, 0.09, PYRE_HOT, axis=(-0.6, 0, 0.8), n=6, glow=True)))  # flame lick
+
+
+SPECS["pyrewing_boss"] = dict(parts=MOTH_PARTS, bones=MOTH_BONES, skin=PYRE_FUR, sculpt=no_sculpt,
+                              dress=no_dress, props=pyrewing_props, size=1.3, target=(0.0, 0, 0.5), lit=True)
+POSES["pyrewing_boss"] = moth_pose
+BOBS["pyrewing_boss"] = moth_bob
