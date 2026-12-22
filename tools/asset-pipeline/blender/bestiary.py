@@ -2109,3 +2109,92 @@ SPECS["prismhorn_boss"] = dict(parts=SHARD_PARTS, bones=SHARD_BONES, skin=PRISM_
                                dress=shard_dress, props=prism_props, size=1.3, target=(0.05, 0, 0.25), lit=True)
 POSES["prismhorn_boss"] = shard_pose
 BOBS["prismhorn_boss"] = heavy_bob
+
+
+# ---------------------------------------------------------------- twinhead warden (boss)
+# The Twinpass's own boss (2026-12-22): a two-headed mountain ogre that holds
+# the pass. Slate hide and two heads on their own necks (the near one clay red
+# and bald with amber eyes and a nose ring, the far one in a horned iron helm
+# with ice blue eyes), tusks on both. It carries a slab torn from the pass gate as a
+# shield (iron bands, a blue chevron like the Shieldbearer's guard pip) and an
+# iron-bound log club. Roles: guards the monsters behind it and charges.
+TWIN_SKIN = "#6f7480"
+TWIN_BELLY = "#9a9ca3"
+TWIN_LEATHER = "#4b3626"
+TWIN_IRON = "#4a4d55"
+TWIN_WOOD = "#7a5232"
+TWIN_WOOD_DARK = "#553620"
+TWIN_AMBER = "#ffb040"
+TWIN_ICE = "#8fe8ff"
+TWIN_CLAY = "#7d4a3a"
+TWIN_HEAD_Y = 0.25
+TWIN_PARTS = OGRE_PARTS[:3] + [
+    ("ell", (-0.05, 0, 1.2), (0.2, 0.3, 0.12)),                   # flat shoulders, no hump
+    ("cap", (0.12, 0.13, 1.2), (0.27, TWIN_HEAD_Y, 1.48), 0.11, 0.085),   # necks (mirrored)
+    ("ell", (0.34, TWIN_HEAD_Y, 1.6), (0.145, 0.135, 0.145)),     # heads
+    ("ell", (0.43, TWIN_HEAD_Y, 1.49), (0.11, 0.11, 0.065)),      # underbite jaws
+    ("ell", (0.43, TWIN_HEAD_Y, 1.67), (0.065, 0.11, 0.045)),     # brows
+] + OGRE_PARTS[8:]
+TWIN_BONES = biped_bones((0.0, 0, 0.72), ((0.04, 0, 0.92), (0.08, 0, 1.12), (0.14, 0, 1.24)),
+                         ((0.24, 0, 1.4), (0.5, 0, 1.55)),
+                         (0.06, 0.44, 1.12), (0.12, 0.5, 0.84), (0.22, 0.52, 0.56), (0.28, 0.52, 0.42),
+                         (0.0, 0.15, 0.68), (0.08, 0.19, 0.38), (0.02, 0.2, 0.08), (0.22, 0.21, 0.03))
+
+
+def twin_dress(body, arm):
+    paint_faces(body, lambda c, n: n.x > 0.4 and 0.8 < c.z < 1.05 and abs(c.y) < 0.2, TWIN_BELLY)
+    paint_faces(body, lambda c, n: c.y < -0.05 and c.z > 1.36 and c.x > 0.05, TWIN_CLAY)
+    shell(body, arm, "loin", lambda c, n: 0.6 < c.z < 0.82 and abs(c.y) < 0.26, TWIN_LEATHER, push=0.02, thick=0.025)
+
+
+def twin_props(arm):
+    body = bpy.data.objects["body"]
+    for s in (-1, 1):
+        y = s * TWIN_HEAD_Y
+        eye = TWIN_ICE if s > 0 else TWIN_AMBER
+        for t in (-1, 1):
+            on_bone(arm, "head", lambda y=y, t=t: cone_at((0.49, y + t * 0.06, 1.5), 0.024, 0.11, "#efe3c2",
+                                                          axis=(0.3, t * 0.15, 1), n=6))   # tusks
+            p, _ = _ray_out(body, (1.0, y + t * 0.055, 1.6), (0.36, y + t * 0.055, 1.6))
+            on_bone(arm, "head", lambda p=p, eye=eye: ellipsoid(p.x, p.y, p.z, 0.022, 0.021, 0.017, eye, glow=True))
+        side = "L" if s > 0 else "R"
+        on_bone(arm, "upper_arm." + side, lambda s=s: (ellipsoid(0.05, s * 0.43, 1.25, 0.16, 0.14, 0.065, TWIN_IRON),
+                                                     ellipsoid(0.05, s * 0.43, 1.3, 0.05, 0.05, 0.05, "#8a8c94")))
+        on_bone(arm, "forearm." + side, lambda s=s: limb((0.14, s * 0.505, 0.76), (0.18, s * 0.51, 0.66), 0.115, 0.12, TWIN_LEATHER))
+    # far head: horned iron helm
+    on_bone(arm, "head", lambda: (ellipsoid(0.32, TWIN_HEAD_Y, 1.7, 0.15, 0.14, 0.09, TWIN_IRON),
+                                  ellipsoid(0.33, TWIN_HEAD_Y, 1.68, 0.165, 0.15, 0.018, "#34363c"),
+                                  prism(0.31, TWIN_HEAD_Y, 1.77, 0.03, 0.0, 0.12, "#8a8c94", n=8),
+                                  cone_at((0.3, TWIN_HEAD_Y + 0.12, 1.73), 0.035, 0.22, "#d8ccb0", axis=(0.3, 0.7, 0.9), n=6),
+                                  cone_at((0.3, TWIN_HEAD_Y - 0.12, 1.73), 0.035, 0.22, "#d8ccb0", axis=(0.3, -0.3, 1.0), n=6)))
+    # near head: bald with a topknot and a nose ring
+    on_bone(arm, "head", lambda: (ellipsoid(0.29, -TWIN_HEAD_Y, 1.75, 0.045, 0.045, 0.055, "#2e2a28"),
+                                  cone_at((0.28, -TWIN_HEAD_Y, 1.78), 0.035, 0.15, "#2e2a28", axis=(-0.6, 0, 1), n=6),
+                                  ellipsoid(0.5, -TWIN_HEAD_Y, 1.55, 0.012, 0.03, 0.03, "#c8a040")))
+    on_bone(arm, "chest", lambda: ellipsoid(0.08, 0, 1.17, 0.275, 0.37, 0.03, TWIN_LEATHER))   # chest strap
+    # the gate-slab shield, held out at its right side (-Y, the camera side when it walks right)
+    yy = -0.66
+    rim = [(0.0, yy, 0.14), (0.44, yy, 0.14), (0.46, yy, 0.62), (0.36, yy, 0.74), (0.08, yy, 0.74), (-0.02, yy, 0.62)]
+    face = [(0.03, yy - 0.015, 0.17), (0.41, yy - 0.015, 0.17), (0.43, yy - 0.015, 0.605), (0.345, yy - 0.015, 0.71),
+            (0.095, yy - 0.015, 0.71), (0.01, yy - 0.015, 0.605)]
+    on_bone(arm, "hand.R", lambda: (_solid(poly(rim, TWIN_IRON), 0.035),
+                                    _solid(poly(face, TWIN_WOOD), 0.025),
+                                    box(0.16, yy - 0.035, 0.17, 0.014, 0.008, 0.54, TWIN_WOOD_DARK),
+                                    box(0.29, yy - 0.035, 0.17, 0.014, 0.008, 0.54, TWIN_WOOD_DARK),
+                                    box(0.22, yy - 0.04, 0.26, 0.46, 0.01, 0.035, TWIN_IRON),   # iron bands
+                                    box(0.22, yy - 0.04, 0.58, 0.46, 0.01, 0.035, TWIN_IRON),
+                                    _solid(poly([(0.05, yy - 0.045, 0.5), (0.225, yy - 0.045, 0.4), (0.4, yy - 0.045, 0.5),
+                                                 (0.4, yy - 0.045, 0.42), (0.225, yy - 0.045, 0.32), (0.05, yy - 0.045, 0.42)],
+                                                "#5a7ab0"), 0.008)))                           # blue chevron
+    # iron-bound log club in the left fist, head low and forward
+    on_bone(arm, "hand.L", lambda: (limb((0.26, 0.52, 0.6), (0.52, 0.56, 0.14), 0.04, 0.085, TWIN_WOOD),
+                                    limb((0.44, 0.545, 0.28), (0.47, 0.55, 0.22), 0.078, 0.08, TWIN_IRON),
+                                    cone_at((0.52, 0.64, 0.18), 0.02, 0.06, "#8a8c94", axis=(0, 1, 0), n=5),
+                                    cone_at((0.6, 0.56, 0.2), 0.02, 0.06, "#8a8c94", axis=(1, 0, 0.3), n=5)))
+
+
+SPECS["twinhead_warden_boss"] = dict(parts=TWIN_PARTS, bones=TWIN_BONES, skin=TWIN_SKIN, sculpt=no_sculpt,
+                                     dress=twin_dress, props=twin_props, size=2.4, target=(0.08, -0.05, 0.95), lit=True)
+POSES["twinhead_warden_boss"] = lambda ph: biped_pose(ph, stride=0.42, knee=0.65, arm=0.3, sway=0.06,
+                                                      idle={"upper_arm.L": 0.1, "upper_arm.R": 0.1})
+BOBS["twinhead_warden_boss"] = heavy_bob

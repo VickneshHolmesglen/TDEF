@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="MonsterResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/monster/monster_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+monster_id = &"twinhead_warden_boss"
+display_name = "Twinhead Warden"
+tier = 2
+archetype_tag = &""
+base_hp = 1000.0
+base_speed = 0.75
+elemental_resistances = {"arcane": -0.35, "ice": 0.35}
+armor = 45.0
+evasion = 0.0
+drop_table_id = &"warlord_drops"
+menagerie_attraction_drop_chance = 0.5
+boss_attack_range_cells = 2
+base_damage = 32.0
+base_attack_interval = 2.6
+hero_attack_windup_seconds = 1.0
+phase2_hp_fraction = 0.5
+phase2_summon_id = &"goblin_charger"
+phase2_summon_count = 4
+phase2_speed_mult = 1.2
+phase2_attack_interval_mult = 0.7
+phase2_title_key = "BOSS_PHASE_TWINHEAD"
+guard_radius_cells = 3.0
+guard_damage_reduction = 0.4
+dash_speed_multiplier = 2.2
+dash_duration_seconds = 1.2
+dash_interval_seconds = 8.0
+dash_windup_seconds = 1.0

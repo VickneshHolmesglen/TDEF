@@ -207,6 +207,7 @@ const GAIT_STYLE_BY_MODEL: Dictionary[StringName, GaitStyle] = {
 	&"hollowbark_elder_boss": GaitStyle.STOMP,
 	&"warren_queen_boss": GaitStyle.STOMP,
 	&"prismhorn_boss": GaitStyle.STOMP,
+	&"twinhead_warden_boss": GaitStyle.STOMP,
 	&"bog_slime": GaitStyle.HOP,
 	&"brood_sac": GaitStyle.HOP,
 	&"mire_matriarch_boss": GaitStyle.HOP,
