@@ -96,7 +96,7 @@ Bosses
 
 Hero
 - [x] Dodge roll with brief invulnerability. Done 2026-12-23. Design note (GDD hero.md Rule 26a): C, right-click or gamepad B rolls the hero 2.5 cells in 0.35 s along the walk input (or its last facing); blows pass through for the first 0.3 s, including a boss Wrath, and count as misses (no Vampiric heal). Ready again after 2.5 s, or as soon as the roll ends if it dodged a blow, so well-timed rolls chain. Left Shift was kept free for the Sprint item. Numbers live in `hero_tuning.tres`.
-- [ ] Three-hit basic attack combo with distinct animations.
+- [x] Three-hit basic attack combo with distinct animations. Done 2026-12-23. Design note (GDD hero.md Rule 6a): the hero had no attack animation at all. Basic attacks now cycle a forehand sweep, a backhand sweep (x1.0 each) and an overhead slam (x1.5) whose shockwave deals 40 % of the slam to every other monster within 1 cell of the target. Waits after the blows are 0.75 / 0.75 / 1.5 s, so three blows still take 3 s; 2 s without a blow starts the combo over. `HeroSwing` poses the rig's own bones over the walk cycle (no new Blender export, works with every weapon), starting early so the hammer lands with the damage. The hero reaches 3.4 cells, so the sweeps throw a crescent and the slam cracks the ground to its target (`HeroComboEffect`). Numbers in `hero_tuning.tres`.
 - [ ] Level-up flourish during missions.
 - [ ] Visible ultimate meter and a flash when the ultimate fires.
 - [ ] Respawn sequence at the gate with a countdown.
@@ -186,6 +186,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Hero combo: the slam adds about 17 % to basic attack damage on one target, more on packs, and its effect on difficulty is unmeasured (the progression sim has no hero damage). The two sounds have not been listened to, the 2D sprite fallback still doesn't swing, only the hammer was checked on screen (not swords, the lance or a shield), and nothing on the HUD shows which blow comes next (found 2026-12-23).
 - [ ] **Hero active skills cannot be cast in missions.** `Hero.activate_skill()` has no caller anywhere in `src/` (only tests call it): no key, no button, and the HUD's 1-4 skill tiles are plain panels, so only the Ultimate button works. `Hero.reset_to_defaults()` also empties the four skill slots on every mission launch, after the scouting phase starts; whether they are filled again was not checked. Recommended next: keys 1-4 and clickable tiles, then a live cast check (found 2026-12-23, code reading).
 - [ ] Dodge roll: the roll sounds have not been listened to, the 2D sprite fallback has no somersault, the HUD line shows no gamepad button, and "Dodged!" can sit under the boss bar near the top edge. How much it eases boss fights is unmeasured (found 2026-12-23).
 - [ ] Boss Wrath: how often a normal tower setup breaks it is not measured (10 % of max HP in 3 s is an estimate), the sounds have not been listened to, and the towers it knocks out borrow the saboteur's green jinx smoke (found 2026-12-23).
