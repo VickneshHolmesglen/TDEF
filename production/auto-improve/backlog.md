@@ -95,7 +95,7 @@ Bosses
 - [x] Boss arena moments: the boss smashes a tower or summons adds. Done 2026-12-23. Design note: summons already existed (phase 2 at half health), so this is the smash. "Wrath" (GDD monster.md rule 18b), once per boss at 25 % HP with a tower within 2.5 cells: it stands still for 3 s inside a cracking red circle. Take 10 % of its max HP off or stun it and the slam breaks: the boss staggers for 2.5 s taking +25 % damage. Otherwise the nearest tower loses 60 % of its HP, the others in the circle stop firing for 4 s, and a Hero inside takes 1.5x its blow. A break gauge under the boss bar shows the progress. All 12 bosses share it.
 
 Hero
-- [ ] Dodge roll with brief invulnerability.
+- [x] Dodge roll with brief invulnerability. Done 2026-12-23. Design note (GDD hero.md Rule 26a): C, right-click or gamepad B rolls the hero 2.5 cells in 0.35 s along the walk input (or its last facing); blows pass through for the first 0.3 s, including a boss Wrath, and count as misses (no Vampiric heal). Ready again after 2.5 s, or as soon as the roll ends if it dodged a blow, so well-timed rolls chain. Left Shift was kept free for the Sprint item. Numbers live in `hero_tuning.tres`.
 - [ ] Three-hit basic attack combo with distinct animations.
 - [ ] Level-up flourish during missions.
 - [ ] Visible ultimate meter and a flash when the ultimate fires.
@@ -186,6 +186,8 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] **Hero active skills cannot be cast in missions.** `Hero.activate_skill()` has no caller anywhere in `src/` (only tests call it): no key, no button, and the HUD's 1-4 skill tiles are plain panels, so only the Ultimate button works. `Hero.reset_to_defaults()` also empties the four skill slots on every mission launch, after the scouting phase starts; whether they are filled again was not checked. Recommended next: keys 1-4 and clickable tiles, then a live cast check (found 2026-12-23, code reading).
+- [ ] Dodge roll: the roll sounds have not been listened to, the 2D sprite fallback has no somersault, the HUD line shows no gamepad button, and "Dodged!" can sit under the boss bar near the top edge. How much it eases boss fights is unmeasured (found 2026-12-23).
 - [ ] Boss Wrath: how often a normal tower setup breaks it is not measured (10 % of max HP in 3 s is an estimate), the sounds have not been listened to, and the towers it knocks out borrow the saboteur's green jinx smoke (found 2026-12-23).
 - [ ] `hero_appearance_test.gd` test_hero_scene_and_paperdoll_both_host_hero_appearance fails since the Inventory hero went 3D (2026-12-01): the paperdoll no longer builds a 2D HeroAppearance when the 3D model exists. The test needs to expect the 3D portrait (found 2026-12-23).
 - [ ] Boss chest: the boss's falling body covers it for the first second (side-stepping the chest to where the body doesn't fall would show the landing better), and it is silent during the rattle (found 2026-12-23).
