@@ -175,6 +175,16 @@ signal hero_skill_attacked(payload: HeroSkillAttackEvent)
 ## Key subscribers: MissionScene (dash trail effect).
 signal hero_dashed(from_position: Vector2, to_position: Vector2)
 
+## Dodge roll (2026-12-23): the hero started a roll along `direction` (unit
+## vector) lasting `duration` seconds; the next one is ready in `cooldown`.
+## Key subscribers: MissionScene (dust), Mission HUD (dodge bar), Audio.
+signal hero_rolled(direction: Vector2, duration: float, cooldown: float)
+
+## A blow from `entity_id` would have hit the hero but passed through a roll.
+## Emitted DEFERRED by Monster System (ADR-0001 Rule 2, physics caller).
+## Key subscribers: Hero (roll ready again), MissionScene, Mission HUD, Audio.
+signal hero_dodged_blow(entity_id: int)
+
 ## Warding Stone (2026-12-08): the hero planted a ward at `ward_position` that
 ## strikes every monster within `radius` world units on placement and every
 ## `pulse_interval` s for `duration` s.

@@ -404,6 +404,15 @@ var _prev_cell: Vector2i = Vector2i(-1, -1)
 ## of use (_handle_movement()) per the story's documented formula.
 var _input_direction: Vector2 = Vector2.ZERO
 
+## Dodge roll (2026-12-23): seconds left in the current roll, of its
+## invulnerability and until the next roll, and the roll's unit direction.
+var _roll_remaining: float = 0.0
+var _roll_invulnerable_remaining: float = 0.0
+var _roll_cooldown_remaining: float = 0.0
+var _roll_direction: Vector2 = Vector2.ZERO
+## The last way the hero walked: a roll from standing goes there.
+var _facing: Vector2 = Vector2.RIGHT
+
 ## Story-003 (S4-05): local monster cache (ADR-0010 — Hero never holds direct Monster
 ## node references; target acquisition reads only from this cache).
 ## Keyed by entity_id: int → {cell: Vector2i, hp: float, monster_id: StringName,
@@ -936,6 +945,7 @@ func _ready() -> void:
 	GEventBus.tower_destroyed.connect(_on_tower_destroyed)
 
 	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
+	GEventBus.hero_dodged_blow.connect(_on_dodged_blow)
 
 	GEventBus.active_skill_equipped.connect(_on_active_skill_equipped)
 	GEventBus.ultimate_skill_changed.connect(_on_ultimate_skill_changed)
@@ -983,6 +993,7 @@ func _exit_tree() -> void:
 	GEventBus.tower_destroyed.disconnect(_on_tower_destroyed)
 
 	GEventBus.mission_phase_changed.disconnect(_on_mission_phase_changed)
+	GEventBus.hero_dodged_blow.disconnect(_on_dodged_blow)
 
 	GEventBus.active_skill_equipped.disconnect(_on_active_skill_equipped)
 	GEventBus.ultimate_skill_changed.disconnect(_on_ultimate_skill_changed)
@@ -1054,6 +1065,7 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	_tick_water_debuff(delta)
 	_handle_movement()
+	_tick_roll(delta)
 	_update_position_tracking()
 	_update_class_proximity(delta)
 	_tick_timed_flat_buffs(delta)
@@ -1064,10 +1076,64 @@ func _physics_process(delta: float) -> void:
 ## collision against COLLISION_LAYER_ENVIRONMENT (BLOCKED cells, towers — Rule 27)
 ## once that geometry exists (S4-09 / tower placement).
 func _handle_movement() -> void:
-	velocity = _input_direction.normalized() * get_effective_stat(&"move_speed")
+	if _roll_remaining > 0.0:
+		velocity = _roll_direction * _roll_speed()
+	else:
+		velocity = _input_direction.normalized() * get_effective_stat(&"move_speed")
+		if _input_direction != Vector2.ZERO:
+			_facing = _input_direction.normalized()
 	move_and_slide()
 	if velocity != Vector2.ZERO:
 		global_position = clamp_to_grid(global_position)
+
+
+# ---------------------------------------------------------------------------
+# Dodge roll (2026-12-23, GDD hero.md Rule 26a)
+# ---------------------------------------------------------------------------
+
+## Starts a dodge roll along the walk input, or along the hero's facing when
+## standing. Towers and walls stop it like a walk; water does not slow it.
+## Returns false while rolling, cooling down, or once the mission is over.
+## Not gated on IDLE_SANCTUARY: like walking it works while scouting, and the
+## launch reset leaves the hero in that phase until the first wave.
+## Example: hero.try_roll()
+func try_roll() -> bool:
+	if _phase == HeroPhase.DEAD:
+		return false
+	if _roll_remaining > 0.0 or _roll_cooldown_remaining > 0.0:
+		return false
+	var t: HeroTuning = _tuning()
+	_roll_direction = _input_direction.normalized() if _input_direction != Vector2.ZERO else _facing
+	_facing = _roll_direction
+	_roll_remaining = t.roll_duration_s
+	_roll_invulnerable_remaining = t.roll_invulnerable_s
+	_roll_cooldown_remaining = t.roll_cooldown_s
+	if _model != null and is_instance_valid(_scenery):
+		_model.play_roll(_roll_direction, t.roll_duration_s, _scenery.get_z_stretch())
+	GEventBus.hero_rolled.emit(_roll_direction, t.roll_duration_s, t.roll_cooldown_s)
+	return true
+
+
+## True while blows pass through the hero (the first part of a roll). Read by
+## MonsterManager when a blow lands.
+func is_invulnerable() -> bool:
+	return _roll_invulnerable_remaining > 0.0
+
+
+func _roll_speed() -> float:
+	var t: HeroTuning = _tuning()
+	return t.roll_distance_cells * GGrid.get_cell_size() / maxf(t.roll_duration_s, 0.01)
+
+
+func _tick_roll(delta: float) -> void:
+	_roll_remaining = maxf(0.0, _roll_remaining - delta)
+	_roll_invulnerable_remaining = maxf(0.0, _roll_invulnerable_remaining - delta)
+	_roll_cooldown_remaining = maxf(0.0, _roll_cooldown_remaining - delta)
+
+
+## A blow passed through the roll: the next roll is ready as soon as this one ends.
+func _on_dodged_blow(_entity_id: int) -> void:
+	_roll_cooldown_remaining = 0.0
 
 
 ## Keeps a walk position on the grid: clamps `pos` into the grid's world rect,
@@ -2020,6 +2086,9 @@ func reset_to_defaults() -> void:
 	_class_locked = false
 	_skill_slots = [&"", &"", &"", &""]
 	_phase = HeroPhase.IDLE_SANCTUARY
+	_roll_remaining = 0.0
+	_roll_invulnerable_remaining = 0.0
+	_roll_cooldown_remaining = 0.0
 	_current_level = 1
 	_current_xp = 0
 	_accumulated_class_bonuses.clear()

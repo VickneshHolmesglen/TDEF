@@ -667,6 +667,43 @@ func set_curled(curled: bool) -> void:
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
+## Dodge roll: the body tucks to this scale and turns about this share of its height.
+const ROLL_TUCK_SCALE: float = 0.72
+const ROLL_PIVOT_SHARE: float = 0.45
+const ROLL_TINT: Color = Color(0.72, 0.92, 1.0, 0.45)
+var _roll_pivot_m: float = 0.0
+
+
+## One tucked forward somersault along the 2D `direction` over `seconds`, with
+## a pale wash while it lasts. The body snaps to face the roll. Reduce Motion:
+## the wash only.
+## Example: `hero_model.play_roll(Vector2.RIGHT, 0.35, scenery.get_z_stretch())`
+func play_roll(direction: Vector2, seconds: float, z_stretch: float) -> void:
+	if _dying or _curl == null:
+		return
+	_yaw = atan2(-direction.y * z_stretch, direction.x)
+	_has_yaw = true
+	play_tint(ROLL_TINT, seconds)
+	if ReduceMotion.enabled():
+		return
+	if _curl_tween != null and _curl_tween.is_valid():
+		_curl_tween.kill()
+	_pose_roll(0.0)
+	_roll_pivot_m = bounds().size.y / maxf(scale.y, 0.001) * ROLL_PIVOT_SHARE
+	_curl_tween = create_tween()
+	_curl_tween.tween_method(_pose_roll, 0.0, 1.0, seconds) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## Poses the Curl pivot `t` (0..1) through the somersault: it turns about the
+## body's middle, not its feet, and stays low on the ground while tucked.
+func _pose_roll(t: float) -> void:
+	var tuck: float = lerpf(1.0, ROLL_TUCK_SCALE, sin(PI * t))
+	var turn := Basis(Vector3.BACK, -TAU * t).scaled(Vector3.ONE * tuck)
+	var middle := Vector3(0.0, _roll_pivot_m, 0.0)
+	_curl.transform = Transform3D(turn, middle * tuck - turn * middle)
+
+
 ## True while rolled up (set_curled).
 func is_curled() -> bool:
 	return _curled

@@ -137,6 +137,8 @@ And sometimes the plan breaks. The boss is immune to fire and your entire kill c
 
 26. The hero moves in continuous world space, omnidirectionally. Keyboard/Mouse is the primary input; gamepad is supported. Velocity: `velocity = direction.normalized() × movement_speed` (instantaneous — no acceleration curve for MVP; feel pass deferred to Polish phase).
 
+26a. **Dodge roll** (2026-12-23): C, right mouse button or gamepad B rolls the Hero `roll_distance_cells` (2.5) along the walk input, or along its last facing when standing, in `roll_duration_s` (0.35). For the first `roll_invulnerable_s` (0.3) every blow that lands (ELITE/BOSS attacks, boss Wrath) passes through: no damage, no Vampiric heal, and the blow counts as a miss. The next roll is ready `roll_cooldown_s` (2.5) after the last one started; dodging a blow makes it ready as soon as the roll ends. Towers and blocked cells stop a roll like a walk, water does not slow it, and auto-attacks go on. Allowed until the mission ends (scouting and intermission too). Values live in `hero_tuning.tres`.
+
 27. Hero movement is blocked by `BLOCKED` cells and cells occupied by towers. The hero can traverse PATH, PLACEABLE (unoccupied), SPAWN, and GOAL cells freely.
 
 28. Each physics frame, the Hero System calls `Grid.world_to_cell(hero_world_pos)` to determine the current grid cell. When the result changes from the previous frame (`prev_cell != current_cell`), `hero_position_changed` is emitted to the EventBus with `grid_position: Vector2i`. This resolves EventBus Open Question #5: per-cell-boundary emission with an O(1) guard is sufficient — no frame throttling needed.

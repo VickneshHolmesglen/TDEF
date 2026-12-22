@@ -472,3 +472,29 @@ func test_vampiric_affix_is_in_the_pool_with_ring_and_tag() -> void:
 	assert_float(MonsterManager.affix_reward_multiplier(&"vampiric")).is_equal(1.5)
 	assert_str(MonsterInstance.affix_tag_text(&"vampiric", "Forest Troll")).contains("Forest Troll")
 	assert_str(MonsterInstance.affix_tag_text(&"vampiric", "Forest Troll")).is_not_equal("")
+
+
+# --- dodge roll (GDD hero.md Rule 26a) --------------------------------------
+
+func test_a_blow_on_a_rolling_hero_misses_and_is_announced() -> void:
+	var elite := _elite()
+	_spy.watch(GEventBus.hero_dodged_blow)
+	_mm.hero_invulnerable_source = func() -> bool: return true
+	_mm._pass2b_hero_attacks(0.5)
+	_mm._pass2b_hero_attacks(0.5)
+	await get_tree().process_frame  # emitted deferred
+	assert_int(_spy.count("hero_incoming_damage")).is_equal(0)
+	assert_int(_spy.count("hero_dodged_blow")).is_equal(1)
+	assert_int((_spy.emissions["hero_dodged_blow"] as Array)[0][0]).is_equal(elite.entity_id)
+	assert_bool((_spy.emissions["monster_hero_attack_resolved"] as Array)[0][1]).is_false()
+
+
+func test_a_whiff_out_of_range_is_not_a_dodge() -> void:
+	_elite()
+	_spy.watch(GEventBus.hero_dodged_blow)
+	_mm.hero_invulnerable_source = func() -> bool: return true
+	_mm._pass2b_hero_attacks(0.5)
+	_mm._hero_cell = HERO_FAR
+	_mm._pass2b_hero_attacks(0.5)
+	await get_tree().process_frame
+	assert_int(_spy.count("hero_dodged_blow")).is_equal(0)

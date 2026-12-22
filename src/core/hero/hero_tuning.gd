@@ -30,6 +30,14 @@ const DEFAULT_PATH: String = "res://assets/data/hero/hero_tuning.tres"
 @export var collision_radius: float = 16.0
 ## Seconds between auto-attacks. CDR does not affect it (Rule 3).
 @export var auto_attack_interval_s: float = 1.0
+## Dodge roll (2026-12-23): how far a roll carries the hero, in cells.
+@export var roll_distance_cells: float = 2.5
+## Seconds a roll takes.
+@export var roll_duration_s: float = 0.35
+## Seconds from the start of a roll during which blows miss the hero.
+@export var roll_invulnerable_s: float = 0.3
+## Seconds from the start of a roll until the next one; dodging a blow resets it.
+@export var roll_cooldown_s: float = 2.5
 
 static var _default: HeroTuning = null
 

@@ -15,3 +15,7 @@ lifesteal_cap = 0.4
 cdr_cap = 0.75
 collision_radius = 16.0
 auto_attack_interval_s = 1.0
+roll_distance_cells = 2.5
+roll_duration_s = 0.35
+roll_invulnerable_s = 0.3
+roll_cooldown_s = 2.5

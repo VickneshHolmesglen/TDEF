@@ -116,6 +116,20 @@ func test_boss_wrath_lands_once_and_hits_a_hero_in_the_circle() -> void:
 	assert_array(_hero_hits).contains_exactly([boss.resource.base_damage * MonsterManager.WRATH_HERO_DAMAGE_MULT])
 
 
+func test_boss_wrath_passes_through_a_rolling_hero_but_hits_towers() -> void:
+	# Arrange
+	_spawn_boss("goblin_warlord_boss", 0.2)
+	_mm._hero_alive = true
+	_mm._hero_cell = Vector2i(1, 1)
+	_mm.hero_invulnerable_source = func() -> bool: return true
+	_mm._pass2c_archetype_behaviours(0.1)
+	# Act
+	_mm._pass2c_archetype_behaviours(MonsterManager.WRATH_SECONDS)
+	# Assert
+	assert_int(_smashes).is_equal(1)
+	assert_array(_hero_hits).is_empty()
+
+
 func test_boss_wrath_breaks_when_enough_hp_comes_off() -> void:
 	# Arrange
 	var boss: MonsterEntity = _spawn_boss("goblin_warlord_boss", 0.25)

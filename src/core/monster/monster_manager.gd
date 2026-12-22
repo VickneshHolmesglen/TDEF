@@ -150,6 +150,9 @@ var _hero_alive: bool = false
 ## position (Vector2.INF when unknown). Injected by MissionScene; when unset,
 ## the Hero is measured from the centre of its cached cell.
 var hero_position_source: Callable = Callable()
+## Dodge roll (2026-12-23): () -> bool, true while blows pass through the Hero
+## (Hero.is_invulnerable). Unset = never.
+var hero_invulnerable_source: Callable = Callable()
 ## Detection towers (backlog 2026-12-18): `func(world_pos: Vector2) -> bool`,
 ## true when a detection tower reveals that spot (TowerSystem.is_detected).
 ## Unset = only the Hero reveals stealthed monsters.
@@ -1241,7 +1244,7 @@ func _hero_windup_tick(entity: MonsterEntity, delta: float) -> void:
 	entity.hero_windup_remaining = 0.0
 	entity.boss_locked_target_id = -1
 	entity.boss_attack_cooldown_remaining = _attack_interval(entity)
-	var hit: bool = _hero_in_range(entity)
+	var hit: bool = _hero_in_range(entity) and not _hero_dodges(entity)
 	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 		entity.monster_instance.play_windup_resolved(hit)
 	GEventBus.monster_hero_attack_resolved.emit.call_deferred(entity.entity_id, hit)
@@ -1255,6 +1258,15 @@ func _hero_windup_tick(entity: MonsterEntity, delta: float) -> void:
 	GEventBus.hero_incoming_damage.emit(ev)
 	if entity.has_affix(&"vampiric"):
 		_vampiric_drain(entity)
+
+
+## True when a blow about to land passes through the Hero's dodge roll;
+## announces it (deferred: physics caller).
+func _hero_dodges(entity: MonsterEntity) -> bool:
+	if not hero_invulnerable_source.is_valid() or not hero_invulnerable_source.call():
+		return false
+	GEventBus.hero_dodged_blow.emit.call_deferred(entity.entity_id)
+	return true
 
 
 ## Vampiric affix: a hit that lands on the Hero heals the elite by
@@ -2534,7 +2546,7 @@ func _land_wrath(entity: MonsterEntity) -> void:
 	entity.wrath_remaining = 0.0
 	tower_smash_sink.call(entity.global_position, WRATH_RANGE_CELLS,
 			WRATH_TOWER_DAMAGE_FRACTION, WRATH_JAM_SECONDS)
-	if _hero_distance(entity) <= WorldRange.radius_px(WRATH_RANGE_CELLS):
+	if _hero_distance(entity) <= WorldRange.radius_px(WRATH_RANGE_CELLS) and not _hero_dodges(entity):
 		var ev := HeroIncomingDamageEvent.new()
 		ev.amount = entity.resource.base_damage * WRATH_HERO_DAMAGE_MULT
 		ev.damage_type = "physical"

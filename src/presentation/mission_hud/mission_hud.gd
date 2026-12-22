@@ -204,6 +204,11 @@ const EFFECT_COLOR_BUFF: Color = Color(1.0, 0.85, 0.45)
 var _effect_list: VBoxContainer = null
 ## Hero water slow indicator (spec 2026-11-07-3d-terrain §4.3), under the HP line.
 var _water_debuff_label: Label = null
+## Dodge roll (2026-12-23): fills up under the HP bar until the next roll is ready.
+const DODGE_READY_COLOR: Color = Color(0.13, 0.4, 0.54)
+const DODGE_COOLING_COLOR: Color = Color(0.2, 0.25, 0.3)
+var _dodge_bar: ProgressBar = null
+var _dodge_tween: Tween = null
 const WATER_DEBUFF_COLOR: Color = Color(0.55, 0.78, 1.0)
 var _effect_poll: Timer = null
 var _effect_signature: String = ""
@@ -247,6 +252,8 @@ func _ready() -> void:
 	_input_mode_tracker.input_mode_changed.connect(_update_ultimate_focus_ring)
 	GEventBus.hero_health_changed.connect(_on_hero_health_changed)
 	GEventBus.hero_water_debuff_changed.connect(_on_hero_water_debuff_changed)
+	GEventBus.hero_rolled.connect(_on_hero_rolled)
+	GEventBus.hero_dodged_blow.connect(_on_hero_dodged_blow)
 	GEventBus.hero_skill_cooldown_updated.connect(_on_skill_cooldown_display_updated)
 	GEventBus.boss_hp_changed.connect(_on_boss_hp_changed)
 	GEventBus.monster_damage_number_requested.connect(_on_monster_damage_number_requested)
@@ -338,6 +345,8 @@ func _exit_tree() -> void:
 	GEventBus.hero_skill_cooldown_updated.disconnect(_on_hero_skill_cooldown_updated)
 	GEventBus.hero_health_changed.disconnect(_on_hero_health_changed)
 	GEventBus.hero_water_debuff_changed.disconnect(_on_hero_water_debuff_changed)
+	GEventBus.hero_rolled.disconnect(_on_hero_rolled)
+	GEventBus.hero_dodged_blow.disconnect(_on_hero_dodged_blow)
 	GEventBus.hero_skill_cooldown_updated.disconnect(_on_skill_cooldown_display_updated)
 	GEventBus.boss_hp_changed.disconnect(_on_boss_hp_changed)
 	GEventBus.monster_damage_number_requested.disconnect(_on_monster_damage_number_requested)
@@ -841,6 +850,59 @@ func _build_water_debuff_label() -> void:
 	chrome.move_child(_water_debuff_label, _hero_hp_label.get_index() + 1)
 
 
+## The dodge bar: names the keys, full when a roll is ready. Sits below the
+## HP bar and its status lines.
+func _build_dodge_bar() -> void:
+	_dodge_bar = ProgressBar.new()
+	_dodge_bar.name = "DodgeBar"
+	_dodge_bar.show_percentage = false
+	_dodge_bar.max_value = 1.0
+	_dodge_bar.step = 0.0
+	_dodge_bar.custom_minimum_size = Vector2(0, 18)
+	_dodge_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dodge_bar.add_theme_stylebox_override("fill", _flat_box(DODGE_READY_COLOR, 2))
+	var label := Label.new()
+	label.name = "DodgeLabel"
+	label.text = tr("HUD_DODGE")
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
+	label.add_theme_color_override("font_outline_color", Color(0.05, 0.08, 0.1))
+	label.add_theme_constant_override("outline_size", 4)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dodge_bar.add_child(label)
+	var chrome: Node = _hero_hp_label.get_parent()
+	chrome.add_child(_dodge_bar)
+	chrome.move_child(_dodge_bar, _water_debuff_label.get_index() + 1)
+	_set_dodge_ready(1.0)
+
+
+## Shows the share (0..1) of the roll cooldown that has passed.
+func _set_dodge_ready(share: float) -> void:
+	_dodge_bar.value = share
+	(_dodge_bar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = \
+			DODGE_READY_COLOR if share >= 1.0 else DODGE_COOLING_COLOR
+
+
+func _on_hero_rolled(_direction: Vector2, _duration: float, cooldown: float) -> void:
+	_stop_dodge_tween()
+	_dodge_tween = create_tween()
+	_dodge_tween.tween_method(_set_dodge_ready, 0.0, 1.0, cooldown)
+
+
+## Dodging a blow makes the next roll ready at once (Hero._on_dodged_blow).
+func _on_hero_dodged_blow(_entity_id: int) -> void:
+	_stop_dodge_tween()
+	_set_dodge_ready(1.0)
+
+
+func _stop_dodge_tween() -> void:
+	if _dodge_tween != null and _dodge_tween.is_valid():
+		_dodge_tween.kill()
+
+
 func _on_hero_water_debuff_changed(active: bool) -> void:
 	if _water_debuff_label != null:
 		_water_debuff_label.visible = active and not _terminal
@@ -1303,6 +1365,7 @@ func _build_right_column() -> void:
 	_hero_hp_bar.add_theme_stylebox_override("fill", hp_fill)
 	chrome.add_child(_hero_hp_bar)
 	chrome.move_child(_hero_hp_bar, _hero_hp_label.get_index() + 1)
+	_build_dodge_bar()
 
 	_skill_cooldown_host.add_theme_constant_override("separation", 4)
 

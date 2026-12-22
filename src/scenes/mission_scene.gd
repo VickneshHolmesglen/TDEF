@@ -187,6 +187,7 @@ func _ready() -> void:
 	_tower_system.monster_lead_source = _monster_manager.predict_monster_world_position
 	_tower_system.hero_position_source = _hero_world_position
 	_monster_manager.hero_position_source = _hero_world_position
+	_monster_manager.hero_invulnerable_source = _hero.is_invulnerable
 	_hero.monster_position_source = _monster_manager.get_monster_world_position
 	# Burrowers (2026-12-07): nobody targets a monster while it is underground.
 	_tower_system.monster_targetable_source = _monster_manager.is_monster_targetable
@@ -254,6 +255,8 @@ func _ready() -> void:
 	GEventBus.stolen_gold_recovered.connect(_on_thief_gold_burst)
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
 	GEventBus.hero_dashed.connect(_on_hero_dashed)
+	GEventBus.hero_rolled.connect(_on_hero_rolled)
+	GEventBus.hero_dodged_blow.connect(_on_hero_dodged_blow)
 	GEventBus.hero_ward_planted.connect(_on_hero_ward_planted)
 	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
@@ -296,6 +299,8 @@ func _exit_tree() -> void:
 	GEventBus.stolen_gold_recovered.disconnect(_on_thief_gold_burst)
 	GEventBus.tower_inspected.disconnect(_on_tower_inspected)
 	GEventBus.hero_dashed.disconnect(_on_hero_dashed)
+	GEventBus.hero_rolled.disconnect(_on_hero_rolled)
+	GEventBus.hero_dodged_blow.disconnect(_on_hero_dodged_blow)
 	GEventBus.hero_ward_planted.disconnect(_on_hero_ward_planted)
 	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.disconnect(_on_supply_cache_collected)
@@ -718,6 +723,27 @@ func _on_hero_dashed(from_position: Vector2, to_position: Vector2) -> void:
 	fx.setup(from_position - to_position)
 
 
+## Dodge roll (2026-12-23): dust kicked up along the way.
+func _on_hero_rolled(direction: Vector2, duration: float, _cooldown: float) -> void:
+	var fx := HeroRollDust.new()
+	fx.name = "HeroRollDust"
+	_dynamic_visuals_root.add_child(fx)
+	fx.setup(direction, duration, _hero_feet_on_screen)
+
+
+## Dodge roll: a blow passed through the hero.
+func _on_hero_dodged_blow(_entity_id: int) -> void:
+	var fx := HeroDodgeFlash.new()
+	fx.name = "HeroDodgeFlash"
+	_dynamic_visuals_root.add_child(fx)
+	fx.setup(_hero_feet_on_screen)
+
+
+## The hero's feet where the terrain draws them.
+func _hero_feet_on_screen() -> Vector2:
+	return _hero.global_position - Vector2(0.0, _terrain_lift(_hero.global_position))
+
+
 ## Warding Stone (2026-12-08): the rune stone and its pulse rings.
 func _on_hero_ward_planted(ward_position: Vector2, radius: float, duration: float, pulse_interval: float) -> void:
 	var fx := HeroWardEffect.new()
@@ -988,6 +1014,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_update_placement_preview()
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
 		GEventBus.player_ready.emit()
+	elif event.is_action_pressed(&"dodge"):
+		if _hero.try_roll():
+			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"undo_placement"):
 		GEventBus.tower_undo_requested.emit()
 		get_viewport().set_input_as_handled()
