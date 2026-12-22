@@ -59,6 +59,7 @@ const REACTION_TRAUMA: float = 0.22
 const SIEGE_SLAM_TRAUMA: float = 0.18
 ## Hero combo slam (2026-12-23): it lands every 3 s, so only a light shake.
 const HERO_SLAM_TRAUMA: float = 0.24
+const LEVEL_UP_TRAUMA: float = 0.3
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/PlacementRejectFlash.tscn")
 const TowerDestroyVFXScene: PackedScene = preload("res://src/scenes/TowerDestroyVFX.tscn")
@@ -98,6 +99,8 @@ var _scenery: Hd2dScenery
 @onready var _hud: CanvasLayer = $GameplayRoot/HUD
 @onready var _grid_visual: Node2D = $GameplayRoot/GridVisual
 @onready var _hero: Hero = $GameplayRoot/Hero
+## The newest level-up effect, so a multi-level grant adds to it.
+var _level_up_effect: HeroLevelUpEffect = null
 @onready var _camera: Camera2D = $GameplayRoot/Camera2D
 @onready var _monsters_container: Node2D = $GameplayRoot/MonstersContainer
 ## Real gap found during /code-review (2026-08-13, closing Epic 10's own
@@ -258,6 +261,7 @@ func _ready() -> void:
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
 	GEventBus.hero_dashed.connect(_on_hero_dashed)
 	GEventBus.hero_combo_struck.connect(_on_hero_combo_struck)
+	GEventBus.hero_leveled_up.connect(_on_hero_leveled_up)
 	GEventBus.hero_rolled.connect(_on_hero_rolled)
 	GEventBus.hero_dodged_blow.connect(_on_hero_dodged_blow)
 	GEventBus.hero_ward_planted.connect(_on_hero_ward_planted)
@@ -303,6 +307,7 @@ func _exit_tree() -> void:
 	GEventBus.tower_inspected.disconnect(_on_tower_inspected)
 	GEventBus.hero_dashed.disconnect(_on_hero_dashed)
 	GEventBus.hero_combo_struck.disconnect(_on_hero_combo_struck)
+	GEventBus.hero_leveled_up.disconnect(_on_hero_leveled_up)
 	GEventBus.hero_rolled.disconnect(_on_hero_rolled)
 	GEventBus.hero_dodged_blow.disconnect(_on_hero_dodged_blow)
 	GEventBus.hero_ward_planted.disconnect(_on_hero_ward_planted)
@@ -754,6 +759,21 @@ func _on_hero_dodged_blow(_entity_id: int) -> void:
 	fx.name = "HeroDodgeFlash"
 	_dynamic_visuals_root.add_child(fx)
 	fx.setup(_hero_feet_on_screen)
+
+
+## Level-up: a pillar of light on the hero. One XP grant can cross several
+## levels at once; they share one effect that names the last.
+func _on_hero_leveled_up(new_level: int) -> void:
+	if is_instance_valid(_level_up_effect) and _level_up_effect.is_fresh():
+		_level_up_effect.add_level(new_level)
+		return
+	_level_up_effect = HeroLevelUpEffect.new()
+	_level_up_effect.name = "HeroLevelUpEffect"
+	_dynamic_visuals_root.add_child(_level_up_effect)
+	_level_up_effect.setup(new_level, _hero_feet_on_screen)
+	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
+	if impact != null:
+		impact.shake(LEVEL_UP_TRAUMA)
 
 
 ## The hero's feet where the terrain draws them.

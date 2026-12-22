@@ -586,3 +586,8 @@ HUD_WRATH_BREAK,Wrath! Hit it hard or stun it to break the slam
 HUD_WRATH_BROKEN,Wrath broken! It takes extra damage
 HUD_DODGE,Roll: C / right-click
 HERO_DODGED,Dodged!
+HERO_LEVEL_UP,Level %d!
+HERO_LEVEL_UP_GAINS,"+%d HP   +%d attack   +%d magic"
+HUD_HERO_LEVEL,Level %d
+HUD_HERO_XP,%d / %d XP
+HUD_HERO_XP_MAX,Max level

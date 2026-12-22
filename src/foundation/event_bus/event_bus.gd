@@ -365,6 +365,11 @@ signal hero_xp_gained(amount: int, new_level: int)
 ## Key subscribers: Mission HUD, Audio.
 signal hero_leveled_up(new_level: int)
 
+## The hero's level and XP toward the next one: at mission launch and after
+## every XP grant (once, after any level-ups). xp_needed is 0 at the level cap.
+## Emitted by: Hero System. Key subscribers: Mission HUD (HeroXpBar).
+signal hero_xp_progress_changed(level: int, xp: int, xp_needed: int)
+
 # =============================================================================
 # Tower System
 # =============================================================================

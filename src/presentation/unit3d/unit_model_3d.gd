@@ -739,6 +739,25 @@ func play_swing(step: int, direction: Vector2, lead: float, z_stretch: float) ->
 	_swing.start(step, lead)
 
 
+const CHEER_TINT: Color = Color(1.0, 0.72, 0.2, 0.5)
+const CHEER_TINT_SECONDS: float = 0.5
+
+
+## Level-up: a leap with both fists up and a golden wash, facing the 2D
+## `direction` (ZERO keeps the heading). A blow that starts meanwhile takes over.
+## Reduce Motion: the wash only.
+## Example: `hero_model.play_cheer(Vector2.DOWN, scenery.get_z_stretch())`
+func play_cheer(direction: Vector2, z_stretch: float) -> void:
+	if _dying or _skeleton == null:
+		return
+	play_tint(CHEER_TINT, CHEER_TINT_SECONDS)
+	if ReduceMotion.enabled():
+		return
+	if direction == Vector2.ZERO:
+		_swing_yaw = _yaw
+	play_swing(HeroSwing.CHEER, direction, HeroSwing.windup_seconds(HeroSwing.CHEER), z_stretch)
+
+
 ## The hero's swing player, or null before the first play_swing.
 func get_swing() -> HeroSwing:
 	return _swing

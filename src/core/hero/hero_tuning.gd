@@ -49,6 +49,8 @@ const DEFAULT_PATH: String = "res://assets/data/hero/hero_tuning.tres"
 ## of the blow's damage it deals to everything else standing there.
 @export var combo_splash_radius_cells: float = 1.0
 @export_range(0.0, 1.0) var combo_splash_share: float = 0.4
+## Level-up (2026-12-23): share of max HP healed when the hero levels up in a fight.
+@export_range(0.0, 1.0) var level_up_heal_share: float = 0.3
 
 static var _default: HeroTuning = null
 

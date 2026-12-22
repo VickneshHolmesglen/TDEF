@@ -1366,6 +1366,9 @@ func _build_right_column() -> void:
 	chrome.add_child(_hero_hp_bar)
 	chrome.move_child(_hero_hp_bar, _hero_hp_label.get_index() + 1)
 	_build_dodge_bar()
+	var xp_bar := HeroXpBar.new()  # self-subscribing
+	chrome.add_child(xp_bar)
+	chrome.move_child(xp_bar, _dodge_bar.get_index() + 1)
 
 	_skill_cooldown_host.add_theme_constant_override("separation", 4)
 

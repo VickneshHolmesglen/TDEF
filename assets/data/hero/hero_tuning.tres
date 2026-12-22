@@ -24,3 +24,4 @@ combo_interval_shares = Array[float]([0.75, 0.75, 1.5])
 combo_hold_s = 2.0
 combo_splash_radius_cells = 1.0
 combo_splash_share = 0.4
+level_up_heal_share = 0.3

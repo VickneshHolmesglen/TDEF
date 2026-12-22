@@ -152,6 +152,9 @@ var _accumulated_class_bonuses: Dictionary[StringName, float] = {}
 ## Level cap (Section 3.3 of the governing spec) — no further XP/levels
 ## past this point; excess XP at the cap is discarded, never banked.
 const LEVEL_CAP: int = 50
+## Flat growth per level, every level, whatever the class.
+const LEVEL_MAX_HP_GROWTH: float = 10.0
+const LEVEL_ATTACK_GROWTH: float = 2.0
 
 ## Formula L2 (kill XP bands). Keys match MonsterResource.tier's own
 ## 0/1/2 convention (STANDARD/ELITE/BOSS).
@@ -242,6 +245,7 @@ func _grant_xp(amount: int) -> void:
 	if _current_level >= LEVEL_CAP:
 		return
 	_current_xp += amount
+	var level_before: int = _current_level
 	while _current_level < LEVEL_CAP and _current_xp >= _xp_required_for_level(_current_level + 1):
 		_current_xp -= _xp_required_for_level(_current_level + 1)
 		_current_level += 1
@@ -253,6 +257,26 @@ func _grant_xp(amount: int) -> void:
 	# (was emitted before it, so new_level was the pre-grant level, not the
 	# resulting one -- contradicted this signal's own doc comment).
 	GEventBus.hero_xp_gained.emit(amount, _current_level)
+	_broadcast_xp()
+	if _current_level > level_before:
+		_celebrate_level_up()
+
+
+## Tells the HUD how far the hero is toward the next level (0 needed = at the cap).
+func _broadcast_xp() -> void:
+	var needed: int = 0 if _current_level >= LEVEL_CAP else _xp_required_for_level(_current_level + 1)
+	GEventBus.hero_xp_progress_changed.emit(_current_level, _current_xp, needed)
+
+
+## Level-up flourish (2026-12-23, GDD hero.md Rule 32a): once per XP grant, however
+## many levels it crossed. In a fight the hero is healed by a share of max HP
+## (which also refreshes the HP bar after max HP grew) and cheers.
+func _celebrate_level_up() -> void:
+	apply_heal(roundi(_max_hp * _tuning().level_up_heal_share))
+	if _model != null and is_instance_valid(_scenery) and _current_hp > 0.0:
+		# Standing still, the cheer turns to the player; on the move it keeps the heading.
+		var facing: Vector2 = Vector2.DOWN if velocity.is_zero_approx() else Vector2.ZERO
+		_model.play_cheer(facing, _scenery.get_z_stretch())
 
 
 ## Flat per-level stat growth (Section 3.4's first bullet) -- applies
@@ -262,9 +286,9 @@ func _grant_xp(amount: int) -> void:
 ## end of this function's body, not a separate call site -- see Task 4's
 ## own Step 1.
 func _apply_level_up_rewards() -> void:
-	_base_stats[&"max_hp"] = _base_stats.get(&"max_hp", 0.0) + 10.0
-	_base_stats[&"physical_attack"] = _base_stats.get(&"physical_attack", 0.0) + 2.0
-	_base_stats[&"magic_attack"] = _base_stats.get(&"magic_attack", 0.0) + 2.0
+	_base_stats[&"max_hp"] = _base_stats.get(&"max_hp", 0.0) + LEVEL_MAX_HP_GROWTH
+	_base_stats[&"physical_attack"] = _base_stats.get(&"physical_attack", 0.0) + LEVEL_ATTACK_GROWTH
+	_base_stats[&"magic_attack"] = _base_stats.get(&"magic_attack", 0.0) + LEVEL_ATTACK_GROWTH
 	# Finding M6 (final review): keep _max_hp's live cache in sync with the
 	# just-raised base stat immediately, not only at the next
 	# reset_to_defaults() call -- the HP bar/overheal clamp both read
@@ -302,9 +326,9 @@ func _apply_level_up_rewards() -> void:
 func _reapply_persistent_level_growth() -> void:
 	var levels_gained: int = _current_level - 1
 	if levels_gained > 0:
-		_base_stats[&"max_hp"] = _base_stats.get(&"max_hp", 0.0) + 10.0 * float(levels_gained)
-		_base_stats[&"physical_attack"] = _base_stats.get(&"physical_attack", 0.0) + 2.0 * float(levels_gained)
-		_base_stats[&"magic_attack"] = _base_stats.get(&"magic_attack", 0.0) + 2.0 * float(levels_gained)
+		_base_stats[&"max_hp"] = _base_stats.get(&"max_hp", 0.0) + LEVEL_MAX_HP_GROWTH * float(levels_gained)
+		_base_stats[&"physical_attack"] = _base_stats.get(&"physical_attack", 0.0) + LEVEL_ATTACK_GROWTH * float(levels_gained)
+		_base_stats[&"magic_attack"] = _base_stats.get(&"magic_attack", 0.0) + LEVEL_ATTACK_GROWTH * float(levels_gained)
 	for stat: StringName in _accumulated_class_bonuses:
 		_base_stats[stat] = _base_stats.get(stat, 0.0) + _accumulated_class_bonuses[stat]
 
@@ -2223,5 +2247,6 @@ func apply_placeholder_base_stats() -> void:
 	# (it fires on mission_phase_changed, this on mission_launched), which showed a
 	# gear-only Max HP in the HUD -- announce the real value now too.
 	_broadcast_health()
+	_broadcast_xp()
 
 

@@ -42,7 +42,17 @@ const KEYS: Array[Array] = [
 		[0.18, 4.0, 44.0, 54.0, 18.0, 54.0, -22.0, 5.0, -145.0, 0.0],
 		[0.5, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 	],
+	[  # level-up cheer, no blow: a crouch, then a leap with both fists raised
+		[-0.25, 0.0, 0.0, 10.0, 0.0, 10.0, 0.0, 10.0, -20.0, 0.0],
+		[-0.12, 0.0, 22.0, 35.0, -20.0, 35.0, 20.0, 60.0, -60.0, 0.0],
+		[0.0, 0.0, -14.0, 168.0, -12.0, 160.0, 14.0, 8.0, -140.0, 0.34],
+		[0.16, 0.0, -10.0, 165.0, -12.0, 155.0, 14.0, 20.0, -140.0, 0.0],
+		[0.95, 0.0, -12.0, 170.0, -12.0, 160.0, 14.0, 5.0, -145.0, 0.0],
+		[1.25, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	],
 ]
+## The step that is the level-up cheer instead of a blow.
+const CHEER: int = 3
 ## How long the swing pose takes to blend in from, and back to, the walk.
 const BLEND_IN_SECONDS: float = 0.08
 const BLEND_OUT_SECONDS: float = 0.18
@@ -74,7 +84,7 @@ func is_active() -> bool:
 	return _step >= 0
 
 
-## The swing being played (0-2), -1 between swings.
+## The swing being played (0-2, or CHEER), -1 between swings.
 func get_step() -> int:
 	return _step
 
