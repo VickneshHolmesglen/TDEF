@@ -30,6 +30,14 @@ const CHIP_DELAY_SECONDS: float = 0.35
 const CHIP_DRAIN_SECONDS: float = 0.45
 const PHASE_FLASH_SECONDS: float = 0.5
 
+## Boss Wrath: the break gauge under the bar and how long "broken" stays up.
+const WRATH_ROW_HEIGHT: float = 30.0
+const WRATH_GAUGE_HEIGHT: float = 9.0
+const WRATH_BROKEN_SECONDS: float = 2.5
+const WRATH_FONT_SIZE: int = 22
+const COLOR_WRATH: Color = Color(1.0, 0.72, 0.3)
+const COLOR_WRATH_BROKEN: Color = Color(0.75, 0.95, 1.0)
+
 const COLOR_FRAME: Color = Color(0.05, 0.05, 0.08, 0.88)
 const COLOR_TRACK: Color = Color(0.16, 0.08, 0.08, 1.0)
 const COLOR_FILL: Color = Color(0.86, 0.22, 0.14)
@@ -50,6 +58,14 @@ var _phase_marks: Array[float] = []
 var _phases_passed: int = 0
 var _flash: float = 0.0
 
+## Wrath gauge: HP when it started, damage needed (0 = no gauge shown), and
+## whether the player already broke it.
+var _wrath_start_hp: float = 0.0
+var _wrath_break_damage: float = 0.0
+var _wrath_broken: bool = false
+var _wrath_tween: Tween = null
+
+var _wrath_label: Label
 var _name_label: Label
 var _phase_label: Label
 var _hp_label: Label
@@ -98,6 +114,7 @@ func show_boss(boss_name: String, max_hp: float, phase_marks: Array[float]) -> v
 	_phases_passed = 0
 	_flash = 0.0
 	_kill_tweens()
+	_clear_wrath()
 	_name_label.text = boss_name
 	_refresh_labels()
 	visible = true
@@ -149,7 +166,57 @@ func set_hp(current_hp: float, max_hp: float) -> void:
 ## Dismounts the bar (boss died, mission reset or ended).
 func hide_bar() -> void:
 	_kill_tweens()
+	_clear_wrath()
 	visible = false
+
+
+## Boss Wrath: shows a gauge under the bar that fills as `break_damage` HP
+## comes off the boss, with the instruction next to it.
+## Example: `bar.start_wrath(120.0)`
+func start_wrath(break_damage: float) -> void:
+	if not visible or break_damage <= 0.0:
+		return
+	_clear_wrath()
+	_wrath_start_hp = _hp
+	_wrath_break_damage = break_damage
+	_wrath_label.text = tr("HUD_WRATH_BREAK")
+	_wrath_label.add_theme_color_override("font_color", COLOR_WRATH)
+	_wrath_label.visible = true
+	queue_redraw()
+
+
+## Ends the gauge: gone at once when the slam landed, or full with a "broken"
+## note for WRATH_BROKEN_SECONDS (as long as the boss staggers).
+func end_wrath(broken: bool) -> void:
+	if _wrath_break_damage <= 0.0:
+		return
+	if not broken:
+		_clear_wrath()
+		return
+	_wrath_broken = true
+	_wrath_label.text = tr("HUD_WRATH_BROKEN")
+	_wrath_label.add_theme_color_override("font_color", COLOR_WRATH_BROKEN)
+	_wrath_tween = create_tween()
+	_wrath_tween.tween_interval(WRATH_BROKEN_SECONDS)
+	_wrath_tween.tween_callback(_clear_wrath)
+	queue_redraw()
+
+
+## How full the break gauge is (0..1), or -1 when none is shown.
+func get_wrath_fraction() -> float:
+	if _wrath_break_damage <= 0.0:
+		return -1.0
+	return 1.0 if _wrath_broken else clampf((_wrath_start_hp - _hp) / _wrath_break_damage, 0.0, 1.0)
+
+
+func _clear_wrath() -> void:
+	if _wrath_tween != null and _wrath_tween.is_valid():
+		_wrath_tween.kill()
+	_wrath_tween = null
+	_wrath_break_damage = 0.0
+	_wrath_broken = false
+	_wrath_label.visible = false
+	queue_redraw()
 
 
 ## Current HP as a fraction of max (0..1).
@@ -203,6 +270,13 @@ func _build() -> void:
 	_hp_label.position = Vector2(0.0, NAME_ROW_HEIGHT)
 	_hp_label.size = Vector2(BAR_WIDTH - 10.0, BAR_HEIGHT + FRAME_PAD * 2.0)
 
+	_wrath_label = _make_label(&"BossWrath", WRATH_FONT_SIZE, HORIZONTAL_ALIGNMENT_CENTER)
+	_wrath_label.add_theme_constant_override("outline_size", 5)
+	_wrath_label.add_theme_color_override("font_outline_color", Color(0.08, 0.02, 0.02, 0.95))
+	_wrath_label.position = Vector2(0.0, size.y + WRATH_GAUGE_HEIGHT + 6.0)
+	_wrath_label.size = Vector2(BAR_WIDTH, WRATH_ROW_HEIGHT)
+	_wrath_label.visible = false
+
 
 func _make_label(label_name: StringName, font_size: int, align: HorizontalAlignment) -> Label:
 	var label := Label.new()
@@ -242,6 +316,12 @@ func _draw() -> void:
 		var x: float = track.position.x + track.size.x * _phase_marks[i]
 		var color: Color = COLOR_NOTCH_PASSED if i < _phases_passed else COLOR_NOTCH
 		draw_rect(Rect2(x - NOTCH_WIDTH * 0.5, frame.position.y - 3.0, NOTCH_WIDTH, frame.size.y + 6.0), color)
+	var wrath: float = get_wrath_fraction()
+	if wrath >= 0.0:
+		var gauge := Rect2(BAR_WIDTH * 0.15, frame.end.y + 4.0, BAR_WIDTH * 0.7, WRATH_GAUGE_HEIGHT)
+		draw_rect(gauge.grow(2.0), COLOR_FRAME)
+		draw_rect(Rect2(gauge.position, Vector2(gauge.size.x * wrath, gauge.size.y)),
+				COLOR_WRATH_BROKEN if _wrath_broken else COLOR_WRATH)
 	if _flash > 0.0:
 		draw_rect(frame.grow(2.0), Color(COLOR_NOTCH, _flash), false, 2.0)
 

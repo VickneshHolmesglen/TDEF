@@ -60,6 +60,13 @@ func setup(start_local: Vector2, duration: float) -> void:
 	queue_redraw()
 
 
+## Starts at the burst with no bomb thrown (a boss's Wrath shook the tower).
+## Example: fx.setup_unthrown(4.0)
+func setup_unthrown(duration: float) -> void:
+	setup(Vector2.ZERO, duration + FLIGHT_SECONDS)
+	_time = FLIGHT_SECONDS
+
+
 ## Screen-px height of the crown above the tower's ground point: 85% of a 3D
 ## tower's on-screen height (clamped 30-90 px), else CROWN_Y.
 ## Example: SabotageEffect.crown_y_for(tower_vis) -> -56.0

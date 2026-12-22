@@ -105,6 +105,13 @@ var boss_locked_target_id: int = -1
 ## HP drops to MonsterResource.phase2_hp_fraction.
 var boss_phase: int = 1
 
+## Boss Wrath (2026-12-23): whether this boss already used its one Wrath, the
+## seconds until the slam lands (0 = none in flight), and the HP at which the
+## player has dealt enough damage to break it.
+var wrath_used: bool = false
+var wrath_remaining: float = 0.0
+var wrath_break_hp: float = 0.0
+
 ## Seconds remaining in an in-flight Hero-targeted wind-up (hero-damage spec §4.2).
 ## 0 = no Hero wind-up. A monster has at most one wind-up in flight (tower or Hero);
 ## boss_locked_target_id holds MonsterManager.HERO_TARGET_ID while this is > 0.

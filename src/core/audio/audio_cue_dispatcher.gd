@@ -525,6 +525,11 @@ func _connect_all_events() -> void:
 			_trap_effects.erase(trap_id))
 	_wire(GEventBus.birds_scattered, func(_a: Vector2) -> void: dispatch_cue(&"birds_scattered"))
 	_wire(GEventBus.boss_phase_changed, func(_a: int, _b: StringName, _c: int, _d: Vector2) -> void: dispatch_cue(&"boss_phase_changed"))
+	# Boss Wrath (2026-12-23): a rising rumble, then the slam or the break.
+	_wire(GEventBus.boss_wrath_started, func(_a: int, _b: StringName, _c: float, _d: float) -> void:
+			dispatch_cue(&"boss_wrath_started"))
+	_wire(GEventBus.boss_wrath_ended, func(_a: int, broken: bool) -> void:
+			dispatch_cue(&"boss_wrath_broken" if broken else &"boss_wrath_landed"))
 	_wire(GEventBus.hero_damage_taken, func(_a: int, _b: int) -> void: dispatch_cue(&"hero_damage_taken"))
 	_wire(GEventBus.monster_hero_attack_winding_up, func(_a: int, _b: float) -> void: _dispatch_windup_warning())
 	_wire(GEventBus.monster_tower_attack_winding_up,

@@ -195,6 +195,8 @@ func _ready() -> void:
 	_monster_manager.tower_sabotage_sink = _tower_system.sabotage_nearest_tower
 	# Siege breakers (2026-12-18): they slam the nearest tower in reach.
 	_monster_manager.tower_siege_sink = _tower_system.siege_tower
+	# Boss Wrath (2026-12-23): smashes the towers around the boss.
+	_monster_manager.tower_smash_sink = _tower_system.smash_towers
 	# Detection towers (2026-12-18): the Seer's Lantern reveals stealthed monsters.
 	_monster_manager.stealth_detection_source = _tower_system.is_detected
 	# Between-wave boons (wave-boons spec 2026-12-07): towers read the picks;
@@ -684,7 +686,10 @@ func _on_tower_sabotaged(tower_id: int, duration: float, source_position: Vector
 	var fx := SabotageEffect.new()
 	fx.name = "SabotageEffect"
 	tower_vis.add_child(fx)
-	fx.setup(source_position - tower_vis.position, duration)
+	if source_position == Vector2.INF:
+		fx.setup_unthrown(duration)
+	else:
+		fx.setup(source_position - tower_vis.position, duration)
 
 
 ## Siege breakers (2026-12-18): cracks, dust and stone chips at the tower's

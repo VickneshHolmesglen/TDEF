@@ -294,7 +294,36 @@ func siege_tower(tower_id: int, damage: float, source: Vector2) -> bool:
 	return true
 
 
-## True while the tower is jammed by a saboteur.
+## Boss Wrath (2026-12-23): every tower whose centre is within range_cells of
+## `source` is caught. The nearest loses damage_fraction of its max HP (through
+## siege_tower), the others are knocked out for jam_seconds (a longer jam
+## already running stays). Returns how many were caught. MonsterManager calls
+## it via tower_smash_sink.
+## Example: `smash_towers(boss_pos, 2.5, 0.6, 4.0)`
+func smash_towers(source: Vector2, range_cells: float, damage_fraction: float, jam_seconds: float) -> int:
+	var caught: Array[int] = []
+	var nearest: int = -1
+	var nearest_dist: float = INF
+	for id: int in placed_towers:
+		var centre: Vector2 = _tower_center(placed_towers[id] as TowerMissionState)
+		if not WorldRange.within(source, centre, range_cells):
+			continue
+		caught.append(id)
+		var dist: float = source.distance_squared_to(centre)
+		if dist < nearest_dist:
+			nearest_dist = dist
+			nearest = id
+	for id: int in caught:
+		var state: TowerMissionState = placed_towers[id] as TowerMissionState
+		if id == nearest:
+			siege_tower(id, state.max_hp * damage_fraction, source)
+		elif state.sabotaged_remaining < jam_seconds:
+			state.sabotaged_remaining = jam_seconds
+			GEventBus.tower_sabotaged.emit(id, jam_seconds, Vector2.INF)
+	return caught.size()
+
+
+## True while the tower is jammed (saboteur or boss Wrath).
 func is_tower_sabotaged(tower_id: int) -> bool:
 	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
 	return state != null and state.sabotaged_remaining > 0.0

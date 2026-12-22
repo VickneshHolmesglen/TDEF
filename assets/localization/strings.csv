@@ -582,3 +582,5 @@ REACTION_SCALD,Scald!
 REACTION_HINT_BURN,Reacts: + poison = Combust; on a chilled foe = Scald
 REACTION_HINT_POISON,Reacts: + burn = Combust
 REACTION_HINT_SLOW,"Reacts: chills; heavy hits Shatter, burns Scald"
+HUD_WRATH_BREAK,Wrath! Hit it hard or stun it to break the slam
+HUD_WRATH_BROKEN,Wrath broken! It takes extra damage

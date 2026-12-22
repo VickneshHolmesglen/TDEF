@@ -272,6 +272,8 @@ func _ready() -> void:
 	GEventBus.golden_monster_spawned.connect(_on_golden_monster_spawned)
 	GEventBus.captain_spawned.connect(_on_captain_spawned)
 	GEventBus.captain_slain.connect(_on_captain_slain)
+	GEventBus.boss_wrath_started.connect(_on_boss_wrath_started)
+	GEventBus.boss_wrath_ended.connect(_on_boss_wrath_ended)
 	_build_skill_slots()
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_retry_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
@@ -365,6 +367,9 @@ func _exit_tree() -> void:
 	if GEventBus.captain_spawned.is_connected(_on_captain_spawned):
 		GEventBus.captain_spawned.disconnect(_on_captain_spawned)
 		GEventBus.captain_slain.disconnect(_on_captain_slain)
+	if GEventBus.boss_wrath_started.is_connected(_on_boss_wrath_started):
+		GEventBus.boss_wrath_started.disconnect(_on_boss_wrath_started)
+		GEventBus.boss_wrath_ended.disconnect(_on_boss_wrath_ended)
 	GEventBus.mission_launched.disconnect(_on_mission_launched_show_combat_cluster)
 
 
@@ -1530,6 +1535,17 @@ func _on_carrier_dropped(carrier_id: int, count: int, _world_position: Vector2) 
 		_show_toast(tr("HUD_TOAST_BOSS_LAID") % _boss_state["display_name"])
 		return
 	_show_toast(tr("HUD_TOAST_CARRIER_DROPPED") % count)
+
+
+## Boss Wrath: the break gauge under the boss bar.
+func _on_boss_wrath_started(entity_id: int, _monster_id: StringName, _seconds: float, break_damage: float) -> void:
+	if not _terminal and _is_tracked_boss(entity_id) and _boss_health_bar != null:
+		_boss_health_bar.start_wrath(break_damage)
+
+
+func _on_boss_wrath_ended(entity_id: int, broken: bool) -> void:
+	if _is_tracked_boss(entity_id) and _boss_health_bar != null:
+		_boss_health_bar.end_wrath(broken)
 
 
 ## True when entity_id is the boss the top bar is tracking.

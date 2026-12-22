@@ -23,6 +23,10 @@ const TOWER_MARK_RADIUS: float = 58.0
 ## Vertical squash so the tower mark lies flat, like TowerSelectionRing.
 const TOWER_MARK_SQUASH: float = 0.55
 const LANE_WIDTH: float = 44.0
+## Ground cracks in a Wrath zone.
+const WRATH_CRACKS: int = 9
+## Where the cracks begin, as a share of the zone's radius (clear of the boss).
+const WRATH_CRACK_START: float = 0.32
 
 
 ## The reach circle of a boss's blow at the Hero, filling from its centre.
@@ -32,6 +36,48 @@ static func draw_slam_zone(canvas: CanvasItem, center: Vector2, radius: float, p
 	if grown > 1.0:
 		canvas.draw_circle(center, grown, Color(MARK_COLOR, 0.2), true, -1.0, true)
 		canvas.draw_arc(center, grown, 0.0, TAU, 64, Color(HOT_COLOR, 0.8), 3.0, true)
+
+
+## Boss Wrath: a tinted circle with glowing cracks racing out from the boss to a
+## heavy edge as the smash nears. `pulse` is 0..1. No hot disc and no cracks
+## near the middle: this layer draws over the 3D boss standing there.
+static func draw_wrath_zone(canvas: CanvasItem, radius: float, progress: float, pulse: float) -> void:
+	var t: float = clampf(progress, 0.0, 1.0)
+	var reach: float = radius * lerpf(WRATH_CRACK_START + 0.08, 1.0, t)
+	canvas.draw_circle(Vector2.ZERO, radius, Color(MARK_COLOR, 0.13), true, -1.0, true)
+	canvas.draw_arc(Vector2.ZERO, reach, 0.0, TAU, 96, Color(HOT_COLOR, 0.8), 3.0, true)
+	_draw_wrath_cracks(canvas, radius, reach, 1.0, 0.7 + 0.3 * pulse)
+	canvas.draw_arc(Vector2.ZERO, radius, 0.0, TAU, 96, Color(DARK_COLOR, 0.75), 11.0, true)
+	canvas.draw_arc(Vector2.ZERO, radius, 0.0, TAU, 96, MARK_COLOR.lerp(HOT_COLOR, pulse), 5.0, true)
+
+
+## How the Wrath ended; `fade` runs 1 -> 0. Landed: the cracks stay lit while a
+## shock ring leaves the circle. Broken: the edge falls apart in grey pieces.
+static func draw_wrath_outcome(canvas: CanvasItem, radius: float, landed: bool, fade: float) -> void:
+	if landed:
+		canvas.draw_circle(Vector2.ZERO, radius, Color(HOT_COLOR, 0.4 * fade * fade), true, -1.0, true)
+		_draw_wrath_cracks(canvas, radius, radius, fade, 1.0)
+		canvas.draw_arc(Vector2.ZERO, radius * (0.55 + 0.7 * (1.0 - fade)), 0.0, TAU, 96,
+				Color(1.0, 0.8, 0.5, fade), 18.0 * fade + 2.0, true)
+		return
+	for i: int in 8:
+		var a: float = TAU * float(i) / 8.0
+		var drift: Vector2 = Vector2.from_angle(a + TAU / 16.0) * 34.0 * (1.0 - fade)
+		canvas.draw_arc(drift, radius, a + 0.08, a + TAU / 8.0 - 0.08, 14, Color(BROKEN_COLOR, fade), 7.0, true)
+
+
+## Jagged ground cracks from the boss's feet out to `reach`: a dark gash with a
+## molten core.
+static func _draw_wrath_cracks(canvas: CanvasItem, radius: float, reach: float, alpha: float, heat: float) -> void:
+	for i: int in WRATH_CRACKS:
+		var line := PackedVector2Array()
+		var angle: float = TAU * (float(i) + 0.25 * sin(float(i) * 2.3)) / float(WRATH_CRACKS)
+		for s: int in 6:
+			var bend: float = 0.13 * sin(float(i * 7 + s * 5)) if s > 0 else 0.0
+			line.append(Vector2.from_angle(angle + bend) \
+					* lerpf(radius * WRATH_CRACK_START, reach, float(s) / 5.0))
+		canvas.draw_polyline(line, Color(DARK_COLOR, 0.85 * alpha), 10.0, true)
+		canvas.draw_polyline(line, Color(1.0, 0.62, 0.2, heat * alpha), 3.5, true)
 
 
 ## The target ring at the foot of the threatened tower. `pulse` is 0..1.

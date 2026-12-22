@@ -412,6 +412,8 @@ signal tower_damaged(tower_id: int, damage_dealt: float, current_hp: float, max_
 ## Saboteurs (2026-12-07): a monster at source_position jammed tower_id for
 ## duration seconds. Emitted by TowerSystem.sabotage_nearest_tower; MissionScene
 ## plays the thrown jinx bomb and the smoke over the tower.
+## A source_position of Vector2.INF means nothing was thrown (a boss's Wrath
+## shook the tower): the jam shows at once.
 signal tower_sabotaged(tower_id: int, duration: float, source_position: Vector2)
 ## Siege breakers (2026-12-18): a monster at source_position slams tower_id
 ## for damage HP. Emitted by TowerSystem.siege_tower just before the
@@ -643,6 +645,17 @@ signal boss_hp_changed(entity_id: int, current_hp: float, max_hp: float)
 ## first drops to MonsterResource.phase2_hp_fraction. phase is the new phase (2).
 ## Key subscribers: WaveCallout (banner), Mission HUD (flash), ImpactFeedback, Audio.
 signal boss_phase_changed(entity_id: int, monster_id: StringName, phase: int, world_position: Vector2)
+
+## Boss Wrath (2026-12-23): a boss at MonsterManager.WRATH_HP_FRACTION plants
+## itself for `seconds` before smashing the towers around it. Dealing
+## `break_damage` HP to it (or a stun) in that time breaks the slam. Once per
+## boss. Emitter: MonsterManager. Key subscribers: Mission HUD (break
+## gauge), ImpactFeedback, Audio.
+signal boss_wrath_started(entity_id: int, monster_id: StringName, seconds: float, break_damage: float)
+## The Wrath is over: `broken` by the player (the boss staggers), or landed on
+## the towers. Not emitted when the boss dies first. Emitter: MonsterManager.
+## Key subscribers: Mission HUD, ImpactFeedback, Audio.
+signal boss_wrath_ended(entity_id: int, broken: bool)
 
 ## BOSS attack cooldown reached 0 and a tower is within boss_attack_range_cells.
 ## wave_id used for staleness rejection by Tower System (Tower GDD Edge Cases).

@@ -166,6 +166,27 @@ const SABOTAGE_RETRY_SECONDS: float = 0.5
 ## (TowerSystem.siege_tower). Unset = siege breakers never slam.
 ## Example: `manager.tower_siege_sink = tower_system.siege_tower`
 var tower_siege_sink: Callable = Callable()
+## Boss Wrath (2026-12-23, GDD monster.md rule 18b): Callable(source: Vector2,
+## range_cells: float, damage_fraction: float, jam_seconds: float) -> int
+## smashes the nearest tower in reach and knocks out the others, returning how
+## many it caught (TowerSystem.smash_towers). Unset = bosses have no Wrath.
+## Example: `manager.tower_smash_sink = tower_system.smash_towers`
+var tower_smash_sink: Callable = Callable()
+## A boss's one Wrath starts at this share of its max HP, once a tower is in reach.
+const WRATH_HP_FRACTION: float = 0.25
+## Seconds it stands still winding up: the player's window to break it.
+const WRATH_SECONDS: float = 3.0
+const WRATH_RANGE_CELLS: float = 2.5
+## Share of the boss's max HP the player must take off to break the Wrath.
+const WRATH_BREAK_FRACTION: float = 0.1
+## The nearest tower loses this share of its max HP; the others in reach stop firing.
+const WRATH_TOWER_DAMAGE_FRACTION: float = 0.6
+const WRATH_JAM_SECONDS: float = 4.0
+## A Hero inside the circle takes this many times the boss's normal blow.
+const WRATH_HERO_DAMAGE_MULT: float = 1.5
+## A broken Wrath staggers the boss: held still this long, taking extra damage.
+const WRATH_STAGGER_SECONDS: float = 2.5
+const WRATH_STAGGER_VULNERABILITY: float = 0.25
 ## Seconds a siege breaker stands still winding up a slam, while the marking
 ## under its target fills (before 2026-12-23 it stood still after the slam).
 const SIEGE_HOLD_SECONDS: float = 0.8
@@ -637,6 +658,8 @@ func apply_stun(target_monster_id: int, duration: float) -> void:
 		duration *= BOSS_STUN_DURATION_SCALE
 	entity.stun_remaining = maxf(entity.stun_remaining, duration)
 	_break_tower_windup(entity)
+	if entity.wrath_remaining > 0.0:
+		_break_wrath(entity)
 
 
 ## Barricade (2026-12-14): holds the monster in place for `duration` seconds
@@ -995,6 +1018,8 @@ func _pass2_boss_logic(delta: float) -> void:
 			continue
 		if entity.stun_remaining > 0.0 or entity.burrowed:
 			continue  # stunned or underground: scans, prepares and wind-ups freeze where they are
+		if entity.wrath_remaining > 0.0:
+			continue  # its Wrath is the only attack in flight
 		# Step 1: decrement scan throttle (if > 0), then check scan
 		if entity.boss_scan_frames_remaining > 0:
 			entity.boss_scan_frames_remaining -= 1
@@ -1492,13 +1517,14 @@ func _pass3c_visual_sync(delta: float) -> void:
 			continue
 		_sync_windup_telegraph(entity, delta)
 		_sync_tower_mark(entity, delta)
+		_sync_wrath(entity, delta)
 		# 2026-10-07: the visible 2D sprite plays its sheet's walk/idle/prepare
 		# clips (MonsterInstance.advance_animation), driven from this pass so
 		# monsters keep no per-instance _process (ADR-0006).
 		if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 			entity.monster_instance.advance_animation(delta,
 					entity.boss_attack_prepare_remaining > 0.0 or entity.hero_windup_remaining > 0.0
-						or entity.siege_windup_remaining > 0.0)
+						or entity.siege_windup_remaining > 0.0 or entity.wrath_remaining > 0.0)
 			var bits: int = status_bits_for(entity)
 			if bits != entity.status_bits:
 				entity.status_bits = bits
@@ -1548,6 +1574,15 @@ func _sync_tower_mark(entity: MonsterEntity, delta: float) -> void:
 		inst.clear_tower_mark()
 		return
 	inst.set_tower_mark(progress, center, delta)
+
+
+## Feeds the cracking circle of a boss's Wrath from the wind-up state.
+func _sync_wrath(entity: MonsterEntity, delta: float) -> void:
+	if entity.wrath_remaining <= 0.0 or not is_instance_valid(entity.monster_instance):
+		return
+	entity.monster_instance.set_wrath(
+			MonsterInstance.windup_progress(entity.wrath_remaining, WRATH_SECONDS),
+			WorldRange.radius_px(WRATH_RANGE_CELLS), delta)
 
 
 # ---------------------------------------------------------------------------
@@ -2331,14 +2366,19 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 			entity.haste_remaining = maxf(0.0, entity.haste_remaining - delta)
 		if entity.has_affix(&"regenerating") and entity.current_hp < entity.scaled_hp:
 			entity.current_hp = minf(entity.scaled_hp, entity.current_hp + entity.scaled_hp * AFFIX_REGEN_FRACTION_PER_SECOND * delta)
-		if res.is_dasher():
-			_tick_dash(entity, delta)
-		if res.is_burrower():
-			_tick_burrow(entity, delta)
+		if res.tier == 2:
+			_tick_wrath(entity, delta)
+		if entity.wrath_remaining > 0.0:
+			pass  # planted for its Wrath: no charge, dive or siege slam meanwhile
+		else:
+			if res.is_dasher():
+				_tick_dash(entity, delta)
+			if res.is_burrower():
+				_tick_burrow(entity, delta)
+			if res.is_siege_breaker():
+				_tick_siege(entity, delta)
 		if res.is_saboteur():
 			_tick_sabotage(entity, delta)
-		if res.is_siege_breaker():
-			_tick_siege(entity, delta)
 		if res.is_necromancer():
 			_tick_raise(entity, delta)
 		if res.is_carrier():
@@ -2445,11 +2485,73 @@ func _land_siege_slam(entity: MonsterEntity) -> void:
 			entity.monster_instance.play_siege_slam()
 
 
+## Boss Wrath, once per boss: at WRATH_HP_FRACTION it waits until a tower is in
+## reach and nothing else is in flight, then stands still for WRATH_SECONDS.
+## Taking WRATH_BREAK_FRACTION of its max HP in that time breaks it (every
+## damage source counts, HP is compared directly); apply_stun breaks it too.
+func _tick_wrath(entity: MonsterEntity, delta: float) -> void:
+	if entity.wrath_remaining > 0.0:
+		if entity.current_hp <= entity.wrath_break_hp:
+			_break_wrath(entity)
+			return
+		entity.wrath_remaining -= delta
+		if entity.wrath_remaining <= 0.0001:
+			_land_wrath(entity)
+		return
+	if entity.wrath_used or entity.current_hp > entity.scaled_hp * WRATH_HP_FRACTION \
+			or not tower_smash_sink.is_valid():
+		return
+	if entity.stun_remaining > 0.0 or entity.burrowed or entity.curl_remaining > 0.0 \
+			or entity.boss_attack_prepare_remaining > 0.0 or entity.hero_windup_remaining > 0.0 \
+			or entity.siege_windup_remaining > 0.0 or entity.windup_remaining > 0.0 \
+			or entity.dash_remaining > 0.0:
+		return
+	if _towers_in_reach(entity, WRATH_RANGE_CELLS).is_empty():
+		return
+	entity.wrath_used = true
+	entity.wrath_remaining = WRATH_SECONDS
+	var break_damage: float = entity.scaled_hp * WRATH_BREAK_FRACTION
+	entity.wrath_break_hp = entity.current_hp - break_damage
+	entity.blocked_remaining = maxf(entity.blocked_remaining, WRATH_SECONDS)
+	GEventBus.boss_wrath_started.emit(entity.entity_id, entity.resource.monster_id, WRATH_SECONDS, break_damage)
+
+
+## The player broke the Wrath: nothing lands, and the boss staggers. The
+## stagger is a fixed length, not cut by BOSS_STUN_DURATION_SCALE.
+func _break_wrath(entity: MonsterEntity) -> void:
+	entity.wrath_remaining = 0.0
+	entity.blocked_remaining = 0.0
+	entity.stun_remaining = maxf(entity.stun_remaining, WRATH_STAGGER_SECONDS)
+	apply_vulnerability(entity.entity_id, WRATH_STAGGER_VULNERABILITY, WRATH_STAGGER_SECONDS)
+	if is_instance_valid(entity.monster_instance):
+		entity.monster_instance.end_wrath(false)
+	GEventBus.boss_wrath_ended.emit(entity.entity_id, true)
+
+
+## The Wrath lands: the towers in reach through tower_smash_sink, and the Hero
+## if it stands inside the circle.
+func _land_wrath(entity: MonsterEntity) -> void:
+	entity.wrath_remaining = 0.0
+	tower_smash_sink.call(entity.global_position, WRATH_RANGE_CELLS,
+			WRATH_TOWER_DAMAGE_FRACTION, WRATH_JAM_SECONDS)
+	if _hero_distance(entity) <= WorldRange.radius_px(WRATH_RANGE_CELLS):
+		var ev := HeroIncomingDamageEvent.new()
+		ev.amount = entity.resource.base_damage * WRATH_HERO_DAMAGE_MULT
+		ev.damage_type = "physical"
+		ev.source_type = 0
+		ev.source_entity_id = entity.entity_id
+		GEventBus.hero_incoming_damage.emit(ev)
+	if is_instance_valid(entity.monster_instance):
+		entity.monster_instance.end_wrath(true)
+	GEventBus.boss_wrath_ended.emit(entity.entity_id, false)
+
+
 ## Curler: adds a hit to the recent-damage bucket; when the bucket reaches
 ## curl_trigger_fraction of max HP (and it is not curled or cooling down) it
 ## rolls up: held in place for curl_duration_seconds, hits reduced.
 func _note_curl_damage(entity: MonsterEntity, amount: float) -> void:
-	if entity.curl_remaining > 0.0 or entity.curl_cooldown_remaining > 0.0 or entity.burrowed:
+	if entity.curl_remaining > 0.0 or entity.curl_cooldown_remaining > 0.0 or entity.burrowed \
+			or entity.wrath_remaining > 0.0:
 		return
 	var res: MonsterResource = entity.resource
 	entity.curl_recent_damage += amount

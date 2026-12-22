@@ -348,6 +348,15 @@ var _tower_mark_landed: bool = false
 var _tower_mark_fade: float = 0.0
 var _tower_mark_tween: Tween = null
 var _charge_lane: PackedVector2Array = PackedVector2Array()
+## Boss Wrath (2026-12-23): progress of the cracking circle (-1 = none), its
+## radius, and how it ended while that fades.
+const WRATH_FADE_SECONDS: float = 0.8
+const WRATH_TREMBLE_PX: float = 3.5
+var _wrath_t: float = -1.0
+var _wrath_time: float = 0.0
+var _wrath_radius: float = 0.0
+var _wrath_landed: bool = false
+var _wrath_fade: float = 0.0
 var _resolve_alpha: float = 0.0
 var _resolve_hit: bool = false
 var _resolve_tween: Tween = null
@@ -1529,6 +1538,45 @@ func get_tower_mark_progress() -> float:
 	return _tower_mark_t
 
 
+## Boss Wrath: the cracking circle round this boss, and a tremble that grows as
+## the slam nears (skipped under Reduce Motion). Fed every frame by
+## MonsterManager._sync_wrath until end_wrath().
+## Example: `instance.set_wrath(0.5, 216.0, delta)`
+func set_wrath(progress: float, radius: float, delta: float) -> void:
+	if _wrath_t < 0.0:
+		_wrath_time = 0.0
+	_wrath_t = progress
+	_wrath_radius = radius
+	_wrath_time += delta
+	if not ReduceMotion.enabled():
+		_set_knock_offset(Vector2(sin(_wrath_time * 70.0), 0.4 * sin(_wrath_time * 53.0))
+				* WRATH_TREMBLE_PX * progress)
+	queue_redraw()
+
+
+## Ends the Wrath: the slam lunge and a shock ring when it landed, a circle
+## falling apart when the player broke it.
+func end_wrath(landed: bool) -> void:
+	_wrath_t = -1.0
+	_wrath_landed = landed
+	_set_knock_offset(Vector2.ZERO)
+	if not is_inside_tree():
+		return
+	if landed:
+		play_siege_slam()
+	create_tween().tween_method(_set_wrath_fade, 1.0, 0.0, WRATH_FADE_SECONDS)
+
+
+func _set_wrath_fade(value: float) -> void:
+	_wrath_fade = value
+	queue_redraw()
+
+
+## Progress 0..1 of the Wrath circle, -1 when none.
+func get_wrath_progress() -> float:
+	return _wrath_t
+
+
 ## The ground a boss's charge is about to cover, as points relative to this
 ## monster; drawn as a red lane while set_charge reports a wind-up.
 func set_charge_lane(points: PackedVector2Array) -> void:
@@ -1931,6 +1979,10 @@ func _draw() -> void:
 	if _telegraph_active and _tier == 2:
 		AttackGroundMark.draw_slam_zone(self, _telegraph_center_offset,
 				reach_radius(_telegraph_range_cells), _telegraph_progress)
+	if _wrath_t >= 0.0:
+		AttackGroundMark.draw_wrath_zone(self, _wrath_radius, _wrath_t, pulse_amount(_wrath_time))
+	elif _wrath_fade > 0.0:
+		AttackGroundMark.draw_wrath_outcome(self, _wrath_radius, _wrath_landed, _wrath_fade)
 	if _windup_t >= 0.0 and _charge_lane.size() > 1:
 		AttackGroundMark.draw_charge_lane(self, _charge_lane, _windup_t)
 	if _tower_mark_t >= 0.0:

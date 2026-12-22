@@ -54,6 +54,12 @@ const HERO_BIG_HIT_STOP: float = 0.04
 const BOSS_PHASE_TRAUMA: float = 0.8
 const BOSS_PHASE_HIT_STOP: float = 0.14
 
+## A boss's Wrath: a rumble as it plants itself, the slam, and the player breaking it.
+const WRATH_START_TRAUMA: float = 0.45
+const WRATH_LAND_TRAUMA: float = 1.0
+const WRATH_BREAK_TRAUMA: float = 0.6
+const WRATH_END_HIT_STOP: float = 0.12
+
 var _camera: Camera2D = null
 var _max_hp_provider: Callable = Callable()
 var _trauma: float = 0.0
@@ -106,6 +112,8 @@ func _ready() -> void:
 	GEventBus.monsters_died_batch.connect(_on_monsters_died_batch)
 	GEventBus.boss_phase_changed.connect(_on_boss_phase_changed)
 	GEventBus.captain_second_wind.connect(_on_captain_second_wind)
+	GEventBus.boss_wrath_started.connect(_on_boss_wrath_started)
+	GEventBus.boss_wrath_ended.connect(_on_boss_wrath_ended)
 
 
 func _exit_tree() -> void:
@@ -119,6 +127,9 @@ func _exit_tree() -> void:
 		GEventBus.boss_phase_changed.disconnect(_on_boss_phase_changed)
 	if GEventBus.captain_second_wind.is_connected(_on_captain_second_wind):
 		GEventBus.captain_second_wind.disconnect(_on_captain_second_wind)
+	if GEventBus.boss_wrath_started.is_connected(_on_boss_wrath_started):
+		GEventBus.boss_wrath_started.disconnect(_on_boss_wrath_started)
+		GEventBus.boss_wrath_ended.disconnect(_on_boss_wrath_ended)
 	reset()
 
 
@@ -222,6 +233,15 @@ func _on_monsters_died_batch(payloads: Array[MonsterDiedEvent]) -> void:
 func _on_boss_phase_changed(_entity_id: int, _monster_id: StringName, _phase: int, _world_position: Vector2) -> void:
 	shake(BOSS_PHASE_TRAUMA)
 	hit_stop(BOSS_PHASE_HIT_STOP)
+
+
+func _on_boss_wrath_started(_entity_id: int, _monster_id: StringName, _seconds: float, _break_damage: float) -> void:
+	shake(WRATH_START_TRAUMA)
+
+
+func _on_boss_wrath_ended(_entity_id: int, broken: bool) -> void:
+	shake(WRATH_BREAK_TRAUMA if broken else WRATH_LAND_TRAUMA)
+	hit_stop(WRATH_END_HIT_STOP)
 
 
 ## A captain's second wind shakes half as hard as a boss phase, without the pause.
