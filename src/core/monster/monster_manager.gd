@@ -613,6 +613,7 @@ func _apply_dot_effect(target_monster_id: int, effect_type: String, effect_value
 func _on_hero_skill_attacked_status(payload: HeroSkillAttackEvent) -> void:
 	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(payload.skill_id)
 	if skill == null or skill.effect_data == null:
+		_apply_ultimate_riders(payload)
 		return
 	var data: HeroSkillEffectResource = skill.effect_data
 	var target: int = payload.target_id
@@ -639,6 +640,27 @@ func _on_hero_skill_attacked_status(payload: HeroSkillAttackEvent) -> void:
 			else ("poison" if data.secondary_effect == "dot_poison" else "")
 	_resolve_reactions(entity, was_chilled, hero_skill_hit_estimate(payload), payload.is_crit,
 			reaction_status, &"hero")
+
+
+## Ultimate (2026-12-23, GDD hero.md Rule 10a): what each skill category adds to
+## a hit of the blast: physical stuns, ranged marks (more damage taken),
+## elemental burns. Support heals the hero (Hero's side). No-op for a skill_id
+## that is not an Ultimate.
+func _apply_ultimate_riders(payload: HeroSkillAttackEvent) -> void:
+	var table: UltimateComboTable = GGameDataRegistry.get_ultimate_combo_table()
+	if table == null or table.get_effect(payload.skill_id).is_empty():
+		return
+	var id: StringName = payload.skill_id
+	var target: int = payload.target_id
+	var entity: MonsterEntity = _live_entity(target)
+	var was_chilled: bool = entity != null and _is_chilled(entity)
+	apply_stun(target, table.get_rider(id, "physical", "stun_s"))
+	apply_vulnerability(target, table.get_rider(id, "ranged", "mark_bonus"), table.get_rider_seconds("ranged", "mark_s"))
+	var burn: float = table.get_rider(id, "elemental", "burn_share")
+	if burn > 0.0:
+		_apply_dot_effect(target, "burn", burn, table.get_rider_seconds("elemental", "burn_s"), &"hero")
+	_resolve_reactions(entity, was_chilled, hero_skill_hit_estimate(payload), payload.is_crit,
+			"burn" if burn > 0.0 else "", &"hero")
 
 
 ## Pre-mitigation size of a hero skill hit (skill power x coefficient, x the crit multiplier on a

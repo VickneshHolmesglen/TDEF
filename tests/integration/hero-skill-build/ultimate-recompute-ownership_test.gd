@@ -72,13 +72,10 @@ func test_reemission_fires_even_when_resolved_value_is_unchanged() -> void:
 
 
 func test_slot_change_discards_previous_ultimate_cooldown() -> void:
-	# Alpha catalogue Ultimate IDs (e.g. physical_ascendant) have no cooldown
-	# data authored in ultimate_combo_table.tres (only the real production
-	# "elemental_cataclysm" does) — set the Ultimate directly to that real,
-	# cooldown-having ID first so hero_ultimate_activated actually starts a
-	# timer, then prove HeroSkillBuild's own slot-change re-emission discards
-	# it, matching production behavior exactly.
-	GEventBus.ultimate_skill_changed.emit("elemental_cataclysm")
+	# An Ultimate only fires with a monster in reach (hero.md Rule 10a).
+	_hero._monster_cache[1] = {"cell": Vector2i.ZERO, "hp": 100.0, "path_step": 0, "tier": 0}
+	_hero.monster_position_source = func(_id: int) -> Vector2: return _hero.global_position
+	GEventBus.ultimate_skill_changed.emit("elemental_ascendant")
 	GEventBus.hero_ultimate_activated.emit()
 	assert_bool(_hero._ultimate_cooldown_timer.is_stopped()).is_false()
 

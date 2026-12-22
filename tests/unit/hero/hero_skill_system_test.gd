@@ -188,7 +188,7 @@ func test_ultimate_skill_changed_sets_ultimate_id_verbatim() -> void:
 
 
 func test_ultimate_skill_changed_discards_active_cooldown_timer() -> void:
-	GEventBus.ultimate_skill_changed.emit(String(ULTIMATE_QUAD_ELEMENTAL))
+	_equip_real_production_ultimate()
 	GEventBus.hero_ultimate_activated.emit()
 	# No cooldown data injected for QUAD_ELEMENTAL — activation is a no-op
 	# either way; this test only proves the discard-on-receipt path directly.
@@ -331,12 +331,15 @@ func test_activate_skill_with_no_target_in_range_does_not_emit_hero_skill_attack
 
 ## Sets Hero's Ultimate the way Hero Skill Build would in production (via
 ## ultimate_skill_changed) to the real content's resolved value
-## (elemental_cataclysm, cooldown 45.0), rather than the old self-derivation
+## (elemental_ascendant, cooldown 60.0), rather than the old self-derivation
 ## path — proves this end-to-end against the real GGameDataRegistry-backed
 ## UltimateComboTable.ultimate_cooldowns, mirroring
 ## test_skill_cooldowns_self_populate_from_registry_when_not_injected() above.
 func _equip_real_production_ultimate() -> void:
-	GEventBus.ultimate_skill_changed.emit("elemental_cataclysm")
+	GEventBus.ultimate_skill_changed.emit("elemental_ascendant")
+	# An Ultimate only fires with a monster in reach (Rule 10a).
+	_hero._monster_cache[1] = {"cell": Vector2i.ZERO, "hp": 100.0, "path_step": 0, "tier": 0}
+	_hero.monster_position_source = func(_id: int) -> Vector2: return _hero.global_position
 
 
 func test_ultimate_activated_with_no_resolved_ultimate_is_noop() -> void:
@@ -361,23 +364,23 @@ func test_ultimate_activated_with_empty_sentinel_is_noop_no_error() -> void:
 
 func test_ultimate_activated_starts_cooldown_timer_with_registry_sourced_value() -> void:
 	_equip_real_production_ultimate()
-	assert_that(_hero._ultimate_id).is_equal(&"elemental_cataclysm")
+	assert_that(_hero._ultimate_id).is_equal(&"elemental_ascendant")
 
 	GEventBus.hero_ultimate_activated.emit()
 
 	assert_bool(_hero._ultimate_cooldown_timer.is_stopped()).is_false()
-	assert_float(_hero._ultimate_cooldown_timer.wait_time).is_equal_approx(45.0, 0.0001)
+	assert_float(_hero._ultimate_cooldown_timer.wait_time).is_equal_approx(60.0, 0.0001)
 
 
 func test_ultimate_activated_rejects_reactivation_while_on_cooldown() -> void:
 	_equip_real_production_ultimate()
 	GEventBus.hero_ultimate_activated.emit()
-	_hero._ultimate_cooldown_timer.wait_time = 45.0  # simulate: not yet expired
+	_hero._ultimate_cooldown_timer.wait_time = 60.0  # simulate: not yet expired
 
 	GEventBus.hero_ultimate_activated.emit()
 
 	# Still the original wait_time — second activation was rejected, not restarted.
-	assert_float(_hero._ultimate_cooldown_timer.wait_time).is_equal_approx(45.0, 0.0001)
+	assert_float(_hero._ultimate_cooldown_timer.wait_time).is_equal_approx(60.0, 0.0001)
 
 
 ## GDD Rule 10 EC: "If a skill is removed from an active slot mid-adventure...
@@ -391,7 +394,7 @@ func test_ultimate_skill_changed_discards_active_cooldown_timer_on_receipt() -> 
 	GEventBus.hero_ultimate_activated.emit()
 	assert_bool(_hero._ultimate_cooldown_timer.is_stopped()).is_false()
 
-	GEventBus.ultimate_skill_changed.emit("elemental_cataclysm")  # combo changed, re-resolved
+	GEventBus.ultimate_skill_changed.emit("elemental_ascendant")  # combo changed, re-resolved
 
 	assert_bool(_hero._ultimate_cooldown_timer.is_stopped()).is_true()
 
@@ -432,4 +435,4 @@ func test_cooldown_broadcast_emits_for_ultimate_slot_index_four_on_cooldown() ->
 	assert_int(_spy.count("hero_skill_cooldown_updated")).is_equal(1)
 	var args: Array = (_spy.emissions["hero_skill_cooldown_updated"] as Array)[0] as Array
 	assert_int(args[0]).is_equal(Hero.ULTIMATE_SLOT_INDEX)
-	assert_float(args[2]).is_equal_approx(45.0, 0.0001)
+	assert_float(args[2]).is_equal_approx(60.0, 0.0001)

@@ -60,6 +60,9 @@ const SIEGE_SLAM_TRAUMA: float = 0.18
 ## Hero combo slam (2026-12-23): it lands every 3 s, so only a light shake.
 const HERO_SLAM_TRAUMA: float = 0.24
 const LEVEL_UP_TRAUMA: float = 0.3
+## Ultimate (2026-12-23): a boss-kill sized jolt, at most every 40 s.
+const ULTIMATE_TRAUMA: float = 0.85
+const ULTIMATE_HIT_STOP: float = 0.1
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/PlacementRejectFlash.tscn")
 const TowerDestroyVFXScene: PackedScene = preload("res://src/scenes/TowerDestroyVFX.tscn")
@@ -262,6 +265,7 @@ func _ready() -> void:
 	GEventBus.hero_dashed.connect(_on_hero_dashed)
 	GEventBus.hero_combo_struck.connect(_on_hero_combo_struck)
 	GEventBus.hero_leveled_up.connect(_on_hero_leveled_up)
+	GEventBus.hero_ultimate_unleashed.connect(_on_hero_ultimate_unleashed)
 	GEventBus.hero_rolled.connect(_on_hero_rolled)
 	GEventBus.hero_dodged_blow.connect(_on_hero_dodged_blow)
 	GEventBus.hero_ward_planted.connect(_on_hero_ward_planted)
@@ -308,6 +312,7 @@ func _exit_tree() -> void:
 	GEventBus.hero_dashed.disconnect(_on_hero_dashed)
 	GEventBus.hero_combo_struck.disconnect(_on_hero_combo_struck)
 	GEventBus.hero_leveled_up.disconnect(_on_hero_leveled_up)
+	GEventBus.hero_ultimate_unleashed.disconnect(_on_hero_ultimate_unleashed)
 	GEventBus.hero_rolled.disconnect(_on_hero_rolled)
 	GEventBus.hero_dodged_blow.disconnect(_on_hero_dodged_blow)
 	GEventBus.hero_ward_planted.disconnect(_on_hero_ward_planted)
@@ -776,6 +781,19 @@ func _on_hero_leveled_up(new_level: int) -> void:
 		impact.shake(LEVEL_UP_TRAUMA)
 
 
+## Ultimate: the blast out to its reach, a hard shake and a beat of hit stop.
+func _on_hero_ultimate_unleashed(ultimate_id: StringName, world_position: Vector2, radius: float) -> void:
+	var fx := HeroUltimateEffect.new()
+	fx.name = "HeroUltimateEffect"
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
+	fx.setup(ultimate_id, radius)
+	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
+	if impact != null:
+		impact.shake(ULTIMATE_TRAUMA)
+		impact.hit_stop(ULTIMATE_HIT_STOP)
+
+
 ## The hero's feet where the terrain draws them.
 func _hero_feet_on_screen() -> Vector2:
 	return _hero.global_position - Vector2(0.0, _terrain_lift(_hero.global_position))
@@ -1054,6 +1072,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"dodge"):
 		if _hero.try_roll():
 			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"ultimate"):
+		GEventBus.hero_ultimate_activated.emit()
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"undo_placement"):
 		GEventBus.tower_undo_requested.emit()
 		get_viewport().set_input_as_handled()

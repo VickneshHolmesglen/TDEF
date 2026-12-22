@@ -8,5 +8,36 @@ combos = {
 "chain_lightning,earth_slam,fireball,frost_nova": &"elemental_cataclysm"
 }
 ultimate_cooldowns = {
-"elemental_cataclysm": 45.0
+"physical_ascendant": 60.0,
+"physical_overload": 50.0,
+"physical_surge": 40.0,
+"ranged_ascendant": 60.0,
+"ranged_overload": 50.0,
+"ranged_surge": 40.0,
+"elemental_ascendant": 60.0,
+"elemental_overload": 50.0,
+"elemental_surge": 40.0,
+"support_ascendant": 60.0,
+"support_overload": 50.0,
+"support_surge": 40.0,
+"elemental_physical_fusion": 50.0,
+"elemental_ranged_fusion": 50.0,
+"elemental_support_fusion": 50.0,
+"physical_ranged_fusion": 50.0,
+"physical_support_fusion": 50.0,
+"ranged_support_fusion": 50.0,
+"convergence": 60.0
+}
+shapes = {
+"ascendant": {"power": 5.0, "radius_cells": 4.0, "rider_scale": 1.5},
+"overload": {"power": 4.5, "radius_cells": 3.5, "rider_scale": 1.25},
+"fusion": {"power": 4.0, "radius_cells": 3.5, "rider_scale": 1.0},
+"surge": {"power": 3.5, "radius_cells": 3.0, "rider_scale": 1.0},
+"convergence": {"power": 3.0, "radius_cells": 4.5, "rider_scale": 0.75}
+}
+riders = {
+"physical": {"stun_s": 1.5},
+"ranged": {"mark_bonus": 0.2, "mark_s": 6.0},
+"elemental": {"burn_share": 0.12, "burn_s": 4.0},
+"support": {"heal_share": 0.25}
 }

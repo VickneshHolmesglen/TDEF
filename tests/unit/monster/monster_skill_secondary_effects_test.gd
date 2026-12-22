@@ -173,3 +173,34 @@ func test_zone_slow_refreshes_one_instance_per_source_and_expires() -> void:
 	_mm._pass1b_status_effects(0.7)
 	assert_int(m.active_slow_effects.size()).is_equal(0)
 	assert_float(_mm._effective_speed(m)).is_equal_approx(1.0, 0.0001)
+
+
+## Ultimate riders (2026-12-23, GDD hero.md Rule 10a): one per skill category,
+## scaled by the shape (convergence carries all of them at 75 %).
+func test_ultimate_physical_stuns_and_nothing_else() -> void:
+	var e: MonsterEntity = _spawn(100.0)
+
+	_hit(&"physical_ascendant", e.entity_id)
+
+	assert_float(e.stun_remaining).is_equal_approx(2.25, 0.001)
+	assert_float(e.vulnerability_remaining).is_equal(0.0)
+	assert_array(e.active_status_effects).is_empty()
+
+
+func test_ultimate_convergence_stuns_marks_and_burns() -> void:
+	var e: MonsterEntity = _spawn(100.0)
+
+	_hit(&"convergence", e.entity_id)
+
+	assert_float(e.stun_remaining).is_equal_approx(1.125, 0.001)
+	assert_float(e.vulnerability_bonus).is_equal_approx(0.15, 0.001)
+	assert_array(e.active_status_effects).has_size(1)
+
+
+func test_ultimate_support_only_leaves_the_monster_alone() -> void:
+	var e: MonsterEntity = _spawn(100.0)
+
+	_hit(&"support_surge", e.entity_id)
+
+	assert_float(e.stun_remaining).is_equal(0.0)
+	assert_array(e.active_status_effects).is_empty()

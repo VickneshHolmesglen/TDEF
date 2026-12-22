@@ -358,10 +358,9 @@ func _build_button_content(button: Button, texture: Texture2D, label_text: Strin
 ## skill_id — see hero-skill-build.md's own AC-21/AC-22 orphan handling;
 ## this screen still needs to show SOMETHING for it, not a blank button).
 ## Ultimates have no SkillDefinitionResource, so _skill_label() would echo
-## the raw id ("physical_ascendant") -- derive a readable name instead.
+## the raw id ("physical_ascendant") -- use the Ultimate's own name instead.
 func _ultimate_display_name(ultimate_id: String) -> String:
-	var label: String = _skill_label(ultimate_id)
-	return ultimate_id.capitalize() if label == ultimate_id else label
+	return UltimateComboTable.display_name(StringName(ultimate_id))
 
 
 func _skill_label(skill_id: String) -> String:

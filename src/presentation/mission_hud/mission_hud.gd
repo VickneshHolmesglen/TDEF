@@ -45,6 +45,12 @@ const ENTRANCES_BANNER_SECONDS: float = 6.0
 @onready var _combat_cluster: Control = $CombatCluster
 @onready var _ultimate_button: Button = $CombatCluster/UltimateButton
 var _ultimate_focus_ring: Panel = null
+var _ultimate_meter: UltimateMeter = null
+## Ultimate (2026-12-23): the whole screen flashes in its colour, then fades.
+const ULTIMATE_FLASH_ALPHA: float = 0.42
+const ULTIMATE_FLASH_SECONDS: float = 0.4
+var _ultimate_flash: ColorRect = null
+var _ultimate_flash_tween: Tween = null
 
 # Story 011 (Rule 4 visual half, PC-4, Interactions table): Combat Cluster
 # live-data widgets — pure renderers, no mutation logic of their own beyond
@@ -246,6 +252,10 @@ func _ready() -> void:
 	GEventBus.wave_completed.connect(_on_wave_completed)
 	GEventBus.hero_skill_cooldown_updated.connect(_on_hero_skill_cooldown_updated)
 	_ultimate_button.pressed.connect(_on_ultimate_pressed)
+	_build_ultimate_meter()
+	GEventBus.ultimate_skill_changed.connect(_on_ultimate_skill_changed)
+	GEventBus.hero_ultimate_unleashed.connect(_on_hero_ultimate_unleashed)
+	GEventBus.hero_ultimate_out_of_reach.connect(_on_hero_ultimate_out_of_reach)
 	_build_ultimate_focus_ring()
 	_ultimate_button.focus_entered.connect(_update_ultimate_focus_ring)
 	_ultimate_button.focus_exited.connect(_update_ultimate_focus_ring)
@@ -789,10 +799,57 @@ func _fire_boss_confirmation_pulse(cell: Vector2i) -> void:
 ## AC-46/AC-50: filters to skill_slot 4 (Hero.ULTIMATE_SLOT_INDEX) only —
 ## slots 0-3 are discarded, not routed anywhere in this story. AC-47: setting
 ## Button.disabled fully blocks input (not just a visual dim).
-func _on_hero_skill_cooldown_updated(skill_slot: int, cooldown_remaining: float, _cooldown_max: float) -> void:
+func _on_hero_skill_cooldown_updated(skill_slot: int, cooldown_remaining: float, cooldown_max: float) -> void:
 	if skill_slot != Hero.ULTIMATE_SLOT_INDEX:
 		return
-	_ultimate_button.disabled = cooldown_remaining > 0.0
+	_ultimate_meter.set_cooldown(cooldown_remaining, cooldown_max)
+	_refresh_ultimate_button()
+
+
+## The meter covers the button's own text; the flash sits under every panel.
+func _build_ultimate_meter() -> void:
+	_ultimate_meter = UltimateMeter.new()
+	_ultimate_button.text = ""
+	_ultimate_button.add_child(_ultimate_meter)
+	_ultimate_flash = ColorRect.new()
+	_ultimate_flash.name = "UltimateFlash"
+	_ultimate_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ultimate_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ultimate_flash.visible = false
+	add_child(_ultimate_flash)
+	move_child(_ultimate_flash, 0)
+	_on_ultimate_skill_changed(GHeroSkillBuild.get_all_slot_bindings()["U"])
+
+
+## Hero Skill Build resolved a (new) Ultimate; the hero drops any cooldown with it.
+func _on_ultimate_skill_changed(ultimate_id: String) -> void:
+	_ultimate_meter.set_ultimate(StringName(ultimate_id))
+	var table: UltimateComboTable = GGameDataRegistry.get_ultimate_combo_table()
+	_ultimate_button.tooltip_text = tr("HUD_ULTIMATE_LOCKED_HINT")
+	if _ultimate_meter.has_ultimate() and table != null:
+		_ultimate_button.tooltip_text = table.describe(StringName(ultimate_id))
+	_refresh_ultimate_button()
+
+
+func _refresh_ultimate_button() -> void:
+	_ultimate_button.disabled = not _ultimate_meter.has_ultimate() or _ultimate_meter.get_charge() < 1.0
+
+
+## Reduce Motion: no full-screen flash.
+func _on_hero_ultimate_unleashed(ultimate_id: StringName, _world_position: Vector2, _radius: float) -> void:
+	if ReduceMotion.enabled():
+		return
+	if _ultimate_flash_tween != null and _ultimate_flash_tween.is_valid():
+		_ultimate_flash_tween.kill()
+	_ultimate_flash.color = Color(UltimateMeter.color_for(ultimate_id).lightened(0.5), ULTIMATE_FLASH_ALPHA)
+	_ultimate_flash.visible = true
+	_ultimate_flash_tween = create_tween()
+	_ultimate_flash_tween.tween_property(_ultimate_flash, "color:a", 0.0, ULTIMATE_FLASH_SECONDS).set_ease(Tween.EASE_OUT)
+	_ultimate_flash_tween.tween_callback(_ultimate_flash.hide)
+
+
+func _on_hero_ultimate_out_of_reach() -> void:
+	_ultimate_meter.show_note(tr("HUD_ULTIMATE_NO_TARGET"))
 
 
 ## AC-48: synchronous, no payload. AC-49: no local cooldown prediction/reset

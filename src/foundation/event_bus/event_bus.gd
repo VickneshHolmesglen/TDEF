@@ -341,6 +341,15 @@ signal hero_skill_cooldown_updated(skill_slot: int, cooldown_remaining: float, c
 ## Key subscribers: Hero System (effect resolution + cooldown start).
 signal hero_ultimate_activated()
 
+## Ultimate (2026-12-23, GDD hero.md Rule 10a): it fired at `world_position`,
+## reaching `radius` world units. Emitted by Hero System just before its hits.
+## Key subscribers: MissionScene (blast effect), Mission HUD (screen flash), Audio.
+signal hero_ultimate_unleashed(ultimate_id: StringName, world_position: Vector2, radius: float)
+
+## The Ultimate was ready but nothing stood in its reach; no charge was spent.
+## Emitted by: Hero System. Key subscribers: Mission HUD (note on the meter).
+signal hero_ultimate_out_of_reach()
+
 ## Hero accumulates enough proximity time to unlock a new class identity.
 ## is_deep: false for the 30s primary-class unlock, true for the 90s deep-class unlock.
 ## Key subscribers: Tower Mastery, Mission HUD, Audio.

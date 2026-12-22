@@ -79,6 +79,8 @@ And sometimes the plan breaks. The boss is immune to fire and your entire kill c
 
 10. The **Ultimate** is not a standalone skill. It is derived at adventure start from the combination of the 4 equipped active skills via a lookup table. Different combinations produce different Ultimates. When any active skill slot changes mid-adventure, the Ultimate recomputes immediately. The Ultimate has its own cooldown defined by its data entry.
 
+10a. **Ultimate effects** (2026-12-23): R, gamepad Y or the HUD button fires a blast around the Hero that hits every targetable monster in reach. The Ultimate's shape sets its size and its skill categories set the extras; all numbers live in `ultimate_combo_table.tres`. Shapes (power / reach in cells / extras' strength / cooldown): ascendant 5.0 / 4 / x1.5 / 60 s, overload 4.5 / 3.5 / x1.25 / 50 s, fusion 4.0 / 3.5 / x1 / 50 s, surge 3.5 / 3 / x1 / 40 s, convergence 3.0 / 4.5 / x0.75 / 60 s. Extras: physical stuns 1.5 s (half on bosses, breaks a Wrath), ranged marks for +20 % damage taken for 6 s, elemental burns 12 % of max HP over 4 s, support heals the Hero 25 % of max HP. With nothing in reach it does not fire and keeps its charge. CDR does not apply. It starts each mission charged; the HUD button is a meter that fills as it recharges and glows when ready. Firing flashes the screen (not with Reduce Motion).
+
 11. Skills are **per-adventure**: they persist across all missions in a single playthrough and reset to empty on a new game.
 
 12. CDR applies to active skill cooldowns: `effective_cooldown = base_cooldown × (1 − CDR_fraction)`. Minimum effective cooldown: **0.5 seconds** regardless of CDR.

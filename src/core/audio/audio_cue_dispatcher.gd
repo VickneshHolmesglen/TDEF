@@ -584,7 +584,7 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.monster_breached, func(entity_id: int, _b: StringName, _c: int) -> void:
 			_forget_monster(entity_id)
 			dispatch_cue(&"monster_breached"))
-	_wire(GEventBus.hero_ultimate_activated, func() -> void: dispatch_cue(&"hero_ultimate_activated"))
+	_wire(GEventBus.hero_ultimate_unleashed, func(_a: StringName, _b: Vector2, _c: float) -> void: dispatch_cue(&"hero_ultimate_activated"))
 	_wire(GEventBus.hero_leveled_up, func(_a: int) -> void: dispatch_cue(&"hero_leveled_up"))
 	_wire(GEventBus.tower_sell_requested, func(_a: int) -> void: dispatch_cue(&"tower_sell_requested"))
 	_wire(GEventBus.recipe_discovered, func(_a: String, _b: String) -> void: dispatch_cue(&"recipe_discovered"))

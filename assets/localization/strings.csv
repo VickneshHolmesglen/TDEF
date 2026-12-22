@@ -591,3 +591,32 @@ HERO_LEVEL_UP_GAINS,"+%d HP   +%d attack   +%d magic"
 HUD_HERO_LEVEL,Level %d
 HUD_HERO_XP,%d / %d XP
 HUD_HERO_XP_MAX,Max level
+ULTIMATE_PHYSICAL_ASCENDANT,Mountainbreaker
+ULTIMATE_PHYSICAL_OVERLOAD,Earthrend
+ULTIMATE_PHYSICAL_SURGE,Shockwave
+ULTIMATE_RANGED_ASCENDANT,Skyfall Volley
+ULTIMATE_RANGED_OVERLOAD,Storm of Arrows
+ULTIMATE_RANGED_SURGE,Quickfire Burst
+ULTIMATE_ELEMENTAL_ASCENDANT,Worldfire
+ULTIMATE_ELEMENTAL_OVERLOAD,Inferno Crown
+ULTIMATE_ELEMENTAL_SURGE,Flare Burst
+ULTIMATE_SUPPORT_ASCENDANT,Sanctum's Grace
+ULTIMATE_SUPPORT_OVERLOAD,Dawnlight
+ULTIMATE_SUPPORT_SURGE,Mending Pulse
+ULTIMATE_ELEMENTAL_PHYSICAL_FUSION,Magma Quake
+ULTIMATE_ELEMENTAL_RANGED_FUSION,Burning Rain
+ULTIMATE_ELEMENTAL_SUPPORT_FUSION,Phoenix Light
+ULTIMATE_PHYSICAL_RANGED_FUSION,Siegebreaker
+ULTIMATE_PHYSICAL_SUPPORT_FUSION,Guardian's Oath
+ULTIMATE_RANGED_SUPPORT_FUSION,Falcon's Blessing
+ULTIMATE_CONVERGENCE,Convergence
+HUD_ULTIMATE_READY,Ready: R
+HUD_ULTIMATE_CHARGING,Charging: %d s
+HUD_ULTIMATE_LOCKED,Equip 4 skills
+HUD_ULTIMATE_NO_TARGET,Nothing in reach
+HUD_ULTIMATE_LOCKED_HINT,Equip a skill in all four slots at the Sanctuary to gain an Ultimate.
+ULTIMATE_DESC_BLAST,A blast around the hero: %d%% power to everything within %.1f cells.
+ULTIMATE_DESC_PHYSICAL,Stuns for %.1f s (half on bosses).
+ULTIMATE_DESC_RANGED,Targets take %d%% more damage for %.0f s.
+ULTIMATE_DESC_ELEMENTAL,Burns away %d%% of their health over %.0f s.
+ULTIMATE_DESC_SUPPORT,Heals the hero for %d%% of max health.

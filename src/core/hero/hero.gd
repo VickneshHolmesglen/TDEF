@@ -533,6 +533,8 @@ var _ultimate_cooldown_timer: Timer
 ## for any slot with not timer.is_stopped()"). Built in _ready().
 const COOLDOWN_BROADCAST_INTERVAL_S: float = 1.0
 const ULTIMATE_SLOT_INDEX: int = 4
+## Seconds of wind-up shown before the Ultimate's slam pose lands.
+const ULTIMATE_POSE_LEAD_S: float = 0.1
 var _cooldown_broadcast_timer: Timer
 
 
@@ -932,11 +934,12 @@ func _ready() -> void:
 	# active skill slot (A-D). Not autostarted — a slot's timer only starts once
 	# that slot's skill is actually activated (_start_cooldown_timer()).
 	_skill_cooldown_timers.clear()
-	for _i in range(4):
+	for i: int in range(4):
 		var cooldown_timer := Timer.new()
 		cooldown_timer.one_shot = true
 		cooldown_timer.autostart = false
 		add_child(cooldown_timer)
+		cooldown_timer.timeout.connect(_on_cooldown_finished.bind(i, cooldown_timer))
 		_skill_cooldown_timers.append(cooldown_timer)
 
 	# TD-hero-003 (fixed): Ultimate's own cooldown timer + per-second broadcast timer.
@@ -944,6 +947,7 @@ func _ready() -> void:
 	_ultimate_cooldown_timer.one_shot = true
 	_ultimate_cooldown_timer.autostart = false
 	add_child(_ultimate_cooldown_timer)
+	_ultimate_cooldown_timer.timeout.connect(_on_cooldown_finished.bind(ULTIMATE_SLOT_INDEX, _ultimate_cooldown_timer))
 
 	_cooldown_broadcast_timer = Timer.new()
 	_cooldown_broadcast_timer.wait_time = COOLDOWN_BROADCAST_INTERVAL_S
@@ -1923,26 +1927,67 @@ func _start_cooldown_timer(slot_index: int, effective_cooldown: float) -> void:
 ## -> _ultimate_id == &""). No-op if still on cooldown (reject reactivation).
 ## Rule 12's CDR formula does NOT apply here — it is explicitly scoped to
 ## "active skill cooldowns" only; the raw data-defined cooldown is used as-is.
-## No effect resolution — same gap as activate_skill() (no consumer of
-## hero_skill_activated/an Ultimate-effect signal exists anywhere yet).
+##
+## Rule 10a (2026-12-23): the blast strikes every targetable monster in reach;
+## MonsterManager adds the categories' riders per hit. Nothing in reach: refused,
+## the charge is kept.
 func _on_hero_ultimate_activated() -> void:
 	# "EMPTY" is Hero Skill Build's own sentinel for "fewer than 4 slots
 	# filled" (ADR-0030) — never a real, cooldown-having ultimate_id. Guarded
 	# here alongside the pre-Hero-Skill-Build &"" default so a no-resolved-
 	# Ultimate activation attempt is a silent no-op, not a spurious
 	# "no cooldown data" error log (code review fix).
-	if _ultimate_id == &"" or _ultimate_id == &"EMPTY":
+	if _phase == HeroPhase.DEAD or _ultimate_id == &"" or _ultimate_id == &"EMPTY":
 		return
 	if not _ultimate_cooldown_timer.is_stopped():
 		return
 	var table: UltimateComboTable = GGameDataRegistry.get_ultimate_combo_table()
 	var cooldown: float = 0.0 if table == null else table.get_cooldown_for_ultimate(_ultimate_id)
-	if cooldown <= 0.0:
-		push_error("[Hero] No cooldown data for ultimate_id '%s' — Ultimate not activated." % _ultimate_id)
+	var effect: Dictionary = {} if table == null else table.get_effect(_ultimate_id)
+	if cooldown <= 0.0 or effect.is_empty():
+		push_error("[Hero] No cooldown or effect data for ultimate_id '%s' — Ultimate not activated." % _ultimate_id)
 		return
-	_ultimate_cooldown_timer.stop()
-	_ultimate_cooldown_timer.wait_time = cooldown
-	_ultimate_cooldown_timer.start()
+	var centre: Vector2 = global_position
+	var radius: float = float(effect["radius_cells"]) * GGrid.get_cell_size()
+	var in_reach: Callable = func(world_pos: Vector2) -> bool: return centre.distance_to(world_pos) <= radius
+	if not _any_targetable_in(in_reach):
+		GEventBus.hero_ultimate_out_of_reach.emit()
+		return
+	_ultimate_cooldown_timer.start(cooldown)
+	GEventBus.hero_skill_cooldown_updated.emit(ULTIMATE_SLOT_INDEX, cooldown, cooldown)
+	_pose_ultimate()
+	GEventBus.hero_ultimate_unleashed.emit(_ultimate_id, centre, radius)
+	apply_heal(roundi(_max_hp * table.get_rider(_ultimate_id, "support", "heal_share")))
+	var blast := SkillDefinitionResource.new()
+	blast.effect_data = HeroSkillEffectResource.new()
+	blast.effect_data.damage_type = effect["damage_type"]
+	blast.effect_data.skill_power_coefficient = effect["power"]
+	_strike_monsters(blast, _ultimate_id, in_reach)
+
+
+## True if any targetable monster's live world position passes `in_area`.
+func _any_targetable_in(in_area: Callable) -> bool:
+	for entity_id: int in _monster_cache:
+		if _is_targetable(entity_id) \
+				and in_area.call(_monster_world_position(entity_id, _monster_cache[entity_id]["cell"] as Vector2i)):
+			return true
+	return false
+
+
+## The Ultimate looks like the combo's slam. The combo starts over after it, so
+## the next blow does not cut the pose short.
+func _pose_ultimate() -> void:
+	_combo_step = 0
+	_swing_started = false
+	_attack_timer.start(_tuning().auto_attack_interval_s)
+	if _model != null and is_instance_valid(_scenery):
+		_model.play_swing(COMBO_FINISHER, _facing, ULTIMATE_POSE_LEAD_S, _scenery.get_z_stretch())
+
+
+## A cooldown ended: tell the HUD at once (the 1 s broadcast only covers slots
+## still cooling down, so without this the button would stay disabled).
+func _on_cooldown_finished(slot_index: int, timer: Timer) -> void:
+	GEventBus.hero_skill_cooldown_updated.emit(slot_index, 0.0, timer.wait_time)
 
 
 ## TD-hero-003 (fixed): fires every COOLDOWN_BROADCAST_INTERVAL_S (1s) for
