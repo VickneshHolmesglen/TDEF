@@ -128,6 +128,21 @@ func test_delayed_show_is_pending_then_shows() -> void:
 	assert_bool(_screen.is_show_pending()).is_false()
 
 
+## Boss loot chest (2026-12-23): the panel must not cover a chest that is still opening.
+func test_victory_waits_for_an_opening_boss_chest() -> void:
+	_screen._victory_delay = 0.01
+	var chest: BossLootChest = auto_free(BossLootChest.new())
+	chest.set_process(false)
+	add_child(chest)
+	GEventBus.mission_phase_changed.emit("WAVE_ACTIVE", "MISSION_COMPLETE", 0.0)
+	await await_millis(120)
+	assert_bool(_screen.is_showing()).is_false()
+	assert_bool(_screen.is_show_pending()).is_true()
+	chest._time = BossLootChest.PANEL_FREE_AT
+	_screen._show_when_ready(MissionOutcomeScreen.Mode.VICTORY)
+	assert_bool(_screen.is_showing()).is_true()
+
+
 func test_mission_launched_cancels_pending_and_resets_stats() -> void:
 	_screen._defeat_delay = 0.2
 	_screen.get_stats().monsters_slain = 7

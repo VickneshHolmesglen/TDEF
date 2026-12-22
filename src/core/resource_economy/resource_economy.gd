@@ -131,6 +131,8 @@ const SCOUT_GRANT_SOURCE: StringName = &"mission_start_grant"
 ## precedent above. DEFEAT deliberately does NOT grant surplus — only a
 ## completed mission does, matching Formula 5's own completion-only framing.
 const PHASE_MISSION_COMPLETE: String = "MISSION_COMPLETE"
+## MonsterDiedEvent.tier of a boss.
+const BOSS_TIER: int = 2
 const SURPLUS_GRANT_SOURCE: StringName = &"mission_end_surplus_grant"
 ## Every basic tower has exactly one of each of the 4 component slots, so
 ## the grant is unconditional per standing tower — no per-slot lookup table
@@ -342,15 +344,25 @@ func _on_wave_completed(_wave_number: int, _enemies_remaining: int, _was_boss_br
 ## reaches this function at all) cannot spuriously grant a lure either — see
 ## _roll_menagerie_lure() below for why wave_reward_scalar can never leak into
 ## this roll.
+##
+## Boss loot chest (2026-12-23): a boss kill's drops are gathered and announced
+## as one boss_chest_dropped instead of a loot_dropped each. A boss chest is
+## never empty: when no table entry rolls, the first one drops anyway.
 func _process_drops(payload: MonsterDiedEvent) -> void:
 	if payload.kill_source == KILL_SOURCE_WAVE_END:
 		return
+	var chest: Dictionary[StringName, int] = {}
+	_roll_drops(payload, chest)
+	if not chest.is_empty():
+		GEventBus.boss_chest_dropped.emit(payload.world_position, chest)
+
+
+func _roll_drops(payload: MonsterDiedEvent, chest: Dictionary[StringName, int]) -> void:
 	if _roll_menagerie_lure(payload.menagerie_attraction_drop_chance):
 		# quantity=1: the GDD/story define no quantity formula for the lure
 		# (unlike Formula 2's wave-scaled math) — a fixed 1 matches the
 		# "found a single rare item" framing of a flat, unscaled chance roll.
-		GEventBus.materials_earned.emit(String(&"menagerie_lure"), 1, payload.kill_source)
-		GEventBus.loot_dropped.emit(payload.world_position, &"menagerie_lure", 1)
+		_grant_drop(payload, &"menagerie_lure", 1, chest)
 	var table: DropTableResource = _resolve_drop_table(payload)
 	if table == null:
 		return
@@ -361,9 +373,13 @@ func _process_drops(payload: MonsterDiedEvent) -> void:
 	# A golden monster's or a captain's kill drops every entry.
 	var always_drop: bool = payload.affix == MonsterManager.AFFIX_GOLDEN \
 			or payload.affix == MonsterManager.AFFIX_CAPTAIN
+	var dropped: Array[DropEntry] = []
 	for entry: DropEntry in table.entries:
-		if not always_drop and not _roll_drop_occurs(boosted_drop_rate):
-			continue
+		if always_drop or _roll_drop_occurs(boosted_drop_rate):
+			dropped.append(entry)
+	if dropped.is_empty() and payload.tier == BOSS_TIER and not table.entries.is_empty():
+		dropped.append(table.entries[0])
+	for entry: DropEntry in dropped:
 		var quantity: int = _compute_drop_quantity(
 			entry.base_quantity,
 			payload.wave_reward_scalar * MonsterManager.affix_reward_multiplier(payload.affix)
@@ -381,8 +397,17 @@ func _process_drops(payload: MonsterDiedEvent) -> void:
 			entry.base_quality_probability,
 			payload.wave_reward_scalar
 		)
-		GEventBus.materials_earned.emit(String(entry.material_id), quantity, payload.kill_source)
-		GEventBus.loot_dropped.emit(payload.world_position, entry.material_id, quantity)
+		_grant_drop(payload, entry.material_id, quantity, chest)
+
+
+## Grants one drop and announces it: into `chest` for a boss, else as a loot burst.
+func _grant_drop(payload: MonsterDiedEvent, material_id: StringName, quantity: int,
+		chest: Dictionary[StringName, int]) -> void:
+	GEventBus.materials_earned.emit(String(material_id), quantity, payload.kill_source)
+	if payload.tier == BOSS_TIER:
+		chest[material_id] = chest.get(material_id, 0) + quantity
+	else:
+		GEventBus.loot_dropped.emit(payload.world_position, material_id, quantity)
 
 
 ## Forager temperament (menagerie-rehoming spec): HABITAT bonus to drop

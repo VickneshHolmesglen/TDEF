@@ -257,6 +257,7 @@ func _ready() -> void:
 	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
 	GEventBus.supply_cache_expired.connect(_on_supply_cache_expired)
 	GEventBus.loot_dropped.connect(_on_loot_dropped)
+	GEventBus.boss_chest_dropped.connect(_on_boss_chest_dropped)
 	GEventBus.ambush_announced.connect(_on_ambush_announced)
 	GEventBus.ambush_sprung.connect(_on_ambush_sprung)
 	GEventBus.ambush_cancelled.connect(_on_ambush_cancelled)
@@ -298,6 +299,7 @@ func _exit_tree() -> void:
 	GEventBus.supply_cache_collected.disconnect(_on_supply_cache_collected)
 	GEventBus.supply_cache_expired.disconnect(_on_supply_cache_expired)
 	GEventBus.loot_dropped.disconnect(_on_loot_dropped)
+	GEventBus.boss_chest_dropped.disconnect(_on_boss_chest_dropped)
 	GEventBus.ambush_announced.disconnect(_on_ambush_announced)
 	GEventBus.ambush_sprung.disconnect(_on_ambush_sprung)
 	GEventBus.ambush_cancelled.disconnect(_on_ambush_cancelled)
@@ -737,6 +739,16 @@ func _on_loot_dropped(world_position: Vector2, material_id: StringName, quantity
 	_dynamic_visuals_root.add_child(fx)
 	fx.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
 	fx.setup(material_id, quantity, loot_target_point)
+
+
+## Boss loot chest (2026-12-23): a boss's drops come in a chest that pops out
+## of the body and bursts open (cosmetic; already granted).
+func _on_boss_chest_dropped(world_position: Vector2, contents: Dictionary[StringName, int]) -> void:
+	var fx := BossLootChest.new()
+	fx.name = "BossLootChest"
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
+	fx.setup(contents, loot_target_point, _scenery if _terrain_showing() else null, world_position)
 
 
 ## Living scenery (2026-12-10): a fresh set of bird flocks per grid

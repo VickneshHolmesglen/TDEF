@@ -74,16 +74,17 @@ static func color_for(material_id: StringName) -> Color:
 
 ## How many gems a drop of `quantity` shows, given the gems already alive.
 ## Example: gem_count_for(5, 0) -> 3; gem_count_for(5, 60) -> 1.
-static func gem_count_for(quantity: int, live: int) -> int:
+static func gem_count_for(quantity: int, live: int, max_gems: int = MAX_GEMS) -> int:
 	if live >= LIVE_GEM_SOFT_CAP:
 		return 1
-	return clampi(quantity, 1, MAX_GEMS)
+	return clampi(quantity, 1, max_gems)
 
 
 ## Starts the burst at this node's position. `target_source` returns the
 ## hero's on-screen chest point (global), or Vector2.INF when there is none.
 ## Example: fx.setup(&"ore_common", 2, func() -> Vector2: return hero_point)
-func setup(material_id: StringName, quantity: int, target_source: Callable, rng_seed: int = 0) -> void:
+func setup(material_id: StringName, quantity: int, target_source: Callable, rng_seed: int = 0,
+		max_gems: int = MAX_GEMS) -> void:
 	_material_id = material_id
 	_color = color_for(material_id)
 	_target_source = target_source
@@ -93,7 +94,7 @@ func setup(material_id: StringName, quantity: int, target_source: Callable, rng_
 		rng.seed = rng_seed
 	else:
 		rng.randomize()
-	var count: int = gem_count_for(quantity, _live_gems)
+	var count: int = gem_count_for(quantity, _live_gems, max_gems)
 	for i: int in count:
 		var angle: float = rng.randf_range(0.0, TAU)
 		var out: float = rng.randf_range(LAUNCH_OUT_MIN, LAUNCH_OUT_MAX)
@@ -112,6 +113,17 @@ func setup(material_id: StringName, quantity: int, target_source: Callable, rng_
 			&"spin": rng.randf_range(0.0, TAU),
 		})
 	_live_gems += count
+
+
+## Launches the gems from `height` px above the ground, `power` times as hard
+## (a chest's mouth rather than a corpse). Call right after setup().
+## Example: fx.launch_from(30.0, 1.4)
+func launch_from(height: float, power: float) -> void:
+	for gem: Dictionary in _gems:
+		gem[&"vel"] = (gem[&"vel"] as Vector2) * power
+		if not _still:
+			gem[&"z"] = height
+			gem[&"vz"] = float(gem[&"vz"]) * power
 
 
 ## Gems still on screen (any phase but GONE).

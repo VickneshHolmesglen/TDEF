@@ -296,9 +296,24 @@ func _on_terminal_event(mode: Mode) -> void:
 	if delay <= 0.0:
 		_show(mode)
 		return
-	_show_callback = _show.bind(mode)
+	_schedule_show(mode, delay)
+
+
+func _schedule_show(mode: Mode, delay: float) -> void:
+	_show_callback = _show_when_ready.bind(mode)
 	_show_timer = get_tree().create_timer(delay, true)
 	_show_timer.timeout.connect(_show_callback)
+
+
+## A victory waits for a boss chest that is still opening. Checked when the
+## delay ends, not when it starts: the final kill may finish the mission
+## before its chest appears.
+func _show_when_ready(mode: Mode) -> void:
+	var chest_seconds: float = BossLootChest.seconds_left(get_tree()) if mode == Mode.VICTORY else 0.0
+	if chest_seconds > 0.0:
+		_schedule_show(mode, chest_seconds)
+	else:
+		_show(mode)
 
 
 func _on_phase_changed(_previous: String, new_phase: String, _timestamp: float) -> void:

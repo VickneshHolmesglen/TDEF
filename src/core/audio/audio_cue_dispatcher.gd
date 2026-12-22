@@ -504,6 +504,8 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.monsters_raised, func(_a: int, _b: int, _c: Vector2) -> void: dispatch_cue(&"ambush_announced"))
 	# Flying carrier (2026-12-18): its cargo lands with the tower-piece thud.
 	_wire(GEventBus.carrier_dropped, func(_a: int, _b: int, _c: Vector2) -> void: dispatch_cue(&"tower_piece_landed"))
+	_wire(GEventBus.boss_chest_landed, func(_a: Vector2) -> void: dispatch_cue(&"boss_chest_landed"))
+	_wire(GEventBus.boss_chest_opened, func(_a: Vector2) -> void: dispatch_cue(&"boss_chest_opened"))
 	_wire(GEventBus.loot_picked_up, func(_a: StringName) -> void: dispatch_cue(&"loot_picked_up"))
 	_wire(GEventBus.tower_piece_landed, func(_a: int) -> void: dispatch_cue(&"tower_piece_landed"))
 	_wire(GEventBus.tower_specialized, func(tower_id: int, _b: StringName) -> void:

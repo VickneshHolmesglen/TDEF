@@ -377,7 +377,7 @@ func set_rank(rank: int, animate: bool) -> void:
 					.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tween.tween_property(node, "scale", Vector3.ONE, RANK_POP_DURATION * 0.4)
 	if _painted_style:
-		_repaint(self)
+		repaint(self)
 
 
 ## Re-shades the model for the painted-vector scenery (ADR-0045); flourishes
@@ -386,10 +386,12 @@ func set_rank(rank: int, animate: bool) -> void:
 func set_painted_style(enabled: bool) -> void:
 	_painted_style = enabled
 	if enabled:
-		_repaint(self)
+		repaint(self)
 
 
-func _repaint(root: Node) -> void:
+## Re-shades every textured mesh under `root` with the painted tower shader.
+## Example: TowerModel3D.repaint(chest_model)
+static func repaint(root: Node) -> void:
 	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if mi.mesh == null:

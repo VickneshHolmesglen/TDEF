@@ -201,6 +201,17 @@ signal loot_dropped(world_position: Vector2, material_id: StringName, quantity: 
 ## Key subscribers: audio (pickup chime).
 signal loot_picked_up(material_id: StringName)
 
+## Boss loot chest (2026-12-23): everything a boss kill dropped, material_id ->
+## quantity, in table order. Replaces that kill's loot_dropped events; the
+## materials are already granted (materials_earned), so this is presentation only.
+## Key subscribers: MissionScene (BossLootChest).
+signal boss_chest_dropped(world_position: Vector2, contents: Dictionary[StringName, int])
+
+## The boss chest hit the ground / burst open (cosmetic beats).
+## Key subscribers: audio.
+signal boss_chest_landed(world_position: Vector2)
+signal boss_chest_opened(world_position: Vector2)
+
 ## Tower build animation (2026-12-10): a placed tower's piece landed
 ## (0 base, 1 shaft, 2 crown). Cosmetic.
 ## Key subscribers: audio (build thud).

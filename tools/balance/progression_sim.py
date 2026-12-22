@@ -655,9 +655,12 @@ def mission_yield(m: Mission, a: Assumptions, rules: Rules, monsters: dict, tabl
             table = tables.get(mon["drops"])
             if table is None:
                 continue
-            for mat, qty in table["entries"]:
+            for i, (mat, qty) in enumerate(table["entries"]):
                 q = max(round(qty * scalar * a.menagerie_bonus), table["min"])
                 rate = 1.0 if captain and a.affixes else table["rate"]
+                if mon["tier"] == 2 and i == 0:
+                    # Boss chest: the first entry drops when nothing rolled.
+                    rate += (1.0 - rate) ** len(table["entries"])
                 mats[mat] += rate * q * a.drop_mult * amult
         xp += rules.wave_xp
     # A defeat keeps kill XP/drops so far; this treats a loss as a full run

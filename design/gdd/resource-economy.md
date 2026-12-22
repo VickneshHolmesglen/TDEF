@@ -92,6 +92,12 @@ a trophy or a grind meter.
    This closes Wave Manager's OQ-6 explicitly: the behavior falls out of the event contract rather
    than requiring a bespoke check in Resource Economy.
 
+   **5a. Boss chest (added 2026-12-23).** A BOSS kill's drops (table entries and lure) are announced
+   together as one `boss_chest_dropped(world_position, contents)` instead of a `loot_dropped` each. The
+   materials are granted at once as usual; the chest is presentation. A boss chest is never empty: when
+   no table entry rolls, the table's first entry drops anyway (first entry 60% -> 76% on the two-entry
+   boss tables).
+
 6. **Menagerie attraction material** (`menagerie_lure`): rolled independently from
    `monster_died.menagerie_attraction_drop_chance` (a flat 0.0–1.0 chance, per-monster-type data),
    **not** scaled by `wave_reward_scalar` — this is a rare-find mechanic, not part of the
