@@ -38,6 +38,17 @@ const DEFAULT_PATH: String = "res://assets/data/hero/hero_tuning.tres"
 @export var roll_invulnerable_s: float = 0.3
 ## Seconds from the start of a roll until the next one; dodging a blow resets it.
 @export var roll_cooldown_s: float = 2.5
+## Three-hit combo (2026-12-23): damage multiplier of the 1st, 2nd and 3rd blow.
+@export var combo_damage_multipliers: Array[float] = [1.0, 1.0, 1.5]
+## Wait after each blow, in shares of auto_attack_interval_s. They average 1,
+## so the combo keeps the attack rate: two quick sweeps, a slam, a breather.
+@export var combo_interval_shares: Array[float] = [0.75, 0.75, 1.5]
+## Seconds without a blow after which the combo starts over.
+@export var combo_hold_s: float = 2.0
+## The 3rd blow's shockwave: reach around the target in cells, and the share
+## of the blow's damage it deals to everything else standing there.
+@export var combo_splash_radius_cells: float = 1.0
+@export_range(0.0, 1.0) var combo_splash_share: float = 0.4
 
 static var _default: HeroTuning = null
 

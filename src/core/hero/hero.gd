@@ -434,6 +434,14 @@ var monster_targetable_source: Callable = Callable()
 ## not _physics_process). Built and started in _ready().
 var _attack_timer: Timer
 
+## Three-hit combo (2026-12-23, GDD Rule 6a): the blow that slams.
+const COMBO_FINISHER: int = 2
+## The next blow (0-2), seconds before the combo starts over, and whether the
+## model is already winding up for the next blow.
+var _combo_step: int = 0
+var _combo_hold_remaining: float = 0.0
+var _swing_started: bool = false
+
 ## Story-005 (ADR-0010): unified tower cache — Hero never holds a direct Tower node
 ## reference; populated and maintained exclusively via the tower_placed / tower_removed /
 ## tower_destroyed EventBus signals. Keyed by tower_id: int -> {archetype: StringName,
@@ -1055,6 +1063,7 @@ static func _fold_stat_entry(stat: StringName, value: float, new_flat: Dictionar
 ## Rules, ADR-0002) — not inside _physics_process(), which owns movement only.
 func _process(delta: float) -> void:
 	_input_direction = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	_wind_up_swing()
 	_advance_model(delta)
 	_tick_wards(delta)
 
@@ -1066,6 +1075,7 @@ func _physics_process(delta: float) -> void:
 	_tick_water_debuff(delta)
 	_handle_movement()
 	_tick_roll(delta)
+	_tick_combo(delta)
 	_update_position_tracking()
 	_update_class_proximity(delta)
 	_tick_timed_flat_buffs(delta)
@@ -1292,6 +1302,9 @@ func _broadcast_health() -> void:
 ## caller — ADR-0010 Engine Note). CDR does not affect this rate; the Timer's
 ## wait_time is a fixed constant, never derived from get_effective_stat(&"cdr").
 ##
+## Three-hit combo (Rule 6a, 2026-12-23): the interval is shared out unevenly
+## over the three blows (same average), so the handler restarts the timer.
+##
 ## Rule 4/5/6: selects the priority target (see _select_target()) and, if one exists,
 ## always hits (no miss chance), rolls a crit, and emits hero_auto_attacked
 ## synchronously with a fully pre-computed HeroAutoAttackEvent payload — D&S needs no
@@ -1306,21 +1319,45 @@ func _on_attack_timer_timeout() -> void:
 	# behind the outcome panel until Retry, and a dead Hero must not keep striking them.
 	if _phase == HeroPhase.DEAD:
 		return
+	var t: HeroTuning = _tuning()
 	var target_id: int = _select_target()
 	if target_id == -1:
+		_swing_started = false
+		_attack_timer.start(t.auto_attack_interval_s * t.combo_interval_shares[0])
 		return
-	var entry: Dictionary = _monster_cache[target_id] as Dictionary
+	var step: int = _combo_step
+	_start_swing(target_id, 0.0)
+	_swing_started = false
+	_combo_step = (step + 1) % t.combo_damage_multipliers.size()
+	_combo_hold_remaining = t.combo_hold_s
+	_attack_timer.start(t.auto_attack_interval_s * t.combo_interval_shares[step])
 
+	var payload: HeroAutoAttackEvent = _build_auto_attack(target_id)
+	payload.base_damage *= t.combo_damage_multipliers[step]
+	payload.is_crit = randf() < _effective_crit_chance()
+	payload.hero_lifesteal_fraction = get_effective_stat(&"lifesteal")
+	var target_position: Vector2 = _monster_world_position(target_id,
+			_monster_cache[target_id]["cell"] as Vector2i)
+	GEventBus.hero_auto_attacked.emit(payload)
+	var splash_radius: float = 0.0
+	if step == COMBO_FINISHER:
+		splash_radius = t.combo_splash_radius_cells * GGrid.get_cell_size()
+		_splash(target_id, target_position, splash_radius, payload.base_damage * t.combo_splash_share)
+	GEventBus.hero_combo_struck.emit(step, target_position, splash_radius)
+
+
+## Rule 6: a basic attack on `target_id` at full base damage, no crit and no
+## lifesteal (the caller adds those to the main blow only).
+func _build_auto_attack(target_id: int) -> HeroAutoAttackEvent:
+	var entry: Dictionary = _monster_cache[target_id] as Dictionary
 	var payload := HeroAutoAttackEvent.new()
 	# GDD Formula 2 (ADR-0010): damage x (1 + tower_affinity_bonus).
 	payload.base_damage = get_effective_stat(&"physical_attack") * (1.0 + get_effective_stat(&"tower_affinity"))
-	payload.is_crit = randf() < _effective_crit_chance()
 	payload.target_id = target_id
 	# CRIT_MULTIPLIER_BASE is now folded into get_effective_stat() itself
 	# (Hero Combat & Stats Redesign, 2026-09-18, _apply_stat_cap()) — no
 	# longer added here separately.
 	payload.crit_multiplier_effective = get_effective_stat(&"crit_multiplier")
-	payload.hero_lifesteal_fraction = get_effective_stat(&"lifesteal")
 	payload.hero_bonus_tier = entry.get("tier", 0) as int
 	# Auto-attack is always physical (Hero Combat & Stats Redesign,
 	# 2026-09-18, Section 3.5) — damage_type left at its "physical" default,
@@ -1329,7 +1366,49 @@ func _on_attack_timer_timeout() -> void:
 	payload.target_armor = entry.get("armor", 0.0) as float
 	payload.target_evasion = entry.get("evasion", 0.0) as float
 	payload.hero_level = _current_level
-	GEventBus.hero_auto_attacked.emit(payload)
+	return payload
+
+
+## Rule 6a: the slam's shockwave deals `damage` to every other targetable
+## monster within `radius` of the blow.
+func _splash(target_id: int, center: Vector2, radius: float, damage: float) -> void:
+	for entity_id: int in _monster_cache.keys():
+		if entity_id == target_id or not _monster_cache.has(entity_id) or not _is_targetable(entity_id):
+			continue
+		var at: Vector2 = _monster_world_position(entity_id, _monster_cache[entity_id]["cell"] as Vector2i)
+		if at.distance_to(center) > radius:
+			continue
+		var payload: HeroAutoAttackEvent = _build_auto_attack(entity_id)
+		payload.base_damage = damage
+		GEventBus.hero_auto_attacked.emit(payload)
+
+
+## The combo starts over once no blow has landed for combo_hold_s.
+func _tick_combo(delta: float) -> void:
+	_combo_hold_remaining = maxf(0.0, _combo_hold_remaining - delta)
+	if _combo_hold_remaining == 0.0:
+		_combo_step = 0
+
+
+## Starts the model's wind-up early enough that the hammer lands with the blow.
+func _wind_up_swing() -> void:
+	if _model == null or _swing_started or _phase == HeroPhase.DEAD:
+		return
+	if _attack_timer.time_left > HeroSwing.windup_seconds(_combo_step):
+		return
+	var target_id: int = _select_target()
+	if target_id != -1:
+		_start_swing(target_id, _attack_timer.time_left)
+
+
+## Swings the model at `target_id`, the blow landing in `lead` seconds. No-op
+## while it is already winding up for this blow, or without a 3D model.
+func _start_swing(target_id: int, lead: float) -> void:
+	if _swing_started or _model == null or not is_instance_valid(_scenery):
+		return
+	_swing_started = true
+	var at: Vector2 = _monster_world_position(target_id, _monster_cache[target_id]["cell"] as Vector2i)
+	_model.play_swing(_combo_step, at - global_position, lead, _scenery.get_z_stretch())
 
 
 ## Rule 4: target priority —
@@ -2086,6 +2165,9 @@ func reset_to_defaults() -> void:
 	_class_locked = false
 	_skill_slots = [&"", &"", &"", &""]
 	_phase = HeroPhase.IDLE_SANCTUARY
+	_combo_step = 0
+	_combo_hold_remaining = 0.0
+	_swing_started = false
 	_roll_remaining = 0.0
 	_roll_invulnerable_remaining = 0.0
 	_roll_cooldown_remaining = 0.0

@@ -175,6 +175,13 @@ signal hero_skill_attacked(payload: HeroSkillAttackEvent)
 ## Key subscribers: MissionScene (dash trail effect).
 signal hero_dashed(from_position: Vector2, to_position: Vector2)
 
+## Three-hit combo (2026-12-23): basic attack blow `step` (0, 1, 2 = the slam)
+## was struck at `target_position`; the slam's shockwave reaches
+## `splash_radius` world units around it (0 for the first two).
+## Emitted by: Hero System, synchronously with hero_auto_attacked.
+## Key subscribers: MissionScene (hammer wave, ground slam), Audio.
+signal hero_combo_struck(step: int, target_position: Vector2, splash_radius: float)
+
 ## Dodge roll (2026-12-23): the hero started a roll along `direction` (unit
 ## vector) lasting `duration` seconds; the next one is ready in `cooldown`.
 ## Key subscribers: MissionScene (dust), Mission HUD (dodge bar), Audio.

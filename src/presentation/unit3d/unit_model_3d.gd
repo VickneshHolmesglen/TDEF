@@ -303,6 +303,9 @@ var _overlay_tween: Tween = null
 var _base_overlay: StandardMaterial3D = null
 var _meshes: Array[GeometryInstance3D] = []
 var _skeleton: Skeleton3D = null
+## The hero's basic attack swings; null until the first play_swing.
+var _swing: HeroSwing = null
+var _swing_yaw: float = 0.0
 var _alpha: float = 1.0
 ## Scale set by build(); set_body_scale() multiplies it.
 var _base_scale: Vector3 = Vector3.ONE
@@ -447,13 +450,17 @@ func advance(world: Vector3, moved: Vector2, delta: float, z_stretch: float) -> 
 	position = world
 	visible = true
 	var dist: float = moved.length()
+	var swinging: bool = _swing != null and _swing.is_active()
+	if swinging:
+		_yaw = lerp_angle(_yaw, _swing_yaw, minf(1.0, SWING_TURN_SPEED * delta))
+		rotation.y = _yaw
 	if dist > MOVE_EPSILON:
 		# Models face +X; a 2D step (dx, dy) is (dx, 0, dy * z_stretch) in 3D.
 		var target: float = atan2(-moved.y * z_stretch, moved.x)
 		if not _has_yaw:
 			_yaw = target
 			_has_yaw = true
-		else:
+		elif not swinging:
 			_yaw = lerp_angle(_yaw, target, minf(1.0, TURN_SPEED * delta))
 		rotation.y = _yaw
 		_phase = fposmod(_phase + dist / STRIDE_PX, 1.0)
@@ -461,6 +468,10 @@ func advance(world: Vector3, moved: Vector2, delta: float, z_stretch: float) -> 
 	else:
 		_pose(REST_TIME)
 	_apply_gait(dist > MOVE_EPSILON, delta)
+	if swinging:
+		var hop: float = _swing.apply(delta)
+		if _gait != null:
+			_gait.position.y += hop
 
 
 ## The model's gait (GaitStyle). Flyers always flutter.
@@ -702,6 +713,35 @@ func _pose_roll(t: float) -> void:
 	var turn := Basis(Vector3.BACK, -TAU * t).scaled(Vector3.ONE * tuck)
 	var middle := Vector3(0.0, _roll_pivot_m, 0.0)
 	_curl.transform = Transform3D(turn, middle * tuck - turn * middle)
+
+
+## How fast the body turns to face its blow (radians per second share, like
+## TURN_SPEED but snappier).
+const SWING_TURN_SPEED: float = 26.0
+
+
+## The hero's basic attack (HeroSwing): swing `step` (0-2) toward the 2D
+## `direction`, the blow landing in `lead` seconds. The legs keep walking.
+## Reduce Motion: only the turn toward the target.
+## Example: `hero_model.play_swing(2, target - hero_position, 0.3, z_stretch)`
+func play_swing(step: int, direction: Vector2, lead: float, z_stretch: float) -> void:
+	if _dying or _skeleton == null:
+		return
+	if direction != Vector2.ZERO:
+		_swing_yaw = atan2(-direction.y * z_stretch, direction.x)
+		_has_yaw = true
+	if ReduceMotion.enabled():
+		_yaw = _swing_yaw
+		rotation.y = _yaw
+		return
+	if _swing == null:
+		_swing = HeroSwing.new(_skeleton)
+	_swing.start(step, lead)
+
+
+## The hero's swing player, or null before the first play_swing.
+func get_swing() -> HeroSwing:
+	return _swing
 
 
 ## True while rolled up (set_curled).

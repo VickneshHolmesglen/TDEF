@@ -57,6 +57,8 @@ const REACTION_NOTE_OFFSET: Vector2 = Vector2(0.0, -64.0)
 const REACTION_TRAUMA: float = 0.22
 ## Siege breaker slam (2026-12-18): shake trauma per blow on a tower.
 const SIEGE_SLAM_TRAUMA: float = 0.18
+## Hero combo slam (2026-12-23): it lands every 3 s, so only a light shake.
+const HERO_SLAM_TRAUMA: float = 0.24
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/PlacementRejectFlash.tscn")
 const TowerDestroyVFXScene: PackedScene = preload("res://src/scenes/TowerDestroyVFX.tscn")
@@ -255,6 +257,7 @@ func _ready() -> void:
 	GEventBus.stolen_gold_recovered.connect(_on_thief_gold_burst)
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
 	GEventBus.hero_dashed.connect(_on_hero_dashed)
+	GEventBus.hero_combo_struck.connect(_on_hero_combo_struck)
 	GEventBus.hero_rolled.connect(_on_hero_rolled)
 	GEventBus.hero_dodged_blow.connect(_on_hero_dodged_blow)
 	GEventBus.hero_ward_planted.connect(_on_hero_ward_planted)
@@ -299,6 +302,7 @@ func _exit_tree() -> void:
 	GEventBus.stolen_gold_recovered.disconnect(_on_thief_gold_burst)
 	GEventBus.tower_inspected.disconnect(_on_tower_inspected)
 	GEventBus.hero_dashed.disconnect(_on_hero_dashed)
+	GEventBus.hero_combo_struck.disconnect(_on_hero_combo_struck)
 	GEventBus.hero_rolled.disconnect(_on_hero_rolled)
 	GEventBus.hero_dodged_blow.disconnect(_on_hero_dodged_blow)
 	GEventBus.hero_ward_planted.disconnect(_on_hero_ward_planted)
@@ -721,6 +725,19 @@ func _on_hero_dashed(from_position: Vector2, to_position: Vector2) -> void:
 	_dynamic_visuals_root.add_child(fx)
 	fx.global_position = to_position
 	fx.setup(from_position - to_position)
+
+
+## Three-hit combo (2026-12-23): the blow travels to its target; the slam
+## shakes the ground a little.
+func _on_hero_combo_struck(step: int, target_position: Vector2, splash_radius: float) -> void:
+	var fx := HeroComboEffect.new()
+	fx.name = "HeroComboEffect"
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = target_position - Vector2(0.0, _terrain_lift(target_position))
+	fx.setup(step, _hero_feet_on_screen() - fx.global_position, splash_radius)
+	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
+	if step == Hero.COMBO_FINISHER and impact != null:
+		impact.shake(HERO_SLAM_TRAUMA)
 
 
 ## Dodge roll (2026-12-23): dust kicked up along the way.
