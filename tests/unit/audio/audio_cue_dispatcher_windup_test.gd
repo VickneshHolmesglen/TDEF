@@ -56,6 +56,12 @@ func test_windup_warning_is_rate_limited_to_one_per_gap() -> void:
 	assert_int(_dispatcher.get_dispatch_count()).is_equal(2)
 
 
+func test_tower_windup_plays_the_warning_cue() -> void:
+	GEventBus.monster_tower_attack_winding_up.emit(1, 4, 0.8)
+	assert_int(_dispatcher.get_dispatch_count()).is_equal(1)
+	assert_that(_dispatcher.get_last_played_event()).is_equal(&"monster_windup_warning")
+
+
 func test_whiff_dispatches_only_on_miss() -> void:
 	GEventBus.monster_hero_attack_resolved.emit(1, true)
 	assert_int(_dispatcher.get_dispatch_count()).is_equal(0)

@@ -86,8 +86,10 @@ var monster_instance: MonsterInstance = null
 ## Frames remaining before next tower scan. Initialized to 0 so BOSS scans on its first frame.
 var boss_scan_frames_remaining: int = 0
 
-## Frames remaining in the attack-telegraph animation before boss_tower_attack_attempted emits.
-var boss_attack_prepare_remaining: int = 0
+## Seconds left in the wind-up of a blow at a tower, before
+## boss_tower_attack_attempted emits (0 = none). Was a 4-frame count until
+## 2026-12-23 (boss attack warnings).
+var boss_attack_prepare_remaining: float = 0.0
 
 ## Seconds until the BOSS can start another attack sequence. Starts at 0 (can attack immediately).
 var boss_attack_cooldown_remaining: float = 0.0
@@ -156,6 +158,10 @@ var ambush_surface_remaining: float = 0.0
 var sabotage_cooldown_remaining: float = 0.0
 ## Siege (2026-12-18): seconds until the next tower slam.
 var siege_cooldown_remaining: float = 0.0
+## Siege wind-up (2026-12-23): seconds until the slam lands on siege_target_id
+## (0 / -1 = no slam in flight).
+var siege_windup_remaining: float = 0.0
+var siege_target_id: int = -1
 ## Shield-bearer guard (2026-12-07): share of tower damage blocked this frame
 ## (0 = unguarded). Recomputed every frame by MonsterManager._pass2d_shield_guard.
 var guard_reduction: float = 0.0

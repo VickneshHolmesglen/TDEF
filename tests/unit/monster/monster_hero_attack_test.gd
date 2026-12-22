@@ -254,7 +254,7 @@ func test_boss_targets_the_hero_when_strictly_closer_than_the_closest_tower() ->
 	_mm._pass2_boss_logic(1.0 / 60.0)
 	assert_int(boss.boss_locked_target_id).is_equal(MonsterManager.HERO_TARGET_ID)
 	assert_float(boss.hero_windup_remaining).is_equal_approx(1.0, 0.0001)
-	assert_int(boss.boss_attack_prepare_remaining).is_equal(0)
+	assert_float(boss.boss_attack_prepare_remaining).is_equal(0.0)
 	await get_tree().process_frame  # emitted deferred (ADR-0001 Rule 2)
 	assert_int(_spy.count("monster_hero_attack_winding_up")).is_equal(1)
 
@@ -265,7 +265,7 @@ func test_boss_targets_the_tower_when_it_is_closer_than_the_hero() -> void:
 	_grid.towers_at_distance = {42: 1}        # tower distance 1
 	_mm._pass2_boss_logic(1.0 / 60.0)
 	assert_int(boss.boss_locked_target_id).is_equal(42)
-	assert_int(boss.boss_attack_prepare_remaining).is_greater(0)
+	assert_float(boss.boss_attack_prepare_remaining).is_greater(0.0)
 	assert_float(boss.hero_windup_remaining).is_equal(0.0)
 
 
@@ -310,7 +310,7 @@ func test_boss_with_nothing_in_range_does_nothing() -> void:
 	_mm._pass2_boss_logic(1.0 / 60.0)
 	assert_int(boss.boss_locked_target_id).is_equal(-1)
 	assert_float(boss.hero_windup_remaining).is_equal(0.0)
-	assert_int(boss.boss_attack_prepare_remaining).is_equal(0)
+	assert_float(boss.boss_attack_prepare_remaining).is_equal(0.0)
 
 
 func test_boss_hero_attack_fires_with_the_boss_damage() -> void:
@@ -344,7 +344,7 @@ func test_only_one_windup_in_flight_a_hero_windup_blocks_a_tower_prepare() -> vo
 	_mm._pass2_boss_logic(1.0 / 60.0)      # Hero locked (distance 1 < 3)
 	boss.boss_scan_frames_remaining = 0    # force another scan next pass
 	_mm._pass2_boss_logic(1.0 / 60.0)
-	assert_int(boss.boss_attack_prepare_remaining).is_equal(0)
+	assert_float(boss.boss_attack_prepare_remaining).is_equal(0.0)
 	assert_int(boss.boss_locked_target_id).is_equal(MonsterManager.HERO_TARGET_ID)
 
 

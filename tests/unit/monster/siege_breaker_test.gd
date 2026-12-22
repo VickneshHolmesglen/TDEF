@@ -3,8 +3,8 @@ extends GdUnitTestSuite
 ## Siege breaker role (2026-12-18, Queue "Siege monster: attacks towers next
 ## to the path"). Every siege_interval_seconds it slams the nearest tower
 ## within siege_range_cells for siege_damage HP (MonsterManager ->
-## tower_siege_sink -> TowerSystem.siege_nearest_tower -> damage_tower) and
-## stands still for MonsterManager.SIEGE_HOLD_SECONDS. Stub pattern mirrors
+## tower_siege_sink -> TowerSystem.siege_tower -> damage_tower) after
+## standing still to wind up for MonsterManager.SIEGE_HOLD_SECONDS. Stub pattern mirrors
 ## saboteur_test.gd.
 
 class _StubGrid extends RefCounted:
@@ -19,8 +19,13 @@ class _StubGrid extends RefCounted:
 	func world_to_cell(pos: Vector2) -> Vector2i:
 		return Vector2i(int(pos.x / 64.0), int(pos.y / 64.0))
 
+	var towers: Array[int] = []
+
 	func get_towers_in_range(_center: Vector2i, _radius: int) -> Array[int]:
-		return []
+		return towers
+
+	func get_tower_center(_id: int) -> Vector2:
+		return Vector2(64.0, 0.0)
 
 	func remove_tower(tower_id: int) -> void:
 		removed.append(tower_id)
@@ -73,11 +78,16 @@ func _spawn(res: MonsterResource) -> MonsterEntity:
 	return _mm.spawn_monster(res.monster_id, Vector2i(0, 0), 1, 1)
 
 
-## A sink that records each slam and answers with `answer`.
-func _sink(answer: int) -> Callable:
-	return func(source: Vector2, range_cells: float, damage: float) -> int:
-		_calls.append([source, range_cells, damage])
-		return answer
+## Puts tower 4 one cell from the spawn.
+func _tower_in_reach() -> void:
+	(_mm._grid as _StubGrid).towers = [4]
+
+
+## A sink that records each slam and answers with `landed`.
+func _sink(landed: bool = true) -> Callable:
+	return func(tower_id: int, damage: float, source: Vector2) -> bool:
+		_calls.append([tower_id, damage, source])
+		return landed
 
 
 func _tower(ts: TowerSystem, id: int, pos: Vector2, hp: float = 100.0) -> TowerMissionState:
@@ -93,47 +103,64 @@ func _tower(ts: TowerSystem, id: int, pos: Vector2, hp: float = 100.0) -> TowerM
 	return state
 
 
-func test_breaker_slams_after_interval_and_stands_still() -> void:
+func test_breaker_winds_up_standing_still_then_slams() -> void:
 	# Arrange
 	var m := _spawn(_breaker())
-	_mm.tower_siege_sink = _sink(4)
+	_tower_in_reach()
+	_mm.tower_siege_sink = _sink()
 	# Act + Assert: nothing until the interval runs out
 	_mm._pass2c_archetype_behaviours(2.9)
 	assert_int(_calls.size()).is_equal(0)
 	assert_float(_mm._effective_speed(m)).is_greater(0.0)
+	# It marks the tower and plants its feet; nothing has landed yet
 	_mm._pass2c_archetype_behaviours(0.2)
-	assert_int(_calls.size()).is_equal(1)
-	assert_float(_calls[0][1] as float).is_equal(1.5)
-	assert_float(_calls[0][2] as float).is_equal(25.0)
-	assert_vector(_calls[0][0] as Vector2).is_equal(m.global_position)
-	# A hit restarts the full interval and plants it for the hold time
-	assert_float(m.siege_cooldown_remaining).is_equal_approx(3.0, 0.0001)
+	assert_int(_calls.size()).is_equal(0)
+	assert_int(m.siege_target_id).is_equal(4)
 	assert_float(m.blocked_remaining).is_equal_approx(MonsterManager.SIEGE_HOLD_SECONDS, 0.0001)
 	assert_float(_mm._effective_speed(m)).is_equal(0.0)
+	# The blow lands on the marked tower when the wind-up runs out
+	_mm._pass2c_archetype_behaviours(MonsterManager.SIEGE_HOLD_SECONDS)
+	assert_int(_calls.size()).is_equal(1)
+	assert_int(_calls[0][0] as int).is_equal(4)
+	assert_float(_calls[0][1] as float).is_equal(25.0)
+	assert_vector(_calls[0][2] as Vector2).is_equal(m.global_position)
+	# Wind-up + cooldown = the shipped interval, so slams keep their pace
+	assert_float(m.siege_cooldown_remaining + MonsterManager.SIEGE_HOLD_SECONDS).is_equal_approx(3.0, 0.0001)
+
+
+func test_marked_tower_gone_before_the_slam_retries_soon() -> void:
+	var m := _spawn(_breaker())
+	_tower_in_reach()
+	_mm.tower_siege_sink = _sink(false)
+	_mm._pass2c_archetype_behaviours(3.1)
+	_mm._pass2c_archetype_behaviours(MonsterManager.SIEGE_HOLD_SECONDS)
+	assert_float(m.siege_cooldown_remaining).is_equal_approx(MonsterManager.SIEGE_RETRY_SECONDS, 0.0001)
 
 
 func test_breaker_with_no_tower_in_reach_keeps_walking_and_looks_again() -> void:
 	var m := _spawn(_breaker())
-	_mm.tower_siege_sink = _sink(-1)
+	_mm.tower_siege_sink = _sink()
 	_mm._pass2c_archetype_behaviours(3.1)
-	assert_int(_calls.size()).is_equal(1)
+	assert_int(m.siege_target_id).is_equal(-1)
 	assert_float(m.blocked_remaining).is_equal(0.0)
 	assert_float(m.siege_cooldown_remaining).is_equal_approx(MonsterManager.SIEGE_RETRY_SECONDS, 0.0001)
+	_tower_in_reach()
 	_mm._pass2c_archetype_behaviours(MonsterManager.SIEGE_RETRY_SECONDS + 0.01)
-	assert_int(_calls.size()).is_equal(2)
+	assert_int(m.siege_target_id).is_equal(4)
 
 
 func test_stunned_breaker_holds_its_timer() -> void:
 	var m := _spawn(_breaker())
-	_mm.tower_siege_sink = _sink(4)
+	_tower_in_reach()
+	_mm.tower_siege_sink = _sink()
 	m.stun_remaining = 20.0
 	_mm._pass2c_archetype_behaviours(10.0)
 	assert_int(_calls.size()).is_equal(0)
 	assert_float(m.siege_cooldown_remaining).is_equal_approx(3.0, 0.0001)
 
 
-func test_siege_damages_the_nearest_tower_in_reach() -> void:
-	# Arrange: towers at 60 px and 100 px; one out of reach (1.5 cells)
+func test_siege_tower_damages_only_the_marked_tower() -> void:
+	# Arrange
 	var ts := TowerSystem.new()
 	var near := _tower(ts, 1, Vector2(60, 0))
 	var other := _tower(ts, 2, Vector2(100, 0))
@@ -142,9 +169,9 @@ func test_siege_damages_the_nearest_tower_in_reach() -> void:
 	bus_spy.watch(GEventBus.tower_besieged)
 	bus_spy.watch(GEventBus.tower_damaged)
 	# Act
-	var hit: int = ts.siege_nearest_tower(Vector2.ZERO, 1.5, 25.0)
-	# Assert: the nearest takes the blow; the others are untouched
-	assert_int(hit).is_equal(1)
+	var hit: bool = ts.siege_tower(1, 25.0, Vector2.ZERO)
+	# Assert
+	assert_bool(hit).is_true()
 	assert_float(near.current_hp).is_equal(75.0)
 	assert_float(other.current_hp).is_equal(100.0)
 	assert_float(far.current_hp).is_equal(100.0)
@@ -152,8 +179,8 @@ func test_siege_damages_the_nearest_tower_in_reach() -> void:
 	assert_int(besieged.size()).is_equal(1)
 	assert_int(besieged[0][0] as int).is_equal(1)
 	assert_int((bus_spy.emissions.get("tower_damaged", []) as Array).size()).is_equal(1)
-	# Nothing in reach from far away
-	assert_int(ts.siege_nearest_tower(Vector2(2000, 0), 1.5, 25.0)).is_equal(-1)
+	# A tower that is gone can't be hit
+	assert_bool(ts.siege_tower(99, 25.0, Vector2.ZERO)).is_false()
 	bus_spy.disconnect_all()
 	ts.free()
 
@@ -165,9 +192,9 @@ func test_siege_destroys_a_tower_at_zero_hp() -> void:
 	_tower(ts, 7, Vector2(30, 0), 40.0)
 	var bus_spy := EventBusSpy.new()
 	bus_spy.watch(GEventBus.tower_destroyed)
-	assert_int(ts.siege_nearest_tower(Vector2.ZERO, 1.5, 25.0)).is_equal(7)
+	assert_bool(ts.siege_tower(7, 25.0, Vector2.ZERO)).is_true()
 	assert_bool(ts.placed_towers.has(7)).is_true()
-	assert_int(ts.siege_nearest_tower(Vector2.ZERO, 1.5, 25.0)).is_equal(7)
+	assert_bool(ts.siege_tower(7, 25.0, Vector2.ZERO)).is_true()
 	assert_bool(ts.placed_towers.has(7)).is_false()
 	assert_array(grid.removed).contains_exactly([7])
 	assert_int((bus_spy.emissions.get("tower_destroyed", []) as Array).size()).is_equal(1)

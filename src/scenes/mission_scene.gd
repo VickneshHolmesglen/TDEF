@@ -194,7 +194,7 @@ func _ready() -> void:
 	# Saboteurs (2026-12-07): they jam the nearest tower in reach.
 	_monster_manager.tower_sabotage_sink = _tower_system.sabotage_nearest_tower
 	# Siege breakers (2026-12-18): they slam the nearest tower in reach.
-	_monster_manager.tower_siege_sink = _tower_system.siege_nearest_tower
+	_monster_manager.tower_siege_sink = _tower_system.siege_tower
 	# Detection towers (2026-12-18): the Seer's Lantern reveals stealthed monsters.
 	_monster_manager.stealth_detection_source = _tower_system.is_detected
 	# Between-wave boons (wave-boons spec 2026-12-07): towers read the picks;

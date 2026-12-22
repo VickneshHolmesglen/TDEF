@@ -3,7 +3,8 @@
 ## ADR-0006 Rule 17: Two sequential independent checks per pass —
 ##   (a) decrement boss_scan_frames_remaining if > 0
 ##   (b) check if <= 0 and execute scan
-## boss_tower_attack_attempted fires after BOSS_ATTACK_PREPARE_FRAMES frames of prepare phase.
+## boss_tower_attack_attempted fires after the wind-up (this fixture has no
+## hero_attack_windup_seconds, so BOSS_ATTACK_PREPARE_MIN_SECONDS = 4 frames).
 ## GDScript 4 lambda closure rule: use Dictionary state boxes for mutable lambda state.
 extends GdUnitTestSuite
 
@@ -44,7 +45,7 @@ class _StubPathfinding extends RefCounted:
 
 const SPAWN_CELL := Vector2i(0, 0)
 const DELTA := 1.0 / 60.0
-const BOSS_PREPARE_FRAMES := 4  # matches MonsterManager.BOSS_ATTACK_PREPARE_FRAMES
+const BOSS_PREPARE_FRAMES := 4  # MonsterManager.BOSS_ATTACK_PREPARE_MIN_SECONDS at 60 fps
 
 
 func _make_boss_resource() -> MonsterResource:
@@ -91,7 +92,7 @@ func after_test() -> void:
 	_mm.free()
 
 # ---------------------------------------------------------------------------
-# AC-12: boss_tower_attack_attempted fires after BOSS_ATTACK_PREPARE_FRAMES frames
+# AC-12: boss_tower_attack_attempted fires after the shortest wind-up
 # ---------------------------------------------------------------------------
 
 func test_boss_attack_fires_after_prepare_frames() -> void:
@@ -220,7 +221,7 @@ func test_boss_position_advances_while_attack_prepare_remaining_greater_than_zer
 	var boss := _mm.spawn_monster(res.monster_id, SPAWN_CELL, 1, 1)
 
 	# Manually set prepare phase (simulates mid-prepare state)
-	boss.boss_attack_prepare_remaining = BOSS_PREPARE_FRAMES
+	boss.boss_attack_prepare_remaining = BOSS_PREPARE_FRAMES * DELTA
 	boss.boss_locked_target_id = 42
 	var pos_at_prepare_start := boss.global_position
 

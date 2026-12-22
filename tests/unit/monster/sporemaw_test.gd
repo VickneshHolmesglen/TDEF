@@ -105,13 +105,13 @@ func test_sporemaw_cannot_attack_a_tower_while_underground() -> void:
 	boss.burrowed = true
 	# Act: underground, the boss scan is held
 	_mm._pass2_boss_logic(0.016)
-	var prepare_underground: int = boss.boss_attack_prepare_remaining
+	var prepare_underground: float = boss.boss_attack_prepare_remaining
 	boss.burrowed = false
 	boss.boss_scan_frames_remaining = 0
 	_mm._pass2_boss_logic(0.016)
 	# Assert
-	assert_int(prepare_underground).is_equal(0)
-	assert_int(boss.boss_attack_prepare_remaining).is_greater(0)
+	assert_float(prepare_underground).is_equal(0.0)
+	assert_float(boss.boss_attack_prepare_remaining).is_greater(0.0)
 	assert_int(boss.boss_locked_target_id).is_equal(7)
 
 

@@ -521,6 +521,8 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.boss_phase_changed, func(_a: int, _b: StringName, _c: int, _d: Vector2) -> void: dispatch_cue(&"boss_phase_changed"))
 	_wire(GEventBus.hero_damage_taken, func(_a: int, _b: int) -> void: dispatch_cue(&"hero_damage_taken"))
 	_wire(GEventBus.monster_hero_attack_winding_up, func(_a: int, _b: float) -> void: _dispatch_windup_warning())
+	_wire(GEventBus.monster_tower_attack_winding_up,
+			func(_a: int, _b: int, _c: float) -> void: _dispatch_windup_warning())
 	_wire(GEventBus.monster_hero_attack_resolved, func(entity_id: int, hit: bool) -> void:
 			if hit:
 				_dispatch_monster_vocal(entity_id, &"grunt", MONSTER_GRUNT_MIN_GAP_MSEC)

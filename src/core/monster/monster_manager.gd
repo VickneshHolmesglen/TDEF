@@ -36,7 +36,9 @@ extends Node
 const PATH_ARRIVAL_THRESHOLD := 0.05
 const MAX_ACTIVE_MONSTERS := 150
 const BOSS_SCAN_INTERVAL_FRAMES := 6
-const BOSS_ATTACK_PREPARE_FRAMES := 4
+## Shortest wind-up of a boss's blow at a tower. Shipped bosses use their
+## hero_attack_windup_seconds (0.8-1.1 s), the time the red marking shows.
+const BOSS_ATTACK_PREPARE_MIN_SECONDS: float = 4.0 / 60.0
 ## Hero-damage spec §4.2: boss_locked_target_id sentinel meaning "the Hero" (tower ids are >= 0).
 const HERO_TARGET_ID := -2
 const HP_WAVE_GROWTH_RATE := 0.15
@@ -159,13 +161,13 @@ var stealth_detection_source: Callable = Callable()
 var tower_sabotage_sink: Callable = Callable()
 ## Seconds a saboteur waits before looking again when no tower was in reach.
 const SABOTAGE_RETRY_SECONDS: float = 0.5
-## Siege (2026-12-18): Callable(source: Vector2, range_cells: float,
-## damage: float) -> int slams the nearest tower in reach and returns its id,
-## or -1 when none is in reach (TowerSystem.siege_nearest_tower); unset =
-## siege breakers never slam.
-## Example: `manager.tower_siege_sink = tower_system.siege_nearest_tower`
+## Siege (2026-12-18): Callable(tower_id: int, damage: float, source: Vector2)
+## -> bool slams the marked tower; false when it is already gone
+## (TowerSystem.siege_tower). Unset = siege breakers never slam.
+## Example: `manager.tower_siege_sink = tower_system.siege_tower`
 var tower_siege_sink: Callable = Callable()
-## Seconds a siege breaker stands still after each slam.
+## Seconds a siege breaker stands still winding up a slam, while the marking
+## under its target fills (before 2026-12-23 it stood still after the slam).
 const SIEGE_HOLD_SECONDS: float = 0.8
 ## Seconds a siege breaker waits before looking again when no tower was in reach.
 const SIEGE_RETRY_SECONDS: float = 0.25
@@ -634,6 +636,7 @@ func apply_stun(target_monster_id: int, duration: float) -> void:
 	if entity.resource.tier == 2:
 		duration *= BOSS_STUN_DURATION_SCALE
 	entity.stun_remaining = maxf(entity.stun_remaining, duration)
+	_break_tower_windup(entity)
 
 
 ## Barricade (2026-12-14): holds the monster in place for `duration` seconds
@@ -971,25 +974,31 @@ func _pass2_boss_logic(delta: float) -> void:
 		if entity.boss_scan_frames_remaining <= 0:
 			_boss_execute_scan(entity)
 			entity.boss_scan_frames_remaining = BOSS_SCAN_INTERVAL_FRAMES
-		# Step 2: telegraph countdown — decrement, fire when it hits 0
-		if entity.boss_attack_prepare_remaining > 0:
-			entity.boss_attack_prepare_remaining -= 1
-			if entity.boss_attack_prepare_remaining == 0:
+		# Step 2: wind-up countdown, fires when it runs out (the epsilon absorbs
+		# float drift from whole-frame wind-ups)
+		if entity.boss_attack_prepare_remaining > 0.0:
+			entity.boss_attack_prepare_remaining -= delta
+			if entity.boss_attack_prepare_remaining <= 0.0001:
+				entity.boss_attack_prepare_remaining = 0.0
 				if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 					entity.monster_instance.play_attack()
+					entity.monster_instance.end_tower_mark(true)
 				GEventBus.boss_tower_attack_attempted.emit(
 						entity.entity_id,
 						entity.boss_locked_target_id,
 						entity.resource.base_damage,
 						entity.wave_index)
-				entity.boss_attack_cooldown_remaining = _attack_interval(entity)
+				# The wind-up comes out of the interval, so the longer warning
+				# doesn't slow the boss's strike rate.
+				entity.boss_attack_cooldown_remaining = maxf(0.0,
+						_attack_interval(entity) - _tower_windup_seconds(entity))
 				entity.boss_locked_target_id = -1
 		# Step 3: tick cooldown
 		entity.boss_attack_cooldown_remaining = maxf(0.0, entity.boss_attack_cooldown_remaining - delta)
 
 
 func _boss_execute_scan(entity: MonsterEntity) -> void:
-	var towers: Array[int] = _towers_in_reach(entity)
+	var towers: Array[int] = _towers_in_reach(entity, entity.resource.boss_attack_range_cells)
 	var hero_in_range: bool = _hero_in_range(entity)
 	if towers.is_empty() and not hero_in_range:
 		return
@@ -997,7 +1006,8 @@ func _boss_execute_scan(entity: MonsterEntity) -> void:
 	# (a monster has at most one wind-up, tower or Hero: hero-damage spec §4.2).
 	if entity.boss_attack_cooldown_remaining > 0.0:
 		return
-	if entity.boss_attack_prepare_remaining > 0 or entity.hero_windup_remaining > 0.0:
+	if entity.boss_attack_prepare_remaining > 0.0 or entity.hero_windup_remaining > 0.0 \
+			or entity.siege_windup_remaining > 0.0:
 		return
 	# Closest target wins; the Hero only when STRICTLY closer than the closest tower (ties go to
 	# the tower), or when no tower is in range at all. With the Hero out of range this is the
@@ -1006,15 +1016,45 @@ func _boss_execute_scan(entity: MonsterEntity) -> void:
 			or _hero_distance(entity) < entity.global_position.distance_to(_grid.get_tower_center(towers[0]))):
 		_begin_hero_windup(entity)
 		return
-	entity.boss_attack_prepare_remaining = BOSS_ATTACK_PREPARE_FRAMES
-	entity.boss_locked_target_id = towers[0]
+	_begin_tower_windup(entity, towers[0])
 
 
-## Towers whose square centre lies within the monster's reach circle (WorldRange), closest
+## Seconds a boss winds up a blow at a tower: the same as its Hero wind-up.
+func _tower_windup_seconds(entity: MonsterEntity) -> float:
+	return maxf(entity.resource.hero_attack_windup_seconds, BOSS_ATTACK_PREPARE_MIN_SECONDS)
+
+
+## Locks `tower_id` and starts the wind-up; _sync_tower_mark draws the red
+## marking under it until the blow lands or a stun breaks it.
+func _begin_tower_windup(entity: MonsterEntity, tower_id: int) -> void:
+	entity.boss_attack_prepare_remaining = _tower_windup_seconds(entity)
+	entity.boss_locked_target_id = tower_id
+	GEventBus.monster_tower_attack_winding_up.emit.call_deferred(
+			entity.entity_id, tower_id, entity.boss_attack_prepare_remaining)
+
+
+## Boss attack warnings (2026-12-23): a stun during the wind-up of a blow at a
+## tower (boss blow or siege slam) breaks it. Nothing lands and the full
+## interval has to run again.
+func _break_tower_windup(entity: MonsterEntity) -> void:
+	if entity.boss_attack_prepare_remaining <= 0.0 and entity.siege_windup_remaining <= 0.0:
+		return
+	if entity.boss_attack_prepare_remaining > 0.0:
+		entity.boss_attack_prepare_remaining = 0.0
+		entity.boss_locked_target_id = -1
+		entity.boss_attack_cooldown_remaining = _attack_interval(entity)
+	if entity.siege_windup_remaining > 0.0:
+		entity.siege_windup_remaining = 0.0
+		entity.siege_target_id = -1
+		entity.siege_cooldown_remaining = entity.resource.siege_interval_seconds
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.end_tower_mark(false)
+
+
+## Towers whose square centre lies within `reach_cells` of the monster (WorldRange), closest
 ## first. The cell query is only a cheap superset: one extra cell of slack covers the
 ## monster's lane offset and an off-grid tower's rounding.
-func _towers_in_reach(entity: MonsterEntity) -> Array[int]:
-	var reach_cells: int = entity.resource.boss_attack_range_cells
+func _towers_in_reach(entity: MonsterEntity, reach_cells: float) -> Array[int]:
 	var slack: int = ceili(WorldRange.radius_px(reach_cells) / CELL_SIZE + 1.0)
 	var pos: Vector2 = entity.global_position
 	var result: Array[int] = []
@@ -1049,6 +1089,7 @@ func _on_hero_died() -> void:
 		# monster that was mid wind-up would keep a frozen outline behind the outcome panel.
 		if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 			entity.monster_instance.clear_windup_telegraph()
+			entity.monster_instance.clear_tower_mark()
 
 
 ## True when the Hero can currently be targeted: alive and its cell is known.
@@ -1423,12 +1464,14 @@ func _pass3c_visual_sync(delta: float) -> void:
 		if not is_instance_valid(entity):
 			continue
 		_sync_windup_telegraph(entity, delta)
+		_sync_tower_mark(entity, delta)
 		# 2026-10-07: the visible 2D sprite plays its sheet's walk/idle/prepare
 		# clips (MonsterInstance.advance_animation), driven from this pass so
 		# monsters keep no per-instance _process (ADR-0006).
 		if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 			entity.monster_instance.advance_animation(delta,
-					entity.boss_attack_prepare_remaining > 0 or entity.hero_windup_remaining > 0.0)
+					entity.boss_attack_prepare_remaining > 0.0 or entity.hero_windup_remaining > 0.0
+						or entity.siege_windup_remaining > 0.0)
 			var bits: int = status_bits_for(entity)
 			if bits != entity.status_bits:
 				entity.status_bits = bits
@@ -1453,6 +1496,31 @@ func _sync_windup_telegraph(entity: MonsterEntity, delta: float) -> void:
 	inst.set_windup_telegraph(
 			MonsterInstance.windup_progress(entity.hero_windup_remaining, entity.resource.hero_attack_windup_seconds),
 			entity.resource.boss_attack_range_cells, center_offset, delta)
+
+
+## Feeds the red ground marking under the tower a blow is about to land on
+## (boss blow or siege slam). Pull model like _sync_windup_telegraph.
+func _sync_tower_mark(entity: MonsterEntity, delta: float) -> void:
+	var inst: MonsterInstance = entity.monster_instance
+	if inst == null or not is_instance_valid(inst):
+		return
+	var tower_id: int = -1
+	var progress: float = 0.0
+	if entity.siege_windup_remaining > 0.0:
+		tower_id = entity.siege_target_id
+		progress = MonsterInstance.windup_progress(entity.siege_windup_remaining, SIEGE_HOLD_SECONDS)
+	elif entity.boss_attack_prepare_remaining > 0.0:
+		tower_id = entity.boss_locked_target_id
+		progress = MonsterInstance.windup_progress(
+				entity.boss_attack_prepare_remaining, _tower_windup_seconds(entity))
+	if tower_id < 0:
+		inst.clear_tower_mark()
+		return
+	var center: Vector2 = _grid.get_tower_center(tower_id)
+	if center == Vector2.INF:  # sold or destroyed mid wind-up
+		inst.clear_tower_mark()
+		return
+	inst.set_tower_mark(progress, center, delta)
 
 
 # ---------------------------------------------------------------------------
@@ -2265,29 +2333,51 @@ func _tick_sabotage(entity: MonsterEntity, delta: float) -> void:
 	entity.sabotage_cooldown_remaining = res.sabotage_interval_seconds if tower_id >= 0 			else SABOTAGE_RETRY_SECONDS
 
 
-## Siege cycle: when the timer runs out the breaker slams the nearest tower
-## in reach (tower_siege_sink), then stands still for SIEGE_HOLD_SECONDS while
-## the blow lands. A hit restarts the full interval; with nothing in reach it
-## looks again after SIEGE_RETRY_SECONDS. A stun holds the timer, and it can't
-## slam while underground.
+## Siege cycle: when the timer runs out the breaker marks the nearest tower in
+## reach, stands still for SIEGE_HOLD_SECONDS winding up, then slams it
+## (tower_siege_sink). The wind-up comes out of the next interval, so slams
+## keep their pace. With nothing in reach, or another attack in flight, it
+## looks again after SIEGE_RETRY_SECONDS. A stun holds the timer and breaks a
+## wind-up (_break_tower_windup); it can't slam while underground.
 func _tick_siege(entity: MonsterEntity, delta: float) -> void:
 	if entity.stun_remaining > 0.0 or entity.burrowed:
+		return
+	var res: MonsterResource = entity.resource
+	if entity.siege_windup_remaining > 0.0:
+		entity.siege_windup_remaining = maxf(0.0, entity.siege_windup_remaining - delta)
+		if entity.siege_windup_remaining <= 0.0:
+			_land_siege_slam(entity)
 		return
 	entity.siege_cooldown_remaining -= delta
 	if entity.siege_cooldown_remaining > 0.0:
 		return
-	var res: MonsterResource = entity.resource
-	var tower_id: int = -1
-	if tower_siege_sink.is_valid():
-		tower_id = tower_siege_sink.call(entity.global_position, res.siege_range_cells,
-				res.siege_damage) as int
-	if tower_id < 0:
+	var towers: Array[int] = []
+	if tower_siege_sink.is_valid() and entity.boss_attack_prepare_remaining <= 0.0 \
+			and entity.hero_windup_remaining <= 0.0:
+		towers = _towers_in_reach(entity, res.siege_range_cells)
+	if towers.is_empty():
 		entity.siege_cooldown_remaining = SIEGE_RETRY_SECONDS
 		return
-	entity.siege_cooldown_remaining = res.siege_interval_seconds
+	entity.siege_target_id = towers[0]
+	entity.siege_windup_remaining = SIEGE_HOLD_SECONDS
 	entity.blocked_remaining = maxf(entity.blocked_remaining, SIEGE_HOLD_SECONDS)
+	GEventBus.monster_tower_attack_winding_up.emit.call_deferred(
+			entity.entity_id, towers[0], SIEGE_HOLD_SECONDS)
+
+
+## The wind-up ran out: slams the marked tower, or swings at nothing (and
+## looks again soon) when it was sold or destroyed meanwhile.
+func _land_siege_slam(entity: MonsterEntity) -> void:
+	var tower_id: int = entity.siege_target_id
+	entity.siege_target_id = -1
+	var landed: bool = tower_siege_sink.is_valid() and tower_siege_sink.call(
+			tower_id, entity.resource.siege_damage, entity.global_position) as bool
+	entity.siege_cooldown_remaining = maxf(SIEGE_RETRY_SECONDS,
+			entity.resource.siege_interval_seconds - SIEGE_HOLD_SECONDS) if landed else SIEGE_RETRY_SECONDS
 	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
-		entity.monster_instance.play_siege_slam()
+		entity.monster_instance.end_tower_mark(landed)
+		if landed:
+			entity.monster_instance.play_siege_slam()
 
 
 ## Curler: adds a hit to the recent-damage bucket; when the bucket reaches
@@ -2582,11 +2672,39 @@ func _tick_dash(entity: MonsterEntity, delta: float) -> void:
 		var windup_t: float = -1.0
 		if entity.windup_remaining > 0.0:
 			windup_t = 1.0 - entity.windup_remaining / res.dash_windup_seconds
+		if res.tier == 2 and windup_t >= 0.0:
+			# Its speed now without the wind-up crawl, so slows and phase 2 count.
+			var charge_speed: float = _effective_speed(entity) / CHARGE_WINDUP_SPEED_MULT * res.dash_speed_multiplier
+			entity.monster_instance.set_charge_lane(_route_ahead(entity,
+					charge_speed * res.dash_duration_seconds * CELL_SIZE))
 		entity.monster_instance.set_charge(windup_t, entity.dash_remaining > 0.0)
+
+
+## The next `distance_px` of the monster's route as points relative to it, the
+## ground a boss's charge will cover (its red charge lane). Starts at zero.
+func _route_ahead(entity: MonsterEntity, distance_px: float) -> PackedVector2Array:
+	var points := PackedVector2Array([Vector2.ZERO])
+	var point: Vector2 = entity.path_anchor
+	var left: float = distance_px
+	for i: int in range(entity.path_step_index, entity.current_path.size()):
+		var next: Vector2 = _grid.cell_to_world(entity.current_path[i])
+		var dist: float = point.distance_to(next)
+		if dist <= 0.0:
+			continue
+		point = point.move_toward(next, left)
+		points.append(point - entity.path_anchor)
+		left -= dist
+		if left <= 0.0:
+			break
+	return points
 
 
 func _set_burrowed(entity: MonsterEntity, burrowed: bool) -> void:
 	entity.burrowed = burrowed
+	if burrowed and entity.boss_attack_prepare_remaining > 0.0:
+		# Diving drops the blow; it picks a target again once it surfaces.
+		entity.boss_attack_prepare_remaining = 0.0
+		entity.boss_locked_target_id = -1
 	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 		entity.monster_instance.set_burrowed(burrowed)
 

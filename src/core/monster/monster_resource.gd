@@ -66,7 +66,7 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 @export var base_damage: float = 0.0
 @export var base_attack_interval: float = 0.0
 ## Seconds between an attacker locking the Hero and the hit resolving (hero-damage spec §4.2).
-## The boss-to-tower wind-up is a separate fixed frame count in MonsterManager.
+## A boss's blow at a tower winds up for the same time (red ground marking, 2026-12-23).
 @export var hero_attack_windup_seconds: float = 0.0
 
 ## Boss phases (2026-12-07, auto-improve "Boss phases"). When a BOSS first drops
@@ -138,8 +138,8 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 @export var sabotage_range_cells: float = 0.0
 ## Siege (2026-12-18, monster roles): every siege_interval_seconds (also the
 ## delay before the first slam) it stops beside the nearest tower within
-## siege_range_cells and slams it for siege_damage tower HP, standing still
-## for MonsterManager.SIEGE_HOLD_SECONDS. With no tower in reach it keeps looking.
+## siege_range_cells, winds up for MonsterManager.SIEGE_HOLD_SECONDS and slams
+## it for siege_damage tower HP. With no tower in reach it keeps looking.
 @export var siege_damage: float = 0.0
 @export var siege_interval_seconds: float = 0.0
 @export var siege_range_cells: float = 0.0

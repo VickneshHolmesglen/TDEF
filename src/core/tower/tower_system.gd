@@ -280,28 +280,18 @@ func sabotage_nearest_tower(source: Vector2, range_cells: float, duration: float
 	return best_id
 
 
-## Siege breakers (2026-12-18): slams the placed tower nearest `source`
-## whose centre is within `range_cells` (WorldRange) for `damage` HP.
-## Emits tower_besieged first (so its effect can find the tower), then
-## damages it via damage_tower. Returns the tower id, or -1 when none is in
-## reach. Wired to MonsterManager.tower_siege_sink by MissionScene.
-## Example: `siege_nearest_tower(monster_pos, 1.5, 25.0)`
-func siege_nearest_tower(source: Vector2, range_cells: float, damage: float) -> int:
-	var best_id: int = -1
-	var best_dist: float = INF
-	for id: int in placed_towers:
-		var centre: Vector2 = _tower_center(placed_towers[id] as TowerMissionState)
-		if not WorldRange.within(source, centre, range_cells):
-			continue
-		var dist: float = source.distance_squared_to(centre)
-		if dist < best_dist:
-			best_dist = dist
-			best_id = id
-	if best_id == -1:
-		return -1
-	GEventBus.tower_besieged.emit(best_id, damage, source)
-	damage_tower(best_id, damage)
-	return best_id
+## Siege breakers (2026-12-18): slams `tower_id` for `damage` HP from
+## `source`. Emits tower_besieged first (so its effect can find the tower),
+## then damages it via damage_tower. False when the tower is gone (sold or
+## destroyed during the wind-up). MonsterManager picks the target when the
+## wind-up starts; wired to its tower_siege_sink by MissionScene.
+## Example: `siege_tower(tower_id, 25.0, monster_pos)`
+func siege_tower(tower_id: int, damage: float, source: Vector2) -> bool:
+	if not placed_towers.has(tower_id):
+		return false
+	GEventBus.tower_besieged.emit(tower_id, damage, source)
+	damage_tower(tower_id, damage)
+	return true
 
 
 ## True while the tower is jammed by a saboteur.

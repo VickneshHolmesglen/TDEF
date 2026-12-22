@@ -392,7 +392,7 @@ signal tower_damaged(tower_id: int, damage_dealt: float, current_hp: float, max_
 ## plays the thrown jinx bomb and the smoke over the tower.
 signal tower_sabotaged(tower_id: int, duration: float, source_position: Vector2)
 ## Siege breakers (2026-12-18): a monster at source_position slams tower_id
-## for damage HP. Emitted by TowerSystem.siege_nearest_tower just before the
+## for damage HP. Emitted by TowerSystem.siege_tower just before the
 ## damage lands (tower_damaged / tower_destroyed follow); MissionScene plays
 ## the impact (dust ring, stone chips, cracks, a small shake).
 signal tower_besieged(tower_id: int, damage: float, source_position: Vector2)
@@ -733,6 +733,12 @@ signal hero_incoming_damage(payload: HeroIncomingDamageEvent)
 ## Subscribers: Audio (wind-up warning cue). The wind-up presentation (telegraph) reads the
 ## monster's state directly instead of subscribing.
 signal monster_hero_attack_winding_up(entity_id: int, windup_seconds: float)
+
+## A monster began winding up a blow at `tower_id` (boss attack or siege slam,
+## 2026-12-23). Emitted deferred like monster_hero_attack_winding_up.
+## Subscribers: Audio (wind-up warning cue). The red marking under the tower
+## reads the monster's state directly.
+signal monster_tower_attack_winding_up(entity_id: int, tower_id: int, windup_seconds: float)
 
 ## An ELITE/BOSS Hero wind-up completed (wind-up presentation spec §4.2). `hit` is true when
 ## `hero_incoming_damage` was emitted, false when the Hero had left range (a whiff). Emitted

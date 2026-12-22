@@ -16,8 +16,13 @@ class _StubGrid extends RefCounted:
 	func world_to_cell(pos: Vector2) -> Vector2i:
 		return Vector2i(pos / 64.0)
 
+	var towers: Array[int] = []
+
 	func get_towers_in_range(_center: Vector2i, _radius: int) -> Array[int]:
-		return []
+		return towers
+
+	func get_tower_center(_id: int) -> Vector2:
+		return Vector2(64.0, 0.0)
 
 	func remove_tower(_tower_id: int) -> void:
 		pass
@@ -88,19 +93,23 @@ func test_cairn_ogre_shipped_data_is_a_valid_siege_boss() -> void:
 func test_cairn_ogre_slams_a_tower_in_reach_after_its_interval() -> void:
 	# Arrange
 	var boss: MonsterEntity = _spawn_boss()
-	_mm.tower_siege_sink = func(source: Vector2, range_cells: float, damage: float) -> int:
-		_slams.append([source, range_cells, damage])
-		return 7
+	(_mm._grid as _StubGrid).towers = [7]
+	_mm.tower_siege_sink = func(tower_id: int, damage: float, source: Vector2) -> bool:
+		_slams.append([tower_id, damage, source])
+		return true
 	# Act
 	_mm._pass2c_archetype_behaviours(4.9)
 	var slams_before: int = _slams.size()
 	_mm._pass2c_archetype_behaviours(0.2)
+	var winding_up: float = boss.siege_windup_remaining
+	_mm._pass2c_archetype_behaviours(MonsterManager.SIEGE_HOLD_SECONDS)
 	# Assert
 	assert_int(slams_before).is_equal(0)
-	assert_int(_slams.size()).is_equal(1)
-	assert_float(_slams[0][1] as float).is_equal(2.0)
-	assert_float(_slams[0][2] as float).is_equal(45.0)
+	assert_float(winding_up).is_greater(0.0)
 	assert_float(boss.blocked_remaining).is_greater(0.0)
+	assert_int(_slams.size()).is_equal(1)
+	assert_int(_slams[0][0] as int).is_equal(7)
+	assert_float(_slams[0][1] as float).is_equal(45.0)
 
 
 func test_cairn_ogre_phase_two_brings_three_wallbreakers() -> void:

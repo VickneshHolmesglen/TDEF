@@ -325,6 +325,16 @@ var _telegraph_progress: float = 0.0
 var _telegraph_range_cells: int = 0
 var _telegraph_center_offset: Vector2 = Vector2.ZERO
 var _telegraph_time: float = 0.0
+## Boss attack warnings (2026-12-23): marking under the threatened tower
+## (-1 = none), its outcome fade, and the route a boss's charge will cover.
+const TOWER_MARK_FADE_SECONDS: float = 0.4
+var _tower_mark_t: float = -1.0
+var _tower_mark_time: float = 0.0
+var _tower_mark_offset: Vector2 = Vector2.ZERO
+var _tower_mark_landed: bool = false
+var _tower_mark_fade: float = 0.0
+var _tower_mark_tween: Tween = null
+var _charge_lane: PackedVector2Array = PackedVector2Array()
 var _resolve_alpha: float = 0.0
 var _resolve_hit: bool = false
 var _resolve_tween: Tween = null
@@ -1426,6 +1436,58 @@ func play_windup_resolved(hit: bool) -> void:
 	queue_redraw()
 
 
+## Boss attack warnings (2026-12-23): the red marking under the tower a blow
+## is about to land on. Fed every frame by MonsterManager._sync_tower_mark;
+## `tower_center` is the tower's flat-map centre (a hilltop is lifted here).
+## Example: `instance.set_tower_mark(0.5, tower_center, delta)`
+func set_tower_mark(progress: float, tower_center: Vector2, delta: float) -> void:
+	if _tower_mark_t < 0.0:
+		_tower_mark_time = 0.0
+	_tower_mark_t = progress
+	_tower_mark_time += delta
+	_tower_mark_offset = tower_center - global_position
+	if _scenery != null:
+		_tower_mark_offset.y -= _scenery.screen_lift(tower_center)
+	queue_redraw()
+
+
+## Drops the marking with no outcome (nothing is winding up any more).
+func clear_tower_mark() -> void:
+	if _tower_mark_t < 0.0:
+		return
+	_tower_mark_t = -1.0
+	queue_redraw()
+
+
+## Ends the marking with its outcome: a red burst when the blow landed, a grey
+## broken ring when a stun stopped it.
+func end_tower_mark(landed: bool) -> void:
+	_tower_mark_t = -1.0
+	_tower_mark_landed = landed
+	if not is_inside_tree():
+		return
+	if _tower_mark_tween != null and _tower_mark_tween.is_valid():
+		_tower_mark_tween.kill()
+	_tower_mark_tween = create_tween()
+	_tower_mark_tween.tween_method(_set_tower_mark_fade, 1.0, 0.0, TOWER_MARK_FADE_SECONDS)
+
+
+func _set_tower_mark_fade(value: float) -> void:
+	_tower_mark_fade = value
+	queue_redraw()
+
+
+## Progress 0..1 of the marking under the threatened tower, -1 when none.
+func get_tower_mark_progress() -> float:
+	return _tower_mark_t
+
+
+## The ground a boss's charge is about to cover, as points relative to this
+## monster; drawn as a red lane while set_charge reports a wind-up.
+func set_charge_lane(points: PackedVector2Array) -> void:
+	_charge_lane = points
+
+
 func is_windup_telegraph_active() -> bool:
 	return _telegraph_active
 
@@ -1818,6 +1880,16 @@ func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 
 
 func _draw() -> void:
+	# Ground markings first, so everything else on this monster draws over them.
+	if _telegraph_active and _tier == 2:
+		AttackGroundMark.draw_slam_zone(self, _telegraph_center_offset,
+				reach_radius(_telegraph_range_cells), _telegraph_progress)
+	if _windup_t >= 0.0 and _charge_lane.size() > 1:
+		AttackGroundMark.draw_charge_lane(self, _charge_lane, _windup_t)
+	if _tower_mark_t >= 0.0:
+		AttackGroundMark.draw_tower_mark(self, _tower_mark_offset, _tower_mark_t, pulse_amount(_tower_mark_time))
+	elif _tower_mark_fade > 0.0:
+		AttackGroundMark.draw_tower_mark_outcome(self, _tower_mark_offset, _tower_mark_landed, _tower_mark_fade)
 	if _burrow_t > 0.0 or _puff_t > 0.0:
 		_draw_burrow()
 	if _land_t > 0.0:
@@ -1853,7 +1925,8 @@ func _draw() -> void:
 	if _carried_gold > 0:
 		_draw_loot_sack()
 	if _windup_t >= 0.0:
-		_draw_charge_arrow()
+		if _charge_lane.is_empty():  # a boss's red lane replaces the chevrons
+			_draw_charge_arrow()
 	elif _sprinting:
 		_draw_sprint_streaks()
 	match _tier:
