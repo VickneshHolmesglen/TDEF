@@ -555,6 +555,17 @@ func _render_tier_bucketed(composition: Array) -> void:
 			label.add_theme_font_size_override("font_size", MissionHud.BODY_FONT_SIZE)
 			label.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
 			_composition_preview_host.add_child(label)
+	# Captains (2026-12-23): name the mini-boss leading the wave, so the player
+	# can prepare for it between waves.
+	for entry: Dictionary in composition:
+		if not entry.has("captain"):
+			continue
+		var captain_label := Label.new()
+		captain_label.text = tr("HUD_PREVIEW_CAPTAIN") % tr(entry["captain"] as StringName)
+		captain_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		captain_label.add_theme_font_size_override("font_size", MissionHud.BODY_FONT_SIZE)
+		captain_label.add_theme_color_override("font_color", MonsterInstance.CAPTAIN_COLOR)
+		_composition_preview_host.add_child(captain_label)
 
 
 const COMPOSITION_ICON_SIZE: Vector2 = Vector2(24, 24)

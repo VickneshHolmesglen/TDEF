@@ -129,6 +129,7 @@ entries = Array[ExtResource("3_entry")]([SubResource("Resource_shardplain_w4_e1"
 [sub_resource type="Resource" id="Resource_shardplain_w5_e1"]
 script = ExtResource("3_entry")
 monster_id = &"iron_colossus_elite"
+captain_name_key = &"CAPTAIN_THE_SHARDPLAIN"
 
 [sub_resource type="Resource" id="Resource_shardplain_w5_e2"]
 script = ExtResource("3_entry")

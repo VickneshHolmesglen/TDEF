@@ -521,6 +521,23 @@ HUD_TOAST_GOLD_STOLEN,Thief! %d gold stolen. Catch it before it gets away!
 HUD_TOAST_GOLD_RECOVERED,Thief caught! %d gold recovered.
 HUD_TOAST_THIEF_ESCAPED,The thief escaped with %d gold.
 HUD_TOAST_GOLDEN_MONSTER,A golden monster is on the lane! Catch it for bonus loot.
+HUD_PREVIEW_CAPTAIN,Captain: %s
+HUD_CALLOUT_CAPTAIN,%s Captain
+HUD_CALLOUT_SECOND_WIND,Second Wind!
+HUD_CALLOUT_SECOND_WIND_GAIN,%s is now %s
+HUD_TOAST_CAPTAIN_SLAIN,%s is slain! Its hoard is yours.
+CAPTAIN_THE_GAP,Grumble Oldtooth
+CAPTAIN_THE_FOOTHILLS,Old Silt
+CAPTAIN_THE_NARROWS,Gripjaw
+CAPTAIN_THE_HOLLOW,Rootfist the Buried
+CAPTAIN_THE_MIREFEN,Mudmaw
+CAPTAIN_THE_ASHFIELDS,Cinderhide
+CAPTAIN_THE_BROODWARRENS,Broodfang
+CAPTAIN_THE_COILMARSH,Slickscale the Coiled
+CAPTAIN_THE_DUSKWOOD,Gloomknuckle
+CAPTAIN_THE_RIFTGATE,Riftscar
+CAPTAIN_THE_SHARDPLAIN,Shatterhelm
+CAPTAIN_THE_TWINPASS,Gorrak Splitgate
 HUD_TOAST_MONSTERS_RAISED,"The dead rise! %d fallen raised. Kill the Necromancer."
 HUD_TOAST_CARRIER_DROPPED,"Brood dropped! %d landed. Shoot the Broodmother down."
 HUD_TOAST_BOSS_LAID,"The %s lays a brood sac! Burst it before it hatches."

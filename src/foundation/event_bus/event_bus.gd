@@ -277,6 +277,17 @@ signal thief_escaped(entity_id: int, amount: int, world_position: Vector2)
 ## MonsterManager.GOLDEN_REWARD_MULT and always drops loot). Emitter:
 ## MonsterManager. Key subscribers: MissionHud (toast), audio.
 signal golden_monster_spawned(entity_id: int, monster_id: StringName, world_position: Vector2)
+## Captains (2026-12-23): a named mini-boss stepped onto the lane carrying
+## `affix`; its HP then follows on boss_hp_changed. Emitter: MonsterManager.
+## Key subscribers: MissionHud (top bar), WaveCallout, audio.
+signal captain_spawned(entity_id: int, name_key: StringName, affix: StringName, hp_max: float)
+## A captain dropped to MonsterManager.CAPTAIN_SECOND_WIND_FRACTION and gained
+## `affix` as its second power. Emitter: MonsterManager. Key subscribers:
+## WaveCallout, ImpactFeedback, audio.
+signal captain_second_wind(entity_id: int, name_key: StringName, affix: StringName)
+## A captain was killed (not breached, not swept at wave end). Emitter:
+## MonsterManager. Key subscribers: MissionHud (toast), audio.
+signal captain_slain(entity_id: int, name_key: StringName)
 ## Blinker (2026-12-21): a Rift Warper tore through the rift from
 ## `from_position` to `to_position` (world). Emitter: MonsterManager.
 ## Key subscribers: audio (rift whoosh).

@@ -27,3 +27,6 @@ extends Resource
 ## Ambush burrowers (2026-12-19): > 0 = surface this far along the route; a
 ## flyer dives in there instead (WaveSpawnEntry.surface_fraction).
 @export var surface_fraction: float = 0.0
+## Captains (2026-12-23): name key of a named mini-boss, &"" for a normal spawn
+## (WaveSpawnEntry.captain_name_key).
+@export var captain_name_key: StringName = &""

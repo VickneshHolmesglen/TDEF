@@ -166,6 +166,7 @@ pre_delay = 2.5
 [sub_resource type="Resource" id="Resource_hollow_w6_e5"]
 script = ExtResource("3_entry")
 monster_id = &"forest_troll_elite"
+captain_name_key = &"CAPTAIN_THE_HOLLOW"
 pre_delay = 3.0
 
 [sub_resource type="Resource" id="Resource_hollow_w6_e6"]

@@ -530,3 +530,30 @@ func test_terminal_latch_suppresses_hero_boss_materials_gold_handlers() -> void:
 	assert_str(_hud._boss_bar_label.text).is_equal(boss_bar_before)
 	assert_str(_hud._gold_label.text).is_equal(gold_before)
 	assert_int(_hud._materials_row.get_child_count()).is_equal(materials_before)
+
+
+# ---------------------------------------------------------------------------
+# Captains (2026-12-23): a mini-boss borrows the top bar only
+# ---------------------------------------------------------------------------
+
+func test_captain_uses_the_top_bar_until_it_dies_or_breaches() -> void:
+	for leaves_by_death: bool in [true, false]:
+		# Arrange
+		GEventBus.captain_spawned.emit(7, &"CAPTAIN_THE_GAP", &"swift", 600.0)
+		assert_bool(_hud._boss_health_bar.visible).is_true()
+		# Act
+		GEventBus.boss_hp_changed.emit(7, 300.0, 600.0)
+		# Assert: the top bar follows, the bosses' side-card line stays hidden.
+		assert_float(_hud._boss_health_bar.get_hp_fraction()).is_equal_approx(0.5, 0.001)
+		assert_bool(_hud._boss_bar_label.visible).is_false()
+		# Another monster leaving keeps the bar; the captain leaving hides it.
+		_hud._on_monster_breached(8, &"goblin_runner", 0)
+		assert_bool(_hud._boss_health_bar.visible).is_true()
+		if leaves_by_death:
+			var died := MonsterDiedEvent.new()
+			died.entity_id = 7
+			_hud._on_monsters_died_batch([died])
+		else:
+			_hud._on_monster_breached(7, &"forest_troll_elite", 1)
+		assert_bool(_hud._boss_health_bar.visible).is_false()
+		assert_bool(_hud._boss_state.is_empty()).is_true()

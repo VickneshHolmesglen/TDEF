@@ -64,6 +64,12 @@ extends Resource
 ## Ignored for swarms. 0 = it leaves the spawn as usual.
 @export_range(0.0, 0.8) var surface_fraction: float = 0.0
 
+## Captains (2026-12-23): localization key of the captain's name. Set on an
+## ELITE entry, it spawns that elite as a named mini-boss
+## (MonsterManager.CAPTAIN_* and design/quick-specs/captains-2026-12-23.md).
+## Ignored for swarms. &"" = a normal spawn.
+@export var captain_name_key: StringName = &""
+
 
 func _init(p_monster_id: StringName = &"", p_pre_delay: float = 0.0, p_difficulty_tier: int = 1,
 		p_spawn_cell_index: int = -1) -> void:
@@ -85,6 +91,7 @@ func to_payload(wave_index: int, wave_reward_scalar: float, spawn_cell: Vector2i
 	payload.is_penultimate_wave = is_penultimate_wave
 	payload.swarmling = swarm_count > 0
 	payload.surface_fraction = surface_fraction if swarm_count <= 0 else 0.0
+	payload.captain_name_key = captain_name_key if swarm_count <= 0 else &""
 	return payload
 
 

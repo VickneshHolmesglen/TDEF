@@ -480,7 +480,7 @@ func _build_composition_preview(wave_number: int) -> Array[Dictionary]:
 	for entry: WaveSpawnEntry in entries:
 		# Swarm entries get a row of their own ("swarm": true), counted in members.
 		var is_swarm: bool = entry.swarm_count > 0
-		var key: String = String(entry.monster_id) + ("#swarm" if is_swarm else "")
+		var key: String = String(entry.monster_id) + ("#swarm" if is_swarm else "") + String(entry.captain_name_key)
 		if index_by_monster.has(key):
 			var idx: int = index_by_monster[key]
 			(composition[idx] as Dictionary)["count"] += entry.spawn_count()
@@ -489,6 +489,8 @@ func _build_composition_preview(wave_number: int) -> Array[Dictionary]:
 			var row: Dictionary = {"monster_id": entry.monster_id, "count": entry.spawn_count()}
 			if is_swarm:
 				row["swarm"] = true
+			if entry.captain_name_key != &"":
+				row["captain"] = entry.captain_name_key
 			composition.append(row)
 	return composition
 

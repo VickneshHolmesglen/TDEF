@@ -337,9 +337,7 @@ func _pass1_damage() -> void:
 			_pending_absorbed.erase(entity.entity_id)
 			_emit_death(entity, entity.last_hit_source)
 		else:
-			if entity.resource.tier == 2:
-				GEventBus.boss_hp_changed.emit(entity.entity_id, entity.current_hp, entity.scaled_hp)
-				_check_boss_phase(entity)
+			_after_hp_drop(entity)
 			var absorbed: float = minf(float(dealt), pre_hit_hp)
 			_pending_absorbed[entity.entity_id] = (_pending_absorbed.get(entity.entity_id, 0.0) as float) + absorbed
 	_pending_damage.clear()
@@ -371,7 +369,7 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 		GEventBus.resources_changed.emit(entity.carried_gold, THIEF_RECOVERED_SOURCE)
 		GEventBus.stolen_gold_recovered.emit(entity.entity_id, entity.carried_gold, entity.global_position)
 		entity.carried_gold = 0
-	if entity.affix == &"vengeful":
+	if entity.has_affix(&"vengeful"):
 		_vengeful_burst(entity)
 	if entity.resource.is_splitter():
 		# The brood springs out of the burst body (same pop as the Splitting affix).
@@ -384,6 +382,8 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 			"body_scale": AFFIX_SPLIT_BODY_SCALE,
 		})
 	_record_corpse(entity)
+	if entity.is_captain() and kill_source != &"wave_end":
+		GEventBus.captain_slain.emit(entity.entity_id, entity.captain_name_key)
 	if entity.resource.tier == 2:
 		GEventBus.boss_died.emit(entity.entity_id, entity.resource.monster_id,
 				entity.wave_index, &"killed")
@@ -397,7 +397,7 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 	ev.kill_source = kill_source
 	ev.wave_reward_scalar = entity.spawn_wave_reward_scalar
 	ev.killer_tower_id = entity.last_hit_tower_id if kill_source == &"tower" else -1
-	ev.affix = entity.affix
+	ev.affix = AFFIX_CAPTAIN if entity.is_captain() else entity.affix
 	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 		ev.body_3d = entity.monster_instance.play_death()
 	_pending_deaths.append(ev)
@@ -902,9 +902,7 @@ func _apply_status_damage(entity: MonsterEntity, amount: float, source: StringNa
 		_pending_absorbed.erase(entity.entity_id)
 		_emit_death(entity, source)
 		return true
-	if entity.resource.tier == 2:
-		GEventBus.boss_hp_changed.emit(entity.entity_id, entity.current_hp, entity.scaled_hp)
-		_check_boss_phase(entity)
+	_after_hp_drop(entity)
 	var absorbed: float = minf(amount, pre_hp)
 	_pending_absorbed[entity.entity_id] = (_pending_absorbed.get(entity.entity_id, 0.0) as float) + absorbed
 	return false
@@ -935,6 +933,35 @@ func _attack_interval(entity: MonsterEntity) -> float:
 	if entity.boss_phase >= 2:
 		return entity.resource.base_attack_interval * entity.resource.phase2_attack_interval_mult
 	return entity.resource.base_attack_interval
+
+
+## Bookkeeping after a monster lost HP and lived: bosses and captains update
+## the top bar and check their half-health turn.
+func _after_hp_drop(entity: MonsterEntity) -> void:
+	if entity.resource.tier == 2:
+		GEventBus.boss_hp_changed.emit(entity.entity_id, entity.current_hp, entity.scaled_hp)
+		_check_boss_phase(entity)
+	elif entity.is_captain():
+		GEventBus.boss_hp_changed.emit(entity.entity_id, entity.current_hp, entity.scaled_hp)
+		_check_second_wind(entity)
+
+
+## Captains: the first time a living captain drops to
+## CAPTAIN_SECOND_WIND_FRACTION of its max HP it gains a second, different
+## affix that works at once. Runs once per captain.
+func _check_second_wind(entity: MonsterEntity) -> void:
+	if entity.second_affix != &"" or entity.current_hp > entity.scaled_hp * CAPTAIN_SECOND_WIND_FRACTION:
+		return
+	entity.second_affix = _roll_captain_affix(entity.affix)
+	if entity.second_affix == &"swift":
+		entity.scaled_speed *= AFFIX_SWIFT_SPEED_MULT
+	elif entity.second_affix == &"shielded":
+		entity.shield_hp = entity.scaled_hp * AFFIX_SHIELD_FRACTION
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.set_second_affix(entity.second_affix)
+		if entity.second_affix == &"shielded":
+			entity.monster_instance.set_shield_fraction(1.0)
+	GEventBus.captain_second_wind.emit(entity.entity_id, entity.captain_name_key, entity.second_affix)
 
 
 ## Boss phases: the first time a living BOSS with a phase 2 drops to
@@ -1201,7 +1228,7 @@ func _hero_windup_tick(entity: MonsterEntity, delta: float) -> void:
 	ev.source_type = 0
 	ev.source_entity_id = entity.entity_id
 	GEventBus.hero_incoming_damage.emit(ev)
-	if entity.affix == &"vampiric":
+	if entity.has_affix(&"vampiric"):
 		_vampiric_drain(entity)
 
 
@@ -1564,10 +1591,11 @@ func _pass4_death_and_absorbed_flush() -> void:
 ## direct calls (tests, QA drivers) get fixed, affix-free stats.
 ## swarmling: a tiny swarm member (AFFIX_SWARMLING: SWARMLING_HP_FRACTION of
 ## the HP, SWARMLING_BODY_SCALE body, reduced reward); never rolls an affix.
+## captain_name_key: set on an ELITE, spawns it as a named mini-boss (CAPTAIN_*).
 ## Example: `manager.spawn_monster(&"spore_skitterling", cell, 5, 1, 1.0, false, true)`
 func spawn_monster(monster_id: StringName, spawn_cell: Vector2i, wave_index: int,
 		difficulty_tier: int, wave_reward_scalar: float = 1.0, roll_affix: bool = false,
-		swarmling: bool = false) -> MonsterEntity:
+		swarmling: bool = false, captain_name_key: StringName = &"") -> MonsterEntity:
 	if not _resource_table.has(monster_id):
 		push_error("[MonsterManager] ERROR: Unknown monster_id '%s'. Aborting spawn." % monster_id)
 		return null
@@ -1580,7 +1608,8 @@ func spawn_monster(monster_id: StringName, spawn_cell: Vector2i, wave_index: int
 				MAX_ACTIVE_MONSTERS, monster_id])
 		return null
 	return _spawn_entity(_resource_table[monster_id] as MonsterResource,
-			spawn_cell, wave_index, difficulty_tier, wave_reward_scalar, {}, roll_affix, swarmling)
+			spawn_cell, wave_index, difficulty_tier, wave_reward_scalar, {}, roll_affix, swarmling,
+			captain_name_key)
 
 
 ## Mission events (2026-12-08): spawns a monster at `route[0]` that walks
@@ -1672,6 +1701,21 @@ const GOLDEN_SPEED_MULT: float = 1.5
 const GOLDEN_HP_MULT: float = 0.8
 const GOLDEN_REWARD_MULT: float = 4.0
 
+## Captains (2026-12-23, design/quick-specs/captains-2026-12-23.md): a named
+## ELITE that anchors a mid-mission wave (WaveSpawnEntry.captain_name_key). It
+## is tougher, larger and slower than its kind, always carries an affix from
+## CAPTAIN_AFFIXES and gains a second one at half health. No Fortified (its HP
+## is already raised) and no Splitting (its death ends the fight). Its kill
+## pays CAPTAIN_REWARD_MULT and drops every entry of its table: AFFIX_CAPTAIN
+## is only the tag its MonsterDiedEvent carries for that.
+const AFFIX_CAPTAIN: StringName = &"captain"
+const CAPTAIN_AFFIXES: Array[StringName] = [&"swift", &"regenerating", &"vengeful", &"shielded", &"vampiric"]
+const CAPTAIN_HP_MULT: float = 2.2
+const CAPTAIN_SPEED_MULT: float = 0.85
+const CAPTAIN_BODY_SCALE: float = 1.3
+const CAPTAIN_REWARD_MULT: float = 3.0
+const CAPTAIN_SECOND_WIND_FRACTION: float = 0.5
+
 ## Affix roll source; seed it in tests for a fixed affix.
 var affix_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Golden roll source, kept apart from affix_rng so seeded affix rolls are
@@ -1707,6 +1751,8 @@ static func affix_reward_multiplier(affix: StringName) -> float:
 		return SWARMLING_REWARD_MULT
 	if affix == AFFIX_GOLDEN:
 		return GOLDEN_REWARD_MULT
+	if affix == AFFIX_CAPTAIN:
+		return CAPTAIN_REWARD_MULT
 	return AFFIX_REWARD_MULT
 
 
@@ -1743,6 +1789,13 @@ static func standard_affix_chance(wave_index: int) -> float:
 	return minf(STANDARD_AFFIX_MAX_CHANCE, STANDARD_AFFIX_CHANCE_PER_WAVE * float(waves_in))
 
 
+## One of CAPTAIN_AFFIXES other than `taken` (the affix it already carries).
+func _roll_captain_affix(taken: StringName = &"") -> StringName:
+	var pool: Array[StringName] = CAPTAIN_AFFIXES.duplicate()
+	pool.erase(taken)
+	return pool[affix_rng.randi_range(0, pool.size() - 1)]
+
+
 ## Rolls an affix for a fresh spawn: every ELITE gets one; a STANDARD monster
 ## gets one with standard_affix_chance(wave_index); bosses and split children
 ## never do. A monster that already splits on death never rolls Splitting, and
@@ -1762,7 +1815,7 @@ func _roll_affix(res: MonsterResource, is_split: bool, wave_index: int = 1) -> S
 
 func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		difficulty_tier: int, wave_reward_scalar: float, split_origin: Dictionary = {},
-		roll_affix: bool = false, swarmling: bool = false) -> MonsterEntity:
+		roll_affix: bool = false, swarmling: bool = false, captain_name_key: StringName = &"") -> MonsterEntity:
 	_current_difficulty_tier = difficulty_tier
 	# HP scaling: base_hp × (1 + rate × (wave-1)) × (1 + diff_rate × (diff-1))
 	var hp_mult := 1.0 + HP_WAVE_GROWTH_RATE * float(wave_index - 1)
@@ -1774,7 +1827,12 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	var speed_mult := 1.0 + SPEED_WAVE_GROWTH_RATE * float(wave_index - 1)
 	var scaled_speed := maxf(0.1, res.base_speed * speed_mult * _tarot_speed_scalar)
 	var affix: StringName = &""
-	if roll_affix and not swarmling:
+	var is_captain: bool = captain_name_key != &"" and res.tier == 1 and not swarmling
+	if is_captain:
+		affix = _roll_captain_affix()
+		scaled_hp *= CAPTAIN_HP_MULT
+		scaled_speed *= CAPTAIN_SPEED_MULT
+	elif roll_affix and not swarmling:
 		if split_origin.is_empty() and _roll_golden(res, wave_index):
 			affix = AFFIX_GOLDEN
 		else:
@@ -1802,6 +1860,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	entity.scaled_hp = scaled_hp
 	entity.scaled_speed = scaled_speed
 	entity.affix = affix
+	if is_captain:
+		entity.captain_name_key = captain_name_key
 	if affix == &"shielded":
 		entity.shield_hp = scaled_hp * AFFIX_SHIELD_FRACTION
 	entity.lifecycle_state = MonsterEntity.State.SPAWNING
@@ -1861,6 +1921,9 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		GEventBus.golden_monster_spawned.emit(entity.entity_id, res.monster_id, entity.global_position)
 	if entity.shield_hp > 0.0:
 		instance.set_shield_fraction(1.0)
+	if is_captain:
+		instance.set_captain(tr(captain_name_key))
+		instance.set_body_scale(CAPTAIN_BODY_SCALE)
 	if split_origin.has("body_scale"):
 		instance.set_body_scale(split_origin["body_scale"] as float, true)
 	if res.is_flying():
@@ -1914,6 +1977,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	ev.grid_position = spawn_cell if split_origin.is_empty() else _grid.world_to_cell(entity.global_position)
 	ev.hp_max = scaled_hp
 	GEventBus.monster_spawned.emit(ev)
+	if is_captain:
+		GEventBus.captain_spawned.emit(entity.entity_id, captain_name_key, affix, scaled_hp)
 	return entity
 
 # ---------------------------------------------------------------------------
@@ -1922,7 +1987,7 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 
 func _on_monster_spawn_requested(payload: MonsterSpawnRequest) -> void:
 	var entity: MonsterEntity = spawn_monster(payload.monster_id, payload.spawn_cell, payload.wave_index,
-			payload.difficulty_tier, payload.wave_reward_scalar, true, payload.swarmling)
+			payload.difficulty_tier, payload.wave_reward_scalar, true, payload.swarmling, payload.captain_name_key)
 	if entity != null and payload.surface_fraction > 0.0:
 		if entity.resource.is_flying():
 			start_sky_drop(entity, payload.surface_fraction)
@@ -2264,7 +2329,7 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 				_haste_pulse(entity)
 		if entity.haste_remaining > 0.0:
 			entity.haste_remaining = maxf(0.0, entity.haste_remaining - delta)
-		if entity.affix == &"regenerating" and entity.current_hp < entity.scaled_hp:
+		if entity.has_affix(&"regenerating") and entity.current_hp < entity.scaled_hp:
 			entity.current_hp = minf(entity.scaled_hp, entity.current_hp + entity.scaled_hp * AFFIX_REGEN_FRACTION_PER_SECOND * delta)
 		if res.is_dasher():
 			_tick_dash(entity, delta)
@@ -2739,7 +2804,7 @@ func _heal_pulse(healer: MonsterEntity) -> void:
 		other.current_hp = minf(other.scaled_hp, other.current_hp + other.scaled_hp * fraction)
 		if other.monster_instance != null and is_instance_valid(other.monster_instance):
 			other.monster_instance.play_heal_glow()
-		if other.resource.tier == 2:
+		if other.resource.tier == 2 or other.is_captain():
 			GEventBus.boss_hp_changed.emit(other.entity_id, other.current_hp, other.scaled_hp)
 
 
@@ -2828,13 +2893,13 @@ func _spawn_pending_splits() -> void:
 
 
 ## Necromancer (2026-12-16): keeps a raisable snapshot of a killed monster.
-## Bosses, necromancers, risen bodies, swarmlings and thieves on the run
+## Bosses, captains, necromancers, risen bodies, swarmlings and thieves on the run
 ## leave none. The oldest body is dropped past MAX_CORPSES.
 func _record_corpse(entity: MonsterEntity) -> void:
 	var res: MonsterResource = entity.resource
 	if res.tier == 2 or res.is_necromancer() or entity.fleeing or entity.current_path.is_empty():
 		return
-	if entity.affix == AFFIX_RISEN or entity.affix == AFFIX_SWARMLING:
+	if entity.affix == AFFIX_RISEN or entity.affix == AFFIX_SWARMLING or entity.is_captain():
 		return
 	if _corpses.size() >= MAX_CORPSES:
 		_corpses.pop_front()

@@ -270,6 +270,8 @@ func _ready() -> void:
 	GEventBus.stolen_gold_recovered.connect(_on_stolen_gold_recovered)
 	GEventBus.thief_escaped.connect(_on_thief_escaped)
 	GEventBus.golden_monster_spawned.connect(_on_golden_monster_spawned)
+	GEventBus.captain_spawned.connect(_on_captain_spawned)
+	GEventBus.captain_slain.connect(_on_captain_slain)
 	_build_skill_slots()
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_retry_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
@@ -360,6 +362,9 @@ func _exit_tree() -> void:
 		GEventBus.stolen_gold_recovered.disconnect(_on_stolen_gold_recovered)
 		GEventBus.thief_escaped.disconnect(_on_thief_escaped)
 		GEventBus.golden_monster_spawned.disconnect(_on_golden_monster_spawned)
+	if GEventBus.captain_spawned.is_connected(_on_captain_spawned):
+		GEventBus.captain_spawned.disconnect(_on_captain_spawned)
+		GEventBus.captain_slain.disconnect(_on_captain_slain)
 	GEventBus.mission_launched.disconnect(_on_mission_launched_show_combat_cluster)
 
 
@@ -564,23 +569,57 @@ func _on_monster_spawned(payload: MonsterSpawnedEvent) -> void:
 		_boss_health_bar.show_boss(tr(resource.display_name), payload.hp_max, marks)
 
 
-func _on_monster_died(_payload: MonsterDiedEvent) -> void:
+## Captains (2026-12-23): a named mini-boss borrows the top boss bar, with one
+## notch where its second wind comes. The side card's text line stays the
+## bosses' own. A boss already on the bar keeps it.
+func _on_captain_spawned(entity_id: int, name_key: StringName, _affix: StringName, hp_max: float) -> void:
+	if _terminal or not _boss_state.is_empty():
+		return
+	_boss_state = {
+		"entity_id": entity_id,
+		"display_name": tr(name_key),
+		"current_hp": hp_max,
+		"max_hp": hp_max,
+		"captain": true,
+	}
+	if _boss_health_bar != null:
+		var marks: Array[float] = [MonsterManager.CAPTAIN_SECOND_WIND_FRACTION]
+		_boss_health_bar.show_boss(tr(name_key), hp_max, marks)
+
+
+## Hides the top bar once the captain it tracks has left the lane (killed,
+## breached or swept at wave end). Bosses clear through boss_died instead.
+func _release_captain_bar(entity_id: int) -> void:
+	if _is_tracked_boss(entity_id) and _boss_state.has("captain"):
+		_boss_state.clear()
+		_hide_boss_health_bar()
+
+
+func _on_captain_slain(_entity_id: int, name_key: StringName) -> void:
+	_show_toast(tr("HUD_TOAST_CAPTAIN_SLAIN") % tr(name_key))
+
+
+func _on_monster_died(payload: MonsterDiedEvent) -> void:
 	if _terminal:
 		return
+	_release_captain_bar(payload.entity_id)
 	_enemies_alive_display = maxi(_enemies_alive_display - 1, 0)
 
 
 func _on_monsters_died_batch(payloads: Array[MonsterDiedEvent]) -> void:
 	if _terminal:
 		return
+	for payload: MonsterDiedEvent in payloads:
+		_release_captain_bar(payload.entity_id)
 	_enemies_alive_display = maxi(_enemies_alive_display - payloads.size(), 0)
 
 
 ## AC-5: breach counter never resets mid-mission (only via _reset_local_state()
 ## at the SCOUT mount). Also decrements the display-only enemy count, tier-agnostic.
-func _on_monster_breached(_entity_id: int, _monster_id: StringName, tier: int) -> void:
+func _on_monster_breached(entity_id: int, _monster_id: StringName, tier: int) -> void:
 	if _terminal:
 		return
+	_release_captain_bar(entity_id)
 	_enemies_alive_display = maxi(_enemies_alive_display - 1, 0)
 	_breach_count += 1
 	_on_breach_count_changed_display()  # AC-59
@@ -966,7 +1005,7 @@ func _hide_boss_health_bar() -> void:
 
 
 func _render_boss_bar() -> void:
-	if _boss_state.is_empty():
+	if _boss_state.is_empty() or _boss_state.has("captain"):
 		_boss_bar_label.visible = false
 		return
 	_boss_bar_label.visible = true

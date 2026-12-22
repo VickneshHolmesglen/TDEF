@@ -105,6 +105,7 @@ func _ready() -> void:
 	GEventBus.monster_died.connect(_on_monster_died)
 	GEventBus.monsters_died_batch.connect(_on_monsters_died_batch)
 	GEventBus.boss_phase_changed.connect(_on_boss_phase_changed)
+	GEventBus.captain_second_wind.connect(_on_captain_second_wind)
 
 
 func _exit_tree() -> void:
@@ -116,6 +117,8 @@ func _exit_tree() -> void:
 		GEventBus.monsters_died_batch.disconnect(_on_monsters_died_batch)
 	if GEventBus.boss_phase_changed.is_connected(_on_boss_phase_changed):
 		GEventBus.boss_phase_changed.disconnect(_on_boss_phase_changed)
+	if GEventBus.captain_second_wind.is_connected(_on_captain_second_wind):
+		GEventBus.captain_second_wind.disconnect(_on_captain_second_wind)
 	reset()
 
 
@@ -219,3 +222,8 @@ func _on_monsters_died_batch(payloads: Array[MonsterDiedEvent]) -> void:
 func _on_boss_phase_changed(_entity_id: int, _monster_id: StringName, _phase: int, _world_position: Vector2) -> void:
 	shake(BOSS_PHASE_TRAUMA)
 	hit_stop(BOSS_PHASE_HIT_STOP)
+
+
+## A captain's second wind shakes half as hard as a boss phase, without the pause.
+func _on_captain_second_wind(_entity_id: int, _name_key: StringName, _affix: StringName) -> void:
+	shake(BOSS_PHASE_TRAUMA * 0.5)

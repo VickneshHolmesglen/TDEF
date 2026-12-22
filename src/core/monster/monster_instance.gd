@@ -127,6 +127,15 @@ const AFFIX_NAME_KEYS: Dictionary[StringName, String] = {
 	&"golden": "MONSTER_AFFIX_GOLDEN",
 }
 const AFFIX_TAG_FONT_SIZE: int = 12
+## Captains (2026-12-23): the gold of a mini-boss's name, crown and foot ring,
+## its larger name tag, and how far outside the first affix ring the second
+## wind's ring is drawn.
+const CAPTAIN_COLOR: Color = Color(1.0, 0.8, 0.35)
+const CAPTAIN_TAG_FONT_SIZE: int = 17
+## Lifts a captain's two-line tag clear of its 3D model's head.
+const CAPTAIN_TAG_LIFT: float = 16.0
+const CAPTAIN_FLASH_SECONDS: float = 0.5
+const SECOND_AFFIX_RING_SCALE: float = 1.28
 ## Necromancer (2026-12-16): the lasting wash on a risen body and the flash
 ## when one rises or a necromancer casts.
 const RISEN_TINT: Color = Color(0.72, 1.0, 0.8)
@@ -296,6 +305,10 @@ var _charge_time: float = 0.0
 var _sack_time: float = 0.0
 ## Elite affix ring at the feet (elite-affixes-2026-11-04.md). &"" = none.
 var _affix: StringName = &""
+## Captains: the mini-boss's own name ("" = not a captain) and the affix its
+## second wind added.
+var _captain_name: String = ""
+var _second_affix: StringName = &""
 ## Golden monster: seconds since spawn, drives the circling glints.
 var _golden_time: float = 0.0
 ## Shielded affix: ward left, 0..1 (0 hides the bubble).
@@ -513,6 +526,31 @@ func set_affix(affix: StringName) -> void:
 		if _model != null:
 			_model.set_base_tint(Color(GOLDEN_TINT, GOLDEN_MODEL_TINT_ALPHA))
 		_play_body_tint(Color.WHITE, RAISE_FLASH_SECONDS)
+
+
+## Captains (2026-12-23): marks this monster as the named mini-boss
+## `captain_name`: a gold crown over a tag with its name and its affixes.
+## Example: `instance.set_captain("Grumble Oldtooth")`
+func set_captain(captain_name: String) -> void:
+	_captain_name = captain_name
+	_configure_nameplate(_display_name)
+
+
+## A captain's second wind: a second affix ring outside the first, both powers
+## on the name tag, and a body flash in the new affix's colour.
+## Example: `instance.set_second_affix(&"swift")`
+func set_second_affix(affix: StringName) -> void:
+	_second_affix = affix
+	_configure_nameplate(_display_name)
+	_play_body_tint(AFFIX_COLORS.get(affix, CAPTAIN_COLOR) as Color, CAPTAIN_FLASH_SECONDS)
+
+
+## Localised name of an affix ("" for one without a name).
+## Example: `MonsterInstance.affix_name(&"swift")` -> "Swift"
+static func affix_name(affix: StringName) -> String:
+	if not AFFIX_NAME_KEYS.has(affix):
+		return ""
+	return String(TranslationServer.translate(AFFIX_NAME_KEYS[affix]))
 
 
 # --- Flying carrier (2026-12-18) -----------------------------------------------
@@ -1232,15 +1270,23 @@ func _configure_nameplate(display_name: String) -> void:
 	var text: String = affix_tag_text(_affix, display_name) if _tier != 2 else ""
 	if _tier == 2:
 		text = display_name
+	elif _captain_name != "":
+		text = _captain_name + "\n" + affix_name(_affix)
+		if _second_affix != &"":
+			text += " + " + affix_name(_second_affix)
 	if text != "":
 		_nameplate.text = text
 		_nameplate.visible = true
 		if _tier != 2:
 			var color: Color = AFFIX_COLORS.get(_affix, Color.WHITE)
+			if _captain_name != "":
+				color = CAPTAIN_COLOR
+				_nameplate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_nameplate.add_theme_color_override(&"font_color", color.lightened(0.25))
 			_nameplate.add_theme_color_override(&"font_outline_color", Color(0.05, 0.05, 0.08))
-			_nameplate.add_theme_constant_override(&"outline_size", 4)
-			_nameplate.add_theme_font_size_override(&"font_size", AFFIX_TAG_FONT_SIZE)
+			_nameplate.add_theme_constant_override(&"outline_size", 3 if _captain_name != "" else 4)
+			_nameplate.add_theme_font_size_override(&"font_size",
+					CAPTAIN_TAG_FONT_SIZE if _captain_name != "" else AFFIX_TAG_FONT_SIZE)
 		# get_minimum_size() (not .size) — recomputes synchronously from font
 		# metrics the instant .text is set; .size can still reflect the
 		# pre-update layout until Godot's next Control layout pass runs,
@@ -1248,7 +1294,8 @@ func _configure_nameplate(display_name: String) -> void:
 		var label_size: Vector2 = _nameplate.get_minimum_size()
 		# Centered horizontally, sitting just above the sprite's top edge.
 		_nameplate.position = Vector2(-label_size.x * 0.5,
-				-_sprite_half_size.y - NAMEPLATE_Y_OFFSET - label_size.y)
+				-_sprite_half_size.y - NAMEPLATE_Y_OFFSET - label_size.y
+				- (CAPTAIN_TAG_LIFT if _captain_name != "" else 0.0))
 	else:
 		_nameplate.visible = false
 
@@ -1903,7 +1950,9 @@ func _draw() -> void:
 	if _guard_wall != GUARD_WALL_OFF:
 		_draw_guard_wall()
 	if AFFIX_COLORS.has(_affix):
-		_draw_affix_ring()
+		_draw_affix_ring(_affix)
+	if AFFIX_COLORS.has(_second_affix):
+		_draw_affix_ring(_second_affix, SECOND_AFFIX_RING_SCALE)
 	if _enraged:
 		_draw_enrage_ring()
 	if _curled:
@@ -1931,9 +1980,14 @@ func _draw() -> void:
 		_draw_sprint_streaks()
 	match _tier:
 		1:
-			_draw_elite_badge()
+			if _captain_name != "":
+				# The crown sits over the two-line name tag.
+				_draw_crown(Vector2(0.0, _nameplate.position.y - BOSS_BADGE_SIZE * 0.4), CAPTAIN_COLOR)
+			else:
+				_draw_elite_badge()
 		2:
-			_draw_boss_badge()
+			var half: float = BOSS_BADGE_SIZE * 0.5
+			_draw_crown(Vector2(_sprite_half_size.x - half, -_sprite_half_size.y + half), BOSS_BADGE_COLOR)
 	if _telegraph_active:
 		_draw_reach_outline(TELEGRAPH_COLOR, 1.0, true)
 		_draw_progress_bar()
@@ -2055,12 +2109,13 @@ func _draw_curl_plates() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-func _draw_affix_ring() -> void:
-	var color: Color = AFFIX_COLORS[_affix]
-	var r: float = _sprite_half_size.x * 0.9
+## `ring_scale` widens it (a captain's second affix rings the first).
+func _draw_affix_ring(affix: StringName, ring_scale: float = 1.0) -> void:
+	var color: Color = AFFIX_COLORS[affix]
+	var r: float = _sprite_half_size.x * 0.9 * ring_scale
 	var feet := Vector2(0.0, _sprite_half_size.y * 0.75)
 	draw_set_transform(feet, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
-	match _affix:
+	match affix:
 		&"swift":
 			for i: int in 12:
 				var a: float = TAU * float(i) / 12.0
@@ -2179,12 +2234,11 @@ func _draw_elite_badge() -> void:
 
 ## A simple 3-point crown silhouette (base band + left/center/right spikes,
 ## center spike tallest) — a procedural placeholder until a real glyph
-## asset exists.
-func _draw_boss_badge() -> void:
+## asset exists. Bosses wear it at the sprite's corner, captains over their name.
+func _draw_crown(center: Vector2, color: Color) -> void:
 	var half: float = BOSS_BADGE_SIZE * 0.5
-	var center := Vector2(_sprite_half_size.x - half, -_sprite_half_size.y + half)
 	var base_rect := Rect2(center + Vector2(-half, half * 0.2), Vector2(BOSS_BADGE_SIZE, half * 0.6))
-	draw_rect(base_rect, BOSS_BADGE_COLOR, true)
+	draw_rect(base_rect, color, true)
 	var point_width: float = half * 0.6
 	for i in range(3):
 		var spike_x: float = center.x - half + point_width * (0.5 + float(i) * 1.1)
@@ -2194,4 +2248,4 @@ func _draw_boss_badge() -> void:
 			Vector2(spike_x, center.y - spike_height),
 			Vector2(spike_x + point_width * 0.5, center.y + half * 0.2),
 		])
-		draw_colored_polygon(points, BOSS_BADGE_COLOR)
+		draw_colored_polygon(points, color)

@@ -186,6 +186,7 @@ monster_id = &"forest_troll_elite"
 [sub_resource type="Resource" id="Resource_duskwood_w7_e2"]
 script = ExtResource("3_entry")
 monster_id = &"forest_troll_elite"
+captain_name_key = &"CAPTAIN_THE_DUSKWOOD"
 pre_delay = 4.0
 
 [sub_resource type="Resource" id="Resource_duskwood_w7_e3"]

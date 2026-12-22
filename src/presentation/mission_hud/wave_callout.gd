@@ -65,6 +65,8 @@ func _ready() -> void:
 	GEventBus.monster_breached.connect(_on_monster_breached)
 	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
 	GEventBus.boss_phase_changed.connect(_on_boss_phase_changed)
+	GEventBus.captain_spawned.connect(_on_captain_spawned)
+	GEventBus.captain_second_wind.connect(_on_captain_second_wind)
 
 
 func _exit_tree() -> void:
@@ -74,6 +76,8 @@ func _exit_tree() -> void:
 	GEventBus.monster_breached.disconnect(_on_monster_breached)
 	GEventBus.mission_phase_changed.disconnect(_on_mission_phase_changed)
 	GEventBus.boss_phase_changed.disconnect(_on_boss_phase_changed)
+	GEventBus.captain_spawned.disconnect(_on_captain_spawned)
+	GEventBus.captain_second_wind.disconnect(_on_captain_second_wind)
 
 
 ## Queues a callout. `accent` tints the subtitle and rules (gold for routine beats, warning
@@ -222,7 +226,9 @@ func _play_next() -> void:
 		_tween.set_parallel(false)
 		_tween.tween_interval(HOLD_SECONDS)
 		_tween.set_parallel(true)
-		_tween.tween_property(self, "modulate:a", 0.0, OUT_SECONDS)
+		# chain(): without it set_parallel makes the fade-out run alongside the
+		# hold, and the banner is gone after a third of a second.
+		_tween.chain().tween_property(self, "modulate:a", 0.0, OUT_SECONDS)
 		_tween.tween_property(_content, "position:x", -SLIDE_PX, OUT_SECONDS) \
 			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		_tween.set_parallel(false)
@@ -281,6 +287,23 @@ func _on_boss_phase_changed(_entity_id: int, monster_id: StringName, _phase: int
 	play_phase_flash()
 	show_callout(tr("HUD_CALLOUT_BOSS_PHASE") % resource.display_name,
 			tr(resource.phase2_title_key) if resource.phase2_title_key != "" else "", PHASE_ACCENT)
+
+
+## Captains (2026-12-23): the mini-boss's name over the power it carries.
+func _on_captain_spawned(_entity_id: int, name_key: StringName, affix: StringName, _hp_max: float) -> void:
+	if _terminal:
+		return
+	show_callout(tr(name_key), tr("HUD_CALLOUT_CAPTAIN") % MonsterInstance.affix_name(affix),
+			MonsterInstance.CAPTAIN_COLOR)
+
+
+## A captain at half health: names the second power it just gained.
+func _on_captain_second_wind(_entity_id: int, name_key: StringName, affix: StringName) -> void:
+	if _terminal:
+		return
+	show_callout(tr("HUD_CALLOUT_SECOND_WIND"),
+			tr("HUD_CALLOUT_SECOND_WIND_GAIN") % [tr(name_key), MonsterInstance.affix_name(affix)],
+			MonsterInstance.AFFIX_COLORS.get(affix, PHASE_ACCENT) as Color)
 
 
 ## Flashes the red phase wash. The callout node stays visible while it fades even

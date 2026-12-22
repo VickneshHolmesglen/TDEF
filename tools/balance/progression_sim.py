@@ -178,6 +178,9 @@ class Rules:
     golden_first_wave: int = 2
     golden_chance: float = 0.02
     golden_mult: float = 4.0
+    # Captains (MonsterManager.AFFIX_CAPTAIN): a named elite pays x captain_mult
+    # instead of an affix roll and always drops its whole table.
+    captain_mult: float = 3.0
 
 
 def affix_kill_mult(tier: int, wave: int, rules: Rules, splitter: bool = False) -> float:
@@ -236,6 +239,7 @@ def load_rules() -> Rules:
     r.golden_first_wave = gd_const(mm, "GOLDEN_FIRST_WAVE", 2)
     r.golden_chance = gd_const(mm, "GOLDEN_CHANCE", 0.02)
     r.golden_mult = gd_const(mm, "GOLDEN_REWARD_MULT", 4.0)
+    r.captain_mult = gd_const(mm, "CAPTAIN_REWARD_MULT", 3.0)
     return r
 
 
@@ -287,15 +291,16 @@ def load_missions() -> dict[str, Mission]:
         wres, wsubs = parse_tres(wave_path)
         waves = []
         for script_id in sub_refs(wres.get("wave_scripts")):
-            # (monster id, reward weight): a swarm entry (swarm_count > 0) is
+            # (monster id, reward weight, swarm size, is captain): a swarm entry (swarm_count > 0) is
             # swarm_count swarmlings paying SWARMLING_REWARD_MULT each, no affix.
             wave = []
             for e in sub_refs(wsubs[script_id].get("entries")):
                 swarm = int(n_val(wsubs[e].get("swarm_count"), 0))
-                wave.append((s_val(wsubs[e].get("monster_id")), swarm * swarm_mult if swarm > 0 else 1.0, swarm))
+                wave.append((s_val(wsubs[e].get("monster_id")), swarm * swarm_mult if swarm > 0 else 1.0, swarm,
+                             bool(s_val(wsubs[e].get("captain_name_key")))))
                 carried = cargo.get(s_val(wsubs[e].get("monster_id")))
                 if carried:
-                    wave.extend([(carried[0], 1.0, 0)] * carried[1])
+                    wave.extend([(carried[0], 1.0, 0, False)] * carried[1])
             waves.append(wave)
         mid = s_val(res.get("mission_id"))
         out[mid] = Mission(mid, s_val(res.get("display_name")), n_val(wres.get("difficulty_growth_rate"), 0.2), waves)
@@ -632,7 +637,7 @@ def mission_yield(m: Mission, a: Assumptions, rules: Rules, monsters: dict, tabl
     xp = 0.0
     for w, wave in enumerate(m.waves):
         scalar = (1.0 + m.growth) ** w
-        for mid, weight, swarm in wave:
+        for mid, weight, swarm, captain in wave:
             mon = monsters.get(mid)
             if mon is None:
                 print(f"warning: {m.mission_id} wave {w + 1}: unknown monster {mid}", file=sys.stderr)
@@ -640,6 +645,8 @@ def mission_yield(m: Mission, a: Assumptions, rules: Rules, monsters: dict, tabl
             kills[mon["tier"]] += swarm if swarm > 0 else 1
             if swarm > 0:
                 amult = weight  # swarmlings never roll an affix
+            elif captain and a.affixes:
+                amult = rules.captain_mult
             else:
                 amult = affix_kill_mult(mon["tier"], w + 1, rules, mon.get("splitter", False)) if a.affixes else 1.0
             base = rules.kill_xp.get(mon["tier"], 0)
@@ -650,7 +657,8 @@ def mission_yield(m: Mission, a: Assumptions, rules: Rules, monsters: dict, tabl
                 continue
             for mat, qty in table["entries"]:
                 q = max(round(qty * scalar * a.menagerie_bonus), table["min"])
-                mats[mat] += table["rate"] * q * a.drop_mult * amult
+                rate = 1.0 if captain and a.affixes else table["rate"]
+                mats[mat] += rate * q * a.drop_mult * amult
         xp += rules.wave_xp
     # A defeat keeps kill XP/drops so far; this treats a loss as a full run
     # without the completion XP and surplus (an upper bound on loss income).

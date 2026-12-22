@@ -163,6 +163,7 @@ pre_delay = 1.5
 [sub_resource type="Resource" id="Resource_ashfields_w6_e7"]
 script = ExtResource("3_entry")
 monster_id = &"forest_troll_elite"
+captain_name_key = &"CAPTAIN_THE_ASHFIELDS"
 pre_delay = 4.0
 
 [sub_resource type="Resource" id="Resource_ashfields_wave_6"]

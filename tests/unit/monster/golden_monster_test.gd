@@ -152,6 +152,9 @@ func test_golden_kill_always_drops_every_entry() -> void:
 	payload.affix = MonsterManager.AFFIX_GOLDEN
 	GEventBus.monster_died.emit(payload)
 	var golden_drops: int = spy.count("materials_earned") - plain_drops
+	payload.affix = MonsterManager.AFFIX_CAPTAIN  # captains share the full drop
+	GEventBus.monster_died.emit(payload)
+	var captain_drops: int = spy.count("materials_earned") - plain_drops - golden_drops
 	# Cleanup
 	spy.disconnect_all()
 	GGameDataRegistry._drop_tables.erase(table.drop_table_id)
@@ -160,3 +163,4 @@ func test_golden_kill_always_drops_every_entry() -> void:
 	# Assert
 	assert_int(plain_drops).is_equal(0)
 	assert_int(golden_drops).is_equal(1)
+	assert_int(captain_drops).is_equal(1)

@@ -177,6 +177,7 @@ monster_id = &"bog_lurker_elite"
 [sub_resource type="Resource" id="Resource_broodwarrens_w7_e2"]
 script = ExtResource("3_entry")
 monster_id = &"bog_lurker_elite"
+captain_name_key = &"CAPTAIN_THE_BROODWARRENS"
 pre_delay = 4.0
 
 [sub_resource type="Resource" id="Resource_broodwarrens_w7_e3"]

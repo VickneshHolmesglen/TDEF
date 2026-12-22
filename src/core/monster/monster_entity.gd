@@ -62,6 +62,10 @@ var last_hit_tower_id: int = -1
 ## Elite affix (design/quick-specs/elite-affixes-2026-11-04.md): one of
 ## MonsterManager.ELITE_AFFIXES rolled at spawn for ELITE tier, else &"".
 var affix: StringName = &""
+## Captains (2026-12-23): name key of a named mini-boss (&"" = not one), and
+## the affix its second wind added (&"" until then).
+var captain_name_key: StringName = &""
+var second_affix: StringName = &""
 ## Shielded affix: ward HP left; direct hits drain it before current_hp
 ## (DoTs go straight through). 0 = no ward.
 var shield_hp: float = 0.0
@@ -203,3 +207,14 @@ var ward_regrow_remaining: float = 0.0
 
 ## Blinker: seconds until the next blink attempt.
 var blink_cooldown_remaining: float = 0.0
+
+
+## True for a named mini-boss (WaveSpawnEntry.captain_name_key).
+func is_captain() -> bool:
+	return captain_name_key != &""
+
+
+## True when the monster carries `id` as its rolled affix or its second wind.
+## Example: `entity.has_affix(&"regenerating")`
+func has_affix(id: StringName) -> bool:
+	return affix == id or second_affix == id

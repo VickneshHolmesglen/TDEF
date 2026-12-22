@@ -491,6 +491,10 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.sky_drop_landed, func(_a: int, _b: Vector2) -> void: dispatch_cue(&"ambush_sprung"))
 	# Golden monster (2026-12-20) arrives with the supply-cache chime.
 	_wire(GEventBus.golden_monster_spawned, func(_a: int, _b: StringName, _c: Vector2) -> void: dispatch_cue(&"supply_cache_dropped"))
+	# Captains (2026-12-23) reuse the ambush warning, boss phase and cache cues.
+	_wire(GEventBus.captain_spawned, func(_a: int, _b: StringName, _c: StringName, _d: float) -> void: dispatch_cue(&"ambush_announced"))
+	_wire(GEventBus.captain_second_wind, func(_a: int, _b: StringName, _c: StringName) -> void: dispatch_cue(&"boss_phase_changed"))
+	_wire(GEventBus.captain_slain, func(_a: int, _b: StringName) -> void: dispatch_cue(&"supply_cache_opened"))
 	_wire(GEventBus.swarm_released, func(_a: int, _b: StringName, _c: int) -> void: dispatch_cue(&"swarm_released"))
 	# Thieves (2026-12-16) reuse cues: the grab sounds like a gate hit, the
 	# recovered gold like a pickup.
