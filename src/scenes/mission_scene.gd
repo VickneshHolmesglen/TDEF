@@ -107,6 +107,7 @@ var _scenery: Hd2dScenery
 @onready var _hero: Hero = $GameplayRoot/Hero
 ## The newest level-up effect, so a multi-level grant adds to it.
 var _level_up_effect: HeroLevelUpEffect = null
+var _sprint_dust: HeroSprintDust = null
 @onready var _camera: Camera2D = $GameplayRoot/Camera2D
 @onready var _monsters_container: Node2D = $GameplayRoot/MonstersContainer
 ## Real gap found during /code-review (2026-08-13, closing Epic 10's own
@@ -271,6 +272,7 @@ func _ready() -> void:
 	GEventBus.hero_leveled_up.connect(_on_hero_leveled_up)
 	GEventBus.hero_ultimate_unleashed.connect(_on_hero_ultimate_unleashed)
 	GEventBus.hero_rolled.connect(_on_hero_rolled)
+	GEventBus.hero_sprint_changed.connect(_on_hero_sprint_changed)
 	GEventBus.hero_dodged_blow.connect(_on_hero_dodged_blow)
 	GEventBus.hero_ward_planted.connect(_on_hero_ward_planted)
 	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
@@ -319,6 +321,7 @@ func _exit_tree() -> void:
 	GEventBus.hero_leveled_up.disconnect(_on_hero_leveled_up)
 	GEventBus.hero_ultimate_unleashed.disconnect(_on_hero_ultimate_unleashed)
 	GEventBus.hero_rolled.disconnect(_on_hero_rolled)
+	GEventBus.hero_sprint_changed.disconnect(_on_hero_sprint_changed)
 	GEventBus.hero_dodged_blow.disconnect(_on_hero_dodged_blow)
 	GEventBus.hero_ward_planted.disconnect(_on_hero_ward_planted)
 	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
@@ -779,6 +782,19 @@ func _on_hero_rolled(direction: Vector2, duration: float, _cooldown: float) -> v
 	fx.name = "HeroRollDust"
 	_dynamic_visuals_root.add_child(fx)
 	fx.setup(direction, duration, _hero_feet_on_screen)
+
+
+## Sprint (2026-12-24): a dust trail for as long as the hero sprints.
+func _on_hero_sprint_changed(active: bool) -> void:
+	if is_instance_valid(_sprint_dust):
+		_sprint_dust.stop()
+	_sprint_dust = null
+	if not active:
+		return
+	_sprint_dust = HeroSprintDust.new()
+	_sprint_dust.name = "HeroSprintDust"
+	_dynamic_visuals_root.add_child(_sprint_dust)
+	_sprint_dust.setup(_hero_feet_on_screen)
 
 
 ## Dodge roll: a blow passed through the hero.

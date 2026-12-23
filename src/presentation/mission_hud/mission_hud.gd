@@ -217,8 +217,13 @@ var _water_debuff_label: Label = null
 ## Dodge roll (2026-12-23): fills up under the HP bar until the next roll is ready.
 const DODGE_READY_COLOR: Color = Color(0.13, 0.4, 0.54)
 const DODGE_COOLING_COLOR: Color = Color(0.2, 0.25, 0.3)
+const WINDED_COLOR: Color = Color(1.0, 0.55, 0.4)
+const SPRINTING_COLOR: Color = Color(0.62, 0.9, 1.0)
 var _dodge_bar: ProgressBar = null
 var _dodge_tween: Tween = null
+## Sprint line (2026-12-24): the key, or what sprinting is doing right now.
+var _sprint_label: Label = null
+var _winded_tween: Tween = null
 const WATER_DEBUFF_COLOR: Color = Color(0.55, 0.78, 1.0)
 var _effect_poll: Timer = null
 var _effect_signature: String = ""
@@ -268,6 +273,8 @@ func _ready() -> void:
 	GEventBus.hero_water_debuff_changed.connect(_on_hero_water_debuff_changed)
 	GEventBus.hero_rolled.connect(_on_hero_rolled)
 	GEventBus.hero_dodged_blow.connect(_on_hero_dodged_blow)
+	GEventBus.hero_sprint_changed.connect(_on_hero_sprint_changed)
+	GEventBus.hero_winded.connect(_on_hero_winded)
 	GEventBus.hero_skill_cooldown_updated.connect(_on_skill_cooldown_display_updated)
 	GEventBus.boss_hp_changed.connect(_on_boss_hp_changed)
 	GEventBus.monster_damage_number_requested.connect(_on_monster_damage_number_requested)
@@ -363,6 +370,8 @@ func _exit_tree() -> void:
 	GEventBus.hero_water_debuff_changed.disconnect(_on_hero_water_debuff_changed)
 	GEventBus.hero_rolled.disconnect(_on_hero_rolled)
 	GEventBus.hero_dodged_blow.disconnect(_on_hero_dodged_blow)
+	GEventBus.hero_sprint_changed.disconnect(_on_hero_sprint_changed)
+	GEventBus.hero_winded.disconnect(_on_hero_winded)
 	GEventBus.hero_skill_cooldown_updated.disconnect(_on_skill_cooldown_display_updated)
 	GEventBus.active_skill_equipped.disconnect(_on_active_skill_equipped)
 	GEventBus.hero_skill_out_of_reach.disconnect(_on_hero_skill_out_of_reach)
@@ -968,6 +977,47 @@ func _stop_dodge_tween() -> void:
 		_dodge_tween.kill()
 
 
+## The sprint line under the dodge bar.
+func _build_sprint_label() -> void:
+	_sprint_label = Label.new()
+	_sprint_label.name = "SprintLabel"
+	_sprint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sprint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sprint_label.add_theme_font_size_override("font_size", 12)
+	var chrome: Node = _dodge_bar.get_parent()
+	chrome.add_child(_sprint_label)
+	chrome.move_child(_sprint_label, _dodge_bar.get_index() + 1)
+	_show_sprint_line(&"HUD_SPRINT", ShellChromeStyle.UI_PARCHMENT)
+
+
+func _show_sprint_line(text_key: StringName, color: Color) -> void:
+	_sprint_label.text = tr(text_key)
+	_sprint_label.add_theme_color_override("font_color", color)
+
+
+## A winded line stays up until its time is over: the sprint that just broke
+## reports its end right after hero_winded.
+func _on_hero_sprint_changed(active: bool) -> void:
+	if active:
+		_stop_winded_tween()
+		_show_sprint_line(&"HUD_SPRINTING", SPRINTING_COLOR)
+	elif _winded_tween == null or not _winded_tween.is_valid():
+		_show_sprint_line(&"HUD_SPRINT", ShellChromeStyle.UI_PARCHMENT)
+
+
+func _on_hero_winded(seconds: float) -> void:
+	_stop_winded_tween()
+	_show_sprint_line(&"HUD_WINDED", WINDED_COLOR)
+	_winded_tween = create_tween()
+	_winded_tween.tween_interval(seconds)
+	_winded_tween.tween_callback(_show_sprint_line.bind(&"HUD_SPRINT", ShellChromeStyle.UI_PARCHMENT))
+
+
+func _stop_winded_tween() -> void:
+	if _winded_tween != null and _winded_tween.is_valid():
+		_winded_tween.kill()
+
+
 func _on_hero_water_debuff_changed(active: bool) -> void:
 	if _water_debuff_label != null:
 		_water_debuff_label.visible = active and not _terminal
@@ -1485,9 +1535,10 @@ func _build_right_column() -> void:
 	chrome.add_child(_hero_hp_bar)
 	chrome.move_child(_hero_hp_bar, _hero_hp_label.get_index() + 1)
 	_build_dodge_bar()
+	_build_sprint_label()
 	var xp_bar := HeroXpBar.new()  # self-subscribing
 	chrome.add_child(xp_bar)
-	chrome.move_child(xp_bar, _dodge_bar.get_index() + 1)
+	chrome.move_child(xp_bar, _sprint_label.get_index() + 1)
 
 	_skill_cooldown_host.add_theme_constant_override("separation", 4)
 

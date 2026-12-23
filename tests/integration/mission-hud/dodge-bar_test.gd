@@ -24,3 +24,16 @@ func test_dodge_bar_empties_on_a_roll_and_refills_on_a_dodge() -> void:
 	assert_float(bar.value).is_less(0.9)
 	GEventBus.hero_dodged_blow.emit(1)
 	assert_float(bar.value).is_equal(1.0)
+
+
+## Sprint line (GDD hero.md Rule 26b).
+func test_sprint_line_names_the_key_the_sprint_and_being_winded() -> void:
+	var label := _hud.find_child("SprintLabel", true, false) as Label
+	assert_str(label.text).is_equal(tr("HUD_SPRINT"))
+	GEventBus.hero_sprint_changed.emit(true)
+	assert_str(label.text).is_equal(tr("HUD_SPRINTING"))
+	GEventBus.hero_winded.emit(0.05)
+	GEventBus.hero_sprint_changed.emit(false)  # the broken sprint's end must not wipe "Winded!"
+	assert_str(label.text).is_equal(tr("HUD_WINDED"))
+	await get_tree().create_timer(0.2).timeout
+	assert_str(label.text).is_equal(tr("HUD_SPRINT"))

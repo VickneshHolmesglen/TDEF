@@ -439,6 +439,11 @@ var _roll_remaining: float = 0.0
 var _roll_invulnerable_remaining: float = 0.0
 var _roll_cooldown_remaining: float = 0.0
 var _roll_direction: Vector2 = Vector2.ZERO
+## Sprint (2026-12-24): the key is held, the hero is sprinting, and the seconds
+## left before a winded hero can sprint again.
+var _sprint_held: bool = false
+var _sprinting: bool = false
+var _winded_remaining: float = 0.0
 ## The last way the hero walked: a roll from standing goes there.
 var _facing: Vector2 = Vector2.RIGHT
 
@@ -1100,6 +1105,7 @@ static func _fold_stat_entry(stat: StringName, value: float, new_flat: Dictionar
 ## Rules, ADR-0002) — not inside _physics_process(), which owns movement only.
 func _process(delta: float) -> void:
 	_input_direction = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	_sprint_held = Input.is_action_pressed(&"sprint")
 	_wind_up_swing()
 	_advance_model(delta)
 	_tick_wards(delta)
@@ -1110,6 +1116,7 @@ func _process(delta: float) -> void:
 ## accumulation all run once per physics frame, per the control manifest.
 func _physics_process(delta: float) -> void:
 	_tick_water_debuff(delta)
+	_winded_remaining = maxf(0.0, _winded_remaining - delta)
 	_handle_movement()
 	_tick_roll(delta)
 	_tick_combo(delta)
@@ -1126,7 +1133,10 @@ func _handle_movement() -> void:
 	if _roll_remaining > 0.0:
 		velocity = _roll_direction * _roll_speed()
 	else:
+		_update_sprint()
 		velocity = _input_direction.normalized() * get_effective_stat(&"move_speed")
+		if _sprinting:
+			velocity *= _tuning().sprint_speed_multiplier
 		if _input_direction != Vector2.ZERO:
 			_facing = _input_direction.normalized()
 	move_and_slide()
@@ -1181,6 +1191,41 @@ func _tick_roll(delta: float) -> void:
 ## A blow passed through the roll: the next roll is ready as soon as this one ends.
 func _on_dodged_blow(_entity_id: int) -> void:
 	_roll_cooldown_remaining = 0.0
+
+
+# ---------------------------------------------------------------------------
+# Sprint (2026-12-24, GDD hero.md Rule 26b)
+# ---------------------------------------------------------------------------
+
+## True while the hero sprints: faster, but without basic attacks.
+## Example: hero.is_sprinting()
+func is_sprinting() -> bool:
+	return _sprinting
+
+
+## Works in every phase the hero can walk in. A roll leaves the state alone, so
+## a sprint carries on through it.
+func _update_sprint() -> void:
+	_set_sprinting(_sprint_held and _input_direction != Vector2.ZERO
+			and _winded_remaining <= 0.0 and _phase != HeroPhase.DEAD)
+
+
+func _set_sprinting(active: bool) -> void:
+	if active == _sprinting:
+		return
+	_sprinting = active
+	if _model != null and is_instance_valid(_model):
+		_model.set_sprinting(active)
+	GEventBus.hero_sprint_changed.emit.call_deferred(active)
+
+
+## A blow landed: a sprinting hero stumbles back to a walk.
+func _break_sprint() -> void:
+	if not _sprinting:
+		return
+	_winded_remaining = _tuning().sprint_winded_s
+	_set_sprinting(false)
+	GEventBus.hero_winded.emit(_winded_remaining)
 
 
 ## Keeps a walk position on the grid: clamps `pos` into the grid's world rect,
@@ -1357,6 +1402,10 @@ func _on_attack_timer_timeout() -> void:
 	if _phase == HeroPhase.DEAD:
 		return
 	var t: HeroTuning = _tuning()
+	# Rule 26b: no new blow while sprinting. One already winding up still lands (Rule 7).
+	if _sprinting and not _swing_started:
+		_attack_timer.start(t.sprint_attack_recovery_s)
+		return
 	var target_id: int = _select_target()
 	if target_id == -1:
 		_swing_started = false
@@ -1429,7 +1478,7 @@ func _tick_combo(delta: float) -> void:
 
 ## Starts the model's wind-up early enough that the hammer lands with the blow.
 func _wind_up_swing() -> void:
-	if _model == null or _swing_started or _phase == HeroPhase.DEAD:
+	if _model == null or _swing_started or _sprinting or _phase == HeroPhase.DEAD:
 		return
 	if _attack_timer.time_left > HeroSwing.windup_seconds(_combo_step):
 		return
@@ -2109,6 +2158,7 @@ func _on_cooldown_broadcast_timeout() -> void:
 func _on_hero_damage_taken(amount: int, _source_type: int) -> void:
 	if _phase != HeroPhase.COMBAT and _phase != HeroPhase.INTERMISSION:
 		return  # Rule 20: hero cannot be attacked in IDLE_SANCTUARY/SCOUT/DEAD
+	_break_sprint()
 	# Set defensive effects spec §3.5: shields soak the (already mitigated) hit first.
 	var to_hp: int = _absorb_with_shields(amount)
 	if to_hp <= 0:
@@ -2303,6 +2353,8 @@ func reset_to_defaults() -> void:
 	_roll_remaining = 0.0
 	_roll_invulnerable_remaining = 0.0
 	_roll_cooldown_remaining = 0.0
+	_winded_remaining = 0.0
+	_set_sprinting(false)
 	_current_level = 1
 	_current_xp = 0
 	_accumulated_class_bonuses.clear()

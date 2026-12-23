@@ -69,7 +69,13 @@ func _draw() -> void:
 		var radius: float = PUFF_RADIUS * (puff["size"] as float) * (0.5 + 0.8 * sqrt(t))
 		# Holds, then thins out; every edge is drawn first so the lobes merge.
 		var fade: float = 1.0 - t * t
-		for lobe: Vector2 in LOBES:
-			draw_circle(at + lobe * radius, radius * 0.75 + 1.5, Color(DUST_EDGE_COLOR, 0.55 * fade))
-		for lobe: Vector2 in LOBES:
-			draw_circle(at + lobe * radius, radius * 0.75, Color(DUST_COLOR, 0.9 * fade))
+		draw_cloud(self, at, radius, fade)
+
+
+## Paints one dust cloud on `canvas` (from its _draw); shared with HeroSprintDust.
+## Example: HeroRollDust.draw_cloud(self, Vector2.ZERO, 8.0, 1.0)
+static func draw_cloud(canvas: CanvasItem, at: Vector2, radius: float, fade: float) -> void:
+	for lobe: Vector2 in LOBES:
+		canvas.draw_circle(at + lobe * radius, radius * 0.75 + 1.5, Color(DUST_EDGE_COLOR, 0.55 * fade))
+	for lobe: Vector2 in LOBES:
+		canvas.draw_circle(at + lobe * radius, radius * 0.75, Color(DUST_COLOR, 0.9 * fade))

@@ -463,7 +463,8 @@ func advance(world: Vector3, moved: Vector2, delta: float, z_stretch: float) -> 
 		elif not swinging:
 			_yaw = lerp_angle(_yaw, target, minf(1.0, TURN_SPEED * delta))
 		rotation.y = _yaw
-		_phase = fposmod(_phase + dist / STRIDE_PX, 1.0)
+		var stride: float = STRIDE_PX * (SPRINT_STRIDE if _sprinting else 1.0)
+		_phase = fposmod(_phase + dist / stride, 1.0)
 		_pose(LOOP_START + _phase * LOOP_LENGTH)
 	else:
 		_pose(REST_TIME)
@@ -472,6 +473,22 @@ func advance(world: Vector3, moved: Vector2, delta: float, z_stretch: float) -> 
 		var hop: float = _swing.apply(delta)
 		if _gait != null:
 			_gait.position.y += hop
+
+
+## Sprint (2026-12-24), on top of whatever gait the model has (the hero has
+## none): strides this much longer, a bound on every footfall this high and a
+## forward lean of this many degrees.
+const SPRINT_STRIDE: float = 1.5
+const SPRINT_BOUND_M: float = 0.12
+const SPRINT_LEAN_DEGREES: float = -20.0
+var _sprinting: bool = false
+var _sprint_amount: float = 0.0
+
+
+## Leans the body into a run, or back upright. Reduce Motion: longer strides only.
+## Example: `hero_model.set_sprinting(true)`
+func set_sprinting(active: bool) -> void:
+	_sprinting = active
 
 
 ## The model's gait (GaitStyle). Flyers always flutter.
@@ -555,6 +572,10 @@ func _apply_gait(moving: bool, delta: float) -> void:
 	_gait.rotation = rot * a + idle_rot * b
 	var sy: float = lerpf(1.0, stretch, a) * lerpf(1.0, idle_stretch, b)
 	_gait.scale = Vector3(1.0 / sqrt(sy), sy, 1.0 / sqrt(sy))
+	var running: bool = _sprinting and moving and not ReduceMotion.enabled()
+	_sprint_amount = move_toward(_sprint_amount, 1.0 if running else 0.0, GAIT_BLEND_SPEED * delta)
+	_gait.position.y += absf(step) * SPRINT_BOUND_M * _sprint_amount
+	_gait.rotation.z += deg_to_rad(SPRINT_LEAN_DEGREES) * _sprint_amount
 
 
 ## How far the idle shuffle has faded in (0 walking, 1 fully idling).

@@ -212,6 +212,16 @@ signal hero_rolled(direction: Vector2, duration: float, cooldown: float)
 ## Key subscribers: Hero (roll ready again), MissionScene, Mission HUD, Audio.
 signal hero_dodged_blow(entity_id: int)
 
+## Sprint (2026-12-24): the hero started or stopped sprinting.
+## Emitted DEFERRED by Hero System (ADR-0001 Rule 2, physics caller).
+## Key subscribers: MissionScene (dust trail), Mission HUD (sprint line).
+signal hero_sprint_changed(active: bool)
+
+## A blow landed on the sprinting hero, who can't sprint for `seconds`.
+## Emitted by: Hero System, synchronously from hero_damage_taken.
+## Key subscribers: Mission HUD (sprint line).
+signal hero_winded(seconds: float)
+
 ## Warding Stone (2026-12-08): the hero planted a ward at `ward_position` that
 ## strikes every monster within `radius` world units on placement and every
 ## `pulse_interval` s for `duration` s.

@@ -38,6 +38,12 @@ const DEFAULT_PATH: String = "res://assets/data/hero/hero_tuning.tres"
 @export var roll_invulnerable_s: float = 0.3
 ## Seconds from the start of a roll until the next one; dodging a blow resets it.
 @export var roll_cooldown_s: float = 2.5
+## Sprint (2026-12-24): walk speed multiplier while sprinting.
+@export var sprint_speed_multiplier: float = 1.6
+## Longest wait for the next basic attack after a sprint ends.
+@export var sprint_attack_recovery_s: float = 0.25
+## Seconds without sprinting after a blow lands on the sprinting hero.
+@export var sprint_winded_s: float = 1.5
 ## Three-hit combo (2026-12-23): damage multiplier of the 1st, 2nd and 3rd blow.
 @export var combo_damage_multipliers: Array[float] = [1.0, 1.0, 1.5]
 ## Wait after each blow, in shares of auto_attack_interval_s. They average 1,
