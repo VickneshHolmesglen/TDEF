@@ -105,7 +105,7 @@ Hero
 - [x] Throwable bombs picked up from caches. Done 2026-12-24. Design note (GDD hero.md Rule 26c): each opened supply cache puts one bomb on the hero's belt (at most 3, kept between waves, gone at the next mission). G throws it at the cursor, up to 5 cells; gamepad LT throws at the nearest monster, led by the flight. It lands after 0.55 s and hits every monster above ground within 1.5 cells: 120 damage (+12 % per wave, ignores armour), a 0.8 s stun and a half-cell shove back. The stun is the interesting part: it breaks boss tower blows and Wrath, so keeping a bomb for the boss is a real choice. Only works during a wave. Numbers in `assets/data/mission_events/hero_bomb.tres`.
 - [x] Menagerie companion: one owned creature follows the hero into missions with a small ability. Done 2026-12-24. Design note (GDD menagerie.md Rule 15): one Habitat creature trots after the hero as its 3D model, can't be attacked, and acts by itself during waves. Hare: 0.8 s stun around it (never bosses, or it would break Wrath for free). Toad: 35 % slow. Fox: darts in for 60 damage and a bleed. Moth: burns a cluster. Stag: heals the hero 8 % and speeds up nearby towers 20 %. Strength runs from 50 % to 100 % with happiness, so Tend now matters in combat. Picked on the Menagerie screen; until the player picks, the first Habitat creature goes. Numbers in `assets/data/companions/`.
 - [x] Combat stances: switch between melee and ranged. Done 2026-12-24. Design note (GDD hero.md Rule 6b): Q or gamepad Back switches between Close (the hammer combo, unchanged) and Longshot, a crossbow that reaches 1.6x as far for 70 % of the damage. The trade: Close hits harder and its slam clears a clump; Longshot is safer, reaches flyers and leakers further off, and its third bolt pierces everything on its line for 60 %, so it wants the hero lined up with the lane. Switching restarts the combo and never attacks sooner. Monsters hit by a bolt give full kill XP at any distance. The stance is saved (optional key). Numbers in `hero_tuning.tres`.
-- [ ] Hold to repair a damaged tower.
+- [x] Hold to repair a damaged tower. (Done 2026-12-24, 45d37e21: hold E or D-pad Up beside it, 6 % of max HP per 0.6 s blow, no basic attacks meanwhile, damage interrupts. Damaged towers now show an HP bar. GDD hero.md Rule 26d.)
 - [ ] Taunt: pull nearby monsters' attention to the hero.
 - [ ] Idle animations and emotes.
 
@@ -268,7 +268,7 @@ Controls, comfort and accessibility
 - Skyhook Ballista has no model of its own (it uses the round ballista family); a crossbow-on-a-swivel crown would make it read as anti-air at a glance.
 - The Next Wave card could warn "Flyers: lobbed towers can't hit them" when a wave has flyers.
 - [ ] Prismhorn: phase-2 Shardbacks spawn inside its big body (same as the Warren Queen's adds); no crystal-chime sound when its crown shatters; the Next Wave card/Encyclopedia don't say "one heavy hit shatters its crystals"; it borrows warlord_drops (found 2026-12-22).
-- [ ] Scenery birds: `scenery_birds.gd:420 _draw_bird` logs "Invalid polygon data, triangulation failed" now and then on The Shardplain (seen in a live check, harmless but noisy) (found 2026-12-22).
+- [ ] Scenery birds: `scenery_birds.gd:420 _draw_bird` logs "Invalid polygon data, triangulation failed" now and then on The Shardplain (seen in a live check, harmless but noisy) (found 2026-12-22; seen on The Gap too, 2026-12-24).
 - [ ] Sporemaw: no mud-dive sound or "it dives under the mud" hint on the Next Wave card/Encyclopedia; its fungus caps could puff a spore cloud when phase 2 hatches the Skitterlings; it borrows sentinel_drops (found 2026-12-22).
 - [ ] Ambush burrowers: the Next Wave card doesn't warn that some critters will surface mid-lane, and the burrower surfacing reuses the ambush cue (a rumble during the tremor would sell it) (found 2026-12-19).
 - [ ] Between waves the Next Wave card shows only tier counts (AC-35), so resistances are visible on the wave 1 preview only. Consider a one-line "Weak to: Lightning, Fire" summary for the next wave's armoured monsters (found 2026-12-15).
@@ -285,6 +285,7 @@ Controls, comfort and accessibility
 - [ ] Boss bar: the side card still has the old "BOSS name: hp/max" text line, now duplicated by the top bar; retire it (and update combat-cluster-live-data_test's AC-60 tests to the new bar). The top bar also overlaps nothing at 1280x720 but would sit under any future top-centre HUD element (found 2026-12-21).
 
 - [ ] Gloamhart: while hidden its boss bar still shows and its nameplate stays readable, which is fine, but nothing tells the player "bring the Hero within 4 cells"; a one-line hint on the boss bar or the phase callout while it is unrevealed would teach the fight. It also borrows sentinel_drops (found 2026-12-22).
+- [ ] Repair follow-ups: the effect on difficulty is unmeasured; the hint always names E, also for gamepad players; hammering a jammed tower does not shorten the jam (it could); the side panel's "Tower 1: 20/100" lines now repeat the bars over the towers and could go (found 2026-12-24).
 
 ## Needs user
 
