@@ -208,8 +208,8 @@ func test_skill_text_describes_the_dash_and_the_ward() -> void:
 	assert_str(SkillEffectText.describe_delivery(dash.effect_data)).contains("4 cells")
 	assert_str(SkillEffectText.describe_delivery(ward.effect_data)).contains("6s")
 	assert_str(SkillEffectText.describe_skill(ward)).contains("1.5s")
-	var plain: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(&"phys_cleave")
-	assert_str(SkillEffectText.describe_delivery(plain.effect_data)).is_empty()
+	var swing: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(&"phys_cleave")
+	assert_str(SkillEffectText.describe_delivery(swing.effect_data)).contains("2.5 cells")
 
 
 # --- Effect nodes ----------------------------------------------------------

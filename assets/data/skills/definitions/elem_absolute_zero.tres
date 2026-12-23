@@ -7,6 +7,7 @@ script = ExtResource("2_effect_script")
 damage_type = "ice"
 delivery = "aoe_zone"
 skill_power_coefficient = 1.8
+reach_cells = 3.5
 secondary_effect = "slow"
 secondary_value = 0.5
 secondary_duration = 3.0

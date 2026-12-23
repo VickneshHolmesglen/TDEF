@@ -60,6 +60,9 @@ const SIEGE_SLAM_TRAUMA: float = 0.18
 ## Hero combo slam (2026-12-23): it lands every 3 s, so only a light shake.
 const HERO_SLAM_TRAUMA: float = 0.24
 const LEVEL_UP_TRAUMA: float = 0.3
+## The four active skills, slot by slot.
+const SKILL_ACTIONS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"skill_4"]
+
 ## Ultimate (2026-12-23): a boss-kill sized jolt, at most every 40 s.
 const ULTIMATE_TRAUMA: float = 0.85
 const ULTIMATE_HIT_STOP: float = 0.1
@@ -263,6 +266,7 @@ func _ready() -> void:
 	GEventBus.stolen_gold_recovered.connect(_on_thief_gold_burst)
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
 	GEventBus.hero_dashed.connect(_on_hero_dashed)
+	GEventBus.hero_skill_cast.connect(_on_hero_skill_cast)
 	GEventBus.hero_combo_struck.connect(_on_hero_combo_struck)
 	GEventBus.hero_leveled_up.connect(_on_hero_leveled_up)
 	GEventBus.hero_ultimate_unleashed.connect(_on_hero_ultimate_unleashed)
@@ -310,6 +314,7 @@ func _exit_tree() -> void:
 	GEventBus.stolen_gold_recovered.disconnect(_on_thief_gold_burst)
 	GEventBus.tower_inspected.disconnect(_on_tower_inspected)
 	GEventBus.hero_dashed.disconnect(_on_hero_dashed)
+	GEventBus.hero_skill_cast.disconnect(_on_hero_skill_cast)
 	GEventBus.hero_combo_struck.disconnect(_on_hero_combo_struck)
 	GEventBus.hero_leveled_up.disconnect(_on_hero_leveled_up)
 	GEventBus.hero_ultimate_unleashed.disconnect(_on_hero_ultimate_unleashed)
@@ -728,6 +733,24 @@ func _on_tower_besieged(tower_id: int, _damage: float, source_position: Vector2)
 		impact.shake(SIEGE_SLAM_TRAUMA)
 
 
+## Hero skills (2026-12-23): the cast's swing, shot, burst or ring. Heavy blows
+## shake the ground a little.
+func _on_hero_skill_cast(skill_id: StringName, origin: Vector2, aim: Vector2) -> void:
+	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(skill_id)
+	if skill == null or skill.effect_data == null:
+		return
+	var fx := HeroSkillEffect.new()
+	fx.name = "HeroSkillEffect"
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = origin - Vector2(0.0, _terrain_lift(origin))
+	var aim_on_screen: Vector2 = aim - Vector2(0.0, _terrain_lift(aim))
+	fx.setup(skill.effect_data, aim_on_screen - fx.global_position, GGrid.get_cell_size(), _hero_feet_on_screen,
+			func() -> bool: return _hero.get_shield(StringName("skill:%s" % skill_id)) > 0)
+	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
+	if impact != null and skill.effect_data.damage_type != "" and skill.effect_data.skill_power_coefficient >= 1.5:
+		impact.shake(HERO_SLAM_TRAUMA)
+
+
 ## Dash Strike (2026-12-08): an afterimage streak back along the dash.
 func _on_hero_dashed(from_position: Vector2, to_position: Vector2) -> void:
 	var fx := HeroDashTrail.new()
@@ -1075,6 +1098,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"ultimate"):
 		GEventBus.hero_ultimate_activated.emit()
 		get_viewport().set_input_as_handled()
+	elif _pressed_skill_slot(event) != -1:
+		GEventBus.hero_skill_cast_requested.emit(_pressed_skill_slot(event))
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"undo_placement"):
 		GEventBus.tower_undo_requested.emit()
 		get_viewport().set_input_as_handled()
@@ -1083,6 +1109,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if game_speed != null:
 			game_speed.cycle()
 			get_viewport().set_input_as_handled()
+
+
+## The skill slot (0-3) `event` casts, or -1: keys 1-4, or gamepad X, LB, RB, RT.
+static func _pressed_skill_slot(event: InputEvent) -> int:
+	for slot: int in SKILL_ACTIONS.size():
+		if event.is_action_pressed(SKILL_ACTIONS[slot]):
+			return slot
+	return -1
 
 
 ## Attempts to place the currently-selected blueprint on the grid-aligned

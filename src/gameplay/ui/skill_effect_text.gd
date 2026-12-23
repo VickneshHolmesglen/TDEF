@@ -43,14 +43,30 @@ static func describe_effect(data: HeroSkillEffectResource) -> String:
 	return ""
 
 
-## One sentence for deliveries that work differently from a plain strike
-## (dash, ward), or "" for every other delivery.
+## One sentence for what the skill strikes, or for skills that strike nothing
+## what its cast gives (heal, shield, power, towers). "" when neither applies.
 ## Example: `SkillEffectText.describe_delivery(dash_data)`
 ##   -> "Dashes up to 4 cells at the target, striking everything on the way."
 static func describe_delivery(data: HeroSkillEffectResource) -> String:
 	if data == null:
 		return ""
+	if not HeroSkillShape.strikes(data):
+		return _describe_buffs(data)
 	match data.delivery:
+		"melee_arc":
+			return _t("SKILL_DELIVERY_ARC") % _num(data.reach_cells)
+		"projectile_pierce":
+			return _t("SKILL_DELIVERY_PIERCE") % _num(data.reach_cells)
+		"projectile_spread":
+			return _t("SKILL_DELIVERY_SPREAD") % _num(data.reach_cells)
+		"beam":
+			return _t("SKILL_DELIVERY_BEAM") % _num(data.reach_cells)
+		"aoe_zone":
+			return _t("SKILL_DELIVERY_ZONE_TARGET" if data.zone_at_target else "SKILL_DELIVERY_ZONE") % _num(data.reach_cells)
+		"totem":
+			return _t("SKILL_DELIVERY_TOTEM") % [_secs(data.zone_duration), _num(data.reach_cells), _secs(data.zone_pulse_interval)]
+		"channel":
+			return _t("SKILL_DELIVERY_CHANNEL") % [_num(data.reach_cells), _secs(data.zone_pulse_interval), _secs(data.zone_duration)]
 		"dash":
 			return _t("SKILL_DELIVERY_DASH") % _num(data.reach_cells)
 		"ward":
@@ -58,11 +74,28 @@ static func describe_delivery(data: HeroSkillEffectResource) -> String:
 	return ""
 
 
+static func _describe_buffs(data: HeroSkillEffectResource) -> String:
+	var parts: Array[String] = []
+	if data.cast_heal > 0.0:
+		parts.append(_t("SKILL_BUFF_HEAL") % _pct(data.cast_heal))
+	if data.cast_shield > 0.0:
+		parts.append(_t("SKILL_BUFF_SHIELD") % [_pct(data.cast_shield), _secs(data.buff_duration)])
+	if data.hero_power > 0.0:
+		parts.append(_t("SKILL_BUFF_POWER") % [_pct(data.hero_power), _secs(data.buff_duration)])
+	if data.tower_haste > 0.0:
+		parts.append(_t("SKILL_BUFF_TOWER_HASTE") % [_num(data.reach_cells), _pct(data.tower_haste), _secs(data.buff_duration)])
+	if data.tower_damage > 0.0:
+		parts.append(_t("SKILL_BUFF_TOWER_DAMAGE") % [_num(data.reach_cells), _pct(data.tower_damage), _secs(data.buff_duration)])
+	return " ".join(parts)
+
+
 ## "Ice · Cooldown 4s · Power x1.2" (damage type, cooldown, power coefficient).
 static func describe_stats(skill: SkillDefinitionResource) -> String:
 	if skill == null or skill.effect_data == null:
 		return ""
 	var type_key: String = "SKILL_DAMAGE_TYPE_%s" % (skill.effect_data.damage_type.to_upper() if not skill.effect_data.damage_type.is_empty() else "SUPPORT")
+	if not HeroSkillShape.strikes(skill.effect_data):
+		return _t("SKILL_DETAIL_STATS_BUFF") % [_t(type_key), _secs(skill.base_cooldown)]
 	return _t("SKILL_DETAIL_STATS") % [_t(type_key), _secs(skill.base_cooldown), _num(skill.effect_data.skill_power_coefficient)]
 
 

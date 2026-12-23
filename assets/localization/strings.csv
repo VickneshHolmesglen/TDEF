@@ -314,6 +314,21 @@ SKILL_UNLOCK_REQUIRES_NODE,Requires %s %s first
 SKILL_UNLOCK_POINTS,"Costs 1 %s skill point (you have %d), earned by fighting near %s towers"
 SKILL_UNLOCK_LOCKED_OUT,"Locked out: you chose %s at %s %s"
 SKILL_EFFECT_LINE,Effect: %s
+SKILL_DETAIL_STATS_BUFF,%s · Cooldown %s
+SKILL_DELIVERY_ARC,Strikes everything in a wide arc in front of you within %s cells.
+SKILL_DELIVERY_PIERCE,Fires a shot that pierces everything in a line %s cells long.
+SKILL_DELIVERY_SPREAD,"Fires a volley at everything in a cone %s cells long."
+SKILL_DELIVERY_BEAM,Strikes one target within %s cells.
+SKILL_DELIVERY_ZONE,Bursts around you and strikes everything within %s cells.
+SKILL_DELIVERY_ZONE_TARGET,Lands on a target up to 6 cells away and strikes everything within %s cells of it.
+SKILL_DELIVERY_TOTEM,"Plants a totem for %s that strikes everything within %s cells, at once and every %s."
+SKILL_DELIVERY_CHANNEL,"Strikes everything within %s cells of you every %s for %s, even while you walk."
+SKILL_BUFF_HEAL,Heals you for %s%% of max health.
+SKILL_BUFF_SHIELD,Shields you for %s%% of max health for %s.
+SKILL_BUFF_POWER,Raises your attack by %s%% for %s.
+SKILL_BUFF_TOWER_HASTE,Towers within %s cells fire %s%% faster for %s.
+SKILL_BUFF_TOWER_DAMAGE,Towers within %s cells deal %s%% more damage for %s.
+HUD_SKILL_EMPTY_HINT,Empty skill slot. Equip a skill at the Sanctuary.
 SKILL_DELIVERY_DASH,"Dashes up to %s cells at the target, striking everything on the way."
 SKILL_DELIVERY_WARD,"Plants a ward for %s that strikes everything within %s cells, at once and every %s."
 SKILL_EFFECT_DOT_BURN,Burns for %s%% of the target's HP over %s.
@@ -465,7 +480,7 @@ HINT_BUILD_BODY,"Pick a tower on the left, then click an open tile beside the pa
 HINT_READY_TITLE,Call the first wave
 HINT_READY_BODY,"Build more if you can afford it. When you're set, press Space or Ready. Press F any time to speed up."
 HINT_HERO_TITLE,Your hero fights too
-HINT_HERO_BODY,Move with WASD or the arrow keys. Press C or right-click to roll: blows pass through you. Fighting near your towers teaches your hero new skills.
+HINT_HERO_BODY,Move with WASD or the arrow keys. Press 1-4 to cast your skills. Press C or right-click to roll: blows pass through you. Fighting near your towers teaches your hero new skills.
 HINT_INTERMISSION_TITLE,Wave cleared
 HINT_INTERMISSION_BODY,"Between waves you can build, sell and repair. The Next Wave card on the right shows what's coming."
 FORGE_NEXT_RECIPES_HEADER,Next recipes

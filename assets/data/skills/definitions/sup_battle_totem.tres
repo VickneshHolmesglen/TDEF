@@ -7,6 +7,9 @@ script = ExtResource("2_effect_script")
 damage_type = ""
 delivery = "totem"
 skill_power_coefficient = 1.0
+reach_cells = 4.0
+tower_damage = 0.35
+buff_duration = 8.0
 secondary_effect = "none"
 tags = Array[String](["Totem", "Buff"])
 

@@ -7,6 +7,7 @@ script = ExtResource("2_effect_script")
 damage_type = "poison"
 delivery = "aoe_zone"
 skill_power_coefficient = 0.9
+reach_cells = 2.5
 secondary_effect = "dot_poison"
 secondary_value = 0.08
 secondary_duration = 4.0

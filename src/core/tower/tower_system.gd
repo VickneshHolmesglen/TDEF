@@ -190,6 +190,7 @@ func _ready() -> void:
 	GEventBus.hero_position_changed.connect(_on_hero_position_changed)
 	GEventBus.hero_died.connect(_on_hero_died)
 	GEventBus.grid_initialized.connect(_on_grid_initialized)
+	GEventBus.hero_towers_rallied.connect(rally_towers)
 
 
 func _exit_tree() -> void:
@@ -210,6 +211,7 @@ func _exit_tree() -> void:
 	GEventBus.hero_position_changed.disconnect(_on_hero_position_changed)
 	GEventBus.hero_died.disconnect(_on_hero_died)
 	GEventBus.grid_initialized.disconnect(_on_grid_initialized)
+	GEventBus.hero_towers_rallied.disconnect(rally_towers)
 
 
 ## Combat tick. Called by engine each physics frame. Public for test injection.
@@ -234,6 +236,10 @@ func _tick_combat(delta: float) -> void:
 			if state.range_buff_remaining <= 0.0:
 				state.range_buff_remaining = 0.0
 				state.range_buff_cells = 0
+		if state.rally_haste_remaining > 0.0:
+			state.rally_haste_remaining = maxf(0.0, state.rally_haste_remaining - delta)
+		if state.rally_damage_remaining > 0.0:
+			state.rally_damage_remaining = maxf(0.0, state.rally_damage_remaining - delta)
 		# Overcharge runs out on time even while the tower is jammed.
 		if state.overcharge_cooldown > 0.0:
 			state.overcharge_cooldown = maxf(0.0, state.overcharge_cooldown - delta)
@@ -246,7 +252,7 @@ func _tick_combat(delta: float) -> void:
 		if state.attack_timer_remaining <= 0.0:
 			_try_attack(state)
 			state.attack_timer_remaining += 1.0 / (state.weapon.attack_speed * _boon_attack_speed_mult()
-					* _overcharge_mult(state) * (1.0 + state.haste_buff_fraction)
+					* _overcharge_mult(state) * (1.0 + state.haste_buff_fraction + _rally_haste(state))
 					* veterancy_attack_speed_multiplier(state.rank))
 
 
@@ -461,6 +467,31 @@ const OVERCHARGE_NOT_IN_WAVE: StringName = &"not_in_wave"
 const OVERCHARGE_COOLING: StringName = &"cooling"
 const OVERCHARGE_NO_GOLD: StringName = &"no_gold"
 const OVERCHARGE_UNKNOWN: StringName = &"unknown"
+
+
+## Hero skills (2026-12-23): every tower whose centre is within `radius` world
+## units of `center` fires `haste` faster and hits `damage` harder for `duration`
+## s, on top of auras. A new cast replaces the old one's bonus and timer.
+## Example: _tower_system.rally_towers(hero_pos, 256.0, 0.2, 0.0, 3.0)
+func rally_towers(center: Vector2, radius: float, haste: float, damage: float, duration: float) -> void:
+	for id: int in placed_towers:
+		var state: TowerMissionState = placed_towers[id] as TowerMissionState
+		if center.distance_to(_tower_center(state)) > radius:
+			continue
+		if haste > 0.0:
+			state.rally_haste = haste
+			state.rally_haste_remaining = duration
+		if damage > 0.0:
+			state.rally_damage = damage
+			state.rally_damage_remaining = duration
+
+
+func _rally_haste(state: TowerMissionState) -> float:
+	return state.rally_haste if state.rally_haste_remaining > 0.0 else 0.0
+
+
+func _rally_damage(state: TowerMissionState) -> float:
+	return state.rally_damage if state.rally_damage_remaining > 0.0 else 0.0
 
 
 func _overcharge_mult(state: TowerMissionState) -> float:
@@ -985,7 +1016,7 @@ func _try_attack(state: TowerMissionState) -> void:
 	var crit_mult: float = (state.weapon.crit_multiplier + top_crit_damage_bonus) if is_crit else 1.0
 	var vs_tag_mult: float = _resolve_vs_tag_multiplier(state.foundation, entry)
 	var boss_mult: float = state.foundation.tier_boss_dps_multiplier if entry.get("is_boss", false) else 1.0
-	var aura_mult: float = 1.0 + state.damage_buff_fraction  # TD-tower-008 fix
+	var aura_mult: float = 1.0 + state.damage_buff_fraction + _rally_damage(state)  # TD-tower-008 fix
 	var rank_mult: float = veterancy_multiplier(state.rank)
 	var boon_mult: float = boons.tower_damage_mult(state.weapon.element) if boons != null else 1.0
 	var damage: float = base_damage * crit_mult * vs_tag_mult * boss_mult * aura_mult * rank_mult * boon_mult
@@ -1736,6 +1767,8 @@ func _on_wave_completed(_wave_number: int, _enemies_remaining: int, _was_boss_br
 		state.current_hp = state.max_hp
 		state.sabotaged_remaining = 0.0
 		state.overcharge_remaining = 0.0
+		state.rally_haste_remaining = 0.0
+		state.rally_damage_remaining = 0.0
 		state.overcharge_cooldown = 0.0
 		var summary := TowerWaveSummary.new()
 		summary.tower_id = id

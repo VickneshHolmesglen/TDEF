@@ -7,6 +7,7 @@ script = ExtResource("2_effect_script")
 damage_type = "physical"
 delivery = "projectile_pierce"
 skill_power_coefficient = 1.4
+reach_cells = 5.0
 secondary_effect = "armor_shred"
 secondary_value = 0.2
 secondary_duration = 5.0

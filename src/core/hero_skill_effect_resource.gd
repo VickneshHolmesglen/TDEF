@@ -34,15 +34,33 @@ extends Resource
 ## monster along the line. ward (2026-12-08): the hero plants a ward at its
 ## feet that lasts zone_duration s and strikes every monster within reach_cells
 ## of it on placement and every zone_pulse_interval s after. Resolved by Hero.
+## Since 2026-12-23 (GDD hero.md Rule 12a) every delivery has its own shape, see
+## HeroSkillShape: melee_arc a wide swing, projectile_pierce a line,
+## projectile_spread a narrow cone, beam one monster (then its chain), aoe_zone a
+## disc, totem a planted ward, channel a ward that follows the hero.
 @export var delivery: String = ""
 
-## dash: how far the hero lunges, in cells. ward: the ward's radius, in cells.
-## Only read for the dash and ward deliveries.
+## How far the skill reaches, in cells: lunge length (dash), shot length
+## (projectiles, beam), swing or disc radius (the rest), and for tower buffs how
+## far from the hero they reach.
 @export var reach_cells: float = 0.0
-## ward: seconds the ward stays planted.
+## aoe_zone: drop the disc on the priority target instead of around the hero.
+@export var zone_at_target: bool = false
+## ward / totem / channel: seconds it lasts.
 @export var zone_duration: float = 0.0
-## ward: seconds between the ward's strikes.
+## ward / totem / channel: seconds between its strikes.
 @export var zone_pulse_interval: float = 0.0
+
+## Cast buffs (2026-12-23), for any delivery. The first two are shares of the
+## hero's max HP; hero_power raises both attack stats and tower_haste /
+## tower_damage raise nearby towers' fire rate / damage (0.2 = +20%).
+## Everything but the heal lasts buff_duration s; a recast refreshes it.
+@export var cast_heal: float = 0.0
+@export var cast_shield: float = 0.0
+@export var hero_power: float = 0.0
+@export var tower_haste: float = 0.0
+@export var tower_damage: float = 0.0
+@export var buff_duration: float = 0.0
 
 ## Per-skill scalar, [0.5, 3.0]. Catalogue/identity copy — see class doc
 ## comment for why this duplicates SkillResource's own field of the same name.
@@ -143,10 +161,13 @@ func validate() -> Array[String]:
 		errors.append("delivery must be one of %s (got '%s')" % [VALID_DELIVERIES, delivery])
 	if skill_power_coefficient < 0.5 or skill_power_coefficient > 3.0:
 		errors.append("skill_power_coefficient must be in [0.5, 3.0] (got %.2f)" % skill_power_coefficient)
-	if (delivery == "dash" or delivery == "ward") and reach_cells <= 0.0:
+	var buffs_towers: bool = tower_haste > 0.0 or tower_damage > 0.0
+	if (damage_type != "" or buffs_towers or delivery in ["dash", "ward"]) and reach_cells <= 0.0:
 		errors.append("reach_cells must be > 0 for delivery %s (got %s)" % [delivery, reach_cells])
-	if delivery == "ward" and (zone_duration <= 0.0 or zone_pulse_interval <= 0.0):
-		errors.append("zone_duration and zone_pulse_interval must be > 0 for delivery ward")
+	if (delivery == "ward" or (damage_type != "" and delivery in ["totem", "channel"])) and (zone_duration <= 0.0 or zone_pulse_interval <= 0.0):
+		errors.append("zone_duration and zone_pulse_interval must be > 0 for delivery %s" % delivery)
+	if (buffs_towers or cast_shield > 0.0 or hero_power > 0.0) and buff_duration <= 0.0:
+		errors.append("buff_duration must be > 0 for a skill with a shield, power or tower buff")
 	if not VALID_SECONDARY_EFFECTS.has(secondary_effect):
 		errors.append("secondary_effect must be one of %s (got '%s')" % [VALID_SECONDARY_EFFECTS, secondary_effect])
 	if secondary_effect == "dot_bleed" or secondary_effect == "dot_haemorrhage":

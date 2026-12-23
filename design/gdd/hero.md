@@ -84,6 +84,11 @@ And sometimes the plan breaks. The boss is immune to fire and your entire kill c
 11. Skills are **per-adventure**: they persist across all missions in a single playthrough and reset to empty on a new game.
 
 12. CDR applies to active skill cooldowns: `effective_cooldown = base_cooldown × (1 − CDR_fraction)`. Minimum effective cooldown: **0.5 seconds** regardless of CDR.
+12a. **Casting skills in missions (2026-12-23).** Keys 1-4, gamepad X / LB / RB / RT or a click on the HUD tile cast the skill in that slot (`hero_skill_cast_requested`). The skill's `delivery` decides what it strikes, measured in cells from `effect_data.reach_cells` (`HeroSkillShape`):
+    - `melee_arc`: everything within 75 degrees either side of the aim. `projectile_pierce`: a line 1.2 cells wide. `projectile_spread`: 24 degrees either side. `beam`: one target. `aoe_zone`: a disc around the hero, or with `zone_at_target` around a target up to 6 cells away. `totem`: a disc that stays where it was planted. `channel`: a disc that follows the hero. Totems and channels strike at once and again every `zone_pulse_interval` for `zone_duration`.
+    - The aim is the monster furthest along its path within reach. With nothing in reach an aimed skill is refused: the tile blinks red and no cooldown is spent.
+    - A skill without a `damage_type` strikes nothing. It can heal, shield, raise the hero's attack, or speed up and strengthen the towers within `reach_cells` (`hero_towers_rallied`).
+    - A press in the last 0.3 s of a cooldown is kept and cast when the skill is ready.
 
 #### Group 4: Tower-Synced Class System
 

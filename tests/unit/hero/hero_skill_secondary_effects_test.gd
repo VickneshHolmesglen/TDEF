@@ -39,7 +39,7 @@ func test_chain_hits_the_nearest_monsters_within_range_at_reduced_power() -> voi
 	_cache(4, Vector2i(9, 9))  # out of chain range
 	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(&"elem_arc_lightning")
 
-	_hero._resolve_chain(skill, &"elem_arc_lightning", 1)
+	_hero._resolve_chain(skill, &"elem_arc_lightning", 1, _hero._monster_cache[1]["cell"])
 
 	assert_int(_hits.size()).is_equal(2)  # 3 jumps allowed, only 2 monsters in range
 	assert_int(_hits[0].target_id).is_equal(2)
@@ -52,7 +52,7 @@ func test_chain_never_hits_the_same_monster_twice() -> void:
 	_cache(2, Vector2i(1, 0))
 	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(&"elem_arc_lightning")
 
-	_hero._resolve_chain(skill, &"elem_arc_lightning", 1)
+	_hero._resolve_chain(skill, &"elem_arc_lightning", 1, _hero._monster_cache[1]["cell"])
 
 	assert_int(_hits.size()).is_equal(1)
 

@@ -170,6 +170,26 @@ signal hero_skill_activated(skill_id: String, target_position: Vector2)
 ## Key subscribers: Damage & Status (Rule IX / Formula D7 pipeline trigger).
 signal hero_skill_attacked(payload: HeroSkillAttackEvent)
 
+## Hero skills in missions (2026-12-23, GDD hero.md Rule 12a): the player asked
+## to cast the skill in slot `slot_index` (0-3) with a key, a gamepad button or
+## a click on its HUD tile.
+## Key subscribers: Hero (activate_skill).
+signal hero_skill_cast_requested(slot_index: int)
+
+## The cast was refused because nothing it could hit is in reach; its cooldown
+## did not start. Key subscribers: Mission HUD (tile flashes red).
+signal hero_skill_out_of_reach(slot_index: int)
+
+## A cast (or one chain jump of it) went off from `origin` towards `aim`,
+## world space. The look follows the skill's delivery and damage type.
+## Emitted by: Hero System. Key subscribers: MissionScene (HeroSkillEffect).
+signal hero_skill_cast(skill_id: StringName, origin: Vector2, aim: Vector2)
+
+## A hero skill buffs every tower within `radius` world units of `center` for
+## `duration` s: `haste` fire rate and `damage` damage (0.2 = +20%).
+## Emitted by: Hero System. Key subscribers: Tower System.
+signal hero_towers_rallied(center: Vector2, radius: float, haste: float, damage: float, duration: float)
+
 ## Dash Strike (2026-12-08): the hero lunged from `from_position` to
 ## `to_position` (world space) with a dash-delivery skill.
 ## Key subscribers: MissionScene (dash trail effect).

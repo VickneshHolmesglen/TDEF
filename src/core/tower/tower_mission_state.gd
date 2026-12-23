@@ -73,6 +73,13 @@ var haste_buff_fraction: float = 0.0
 var haste_buff_remaining: float = 0.0
 var range_buff_cells: int = 0
 var range_buff_remaining: float = 0.0
+## Hero skills (2026-12-23): fire rate and damage bonus from Rally, Warlord's
+## Banner and the like. Kept apart from the aura buffs above, whose pulses would
+## otherwise renew a stronger skill buff forever. Cleared at wave end.
+var rally_haste: float = 0.0
+var rally_damage: float = 0.0
+var rally_haste_remaining: float = 0.0
+var rally_damage_remaining: float = 0.0
 ## Saboteurs (2026-12-07): seconds left jammed. A jammed tower doesn't attack
 ## and its attack timer holds; cleared at wave end.
 var sabotaged_remaining: float = 0.0

@@ -269,6 +269,7 @@ func test_skill_cooldowns_self_populate_from_registry_when_not_injected() -> voi
 
 func test_activate_skill_uses_registry_sourced_cooldown_when_not_injected() -> void:
 	_hero._base_stats[&"cdr"] = 0.0
+	_hero._monster_cache[1] = {"cell": Vector2i(0, 0), "hp": 100.0, "tier": 0, "path_step": 0}
 	GEventBus.active_skill_equipped.emit(0, "phys_cleave")
 
 	_hero.activate_skill(0)
@@ -311,9 +312,8 @@ func test_activate_skill_emits_hero_skill_attacked_with_real_catalogue_skill() -
 	assert_float(payload.skill_power_coefficient).is_equal_approx(1.2, 0.0001)
 
 
-func test_activate_skill_with_no_target_in_range_does_not_emit_hero_skill_attacked() -> void:
+func test_activate_skill_with_no_target_in_range_is_refused_and_stays_ready() -> void:
 	_hero._base_stats[&"cdr"] = 0.0
-	_hero._base_stats[&"attack_range"] = 1.0  # no monster seeded -- no target regardless
 	GEventBus.active_skill_equipped.emit(0, "phys_cleave")
 	_spy = EventBusSpy.new()
 	_spy.watch(GEventBus.hero_skill_attacked)
@@ -321,8 +321,8 @@ func test_activate_skill_with_no_target_in_range_does_not_emit_hero_skill_attack
 	_hero.activate_skill(0)
 
 	assert_bool(_spy.was_emitted("hero_skill_attacked")).is_false()
-	# Cooldown still starts even on a whiff (Rule IX's own documented behavior).
-	assert_bool(_hero._skill_cooldown_timers[0].is_stopped()).is_false()
+	# Rule 12a (2026-12-23): nothing to hit, so the cooldown is not spent.
+	assert_bool(_hero._skill_cooldown_timers[0].is_stopped()).is_true()
 
 
 # ---------------------------------------------------------------------------

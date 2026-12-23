@@ -7,6 +7,10 @@ script = ExtResource("2_effect_script")
 damage_type = ""
 delivery = "channel"
 skill_power_coefficient = 1.0
+reach_cells = 4.0
+tower_haste = 0.35
+cast_shield = 0.1
+buff_duration = 6.0
 secondary_effect = "none"
 tags = Array[String](["Channeling", "Buff"])
 

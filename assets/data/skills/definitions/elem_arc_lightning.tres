@@ -7,6 +7,7 @@ script = ExtResource("2_effect_script")
 damage_type = "lightning"
 delivery = "beam"
 skill_power_coefficient = 1.1
+reach_cells = 5.5
 secondary_effect = "chain"
 secondary_value = 0.7
 secondary_count = 3

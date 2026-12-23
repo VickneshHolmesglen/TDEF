@@ -407,9 +407,14 @@ const CHAIN_RADIUS_CELLS: float = 3.0
 ## line is struck; the dash stops half this far short of its target.
 const DASH_HIT_HALF_WIDTH_CELLS: float = 1.0
 
-## Warding Stone (2026-12-08): live wards from ward-delivery skills, each
-## {&"skill_id": StringName, &"position": Vector2, &"remaining": float,
-## &"pulse_left": float}. Ticked in _process(); cleared on death and when
+## A skill pressed this many seconds before its cooldown ends is cast the moment
+## it is ready, so an early press is never lost.
+const SKILL_BUFFER_S: float = 0.3
+var _queued_slot: int = -1
+
+## Warding Stone (2026-12-08): live wards from ward, totem and channel skills,
+## each {&"skill_id": StringName, &"position": Vector2, &"follows": bool,
+## &"remaining": float, &"pulse_left": float}. A channel follows the hero. Ticked in _process(); cleared on death and when
 ## every monster is dropped. Never saved.
 var _wards: Array[Dictionary] = []
 
@@ -535,6 +540,8 @@ const COOLDOWN_BROADCAST_INTERVAL_S: float = 1.0
 const ULTIMATE_SLOT_INDEX: int = 4
 ## Seconds of wind-up shown before the Ultimate's slam pose lands.
 const ULTIMATE_POSE_LEAD_S: float = 0.1
+## The same for an active skill.
+const CAST_POSE_LEAD_S: float = 0.06
 var _cooldown_broadcast_timer: Timer
 
 
@@ -986,6 +993,7 @@ func _ready() -> void:
 	GEventBus.active_skill_equipped.connect(_on_active_skill_equipped)
 	GEventBus.ultimate_skill_changed.connect(_on_ultimate_skill_changed)
 	GEventBus.hero_ultimate_activated.connect(_on_hero_ultimate_activated)
+	GEventBus.hero_skill_cast_requested.connect(activate_skill)
 
 	# Story-008: hero_damage_taken carries no target_id — Hero is the implicit
 	# sole target (exactly one Hero per mission).
@@ -1034,6 +1042,7 @@ func _exit_tree() -> void:
 	GEventBus.active_skill_equipped.disconnect(_on_active_skill_equipped)
 	GEventBus.ultimate_skill_changed.disconnect(_on_ultimate_skill_changed)
 	GEventBus.hero_ultimate_activated.disconnect(_on_hero_ultimate_activated)
+	GEventBus.hero_skill_cast_requested.disconnect(activate_skill)
 
 	GEventBus.hero_damage_taken.disconnect(_on_hero_damage_taken)
 	GEventBus.hero_healed.disconnect(_on_hero_healed)
@@ -1450,9 +1459,10 @@ func _start_swing(target_id: int, lead: float) -> void:
 ##   (3) tie -> first in cache iteration order (Dictionary iteration order in
 ##       GDScript 4.x is insertion order — satisfied naturally by only overwriting
 ##       the current best on a strict improvement, never on an exact tie).
-## Returns -1 when no monster is in range.
-func _select_target() -> int:
-	var attack_range: float = get_effective_stat(&"attack_range")
+## Returns -1 when no monster is in range. `within` (world units) replaces the
+## attack range, for skills with a reach of their own.
+func _select_target(within: float = -1.0) -> int:
+	var attack_range: float = within if within >= 0.0 else get_effective_stat(&"attack_range")
 	var best_id: int = -1
 	var best_step: int = -1
 	var best_hp: float = INF
@@ -1657,6 +1667,9 @@ func _on_ultimate_skill_changed(ultimate_id: String) -> void:
 ## (skill_resource.gd's original doc comment, and this method's own prior
 ## comment below) — damage-status.md Rule IX/Formula D7 now exists and is
 ## wired here as the emitting side.
+##
+## Rule 12a (2026-12-23): a skill that needs a target is refused, cooldown
+## unspent, when nothing it could hit is in reach.
 func activate_skill(slot_index: int) -> void:
 	if _phase == HeroPhase.DEAD:
 		return  # mission over (DEFEAT/MISSION_COMPLETE): no casts behind the outcome panel
@@ -1664,11 +1677,17 @@ func activate_skill(slot_index: int) -> void:
 	if skill_id == &"":
 		return
 	if not _skill_cooldown_timers[slot_index].is_stopped():
+		if _skill_cooldown_timers[slot_index].time_left <= SKILL_BUFFER_S:
+			_queued_slot = slot_index
 		return  # still on cooldown — reject reactivation
+	if not _can_cast(skill_id):
+		GEventBus.hero_skill_out_of_reach.emit(slot_index)
+		return
 	var base_cooldown: float = _skill_cooldowns.get(skill_id, 0.0)
 	var cdr: float = get_effective_stat(&"cdr")  # capped at tuning.cdr_cap (0.75) by Formula 1
 	var effective_cooldown: float = maxf(0.5, base_cooldown * (1.0 - cdr))
 	_start_cooldown_timer(slot_index, effective_cooldown)
+	GEventBus.hero_skill_cooldown_updated.emit(slot_index, effective_cooldown, effective_cooldown)
 	# Real signal: hero_skill_activated(skill_id: String, target_position: Vector2)
 	# — not "hero_skill_used" (that signal does not exist). String, not
 	# StringName — cast at emit time.
@@ -1677,15 +1696,40 @@ func activate_skill(slot_index: int) -> void:
 	_resolve_skill_hit(skill_id)
 
 
-## Skill secondary effects spec: lifesteal_bonus grants a timed flat lifesteal
-## buff on cast (most such skills are self_buff and strike nothing). Re-casting
-## refreshes, never stacks.
+## False when the skill needs a monster in reach and there is none (a dash may
+## also follow the walk input).
+func _can_cast(skill_id: StringName) -> bool:
+	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(skill_id)
+	if skill == null or skill.effect_data == null or not HeroSkillShape.strikes(skill.effect_data) \
+			or not HeroSkillShape.NEEDS_TARGET.has(skill.effect_data.delivery):
+		return true
+	if skill.effect_data.delivery == "dash":
+		return _input_direction != Vector2.ZERO or _select_target() != -1
+	return _select_target(HeroSkillShape.aim_range_cells(skill.effect_data) * GGrid.get_cell_size()) != -1
+
+
+## The cast's buffs (Rule 12a): heal, shield, attack power, lifesteal and the
+## towers around the hero. Most such skills strike nothing. Re-casting refreshes,
+## never stacks: the hero's own buffs share one key and one timer.
 func _apply_cast_buff(skill_id: StringName) -> void:
 	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(skill_id)
-	if skill == null or skill.effect_data == null or skill.effect_data.secondary_effect != "lifesteal_bonus":
+	if skill == null or skill.effect_data == null:
 		return
-	add_timed_flat_buff(StringName("skill:%s" % skill_id), {&"lifesteal": skill.effect_data.secondary_value},
-			skill.effect_data.secondary_duration)
+	var data: HeroSkillEffectResource = skill.effect_data
+	var key := StringName("skill:%s" % skill_id)
+	apply_heal(roundi(_max_hp * data.cast_heal))
+	if data.cast_shield > 0.0:
+		set_shield(key, roundi(_max_hp * data.cast_shield))
+	if data.hero_power > 0.0:
+		set_effect_modifier(key, {&"physical_attack": data.hero_power, &"magic_attack": data.hero_power})
+	var stats: Dictionary = {}
+	if data.secondary_effect == "lifesteal_bonus":
+		stats[&"lifesteal"] = data.secondary_value
+	if not stats.is_empty() or data.cast_shield > 0.0 or data.hero_power > 0.0:
+		add_timed_flat_buff(key, stats, maxf(data.buff_duration, data.secondary_duration))
+	if data.tower_haste > 0.0 or data.tower_damage > 0.0:
+		GEventBus.hero_towers_rallied.emit(global_position, data.reach_cells * GGrid.get_cell_size(),
+				data.tower_haste, data.tower_damage, data.buff_duration)
 
 
 ## Adds (or refreshes) a timed flat stat buff under `key`.
@@ -1715,62 +1759,71 @@ func _tick_timed_flat_buffs(delta: float) -> void:
 		var left: float = float(_timed_flat_buffs[key][&"remaining"]) - delta
 		if left <= 0.0:
 			_timed_flat_buffs.erase(key)
+			clear_shield(key)
+			clear_effect_modifier(key)
 		else:
 			_timed_flat_buffs[key][&"remaining"] = left
 
 
-## TD-hero-001 (Skill Power implementation, 2026-08-26): resolves the single
-## priority target this MVP skill cast strikes, reusing _select_target()'s
-## exact auto-attack target-priority logic (design/gdd/damage-status.md Rule
-## IX explicitly leaves "which target(s) a skill cast struck" to Hero
-## System's own resolution — not specified further by that GDD). A no-target
-## cast still consumes the skill's cooldown (already started in
-## activate_skill() above) but emits no hero_skill_attacked — the cast
-## simply whiffs, mirroring _on_attack_timer_timeout()'s identical no-target
-## early return. Multi-target/AoE resolution (Rule IX.8's elem_firestorm
-## example) is not implemented here regardless of a skill's own `delivery`
-## value (e.g. `aoe_zone`) — every cast resolves as a single hit against
-## _select_target()'s one priority target; a future pass would need this
-## method extended to emit one HeroSkillAttackEvent per struck target, per
-## Rule IX.8's explicit requirement. TD-hero-006 (2026-09-02) fixed this
-## method reading the wrong skill catalogue entirely (see below) but did not
-## change this single-target scoping.
+## Rule 12a (2026-12-23): resolves one cast by the skill's delivery. Skills
+## without a damage type only buff (_apply_cast_buff) and strike nothing. A dash
+## lunges; wards, totems and channels strike in pulses; a beam strikes the
+## priority target and then chains; everything else strikes every targetable
+## monster inside its HeroSkillShape, one hero_skill_attacked per monster
+## (damage-status.md Rule IX.8). A cast with nothing to hit strikes nothing;
+## activate_skill() refuses those before the cooldown starts.
 func _resolve_skill_hit(skill_id: StringName) -> void:
-	var definition: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(skill_id)
-	if definition != null and definition.effect_data != null:
-		match definition.effect_data.delivery:
-			"dash":
-				_resolve_dash(definition, skill_id)
-				return
-			"ward":
-				_plant_ward(definition, skill_id)
-				return
-	var target_id: int = _select_target()
-	if target_id == -1:
-		return
-	# TD-hero-006 (fixed 2026-09-02): previously read GGameDataRegistry.
-	# get_skill_resource() (the legacy, unrelated 4-skill catalogue) — every
-	# real, player-equippable skill_id resolved to null here and this
-	# function returned before ever emitting hero_skill_attacked, so no
-	# equipped skill dealt any damage. Now reads the real catalogue
-	# (SkillDefinitionResource.effect_data.skill_power_coefficient), matching
-	# damage-status.md's own Formula D7 doc, which always said this value
-	# comes from "the cast skill's effect_data" — the GDD was correct; only
-	# the code was wrong. See docs/tech-debt-register.md TD-hero-006.
 	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(skill_id)
 	if skill == null or skill.effect_data == null:
 		return
+	var data: HeroSkillEffectResource = skill.effect_data
+	if not HeroSkillShape.strikes(data):
+		_pose_cast(data, _facing)
+		GEventBus.hero_skill_cast.emit(skill_id, global_position, global_position)
+		return
+	match data.delivery:
+		"dash":
+			_resolve_dash(skill, skill_id)
+			return
+		"ward", "totem", "channel":
+			_pose_cast(data, _facing)
+			GEventBus.hero_skill_cast.emit(skill_id, global_position, global_position)
+			_plant_ward(skill, skill_id)
+			return
+	var cell: float = GGrid.get_cell_size()
+	var target_id: int = _select_target(HeroSkillShape.aim_range_cells(data) * cell)
+	if target_id == -1:
+		return
+	var origin: Vector2 = global_position
+	var aim: Vector2 = _monster_world_position(target_id, _monster_cache[target_id]["cell"] as Vector2i)
+	_pose_cast(data, origin.direction_to(aim))
+	GEventBus.hero_skill_cast.emit(skill_id, origin, aim)
+	if data.delivery != "beam":
+		_strike_monsters(skill, skill_id, HeroSkillShape.area(data, origin, aim, cell))
+		return
+	var struck_cell: Vector2i = _monster_cache[target_id]["cell"] as Vector2i
 	GEventBus.hero_skill_attacked.emit(_build_skill_payload(skill, skill_id, target_id, 1.0))
-	if skill.effect_data.secondary_effect == "chain":
-		_resolve_chain(skill, skill_id, target_id)
+	if data.secondary_effect == "chain":
+		_resolve_chain(skill, skill_id, target_id, struck_cell)
+
+
+## Swings the model for a cast: heavy melee blows and planted totems use the
+## combo's slam, the rest its quick sweep. Skipped mid-swing, so casting never
+## delays a basic attack.
+func _pose_cast(data: HeroSkillEffectResource, direction: Vector2) -> void:
+	if _model == null or _swing_started or not is_instance_valid(_scenery):
+		return
+	var heavy: bool = data.delivery in ["totem", "ward"] or data.skill_power_coefficient >= 1.5
+	_model.play_swing(COMBO_FINISHER if heavy else 0, direction, CAST_POSE_LEAD_S, _scenery.get_z_stretch())
 
 
 ## Skill secondary effects spec: chain jumps from the struck monster to up to
 ## secondary_count further monsters, each the nearest unhit one within
 ## CHAIN_RADIUS_CELLS of the previous target, at secondary_value of the power.
-func _resolve_chain(skill: SkillDefinitionResource, skill_id: StringName, first_target: int) -> void:
+## `from_cell` is where the first target stood: the hit may have killed it.
+func _resolve_chain(skill: SkillDefinitionResource, skill_id: StringName, first_target: int, from_cell: Vector2i) -> void:
 	var hit: Array[int] = [first_target]
-	var from_cell: Vector2i = (_monster_cache[first_target] as Dictionary).get("cell", Vector2i.ZERO)
+	var from_pos: Vector2 = _monster_world_position(first_target, from_cell)
 	for jump: int in skill.effect_data.secondary_count:
 		var best: int = -1
 		var best_dist: float = CHAIN_RADIUS_CELLS + 0.001
@@ -1785,6 +1838,9 @@ func _resolve_chain(skill: SkillDefinitionResource, skill_id: StringName, first_
 			return
 		hit.append(best)
 		from_cell = (_monster_cache[best] as Dictionary).get("cell", Vector2i.ZERO)
+		var jump_to: Vector2 = _monster_world_position(best, from_cell)
+		GEventBus.hero_skill_cast.emit(skill_id, from_pos, jump_to)
+		from_pos = jump_to
 		GEventBus.hero_skill_attacked.emit(_build_skill_payload(skill, skill_id, best, skill.effect_data.secondary_value))
 
 
@@ -1814,13 +1870,16 @@ func _resolve_dash(skill: SkillDefinitionResource, skill_id: StringName) -> void
 
 
 ## Warding Stone (2026-12-08): plants a ward at the hero's feet. It strikes
-## at once, then every zone_pulse_interval s while zone_duration lasts.
+## at once, then every zone_pulse_interval s while zone_duration lasts. Totems
+## work the same; a channel is a ward that stays on the hero.
 func _plant_ward(skill: SkillDefinitionResource, skill_id: StringName) -> void:
 	var data: HeroSkillEffectResource = skill.effect_data
-	_wards.append({&"skill_id": skill_id, &"position": global_position,
+	var follows: bool = data.delivery == "channel"
+	_wards.append({&"skill_id": skill_id, &"position": global_position, &"follows": follows,
 			&"remaining": data.zone_duration, &"pulse_left": 0.0})
-	GEventBus.hero_ward_planted.emit(global_position, data.reach_cells * GGrid.get_cell_size(),
-			data.zone_duration, data.zone_pulse_interval)
+	if not follows:
+		GEventBus.hero_ward_planted.emit(global_position, data.reach_cells * GGrid.get_cell_size(),
+				data.zone_duration, data.zone_pulse_interval)
 	_tick_wards(0.0)
 
 
@@ -1845,7 +1904,7 @@ func _tick_wards(delta: float) -> void:
 		# a 6 s ward at 1.5 s) even when the frame overshoots it.
 		if pulse_left <= 0.0 and remaining - pulse_left >= -0.001:
 			pulse_left += skill.effect_data.zone_pulse_interval
-			var centre: Vector2 = ward[&"position"]
+			var centre: Vector2 = global_position if ward[&"follows"] else ward[&"position"]
 			var radius: float = skill.effect_data.reach_cells * GGrid.get_cell_size()
 			_strike_monsters(skill, ward[&"skill_id"], func(world_pos: Vector2) -> bool:
 				return centre.distance_to(world_pos) <= radius)
@@ -1988,6 +2047,9 @@ func _pose_ultimate() -> void:
 ## still cooling down, so without this the button would stay disabled).
 func _on_cooldown_finished(slot_index: int, timer: Timer) -> void:
 	GEventBus.hero_skill_cooldown_updated.emit(slot_index, 0.0, timer.wait_time)
+	if slot_index == _queued_slot:
+		_queued_slot = -1
+		activate_skill(slot_index)
 
 
 ## TD-hero-003 (fixed): fires every COOLDOWN_BROADCAST_INTERVAL_S (1s) for
@@ -2233,6 +2295,7 @@ func reset_to_defaults() -> void:
 	_primary_class = &""
 	_class_locked = false
 	_skill_slots = [&"", &"", &"", &""]
+	_queued_slot = -1
 	_phase = HeroPhase.IDLE_SANCTUARY
 	_combo_step = 0
 	_combo_hold_remaining = 0.0

@@ -84,18 +84,22 @@ var _ultimate_flash_tween: Tween = null
 ## opacity/no overlay when ready. Built procedurally in _ready() (mirrors
 ## planning_cluster.gd's _build_tower_list() precedent) rather than hand-
 ## authored 4x in the .tscn, since the 4 slots are structurally identical.
-## No per-skill icon art exists yet (design/gdd/mission-hud.md's own Open
-## Question #4 -- the Hero Skill Build GDD that would define real icons
-## doesn't exist yet either) -- each tile shows its slot number as a
-## placeholder face, the same "content can lag code" tolerance grid_
-## visual.gd's own class doc comment documents elsewhere.
+## Since 2026-12-23 a tile shows its equipped skill's icon with the key that
+## casts it in the corner, explains the skill on hover and casts it on a click.
+## An empty slot shows only its number, dimmed.
 const SKILL_SLOT_COUNT: int = 4
-const SKILL_TILE_SIZE: Vector2 = Vector2(26, 30)  ## minimum; the tiles expand to share the card width
+const SKILL_TILE_SIZE: Vector2 = Vector2(26, 34)  ## minimum; the tiles expand to share the card width
 const SKILL_READY_COLOR: Color = Color(0.24, 0.30, 0.42, 1.0)
 const SKILL_COOLDOWN_FILL_COLOR: Color = Color(0.0, 0.0, 0.0, 0.7)
 var _skill_slot_icons: Array[ColorRect] = []
 var _skill_slot_fills: Array[ColorRect] = []
 var _skill_slot_countdowns: Array[Label] = []
+const SKILL_READY_FLASH: Color = Color(1.9, 1.8, 1.3)
+const SKILL_REFUSED_FLASH: Color = Color(1.9, 0.5, 0.45)
+const SKILL_FLASH_SECONDS: float = 0.3
+var _skill_slot_tiles: Array[Panel] = []
+var _skill_slot_art: Array[TextureRect] = []
+var _skill_slot_drains: Array[Tween] = [null, null, null, null]
 @onready var _tower_hp_bars_host: VBoxContainer = $CombatCluster/Chrome/TowerHpBarsHost
 @onready var _damage_number_host: Control = $CombatCluster/DamageNumberHost
 @onready var _toast_host: VBoxContainer = $CombatCluster/ToastHost
@@ -292,6 +296,8 @@ func _ready() -> void:
 	GEventBus.boss_wrath_started.connect(_on_boss_wrath_started)
 	GEventBus.boss_wrath_ended.connect(_on_boss_wrath_ended)
 	_build_skill_slots()
+	GEventBus.active_skill_equipped.connect(_on_active_skill_equipped)
+	GEventBus.hero_skill_out_of_reach.connect(_on_hero_skill_out_of_reach)
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_retry_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
 	_build_retry_focus_ring()
@@ -358,6 +364,8 @@ func _exit_tree() -> void:
 	GEventBus.hero_rolled.disconnect(_on_hero_rolled)
 	GEventBus.hero_dodged_blow.disconnect(_on_hero_dodged_blow)
 	GEventBus.hero_skill_cooldown_updated.disconnect(_on_skill_cooldown_display_updated)
+	GEventBus.active_skill_equipped.disconnect(_on_active_skill_equipped)
+	GEventBus.hero_skill_out_of_reach.disconnect(_on_hero_skill_out_of_reach)
 	GEventBus.boss_hp_changed.disconnect(_on_boss_hp_changed)
 	GEventBus.monster_damage_number_requested.disconnect(_on_monster_damage_number_requested)
 	GEventBus.monster_ward_broken.disconnect(_on_monster_ward_broken)
@@ -1046,6 +1054,8 @@ func _build_skill_slots() -> void:
 		tile.add_theme_stylebox_override("panel", frame)
 		tile.clip_contents = true
 		_skill_cooldown_host.add_child(tile)
+		tile.gui_input.connect(_on_skill_tile_input.bind(slot))
+		_skill_slot_tiles.append(tile)
 
 		var icon := ColorRect.new()
 		icon.name = "Icon"
@@ -1055,10 +1065,21 @@ func _build_skill_slots() -> void:
 		tile.add_child(icon)
 		_skill_slot_icons.append(icon)
 
+		var art := TextureRect.new()
+		art.name = "SkillArt"
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 2)
+		icon.add_child(art)  # dims with the tile face while cooling down
+		_skill_slot_art.append(art)
+
 		var slot_label := Label.new()
 		slot_label.name = "SlotLabel"
 		slot_label.text = str(slot + 1)
 		slot_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+		slot_label.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.08))
+		slot_label.add_theme_constant_override("outline_size", 5)
 		slot_label.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
 		slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		slot_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1087,8 +1108,40 @@ func _build_skill_slots() -> void:
 		countdown.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		countdown.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		countdown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		countdown.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.08))
+		countdown.add_theme_constant_override("outline_size", 4)
 		tile.add_child(countdown)
 		_skill_slot_countdowns.append(countdown)
+		_on_active_skill_equipped(slot, GHeroSkillBuild.get_active_slots()[slot])
+
+
+## Shows the skill now in `slot` ("" = empty) on its tile.
+func _on_active_skill_equipped(slot: int, skill_id: String) -> void:
+	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(StringName(skill_id)) if skill_id != "" else null
+	_skill_slot_art[slot].texture = skill.icon if skill != null else null
+	_skill_slot_tiles[slot].tooltip_text = SkillEffectText.describe_skill(skill) if skill != null else tr("HUD_SKILL_EMPTY_HINT")
+	var number: Label = _skill_slot_tiles[slot].get_node(^"SlotLabel") as Label
+	number.modulate.a = 1.0 if skill != null else 0.4
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if skill != null else HORIZONTAL_ALIGNMENT_CENTER
+	number.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if skill != null else VERTICAL_ALIGNMENT_CENTER
+	number.add_theme_font_size_override("font_size", 12 if skill != null else BODY_FONT_SIZE)
+
+
+func _on_skill_tile_input(event: InputEvent, slot: int) -> void:
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		GEventBus.hero_skill_cast_requested.emit(slot)
+
+
+## Nothing in reach: the tile blinks red, the skill stays ready.
+func _on_hero_skill_out_of_reach(slot: int) -> void:
+	_flash_skill_tile(slot, SKILL_REFUSED_FLASH)
+
+
+func _flash_skill_tile(slot: int, color: Color) -> void:
+	var tile: Panel = _skill_slot_tiles[slot]
+	tile.modulate = color
+	create_tween().tween_property(tile, "modulate", Color.WHITE, SKILL_FLASH_SECONDS)
 
 
 ## AC-58: slots 0-3 only — slot 4 (Ultimate) is Story 009's own handler,
@@ -1107,6 +1160,11 @@ func _on_skill_cooldown_display_updated(skill_slot: int, cooldown_remaining: flo
 	var fill: ColorRect = _skill_slot_fills[skill_slot]
 	var countdown: Label = _skill_slot_countdowns[skill_slot]
 	var on_cooldown: bool = cooldown_remaining > 0.0
+	if _skill_slot_drains[skill_slot] != null:
+		_skill_slot_drains[skill_slot].kill()
+		_skill_slot_drains[skill_slot] = null
+	if fill.visible and not on_cooldown:
+		_flash_skill_tile(skill_slot, SKILL_READY_FLASH)
 	icon.modulate.a = 0.5 if on_cooldown else 1.0
 	fill.visible = on_cooldown
 	# The countdown replaces the slot number while cooling down -- both centred
@@ -1117,6 +1175,10 @@ func _on_skill_cooldown_display_updated(skill_slot: int, cooldown_remaining: flo
 	if on_cooldown:
 		var fraction: float = clampf(cooldown_remaining / cooldown_max, 0.0, 1.0) if cooldown_max > 0.0 else 0.0
 		fill.anchor_bottom = fraction
+		# The hero reports once a second; the fill drains smoothly in between.
+		if cooldown_max > 0.0:
+			_skill_slot_drains[skill_slot] = create_tween()
+			_skill_slot_drains[skill_slot].tween_property(fill, "anchor_bottom", 0.0, cooldown_remaining)
 		countdown.text = "%ds" % ceili(cooldown_remaining)
 	else:
 		fill.anchor_bottom = 0.0

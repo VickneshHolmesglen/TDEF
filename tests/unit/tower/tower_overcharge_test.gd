@@ -150,3 +150,20 @@ func test_overcharge_cue_and_strings_exist() -> void:
 	assert_bool(names.has(&"tower_overcharged")).is_true()
 	for key: String in ["OVERCHARGE_NOTE_ACTIVE", "OVERCHARGE_NOTE_COOLING", "OVERCHARGE_NOTE_NO_GOLD"]:
 		assert_str(TranslationServer.translate(key)).is_not_equal(key)
+
+
+## Hero skills (2026-12-23): Rally speeds up the towers in reach for its
+## duration and leaves the ones out of reach alone.
+func test_rally_speeds_up_towers_in_reach_then_expires() -> void:
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	var at: Vector2 = _ts._tower_center(_state())
+	_ts.rally_towers(at + Vector2(500.0, 0.0), 100.0, 0.25, 0.4, 3.0)
+	assert_float(_ts._rally_haste(_state())).is_equal(0.0)
+	_ts.rally_towers(at + Vector2(50.0, 0.0), 100.0, 0.25, 0.4, 3.0)
+	assert_float(_ts._rally_damage(_state())).is_equal_approx(0.4, 0.0001)
+	_state().attack_timer_remaining = 0.0
+	_ts._tick_combat(0.01)
+	assert_float(_state().attack_timer_remaining).is_equal_approx(1.0 / 1.25 - 0.01, 0.0001)
+	_ts._tick_combat(3.0)
+	assert_float(_ts._rally_haste(_state())).is_equal(0.0)
+	assert_float(_ts._rally_damage(_state())).is_equal(0.0)

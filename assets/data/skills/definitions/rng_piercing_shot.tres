@@ -7,6 +7,7 @@ script = ExtResource("2_effect_script")
 damage_type = "physical"
 delivery = "projectile_pierce"
 skill_power_coefficient = 1.3
+reach_cells = 7.0
 secondary_effect = "none"
 tags = Array[String](["Projectile"])
 

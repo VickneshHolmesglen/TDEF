@@ -5,8 +5,9 @@
 [sub_resource type="Resource" id="Resource_effect"]
 script = ExtResource("2_effect_script")
 damage_type = "physical"
-delivery = "projectile_pierce"
+delivery = "beam"
 skill_power_coefficient = 1.1
+reach_cells = 7.0
 secondary_effect = "chain"
 secondary_value = 0.6
 secondary_count = 2

@@ -7,6 +7,8 @@ script = ExtResource("2_effect_script")
 damage_type = ""
 delivery = "self_buff"
 skill_power_coefficient = 1.0
+hero_power = 0.3
+buff_duration = 3.0
 secondary_effect = "none"
 tags = Array[String](["Buff"])
 
