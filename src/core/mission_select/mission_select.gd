@@ -139,6 +139,16 @@ var _runtime_daily_date: String = ""
 var _daily_last_cleared: String = ""
 var _daily_streak: int = 0
 
+## Endless mode (design/quick-specs/endless-mode-2026-12-24.md).
+## _endless: the CURRENT selection is an endless run. _endless_best: most waves
+## survived, mission_id -> (difficulty tier -> waves), saved.
+## _runtime_endless_best: the best when the armed run started, so beating it is
+## announced once.
+var _endless: bool = false
+var _endless_best: Dictionary[String, Dictionary] = {}
+var _runtime_endless_best: int = 0
+var _endless_tuning: EndlessTuning = preload("res://assets/data/endless/endless_tuning.tres")
+
 ## Campaign unlocks (maps in campaign_order, tiers one at a time). Off = every
 ## map and tier open: for tests that are not about unlocking, and as a debug
 ## switch. Not saved.
@@ -168,6 +178,7 @@ func _ready() -> void:
 		print("MissionSelect: dev unlock-all is ON (%s) -- every map and tier is open." % DEV_UNLOCK_SETTING)
 	GEventBus.sanctuary_state_restored.connect(_on_sanctuary_state_restored)
 	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
+	GEventBus.wave_completed.connect(_on_wave_completed)
 	GEventBus.item_removed.connect(_on_bag_space_maybe_freed)
 	GEventBus.slot_expansion_completed.connect(_on_bag_space_maybe_freed)
 	GSavePersistence.register(self, RESTORE_ORDER)
@@ -176,6 +187,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	GEventBus.sanctuary_state_restored.disconnect(_on_sanctuary_state_restored)
 	GEventBus.mission_phase_changed.disconnect(_on_mission_phase_changed)
+	GEventBus.wave_completed.disconnect(_on_wave_completed)
 	GEventBus.item_removed.disconnect(_on_bag_space_maybe_freed)
 	GEventBus.slot_expansion_completed.disconnect(_on_bag_space_maybe_freed)
 	GSavePersistence.unregister(self)
@@ -301,6 +313,51 @@ func _record_daily_clear() -> void:
 	GEventBus.ascension_shards_awarded.emit(shards, false)
 
 
+## Endless opens on a map and difficulty once that difficulty is cleared there.
+func is_endless_unlocked(mission_id: String, tier: int) -> bool:
+	if not campaign_locks_enabled:
+		return true
+	return get_completion_record(mission_id, tier).completed
+
+
+## Turns Endless on or off for the current selection; ignored while it is locked.
+func set_endless(enabled: bool) -> void:
+	_endless = enabled and is_endless_unlocked(_current_mission_id, difficulty_tier)
+	_daily_date = ""  # a changed setup is no longer the daily
+
+
+func is_endless_selected() -> bool:
+	return _endless
+
+
+## Most waves survived in Endless on this map and difficulty, 0 if never played.
+func get_endless_best(mission_id: String, tier: int) -> int:
+	return (_endless_best.get(mission_id, {}) as Dictionary).get(tier, 0)
+
+
+## Records an endless run wave by wave, so leaving early still counts, and pays
+## the milestone shards the moment they are reached.
+func _on_wave_completed(wave_number: int, _enemies_remaining: int, _was_boss_breached: bool) -> void:
+	if state != State.LAUNCHED or not _runtime_modifiers.has(EndlessWaves.MODIFIER_ID):
+		return
+	var best: int = get_endless_best(_runtime_mission_id, _runtime_difficulty_tier)
+	if wave_number <= best:
+		return
+	if not _endless_best.has(_runtime_mission_id):
+		_endless_best[_runtime_mission_id] = {}
+	_endless_best[_runtime_mission_id][_runtime_difficulty_tier] = wave_number
+	if best > 0 and best == _runtime_endless_best:
+		GEventBus.endless_record_broken.emit(_runtime_mission_id, wave_number)
+	var entry: MissionEntry = GGameDataRegistry.get_mission_entry(_runtime_mission_id)
+	if entry == null:
+		return
+	var shards: int = _endless_tuning.shards_between(best, wave_number, entry.base_wave_count)
+	if shards > 0:
+		_held_shards += shards
+		deliver_held_shards()
+		GEventBus.ascension_shards_awarded.emit(shards, false)
+
+
 func get_held_shards() -> int:
 	return _held_shards
 
@@ -397,6 +454,7 @@ func is_tier_unlocked(mission_id: String, tier: int) -> bool:
 func select_mission(mission_id: String) -> void:
 	_current_mission_id = mission_id
 	_daily_date = ""
+	_endless = false
 	_run_modifiers.clear()
 	var entry: MissionEntry = GGameDataRegistry.get_mission_entry(mission_id)
 	var recommended: int = entry.recommended_difficulty_tier if entry != null else 1
@@ -431,6 +489,7 @@ func get_run_modifier_value(modifier_id: StringName) -> float:
 ## fired once at confirm time by confirm_launch() (AC-5).
 func set_difficulty_tier(tier: int) -> void:
 	difficulty_tier = tier
+	_endless = _endless and is_endless_unlocked(_current_mission_id, tier)
 	_daily_date = ""  # a changed setup is no longer the daily
 
 
@@ -494,6 +553,8 @@ func confirm_launch() -> void:
 	for modifier_id: StringName in _run_modifiers:
 		if _run_modifiers[modifier_id] != 0.0:
 			modifiers.append(modifier_id)
+	if _endless:
+		modifiers.append(EndlessWaves.MODIFIER_ID)
 	state = State.LAUNCHED
 	# MissionRuntimeState (Rule 10) — cache the exact GridConfig instance
 	# reference, never duplicated, so retry_current_mission() can later
@@ -517,6 +578,7 @@ func confirm_launch() -> void:
 			map_rng, entry.spawn_count, entry.path_winding, entry.terrain_profile) if entry != null else null
 	_runtime_difficulty_tier = difficulty_tier
 	_runtime_modifiers = modifiers
+	_runtime_endless_best = get_endless_best(_runtime_mission_id, _runtime_difficulty_tier)
 	_runtime_launch_timestamp = Time.get_unix_time_from_system()
 	if _runtime_grid_config != null:
 		GGrid.initialize(_runtime_grid_config)
@@ -537,6 +599,7 @@ func retry_current_mission() -> void:
 		push_error("MissionSelect.retry_current_mission() called with no armed MissionRuntimeState.")
 		return
 	_runtime_launch_timestamp = Time.get_unix_time_from_system()
+	_runtime_endless_best = get_endless_best(_runtime_mission_id, _runtime_difficulty_tier)
 	GGrid.initialize(_runtime_grid_config)
 	state = State.LAUNCHED
 	GEventBus.mission_launched.emit(_runtime_mission_id, _runtime_modifiers, _runtime_difficulty_tier)
@@ -591,7 +654,13 @@ func get_save_data() -> Dictionary:
 				"best_time_seconds": record.best_time_seconds,
 			}
 		ledger_data[mission_id] = tier_data
-	return {"completion_ledger": ledger_data, "held_shards": _held_shards,
+	var endless_data: Dictionary = {}
+	for mission_id: String in _endless_best:
+		var tier_waves: Dictionary = {}
+		for tier: int in _endless_best[mission_id]:
+			tier_waves[str(tier)] = _endless_best[mission_id][tier]
+		endless_data[mission_id] = tier_waves
+	return {"completion_ledger": ledger_data, "endless_best": endless_data, "held_shards": _held_shards,
 			"daily": {"last_cleared": _daily_last_cleared, "streak": _daily_streak}}
 
 
@@ -665,7 +734,26 @@ func restore_save_data(data: Dictionary) -> bool:
 		var streak_raw: Variant = (daily_raw as Dictionary).get("streak", 0)
 		_daily_last_cleared = last_raw as String if last_raw is String else ""
 		_daily_streak = maxi(0, int(streak_raw)) if (streak_raw is int or streak_raw is float) else 0
+	_restore_endless_best(data.get("endless_best", {}))
 	return true
+
+
+## Optional (added 2026-12-24): older saves have no endless records. Entries
+## that make no sense are skipped, never a reason to reject the save.
+func _restore_endless_best(raw: Variant) -> void:
+	_endless_best.clear()
+	if not (raw is Dictionary):
+		return
+	for mission_id: Variant in raw:
+		if not (mission_id is String and raw[mission_id] is Dictionary):
+			continue
+		var by_tier: Dictionary = {}
+		for tier: Variant in raw[mission_id]:
+			var waves: Variant = raw[mission_id][tier]
+			if tier is String and (tier as String).is_valid_int() and waves is int and waves > 0:
+				by_tier[int(tier as String)] = waves
+		if not by_tier.is_empty():
+			_endless_best[mission_id as String] = by_tier
 
 
 ## Clears ALL state to its starting (brand-new-save) state. Never called by
@@ -684,6 +772,9 @@ func restore_save_data(data: Dictionary) -> bool:
 ## no armed retry state, matching a fresh boot's own natural default.
 func reset_to_defaults() -> void:
 	_completion_ledger.clear()
+	_endless = false
+	_endless_best.clear()
+	_runtime_endless_best = 0
 	_held_shards = 0
 	_daily_date = ""
 	_runtime_daily_date = ""

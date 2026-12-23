@@ -69,6 +69,10 @@ var _ascension_rank_at_launch: int = 0
 var _shards_awarded: int = 0
 var _shards_first_clear: bool = false
 var _launched_mission_id: String = ""
+## Endless mode: whether this attempt is endless, and the best before
+## it started.
+var _endless: bool = false
+var _endless_best_before: int = 0
 
 
 ## Title translation key for a mode ("" for NONE).
@@ -187,13 +191,29 @@ func _on_sanctuary_gold_changed(_balance: int, delta: int, source: StringName) -
 ## Lines under the title: victory unlocks/shards, then banked gold (any outcome).
 func outcome_lines(mode: Mode) -> PackedStringArray:
 	var lines: PackedStringArray = _unlock_lines.duplicate() if mode == Mode.VICTORY else PackedStringArray()
+	if _endless and mode == Mode.DEFEAT:
+		lines.append_array(_endless_lines())
 	if _gold_banked > 0:
 		lines.append(tr("OUTCOME_GOLD_BANKED") % _gold_banked)
 	return lines
 
 
+## How the endless run compares with the best, and the milestone shards it paid.
+func _endless_lines() -> PackedStringArray:
+	var lines: PackedStringArray = PackedStringArray()
+	if _stats.waves_cleared > _endless_best_before:
+		lines.append(tr("OUTCOME_ENDLESS_NEW_BEST") % _stats.waves_cleared)
+	else:
+		lines.append(tr("OUTCOME_ENDLESS_BEST") % _endless_best_before)
+	if _shards_awarded > 0:
+		lines.append(tr("OUTCOME_SHARDS") % _shards_awarded)
+		if GMissionSelect.get_held_shards() > 0:
+			lines.append(tr("OUTCOME_SHARDS_HELD") % GMissionSelect.get_held_shards())
+	return lines
+
+
 func _on_ascension_shards_awarded(amount: int, first_clear: bool) -> void:
-	_shards_awarded = amount
+	_shards_awarded += amount
 	_shards_first_clear = first_clear
 
 
@@ -329,8 +349,10 @@ func _on_hero_died() -> void:
 	_on_terminal_event(Mode.DEFEAT)
 
 
-func _on_mission_launched(id: String, _modifiers: PackedStringArray, _tier: int) -> void:
+func _on_mission_launched(id: String, modifiers: PackedStringArray, tier: int) -> void:
 	_launched_mission_id = id
+	_endless = modifiers.has(EndlessWaves.MODIFIER_ID)
+	_endless_best_before = GMissionSelect.get_endless_best(id, tier)
 	_open_maps_at_launch = open_maps()
 	_open_tier_at_launch = GMissionSelect.get_highest_unlocked_tier(id)
 	_ascension_rank_at_launch = GMissionSelect.get_highest_ascension_rank()
@@ -407,14 +429,14 @@ func _show(mode: Mode) -> void:
 	_show_callback = Callable()
 	_focus_before_show = get_viewport().gui_get_focus_owner()
 	_mode = mode
-	_title_label.text = tr(title_key(mode))
+	_title_label.text = tr("OUTCOME_TITLE_ENDLESS" if _endless and mode == Mode.DEFEAT else title_key(mode))
 	_waves_name.text = tr("OUTCOME_STAT_WAVES")
 	_slain_name.text = tr("OUTCOME_STAT_SLAIN")
 	_breaches_name.text = tr("OUTCOME_STAT_BREACHES")
 	_time_name.text = tr("OUTCOME_STAT_TIME")
 	_retry_button.text = tr("OUTCOME_BUTTON_RETRY")
 	_sanctuary_button.text = tr("OUTCOME_BUTTON_SANCTUARY")
-	_waves_value.text = "%d / %d" % [_stats.waves_cleared, _stats.total_waves]
+	_waves_value.text = str(_stats.waves_cleared) if _endless else "%d / %d" % [_stats.waves_cleared, _stats.total_waves]
 	_slain_value.text = str(_stats.monsters_slain)
 	_breaches_value.text = str(_stats.breaches)
 	_time_value.text = MissionOutcomeStats.format_time(_stats.elapsed_seconds)

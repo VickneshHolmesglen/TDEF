@@ -660,3 +660,20 @@ COMPANION_DESC_MOSSBACK_TOAD,"On missions: a boggy croak slows every monster aro
 COMPANION_DESC_DUSKFANG_FOX,"On missions: darts at a nearby monster, bites hard and leaves it bleeding."
 COMPANION_DESC_EMBERWING_MOTH,"On missions: scatters ember dust that sets a group of monsters alight."
 COMPANION_DESC_AURORA_STAG,"On missions: its aurora heals you and makes nearby towers attack faster."
+HUD_WAVE_ENDLESS,Wave: %d (Endless)
+HUD_ENDLESS_GATE,Gate: %d/%d
+HUD_CALLOUT_ENDLESS,Endless
+HUD_CALLOUT_GATE_WEAK,The Gate Is Failing!
+HUD_CALLOUT_GATE_WEAK_SUBTITLE,Let nothing more through
+HUD_CALLOUT_ENDLESS_RECORD,New Record!
+HUD_CALLOUT_ENDLESS_RECORD_SUBTITLE,%d waves survived
+OUTCOME_TITLE_ENDLESS,Endless Run Over
+OUTCOME_ENDLESS_NEW_BEST,New best: %d waves
+OUTCOME_ENDLESS_BEST,Best: %d waves
+MISSION_SELECT_ENDLESS,Endless
+MISSION_SELECT_ENDLESS_ON,Endless: On
+MISSION_SELECT_ENDLESS_OFF,Endless: Off
+MISSION_SELECT_ENDLESS_BEST,  ·  best: %d waves
+MISSION_SELECT_ENDLESS_LOCKED,Endless: clear %s first
+MISSION_SELECT_ENDLESS_TOOLTIP,"The waves never stop. Monsters that get through wear the gate down, and the run ends when it breaks or your hero falls."
+MISSION_SELECT_INTEL_ENDLESS,Endless waves

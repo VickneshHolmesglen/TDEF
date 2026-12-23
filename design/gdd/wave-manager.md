@@ -117,6 +117,8 @@ The Wave Manager is invisible. What the player feels is that the mission has a s
 
 14. Any active state → `DEFEAT`: On `hero_died`, Wave Manager sets `_phase_locked = true`, stops all timers and spawn sequencing, emits `mission_phase_changed` (current_state → DEFEAT). If `hero_died` and a wave-clear signal arrive in the same frame, DEFEAT takes priority — the wave-clear is discarded.
 
+    **Endless mode (2026-12-24, `design/quick-specs/endless-mode-2026-12-24.md`).** With the `endless` launch modifier there is no final wave (`wave_started` carries `total_waves` 0), and leaks wear down the gate: at 0 strength the Wave Manager enters `DEFEAT` without `wave_completed`. This is the one `DEFEAT` that `hero_died` does not cause, and it exists only in Endless.
+
     **Design intent (non-negotiable):** `hero_died` = DEFEAT is intentional and permanent. The hero is not "one battlefield asset" — the hero is the player's embodied agency on the battlefield. The commander archetype (strategic frame) and the hero (tactical instrument) fail together because the game ends when the player can no longer act. This failure condition must not be changed to a "hero-respawn" or "continue without hero" model without a full game-concept revision. Future systems must not attempt to suppress or reroute `hero_died` → DEFEAT.
 
 ---

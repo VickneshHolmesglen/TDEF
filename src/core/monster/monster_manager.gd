@@ -140,6 +140,9 @@ var _current_difficulty_tier: int = 1
 var _entity_lookup: Dictionary = {}      # entity_id(int) -> MonsterEntity
 var _entity_id_counter: int = 0
 var _current_wave_index: int = -1
+## Endless mode's extra HP factor (MonsterSpawnRequest.hp_mult) of the running
+## wave; kept so summons and ambushers grow with it too.
+var _wave_hp_mult: float = 1.0
 var _is_wave_active: bool = false
 ## Hero-damage spec §4.2: the Hero's last known grid cell (from hero_position_changed) and
 ## whether it can be targeted. The cell is deliberately NOT cleared on wave/mission reset:
@@ -1939,7 +1942,7 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	# Tiers above Brutal are Ascension ranks: Brutal's HP times a per-rank growth.
 	var diff_mult := (1.0 + HP_DIFFICULTY_GROWTH_RATE * float(mini(difficulty_tier, DifficultyRewards.BRUTAL_TIER) - 1)) \
 			* DifficultyRewards.ascension_hp_multiplier(difficulty_tier)
-	var scaled_hp := maxf(1.0, res.base_hp * hp_mult * diff_mult)
+	var scaled_hp := maxf(1.0, res.base_hp * hp_mult * diff_mult * _wave_hp_mult)
 	# Speed scaling: base_speed × (1 + rate × (wave-1)) × tarot_scalar
 	var speed_mult := 1.0 + SPEED_WAVE_GROWTH_RATE * float(wave_index - 1)
 	var scaled_speed := maxf(0.1, res.base_speed * speed_mult * _tarot_speed_scalar)
@@ -2103,6 +2106,7 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 # ---------------------------------------------------------------------------
 
 func _on_monster_spawn_requested(payload: MonsterSpawnRequest) -> void:
+	_wave_hp_mult = payload.hp_mult
 	var entity: MonsterEntity = spawn_monster(payload.monster_id, payload.spawn_cell, payload.wave_index,
 			payload.difficulty_tier, payload.wave_reward_scalar, true, payload.swarmling, payload.captain_name_key)
 	if entity != null and payload.surface_fraction > 0.0:
@@ -2290,6 +2294,7 @@ func _release_entity(entity: MonsterEntity) -> void:
 ## entities from a previous attempt. Wave state is re-armed by wave_started.
 func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
 	_is_wave_active = false
+	_wave_hp_mult = 1.0
 	_pending_absorbed.clear()
 	_pending_damage.clear()
 	_pending_deaths.clear()

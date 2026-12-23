@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EndlessTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/gameplay/endless_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+gate_strength = 25
+leak_costs = Array[int]([1, 3, 10])
+hp_growth = 1.08
+count_growth = 0.25
+count_max = 2.5
+delay_factor = 0.9
+delay_min = 0.5
+reward_mult = 0.5
+xp_mult = 0.6
+milestone_waves = 5
+milestone_shards = 3

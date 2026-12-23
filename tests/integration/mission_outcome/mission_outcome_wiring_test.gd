@@ -58,3 +58,24 @@ func test_the_gap_hosts_outcome_screen_and_opts_out() -> void:
 
 func test_mission_scene_hosts_outcome_screen_and_opts_out() -> void:
 	await _check_scene(MISSION_SCENE_PATH)
+
+
+## Endless mode: a broken gate ends the run with its own title, waves without a
+## total, and the new best.
+func test_endless_defeat_shows_waves_survived_and_new_best() -> void:
+	_scene = (load(MISSION_SCENE_PATH) as PackedScene).instantiate()
+	add_child(_scene)
+	var screen: MissionOutcomeScreen = _scene.get_node("MissionOutcomeScreen") as MissionOutcomeScreen
+	screen._defeat_delay = 0.0
+	screen._on_mission_launched("the_gap", PackedStringArray([EndlessWaves.MODIFIER_ID]), 1)
+	screen._on_wave_started(12, 0, 1.0)
+	screen._stats.on_wave_completed(12, 0, false)
+	_scene._hud._on_wave_started(12, 0, 1.0)
+	assert_str(_scene._hud._wave_label.text).is_equal(tr("HUD_WAVE_ENDLESS") % 12)
+	screen._on_ascension_shards_awarded(3, false)
+	screen._on_ascension_shards_awarded(3, false)
+	screen._on_phase_changed("WAVE_ACTIVE", "DEFEAT", 0.0)
+	assert_str(screen._title_label.text).is_equal(tr("OUTCOME_TITLE_ENDLESS"))
+	assert_str(screen._waves_value.text).is_equal("12")
+	assert_str(screen._unlock_label.text).contains(tr("OUTCOME_ENDLESS_NEW_BEST") % 12)
+	assert_str(screen._unlock_label.text).contains(tr("OUTCOME_SHARDS") % 6)

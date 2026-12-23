@@ -174,6 +174,15 @@ var _wave_composition_by_number: Dictionary = {}  # int -> Array[WaveSpawnEntry]
 ## tests that only exercise functions unrelated to mission_launched).
 var _wave_config: WaveConfig = null
 
+## Endless mode (design/quick-specs/endless-mode-2026-12-24.md): the map's waves
+## never run out; the run ends when the hero falls or leaks break the gate.
+## Sent as total_waves 0 in wave_started.
+var _endless: bool = false
+var _endless_tuning: EndlessTuning = preload("res://assets/data/endless/endless_tuning.tres")
+var _gate_strength: int = 0
+## Endless entries by wave number, so the preview and the spawn share one wave.
+var _endless_entries: Dictionary[int, Array] = {}
+
 ## SPAWN cells read once per mission_launched via _grid.get_spawn_cells()
 ## (ADR-0012's documented direct-Grid-read exception to EventBus-only
 ## cross-system comms). Round-robin *consumption* of this array (assigning
@@ -337,7 +346,11 @@ func _transition_to(new_phase: Phase) -> void:
 		_wave_reward_scalar = clamp(
 				wave_reward_scalar_natural * _tarot_reward_multiplier_raw + rune_reward_bonus,
 				1.00, 4.768)
-		GEventBus.wave_started.emit(_wave_index + 1, _wave_scripts_count, _wave_reward_scalar)
+		var waves_past: int = _endless_waves_past(_wave_index + 1)
+		if waves_past > 0:
+			_wave_reward_scalar = maxf(1.0, _wave_reward_scalar * _endless_tuning.reward_mult)
+			GEventBus.endless_wave_started.emit(_wave_index + 1, waves_past)
+		GEventBus.wave_started.emit(_wave_index + 1, 0 if _endless else _wave_scripts_count, _wave_reward_scalar)
 	GEventBus.mission_phase_changed.emit(
 			_phase_name(previous_phase), _phase_name(new_phase), Time.get_unix_time_from_system())
 	_enter_phase(new_phase)
@@ -432,8 +445,8 @@ func _enter_wave_active() -> void:
 	# unaffected: only overwrite _wave_spawn_entries when a real WaveConfig with a
 	# script for this wave index is actually loaded; otherwise the
 	# test-injection seam continues to work exactly as before.
-	if _wave_config != null and _wave_index >= 1 and _wave_index <= _wave_config.wave_scripts.size():
-		_wave_spawn_entries = (_wave_config.wave_scripts[_wave_index - 1] as WaveScript).entries
+	if _has_config_wave(_wave_index):
+		_wave_spawn_entries = _config_entries(_wave_index)
 	_run_spawn_sequence()
 
 
@@ -444,6 +457,42 @@ func _enter_intermission() -> void:
 	# upcoming wave's composition for Mission HUD's "forewarning" display.
 	var next_wave: int = _wave_index + 1
 	GEventBus.wave_preview_available.emit(next_wave, _build_composition_preview(next_wave), _preview_boss_spawn_cell(next_wave))
+
+
+## True when the loaded WaveConfig supplies wave_number: one of the map's own
+## waves, or any later one in Endless mode.
+func _has_config_wave(wave_number: int) -> bool:
+	if _wave_config == null or wave_number < 1:
+		return false
+	return _endless or wave_number <= _wave_config.wave_scripts.size()
+
+
+## Spawn entries of a wave for which _has_config_wave() is true.
+func _config_entries(wave_number: int) -> Array[WaveSpawnEntry]:
+	if wave_number <= _wave_config.wave_scripts.size():
+		return _wave_config.wave_scripts[wave_number - 1].entries
+	if not _endless_entries.has(wave_number):
+		_endless_entries[wave_number] = EndlessWaves.entries_for(
+				_wave_config, wave_number, EndlessWaves.all_boss_ids(), _endless_tuning)
+	return _endless_entries[wave_number]
+
+
+## How many waves past the map's own wave_number is (0 outside Endless mode).
+func _endless_waves_past(wave_number: int) -> int:
+	return maxi(0, wave_number - _wave_scripts_count) if _endless else 0
+
+
+## Endless mode: monsters that got through wear the gate down. Returns true when
+## it breaks, which ends the run (DEFEAT) without counting the current wave.
+func _damage_gate(cost: int) -> bool:
+	if not _endless or cost <= 0:
+		return false
+	_gate_strength = maxi(0, _gate_strength - cost)
+	GEventBus.endless_gate_changed.emit(_gate_strength, _endless_tuning.gate_strength)
+	if _gate_strength > 0:
+		return false
+	_transition_to(Phase.DEFEAT)
+	return true
 
 
 ## Aggregates wave_number's WaveSpawnEntry list into one {monster_id, count}
@@ -462,8 +511,8 @@ func _enter_intermission() -> void:
 func _build_composition_preview(wave_number: int) -> Array[Dictionary]:
 	var composition: Array[Dictionary] = []
 	var entries: Array = []
-	if _wave_config != null and wave_number >= 1 and wave_number <= _wave_config.wave_scripts.size():
-		entries = (_wave_config.wave_scripts[wave_number - 1] as WaveScript).entries
+	if _has_config_wave(wave_number):
+		entries = _config_entries(wave_number)
 	elif _wave_composition_by_number.has(wave_number):
 		# NOTE: kept as an untyped Array, not Array[WaveSpawnEntry]. Dictionary
 		# values erase static array typing whenever a caller assigns a plain
@@ -509,8 +558,8 @@ func _build_composition_preview(wave_number: int) -> Array[Dictionary]:
 ## are empty, or wave_number has no known composition yet.
 func _preview_boss_spawn_cell(wave_number: int) -> Vector2i:
 	var entries: Array = []
-	if _wave_config != null and wave_number >= 1 and wave_number <= _wave_config.wave_scripts.size():
-		entries = (_wave_config.wave_scripts[wave_number - 1] as WaveScript).entries
+	if _has_config_wave(wave_number):
+		entries = _config_entries(wave_number)
 	elif _wave_composition_by_number.has(wave_number):
 		entries = _wave_composition_by_number[wave_number]
 	else:
@@ -698,11 +747,17 @@ func _run_spawn_sequence() -> void:
 			if not _spawn_active: return
 			if _phase != Phase.WAVE_ACTIVE: return
 			continue
-		GEventBus.monster_spawn_requested.emit(
-				entry.to_payload(_wave_index, _wave_reward_scalar, spawn_cell, _is_penultimate_wave()))
+		_request_spawn(entry, spawn_cell)
 
 	_all_spawns_fired = true
 	_check_wave_clear_or_start_watchdog()
+
+
+func _request_spawn(entry: WaveSpawnEntry, spawn_cell: Vector2i) -> void:
+	var payload: MonsterSpawnRequest = entry.to_payload(
+			_wave_index, _wave_reward_scalar, spawn_cell, _is_penultimate_wave())
+	payload.hp_mult = _endless_tuning.hp_multiplier(_endless_waves_past(_wave_index))
+	GEventBus.monster_spawn_requested.emit(payload)
 
 
 ## Swarm waves (2026-12-15): seconds between two swarm members stepping out
@@ -721,8 +776,7 @@ func _release_swarm(entry: WaveSpawnEntry, spawn_cell: Vector2i) -> void:
 			if not is_instance_valid(self): return
 			if not _spawn_active: return
 			if _phase != Phase.WAVE_ACTIVE: return
-		GEventBus.monster_spawn_requested.emit(
-				entry.to_payload(_wave_index, _wave_reward_scalar, spawn_cell, _is_penultimate_wave()))
+		_request_spawn(entry, spawn_cell)
 
 # =============================================================================
 # Watchdog / wave-clear
@@ -808,7 +862,7 @@ func _check_wave_clear_or_start_watchdog() -> void:
 ## placeholder for the total wave count (see field comment — Story 006
 ## supersedes it with the real WaveConfig.wave_scripts.size()).
 func _is_final_wave() -> bool:
-	return _wave_index >= _wave_scripts_count
+	return not _endless and _wave_index >= _wave_scripts_count
 
 
 ## Rule 15c / AC-12 (Story 004): penultimate = second-to-last wave, ONLY for
@@ -852,8 +906,10 @@ func _validate_difficulty_growth_rate() -> void:
 ## `previous_phase` (whatever _phase was before this call — e.g. "IDLE" on a
 ## mission's first launch) transitions directly to MISSION_COMPLETE; SCOUT is
 ## never entered. See this story's test file and final report for detail.
-func _on_mission_launched(mission_id: String, _modifiers: PackedStringArray, difficulty_tier: int) -> void:
+func _on_mission_launched(mission_id: String, modifiers: PackedStringArray, difficulty_tier: int) -> void:
 	_reset_all_state()
+	_endless = modifiers.has(EndlessWaves.MODIFIER_ID)
+	_gate_strength = _endless_tuning.gate_strength
 	_difficulty_tier = difficulty_tier
 	_current_mission_id = mission_id  # ADR-0036: needed by tarot_wave_config_override's content-error log format
 	_wave_config = _load_wave_config(mission_id)
@@ -928,6 +984,8 @@ func _reset_all_state() -> void:
 	_tarot_growth_rate_override_applied = false
 	_winning_growth_rate_source_card_id = ""
 	_tarot_wave_config_override_applied = false
+	_endless = false
+	_endless_entries.clear()
 
 
 ## Resolves this mission's WaveConfig via the injectable _wave_config_loader
@@ -982,6 +1040,9 @@ func _on_watchdog_stall_timeout() -> void:
 func _on_watchdog_force_timeout() -> void:
 	if _phase_locked: return
 	if _phase != Phase.WAVE_ACTIVE: return
+	# Endless mode: a wave that never finishes is not a free pass.
+	if _damage_gate(_enemies_alive):
+		return
 	# Rule 23 (Story 002): force-clear reports the ACTUAL stuck count, not 0.
 	_wave_clear_fired = true
 	GEventBus.wave_completed.emit(_wave_index, _enemies_alive, false)
@@ -1253,8 +1314,10 @@ func _on_boss_died(_entity_id: int, _monster_id: StringName, _wave_index_param: 
 func _on_monster_breached(_entity_id: int, _monster_id: StringName, tier: int) -> void:
 	if _phase_locked: return
 	if _phase != Phase.WAVE_ACTIVE: return
+	if _wave_clear_fired and tier == 2: return
+	if _damage_gate(_endless_tuning.leak_cost(tier)):
+		return
 	if tier == 2:
-		if _wave_clear_fired: return
 		_wave_clear_fired = true
 		GEventBus.wave_completed.emit(_wave_index, 0, true)  # was_boss_breached: true
 		var next_phase: Phase = Phase.MISSION_COMPLETE if _is_final_wave() else Phase.INTERMISSION

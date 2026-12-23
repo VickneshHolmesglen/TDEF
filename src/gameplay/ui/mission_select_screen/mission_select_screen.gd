@@ -78,6 +78,8 @@ var _launch_armed: bool = false
 ## until Brutal is cleared there.
 var _ascension_button: Button
 var _best_time_label: Label
+## Endless mode toggle, under the run modifiers.
+var _endless_button: Button
 
 
 func _ready() -> void:
@@ -100,6 +102,8 @@ func _ready() -> void:
 	_build_best_time_label()
 	for modifier_id: StringName in RUN_MODIFIER_STEPS.keys():
 		_modifier_buttons[modifier_id] = _create_modifier_button(modifier_id)
+
+	_endless_button = _create_endless_button()
 
 	GEventBus.mission_selected.connect(_on_mission_selected)
 	GEventBus.run_modifier_selected.connect(_on_run_modifier_selected)
@@ -457,6 +461,7 @@ func _refresh_config_panel() -> void:
 	_refresh_intel(entry)
 	_refresh_tier_button_labels()
 	_refresh_modifier_button_labels()
+	_refresh_endless_button()
 
 
 ## TD-mission-001: MissionResource.objective_text had no display path
@@ -535,7 +540,8 @@ func _refresh_intel(entry: MissionEntry) -> void:
 	if entry == null:
 		_intel_waves_label.text = ""
 		return
-	_intel_waves_label.text = tr("MISSION_SELECT_INTEL_WAVES") % entry.base_wave_count
+	_intel_waves_label.text = tr("MISSION_SELECT_INTEL_ENDLESS") if mission_select.is_endless_selected() \
+			else tr("MISSION_SELECT_INTEL_WAVES") % entry.base_wave_count
 	for monster_id: StringName in mission_monster_ids(entry):
 		var resource: MonsterResource = GGameDataRegistry.get_monster_resource(monster_id)
 		if resource == null:
@@ -683,7 +689,7 @@ func _on_tier_pressed(tier: int) -> void:
 		return
 	mission_select.set_difficulty_tier(tier)
 	_disarm_launch()
-	_refresh_tier_button_labels()
+	_refresh_config_panel()  # the tier also decides whether Endless is open
 
 
 ## Rule 5: a 3-position stepper (off/low/high), not a slider — implemented
@@ -736,6 +742,51 @@ func _on_modifier_pressed(modifier_id: StringName) -> void:
 	mission_select.set_run_modifier(modifier_id, steps[next_index])
 
 
+func _create_endless_button() -> Button:
+	var button := Button.new()
+	button.name = "EndlessButton"
+	button.focus_mode = Control.FOCUS_ALL
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.custom_minimum_size = Vector2(0, 40)
+	button.add_theme_stylebox_override("focus", ShellChromeStyle.skin_focus())
+	button.tooltip_text = tr("MISSION_SELECT_ENDLESS_TOOLTIP")
+	button.pressed.connect(_on_endless_pressed)
+	_wire_focus_ring(button)
+	_modifier_row.add_child(button)
+	return button
+
+
+## "Endless: Off / On", with the best run on this map and difficulty once there
+## is one; locked until that difficulty is cleared.
+func _refresh_endless_button() -> void:
+	var mission_id: String = mission_select.get_current_mission_id()
+	var tier: int = mission_select.difficulty_tier
+	var on: bool = mission_select.is_endless_selected()
+	_endless_button.disabled = not mission_select.is_endless_unlocked(mission_id, tier)
+	if _endless_button.disabled:
+		_endless_button.text = tr("MISSION_SELECT_ENDLESS_LOCKED") % _tier_display_name(tier)
+	else:
+		_endless_button.text = tr("MISSION_SELECT_ENDLESS_ON") if on else tr("MISSION_SELECT_ENDLESS_OFF")
+		var best: int = mission_select.get_endless_best(mission_id, tier)
+		if best > 0:
+			_endless_button.text += tr("MISSION_SELECT_ENDLESS_BEST") % best
+	var box: StyleBox = ShellChromeStyle.skin_button_for(true) if on else _padded_outline_stylebox()
+	box.content_margin_left = 12.0
+	_endless_button.add_theme_stylebox_override("normal", box)
+	_endless_button.add_theme_stylebox_override("hover", box)
+
+
+func _on_endless_pressed() -> void:
+	mission_select.set_endless(not mission_select.is_endless_selected())
+	_disarm_launch()
+	_refresh_config_panel()
+
+
+## Test/live-check accessor.
+func get_endless_button() -> Button:
+	return _endless_button
+
+
 func _on_back_pressed() -> void:
 	mission_select.back_out_to_browsing()
 	_disarm_launch()
@@ -778,6 +829,8 @@ func _build_recap_text() -> String:
 		if value != 0.0:
 			var step_index: int = (RUN_MODIFIER_STEPS[modifier_id] as Array).find(value)
 			modifier_parts.append("%s: %s" % [_modifier_display_name(modifier_id), _step_label(step_index) if step_index != -1 else str(value)])
+	if mission_select.is_endless_selected():
+		modifier_parts.append(tr("MISSION_SELECT_ENDLESS"))
 	var modifier_text: String = ", ".join(modifier_parts) if not modifier_parts.is_empty() else tr("MISSION_SELECT_MODIFIERS_NONE")
 	return tr("MISSION_SELECT_RECAP") % [mission_name, _tier_display_name(mission_select.difficulty_tier), modifier_text]
 

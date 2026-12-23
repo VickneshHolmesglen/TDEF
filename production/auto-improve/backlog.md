@@ -110,7 +110,7 @@ Hero
 - [x] Idle animations and emotes. Done 2026-12-24. Design note (GDD hero.md Rule 26f), cosmetic only: a standing hero breathes and, after 4 s with nothing to do, looks around, stretches or twirls the weapon. V or gamepad D-pad Left plays wave, salute, dance and laugh in turn with a speech bubble, and the companion hops along. Clearing a wave while standing raises the weapon. Walking or a basic attack always takes over at once, so an emote never costs a blow.
 
 Modes and maps
-- [ ] Endless mode per map, tracking your best wave.
+- [x] Endless mode per map, tracking your best wave. Done 2026-12-24. Design note (design/quick-specs/endless-mode-2026-12-24.md): a toggle on Mission Select, open once that difficulty is cleared. After the map's own waves the second half repeats with more and tougher monsters, and from the second cycle a visiting boss. Leaks cost nothing in normal missions, so Endless gives the gate 25 strength (leaks cost 1 / 3 / 10 by tier) and the run ends when it breaks or the hero falls. Best wave saved per map and difficulty; 3 Ascendant Shards for every 5th wave past the map's own, once ever; reduced gold, drops and XP past the map's own waves.
 - [ ] Daily challenge: fixed seed and modifiers.
 - [ ] Map hazards: rolling boulders, lava vents, rising water on the Mirefen.
 - [ ] Destructible scenery that opens new build spots.
@@ -186,6 +186,9 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] **Difficulty tiers never reach the monsters.** `WaveManager` stores the launched `difficulty_tier` but never uses it: every spawn sends the wave entry's own tier, which no wave file sets, so it is always 1. Hard, Brutal and all 15 Ascension ranks therefore have Normal monster HP while paying up to 1.7x and more in rewards. The GDD (monster.md, HP formula) says the player's tier should scale HP. The fix is small (send `_difficulty_tier` in `WaveManager._request_spawn`), but it makes every tier above Normal harder, so see Needs user (found 2026-12-24).
+- [ ] **The run modifiers do nothing.** `extend_waves` and `difficulty_growth_boost` are selected, shown and sent, but no system reads them, so the Daily Challenge's "always at least one modifier" has no effect either. See Needs user (found 2026-12-24).
+- [ ] Endless follow-ups: how far a real build gets is unmeasured; swarm members count as full leaks (The Broodwarrens); the Enemy Forces roster doesn't show the visiting bosses; no sound for a hit on the gate or a new record; the gate itself shows no damage (see "Leak feedback" in the Queue) (found 2026-12-24).
 - [ ] Stance follow-ups: the effect on difficulty is unmeasured (the progression sim has no hero damage), the three sounds have not been listened to, gamepad Back is only bound and was not tried, nothing teaches the piercing third bolt in the game, skills and bomb throws reuse the hammer swings while he holds the crossbow, the 2D sprite fallback shows no crossbow, and every hero draws the same crossbow whatever is equipped (craftable ranged weapons would build on this) (found 2026-12-24).
 - [ ] Companion follow-ups: its effect on difficulty is unmeasured, all five species share one sound that has not been listened to, gamepad reach of its Menagerie button was not checked, Mission Select doesn't show who is coming along, and it walks straight at the hero, so it can cut across a hill or a tower (found 2026-12-24).
 - [ ] Queue item "Daily challenge: fixed seed and modifiers" looks at least partly built: `DailyChallenge` already seeds the map by date in mission_select.gd. Check what is missing before building it (found 2026-12-24).
@@ -291,6 +294,7 @@ Controls, comfort and accessibility
 
 ## Needs user
 
+- **Three rules in normal missions that have no effect (found 2026-12-24).** Fixing any of them changes the difficulty of existing content. (1) Difficulty tiers don't toughen monsters. Recommendation: fix it, because Hard to Ascension 15 are free extra rewards today. (2) The two run modifiers do nothing. Recommendation: build them as mission-select.md describes. (3) A leaked monster costs nothing: wave-manager.md says a boss leak damages the hero, but nothing does that, and a mission can only be lost through the hero's death. Recommendation: use Endless's gate strength in every mission, which also gives the "Star rating" item something to measure. Move the ones you want into Queue.
 - **Hero respawn (Queue, Hero).** `design/gdd/wave-manager.md` Rule 14 calls hero death = DEFEAT "intentional and permanent", "non-negotiable", and forbids a respawn without a full game-concept revision; `hero.md` Rule 24 says the same. The Queue line doesn't say it overrides that, so nothing was built. Options: (a) keep death = defeat and drop the item; (b) one respawn per mission: the first death costs an 8 s countdown at the gate while the towers hold alone, the hero returns with half health, and a second death is DEFEAT; (c) unlimited respawns with a growing countdown, which means only breaches could lose a mission. Recommendation: (b), it keeps death dangerous and gives the towers a moment to carry the fight. Saying yes also means rewriting both rules.
 
 ## Roadmap

@@ -35,6 +35,7 @@ var _queue: Array[Dictionary] = []
 var _showing: bool = false
 var _tween: Tween = null
 var _total_waves: int = 0
+var _gate_warned: bool = false
 var _terminal: bool = false
 ## Only the first breach of a mission attempt gets a callout: breaches can come
 ## several per wave, and a banner for each would drown out every other beat (the
@@ -63,6 +64,8 @@ func _ready() -> void:
 	GEventBus.wave_completed.connect(_on_wave_completed)
 	GEventBus.monster_spawned.connect(_on_monster_spawned)
 	GEventBus.monster_breached.connect(_on_monster_breached)
+	GEventBus.endless_gate_changed.connect(_on_endless_gate_changed)
+	GEventBus.endless_record_broken.connect(_on_endless_record_broken)
 	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
 	GEventBus.boss_phase_changed.connect(_on_boss_phase_changed)
 	GEventBus.captain_spawned.connect(_on_captain_spawned)
@@ -74,6 +77,8 @@ func _exit_tree() -> void:
 	GEventBus.wave_completed.disconnect(_on_wave_completed)
 	GEventBus.monster_spawned.disconnect(_on_monster_spawned)
 	GEventBus.monster_breached.disconnect(_on_monster_breached)
+	GEventBus.endless_gate_changed.disconnect(_on_endless_gate_changed)
+	GEventBus.endless_record_broken.disconnect(_on_endless_record_broken)
 	GEventBus.mission_phase_changed.disconnect(_on_mission_phase_changed)
 	GEventBus.boss_phase_changed.disconnect(_on_boss_phase_changed)
 	GEventBus.captain_spawned.disconnect(_on_captain_spawned)
@@ -252,6 +257,8 @@ func _on_wave_started(wave_number: int, total_waves: int, _wave_difficulty: floa
 	_total_waves = total_waves
 	if wave_number >= total_waves and total_waves > 1:
 		show_callout(tr("HUD_CALLOUT_FINAL_WAVE"), tr("HUD_CALLOUT_WAVE_OF") % [wave_number, total_waves], ShellChromeStyle.UI_WARNING_ORANGE)
+	elif total_waves <= 0:  # Endless mode
+		show_callout(tr("HUD_CALLOUT_WAVE") % wave_number, tr("HUD_CALLOUT_ENDLESS"))
 	else:
 		show_callout(tr("HUD_CALLOUT_WAVE") % wave_number, tr("HUD_CALLOUT_OF_TOTAL") % total_waves)
 
@@ -261,6 +268,18 @@ func _on_wave_completed(wave_number: int, _enemies_remaining: int, _was_boss_bre
 	if _total_waves > 0 and wave_number >= _total_waves:
 		return
 	show_callout(tr("HUD_CALLOUT_WAVE_CLEARED"), tr("HUD_CALLOUT_FORTIFY"))
+
+
+## Endless mode: warns once when the gate is close to breaking.
+func _on_endless_gate_changed(strength: int, max_strength: int) -> void:
+	if _gate_warned or _terminal or not EndlessGateLine.is_weak(strength, max_strength):
+		return
+	_gate_warned = true
+	show_callout(tr("HUD_CALLOUT_GATE_WEAK"), tr("HUD_CALLOUT_GATE_WEAK_SUBTITLE"), PHASE_ACCENT)
+
+
+func _on_endless_record_broken(_mission_id: String, waves: int) -> void:
+	show_callout(tr("HUD_CALLOUT_ENDLESS_RECORD"), tr("HUD_CALLOUT_ENDLESS_RECORD_SUBTITLE") % waves)
 
 
 func _on_monster_breached(_entity_id: int, _monster_id: StringName, _tier: int) -> void:
@@ -327,6 +346,7 @@ func _on_mission_phase_changed(_previous_phase: String, new_phase: String, _time
 		"SCOUT":
 			_terminal = false
 			_breach_announced = false
+			_gate_warned = false
 			_total_waves = 0
 			_clear()
 		"MISSION_COMPLETE", "DEFEAT":

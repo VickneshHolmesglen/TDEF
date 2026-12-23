@@ -70,6 +70,20 @@ signal wave_called_early(wave_number: int, seconds_skipped: float, wave_reward_s
 ## Key subscribers: Monster, Resource Economy, Mission HUD.
 signal wave_completed(wave_number: int, enemies_remaining: int, was_boss_breached: bool)
 
+## Endless mode (design/quick-specs/endless-mode-2026-12-24.md): a wave past the
+## map's own waves begins; waves_past = how many past (1-based). Fires just
+## before wave_started, whose total_waves is 0 in Endless mode.
+## Emitted by WaveManager. Key subscribers: MissionScene (hero XP share).
+signal endless_wave_started(wave_number: int, waves_past: int)
+
+## Endless mode: leaked monsters wore the gate down. 0 ends the run (DEFEAT).
+## Emitted by WaveManager. Key subscribers: Mission HUD (EndlessGateLine).
+signal endless_gate_changed(strength: int, max_strength: int)
+
+## Endless mode: the run just beat an earlier best (once per run, never on a
+## first run). Emitted by MissionSelect. Key subscribers: Mission HUD.
+signal endless_record_broken(mission_id: String, waves: int)
+
 ## 10 seconds before wave launch.
 ## Key subscribers: Mission HUD, Audio.
 signal wave_countdown_warning(seconds_remaining: int)

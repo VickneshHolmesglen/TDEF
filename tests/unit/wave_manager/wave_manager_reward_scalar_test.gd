@@ -249,25 +249,25 @@ func test_is_penultimate_wave_flag_false_in_monster_spawn_requested_payload_when
 	assert_bool(payload.is_penultimate_wave).is_false()
 
 # ---------------------------------------------------------------------------
-# AC-12: MonsterSpawnRequest payload has exactly 9 fields, no more no fewer.
+# AC-12: MonsterSpawnRequest payload has exactly 10 fields, no more no fewer.
 # ---------------------------------------------------------------------------
 
 ## Swarm waves (2026-12-15) added the seventh field, swarmling; ambush
 ## burrowers (2026-12-19) the eighth, surface_fraction; captains (2026-12-23)
-## the ninth, captain_name_key.
-func test_monster_spawn_request_payload_has_exactly_nine_fields() -> void:
+## the ninth, captain_name_key; Endless mode (2026-12-24) the tenth, hp_mult.
+func test_monster_spawn_request_payload_has_exactly_ten_fields() -> void:
 	var p := MonsterSpawnRequest.new()
 	var expected_fields: Array = [
 		"monster_id", "spawn_cell", "wave_index", "difficulty_tier",
 		"wave_reward_scalar", "is_penultimate_wave", "swarmling",
-		"surface_fraction", "captain_name_key",
+		"surface_fraction", "captain_name_key", "hp_mult",
 	]
 	var actual_fields: Array = []
 	for prop: Dictionary in p.get_property_list():
 		if (prop["usage"] as int) & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			actual_fields.append(prop["name"])
 
-	assert_int(actual_fields.size()).is_equal(9)
+	assert_int(actual_fields.size()).is_equal(10)
 	for field_name: String in expected_fields:
 		assert_bool(actual_fields.has(field_name)).is_true()
 

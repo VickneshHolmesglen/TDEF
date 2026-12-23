@@ -1389,7 +1389,10 @@ func _on_monster_ward_broken(_entity_id: int, world_position: Vector2, _remainin
 
 ## AC-63 (PC-4, wave half).
 func _on_wave_started(wave_number: int, total_waves: int, _wave_difficulty: float) -> void:
-	_wave_label.text = tr("HUD_WAVE_PROGRESS") % [wave_number, total_waves]
+	if total_waves <= 0:  # Endless mode has no last wave
+		_wave_label.text = tr("HUD_WAVE_ENDLESS") % wave_number
+	else:
+		_wave_label.text = tr("HUD_WAVE_PROGRESS") % [wave_number, total_waves]
 
 
 ## AC-63 (PC-4, timer half). Just the seconds: the phase name sits directly
@@ -1523,6 +1526,10 @@ func _build_right_column() -> void:
 	var gold_icon: TextureRect = _gold_label.get_parent().get_node_or_null(^"GoldIcon") as TextureRect
 	if gold_icon != null:
 		gold_icon.custom_minimum_size = Vector2(24, 24)
+
+	var gate_line := EndlessGateLine.new()  # self-subscribing, Endless mode only
+	chrome.add_child(gate_line)
+	chrome.move_child(gate_line, _wave_label.get_index() + 1)
 
 	# A thin divider between the "where are we" block and the hero/economy block.
 	var divider := ColorRect.new()

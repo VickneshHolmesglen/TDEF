@@ -110,6 +110,8 @@ var _scenery: Hd2dScenery
 @onready var _grid_visual: Node2D = $GameplayRoot/GridVisual
 @onready var _hero: Hero = $GameplayRoot/Hero
 ## The newest level-up effect, so a multi-level grant adds to it.
+## The launched difficulty's reward multiplier (DifficultyRewards).
+var _tier_reward_multiplier: float = 1.0
 var _level_up_effect: HeroLevelUpEffect = null
 var _sprint_dust: HeroSprintDust = null
 var _hero_bombs: HeroBombs = null
@@ -294,6 +296,7 @@ func _ready() -> void:
 	GEventBus.grid_initialized.connect(_on_grid_initialized)
 	GEventBus.mission_launched.connect(_on_mission_launched)
 	GEventBus.monster_spawned.connect(_on_monster_spawned)
+	GEventBus.endless_wave_started.connect(_on_endless_wave_started)
 	GEventBus.tower_blueprint_selected.connect(_on_tower_blueprint_selected)
 	GEventBus.tower_placed.connect(_on_tower_placed)
 	GEventBus.tower_removed.connect(_on_tower_removed)
@@ -352,6 +355,7 @@ func _exit_tree() -> void:
 	GEventBus.grid_initialized.disconnect(_on_grid_initialized)
 	GEventBus.mission_launched.disconnect(_on_mission_launched)
 	GEventBus.monster_spawned.disconnect(_on_monster_spawned)
+	GEventBus.endless_wave_started.disconnect(_on_endless_wave_started)
 	GEventBus.tower_blueprint_selected.disconnect(_on_tower_blueprint_selected)
 	GEventBus.tower_placed.disconnect(_on_tower_placed)
 	GEventBus.tower_removed.disconnect(_on_tower_removed)
@@ -517,6 +521,13 @@ func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, di
 	var reward_multiplier: float = DifficultyRewards.multiplier_for_tier(difficulty_tier)
 	_hero.set_reward_multiplier(reward_multiplier)
 	_resource_economy.set_tier_reward_multiplier(reward_multiplier)
+	_tier_reward_multiplier = reward_multiplier
+
+
+## Endless waves pay the hero a share of the usual XP (EndlessTuning.xp_mult).
+func _on_endless_wave_started(_wave_number: int, _waves_past: int) -> void:
+	var tuning: EndlessTuning = load(EndlessTuning.PATH)
+	_hero.set_reward_multiplier(_tier_reward_multiplier * tuning.xp_mult)
 
 
 ## Stopgap, unchanged from the_gap.gd's own identical, already-flagged gap:

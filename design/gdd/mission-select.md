@@ -108,6 +108,8 @@ Mission Select subscribes to `mission_phase_changed` only to know when to clear 
 
 **Daily Challenge (added 2026-11-04, `design/quick-specs/daily-challenge-2026-11-04.md`).** A first card in the map grid selects one seeded setup per UTC day (map from the unlocked maps, run modifiers with at least one on, tier = best cleared on that map). The date seeds the procedural layout, so the board is the same all day. Changing tier or a modifier turns it into a normal run. First clear of the day pays 5 + min(streak - 1, 7) Ascendant Shards; the streak and last clear date persist in this system's save data.
 
+**Endless mode (added 2026-12-24, `design/quick-specs/endless-mode-2026-12-24.md`).** A toggle under the run modifiers, open per map and difficulty once that difficulty is cleared. It adds `endless` to the `mission_launched` modifiers. This system records the most waves survived per map and difficulty and pays 3 Ascendant Shards for every 5th wave past the map's own, once ever.
+
 ## Formulas
 
 ### Formula 1: Requested Wave Count Delta

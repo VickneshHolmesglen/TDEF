@@ -30,3 +30,6 @@ extends Resource
 ## Captains (2026-12-23): name key of a named mini-boss, &"" for a normal spawn
 ## (WaveSpawnEntry.captain_name_key).
 @export var captain_name_key: StringName = &""
+## Endless mode (2026-12-24): extra HP factor on top of the wave and difficulty
+## growth, 1.0 everywhere else.
+@export var hp_mult: float = 1.0
