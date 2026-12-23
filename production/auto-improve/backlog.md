@@ -101,8 +101,8 @@ Hero
 - [x] Visible ultimate meter and a flash when the ultimate fires. Done 2026-12-23. Design note (GDD hero.md Rule 10a): the Ultimate did nothing. None of the 19 IDs Hero Skill Build can produce had a cooldown, no effect existed, and the button could never re-enable after use. So the slice gave them all an effect: a blast around the hero whose shape (ascendant, overload, fusion, surge, convergence) sets power, reach and cooldown, and whose categories add stun, mark, burn or a heal. It is refused, charge kept, when nothing is in reach. R / gamepad Y / button. All numbers in `ultimate_combo_table.tres`.
 - [ ] `needs-user` Respawn sequence at the gate with a countdown. (Conflicts with a "non-negotiable" GDD rule; see Needs user.)
 - [x] Sprint for crossing large maps. Done 2026-12-24. Design note (GDD hero.md Rule 26b): hold Left Shift or gamepad L3 to run at x1.6. The price is offence, not a stamina meter: no new basic attack starts while sprinting (skills, Ultimate and roll still work), and a blow that lands on the sprinting hero winds it for 1.5 s. The hero leans in, bounds and trails dust; a line under the Roll bar names the key and shows "Sprinting" or "Winded!". Numbers in `hero_tuning.tres`.
-- [ ] Equipped weapons visible on the 3D hero in missions.
-- [ ] Throwable bombs picked up from caches.
+- [x] Equipped weapons visible on the 3D hero in missions. Already built (commit 21af130e: 49 gear models, `Hero.model_gear_ids()`); confirmed 2026-12-24 in a live mission with the Steelwrought Longsword and Kite Shield. Nothing changed.
+- [x] Throwable bombs picked up from caches. Done 2026-12-24. Design note (GDD hero.md Rule 26c): each opened supply cache puts one bomb on the hero's belt (at most 3, kept between waves, gone at the next mission). G throws it at the cursor, up to 5 cells; gamepad LT throws at the nearest monster, led by the flight. It lands after 0.55 s and hits every monster above ground within 1.5 cells: 120 damage (+12 % per wave, ignores armour), a 0.8 s stun and a half-cell shove back. The stun is the interesting part: it breaks boss tower blows and Wrath, so keeping a bomb for the boss is a real choice. Only works during a wave. Numbers in `assets/data/mission_events/hero_bomb.tres`.
 - [ ] Menagerie companion: one owned creature follows the hero into missions with a small ability.
 - [ ] Combat stances: switch between melee and ranged.
 - [ ] Hold to repair a damaged tower.
@@ -186,6 +186,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Bombs: their effect on difficulty is unmeasured (the progression sim has no hero damage), the two sounds have not been listened to, LT was tested as an input event and not with a real pad, there is no aiming preview before the throw, nothing tells the player that a bomb breaks a boss's Wrath, and a mission resumed from its checkpoint starts with an empty belt. The Gap has no supply caches, so bombs first appear on the second map (found 2026-12-24).
 - [ ] Sprint follow-ups: no sound yet (the hero has no footsteps at all), dust shows over water where a splash would fit, L3 must be held (a toggle would suit gamepads), and holding Shift does not cover Windows Sticky Keys (five quick taps open its dialog) (found 2026-12-24).
 - [ ] Level-up flourish: the sound is still the placeholder jingle, the cheer has no 2D fallback, the wave banner covers the words if both land together, the flourish does not mention the skill point every 5th level gives, and what the 30 % heal does to difficulty is unmeasured (found 2026-12-23).
 - [ ] GDD hero.md Rule 31 and Formula 8 still give the old XP curve (1.15); the game uses 1.067 since 2026-11-02 (found 2026-12-23).
