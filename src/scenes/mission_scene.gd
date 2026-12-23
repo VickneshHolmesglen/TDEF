@@ -293,6 +293,8 @@ func _ready() -> void:
 	GEventBus.hero_dashed.connect(_on_hero_dashed)
 	GEventBus.hero_skill_cast.connect(_on_hero_skill_cast)
 	GEventBus.hero_combo_struck.connect(_on_hero_combo_struck)
+	GEventBus.hero_bolt_shot.connect(_on_hero_bolt_shot)
+	GEventBus.hero_stance_changed.connect(_on_hero_stance_changed)
 	GEventBus.hero_leveled_up.connect(_on_hero_leveled_up)
 	GEventBus.hero_ultimate_unleashed.connect(_on_hero_ultimate_unleashed)
 	GEventBus.hero_rolled.connect(_on_hero_rolled)
@@ -344,6 +346,8 @@ func _exit_tree() -> void:
 	GEventBus.hero_dashed.disconnect(_on_hero_dashed)
 	GEventBus.hero_skill_cast.disconnect(_on_hero_skill_cast)
 	GEventBus.hero_combo_struck.disconnect(_on_hero_combo_struck)
+	GEventBus.hero_bolt_shot.disconnect(_on_hero_bolt_shot)
+	GEventBus.hero_stance_changed.disconnect(_on_hero_stance_changed)
 	GEventBus.hero_leveled_up.disconnect(_on_hero_leveled_up)
 	GEventBus.hero_ultimate_unleashed.disconnect(_on_hero_ultimate_unleashed)
 	GEventBus.hero_rolled.disconnect(_on_hero_rolled)
@@ -806,6 +810,29 @@ func _on_hero_combo_struck(step: int, target_position: Vector2, splash_radius: f
 		impact.shake(HERO_SLAM_TRAUMA)
 
 
+## Longshot stance (2026-12-24): the bolt's flight; the piercing one kicks.
+func _on_hero_bolt_shot(step: int, from_position: Vector2, end_position: Vector2) -> void:
+	var fx := HeroBoltEffect.new()
+	fx.name = "HeroBoltEffect"
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = from_position - Vector2(0.0, _terrain_lift(from_position))
+	fx.setup(end_position - Vector2(0.0, _terrain_lift(end_position)) - fx.global_position,
+			step == Hero.COMBO_FINISHER)
+	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
+	if step == Hero.COMBO_FINISHER and impact != null:
+		impact.shake(HERO_SLAM_TRAUMA * 0.6)
+
+
+## The new stance's reach, drawn around the hero for a moment.
+func _on_hero_stance_changed(longshot: bool, reach: float, switched: bool) -> void:
+	if not switched:
+		return
+	var fx := HeroStanceRing.new()
+	fx.name = "HeroStanceRing"
+	_dynamic_visuals_root.add_child(fx)
+	fx.setup(longshot, reach, _hero_feet_on_screen)
+
+
 ## Dodge roll (2026-12-23): dust kicked up along the way.
 func _on_hero_rolled(direction: Vector2, duration: float, _cooldown: float) -> void:
 	var fx := HeroRollDust.new()
@@ -1172,6 +1199,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		GEventBus.player_ready.emit()
 	elif event.is_action_pressed(&"dodge"):
 		if _hero.try_roll():
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"switch_stance"):
+		if _hero.toggle_stance():
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"throw_bomb"):
 		if _throw_bomb(event):

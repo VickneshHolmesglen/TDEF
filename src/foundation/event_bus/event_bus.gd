@@ -202,6 +202,19 @@ signal hero_dashed(from_position: Vector2, to_position: Vector2)
 ## Key subscribers: MissionScene (hammer wave, ground slam), Audio.
 signal hero_combo_struck(step: int, target_position: Vector2, splash_radius: float)
 
+## Longshot stance (2026-12-24): basic attack `step` was a crossbow bolt from
+## `from_position` that stops at `end_position`: its target, or for step 2 the
+## end of the hero's reach (it pierces). Takes the place of hero_combo_struck.
+## Emitted by: Hero System, synchronously with hero_auto_attacked.
+## Key subscribers: MissionScene (bolt), Audio.
+signal hero_bolt_shot(step: int, from_position: Vector2, end_position: Vector2)
+
+## The hero's combat stance; basic attacks reach `reach` world units.
+## `switched` is false when a mission start only announces the stance.
+## Emitted by: Hero System, synchronously.
+## Key subscribers: MissionScene (reach ring), Mission HUD (stance line), Audio.
+signal hero_stance_changed(longshot: bool, reach: float, switched: bool)
+
 ## Dodge roll (2026-12-23): the hero started a roll along `direction` (unit
 ## vector) lasting `duration` seconds; the next one is ready in `cooldown`.
 ## Key subscribers: MissionScene (dust), Mission HUD (dodge bar), Audio.

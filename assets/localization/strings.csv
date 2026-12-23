@@ -604,6 +604,8 @@ HERO_DODGED,Dodged!
 HUD_SPRINT,Sprint: hold Shift
 HUD_SPRINTING,Sprinting: no basic attacks
 HUD_WINDED,Winded!
+HUD_STANCE_CLOSE,Stance: Close (Q)
+HUD_STANCE_LONGSHOT,Stance: Longshot (Q)
 HUD_BOMB,Bomb: G
 HUD_TOAST_BOMB_GAINED,Bomb picked up (%d/%d)! Press G to throw it at the cursor.
 HERO_LEVEL_UP,Level %d!

@@ -386,6 +386,32 @@ def hammer(arm, body):
     hero_hammer(arm)
 
 
+def crossbow(arm, body):
+    """The Longshot stance's heavy crossbow (GDD hero.md Rule 6b): stock along
+    the hanging fist like the hammer's haft, bow across the front. The bolt
+    lies on the -X side, which turns up when the arm levels it."""
+    wood, dark, iron, glow = "#7a4f2a", "#4a3018", HERO_IRON, "#ffb03a"
+    x, y = 0.09, -0.335
+
+    def make():
+        limb((x, y, 0.62), (x, y, 0.74), 0.045, 0.03, dark)                  # butt
+        limb((x, y, 0.72), (x, y, 1.24), 0.03, 0.036, wood)                  # stock
+        limb((x, y, 0.8), (x, y, 0.92), 0.035, 0.035, HERO_CORD)             # grip wrap
+        box(x, y, 1.14, 0.1, 0.12, 0.08, iron)                               # bow clamp
+        box(x, y, 1.0, 0.075, 0.075, 0.035, HERO_PLATE)
+        for s in (1, -1):
+            tip = (x, y + s * 0.4, 1.1)
+            strand([(x, y + s * 0.02, 1.19), (x, y + s * 0.16, 1.2),
+                    (x, y + s * 0.3, 1.18), tip], 0.05, iron, flat=0.7)
+            ellipsoid(*tip, 0.024, 0.024, 0.024, HERO_PLATE)
+            limb(tip, (x - 0.05, y, 0.94), 0.011, 0.011, "#efe4c8")         # string
+        limb((x - 0.05, y, 0.92), (x - 0.05, y, 1.3), 0.012, 0.012, "#efe4c8")
+        cone_at((x - 0.05, y, 1.29), 0.034, 0.12, glow, axis=(0, 0, 1), n=6)
+        for r in (0.0, 0.05):
+            box(x - 0.05, y, 0.93 + r, 0.06, 0.012, 0.04, "#c8482a")         # fletching
+    on_bone(arm, "hand.R", make)
+
+
 # ---------------------------------------------------------------- shields
 SHIELD = (0.03, 0.4, 1.03)       # outside the left forearm
 SHIELD_TURN = -0.6               # face turned from +Y toward the front (+X)
@@ -428,6 +454,7 @@ def kite_shield(p, h=0.56, w=0.36):
 P = PAL
 GEAR = {
     "hero_hammer": hammer,
+    "hero_crossbow": crossbow,
     # helmets
     "iron_helm": open_helm(P["iron"]),
     "reinforced_helm": open_helm(P["reinforced"], crest=True, cheeks=True),

@@ -389,6 +389,8 @@ const MODEL_ID: StringName = &"hero_warden"
 const MODEL_GEAR_SLOTS: Array[String] = ["helmet", "chest", "gloves", "pants", "boots", "main_hand", "offhand"]
 ## Carried when no main-hand item with a 3D model is equipped.
 const MODEL_DEFAULT_WEAPON: StringName = &"hero_hammer"
+## Drawn instead of the main-hand weapon in the Longshot stance (Rule 6b).
+const MODEL_LONGSHOT_WEAPON: StringName = &"hero_crossbow"
 var _scenery: Hd2dScenery = null
 var _model: UnitModel3D = null
 var _model_last_position: Vector2 = Vector2.ZERO
@@ -477,6 +479,10 @@ const THROW_LEAD_SECONDS: float = 0.08
 var _combo_step: int = 0
 var _combo_hold_remaining: float = 0.0
 var _swing_started: bool = false
+## Combat stance (Rule 6b, 2026-12-24): false = Close, true = Longshot.
+var _longshot: bool = false
+## Monsters the hero's bolts have hit: killing one is a direct kill at any distance.
+var _bolt_hits: Dictionary[int, bool] = {}
 
 ## Story-005 (ADR-0010): unified tower cache — Hero never holds a direct Tower node
 ## reference; populated and maintained exclusively via the tower_placed / tower_removed /
@@ -646,16 +652,21 @@ func set_scenery(scenery: Hd2dScenery) -> void:
 func refresh_model_gear() -> void:
 	if _model == null:
 		return
-	_model.set_attachments(model_gear_ids())
+	_model.set_attachments(model_gear_ids(MODEL_LONGSHOT_WEAPON if _longshot else &""))
 
 
 ## Gear model ids for what GInventory has equipped: every MODEL_GEAR_SLOTS item
 ## with a gear model, plus MODEL_DEFAULT_WEAPON when no main-hand model is worn.
+## `weapon`, when it has a model, is held instead of the main-hand item.
 ## Shared by the mission model, the Inventory preview and the Sanctuary town.
-static func model_gear_ids() -> Array[StringName]:
+static func model_gear_ids(weapon: StringName = &"") -> Array[StringName]:
 	var ids: Array[StringName] = []
-	var has_weapon: bool = false
+	var has_weapon: bool = weapon != &"" and UnitModel3D.has_attachment(weapon)
+	if has_weapon:
+		ids.append(weapon)
 	for slot: String in MODEL_GEAR_SLOTS:
+		if slot == "main_hand" and has_weapon:
+			continue
 		var equipped: Dictionary = GInventory.get_equipped_item(slot)
 		var item_id := StringName(equipped.get("item_id", ""))
 		if item_id != &"" and UnitModel3D.has_attachment(item_id):
@@ -824,7 +835,8 @@ func get_max_hp() -> float:
 func is_direct_kill(payload: MonsterDiedEvent) -> bool:
 	if payload.kill_source == "wave_end":
 		return false
-	return global_position.distance_to(payload.world_position) <= get_effective_stat(&"attack_range")
+	return _bolt_hits.has(payload.entity_id) \
+			or global_position.distance_to(payload.world_position) <= get_effective_stat(&"attack_range")
 
 
 ## Hero Combat & Stats Redesign (2026-09-18), Section 3.4.2: Luck contributes
@@ -1230,6 +1242,39 @@ func _break_sprint() -> void:
 	GEventBus.hero_winded.emit(_winded_remaining)
 
 
+# ---------------------------------------------------------------------------
+# Combat stances (2026-12-24, GDD hero.md Rule 6b)
+# ---------------------------------------------------------------------------
+
+## True in the Longshot stance (crossbow), false in the Close stance.
+## Example: hero.is_longshot()
+func is_longshot() -> bool:
+	return _longshot
+
+
+## World units the hero's basic attacks reach in the current stance. Skills,
+## dashes and kill XP keep using the attack_range stat.
+func get_basic_attack_reach() -> float:
+	var reach: float = get_effective_stat(&"attack_range")
+	return reach * _tuning().longshot_reach_multiplier if _longshot else reach
+
+
+## Switches between the Close and Longshot stances. The combo starts over and
+## the next basic attack waits at least stance_switch_s, so swapping back and
+## forth never attacks faster. Returns false once the mission is over.
+## Example: hero.toggle_stance()
+func toggle_stance() -> bool:
+	if _phase == HeroPhase.DEAD:
+		return false
+	_longshot = not _longshot
+	_combo_step = 0
+	_swing_started = false
+	_attack_timer.start(maxf(_attack_timer.time_left, _tuning().stance_switch_s))
+	refresh_model_gear()
+	GEventBus.hero_stance_changed.emit(_longshot, get_basic_attack_reach(), true)
+	return true
+
+
 ## Keeps a walk position on the grid: clamps `pos` into the grid's world rect,
 ## inset by the hero's collision radius, so the hero can't walk out onto the
 ## off-grid lane entrance (under the build panel) or past any map edge.
@@ -1422,16 +1467,37 @@ func _on_attack_timer_timeout() -> void:
 
 	var payload: HeroAutoAttackEvent = _build_auto_attack(target_id)
 	payload.base_damage *= t.combo_damage_multipliers[step]
+	if _longshot:
+		payload.base_damage *= t.longshot_damage_multiplier
 	payload.is_crit = randf() < _effective_crit_chance()
 	payload.hero_lifesteal_fraction = get_effective_stat(&"lifesteal")
 	var target_position: Vector2 = _monster_world_position(target_id,
 			_monster_cache[target_id]["cell"] as Vector2i)
+	if _longshot:
+		_shoot_bolt(step, payload, target_position)
+		return
 	GEventBus.hero_auto_attacked.emit(payload)
 	var splash_radius: float = 0.0
 	if step == COMBO_FINISHER:
 		splash_radius = t.combo_splash_radius_cells * GGrid.get_cell_size()
 		_splash(target_id, target_position, splash_radius, payload.base_damage * t.combo_splash_share)
 	GEventBus.hero_combo_struck.emit(step, target_position, splash_radius)
+
+
+## Rule 6b: a Longshot basic attack. The third bolt flies on to the end of the
+## reach and also hits every other targetable monster on that line.
+func _shoot_bolt(step: int, payload: HeroAutoAttackEvent, target_position: Vector2) -> void:
+	var from: Vector2 = global_position
+	var end: Vector2 = target_position
+	_bolt_hits[payload.target_id] = true
+	GEventBus.hero_auto_attacked.emit(payload)
+	if step == COMBO_FINISHER:
+		var t: HeroTuning = _tuning()
+		end = from + from.direction_to(target_position) * get_basic_attack_reach()
+		var half_width: float = t.longshot_pierce_half_width_cells * GGrid.get_cell_size()
+		_strike_others(payload.target_id, payload.base_damage * t.longshot_pierce_share, func(at: Vector2) -> bool:
+			return Geometry2D.get_closest_point_to_segment(at, from, end).distance_to(at) <= half_width)
+	GEventBus.hero_bolt_shot.emit(step, from, end)
 
 
 ## Rule 6: a basic attack on `target_id` at full base damage, no crit and no
@@ -1460,14 +1526,22 @@ func _build_auto_attack(target_id: int) -> HeroAutoAttackEvent:
 ## Rule 6a: the slam's shockwave deals `damage` to every other targetable
 ## monster within `radius` of the blow.
 func _splash(target_id: int, center: Vector2, radius: float, damage: float) -> void:
+	_strike_others(target_id, damage, func(at: Vector2) -> bool: return at.distance_to(center) <= radius)
+
+
+## A basic attack of `damage` on every targetable monster but `target_id` whose
+## world position passes `in_area`.
+func _strike_others(target_id: int, damage: float, in_area: Callable) -> void:
 	for entity_id: int in _monster_cache.keys():
 		if entity_id == target_id or not _monster_cache.has(entity_id) or not _is_targetable(entity_id):
 			continue
 		var at: Vector2 = _monster_world_position(entity_id, _monster_cache[entity_id]["cell"] as Vector2i)
-		if at.distance_to(center) > radius:
+		if not in_area.call(at):
 			continue
 		var payload: HeroAutoAttackEvent = _build_auto_attack(entity_id)
 		payload.base_damage = damage
+		if _longshot:
+			_bolt_hits[entity_id] = true
 		GEventBus.hero_auto_attacked.emit(payload)
 
 
@@ -1482,7 +1556,7 @@ func _tick_combo(delta: float) -> void:
 func _wind_up_swing() -> void:
 	if _model == null or _swing_started or _sprinting or _phase == HeroPhase.DEAD:
 		return
-	if _attack_timer.time_left > HeroSwing.windup_seconds(_combo_step):
+	if _attack_timer.time_left > HeroSwing.windup_seconds(_swing_step()):
 		return
 	var target_id: int = _select_target()
 	if target_id != -1:
@@ -1496,7 +1570,14 @@ func _start_swing(target_id: int, lead: float) -> void:
 		return
 	_swing_started = true
 	var at: Vector2 = _monster_world_position(target_id, _monster_cache[target_id]["cell"] as Vector2i)
-	_model.play_swing(_combo_step, at - global_position, lead, _scenery.get_z_stretch())
+	_model.play_swing(_swing_step(), at - global_position, lead, _scenery.get_z_stretch())
+
+
+## The HeroSwing step that shows the next basic attack in the current stance.
+func _swing_step() -> int:
+	if not _longshot:
+		return _combo_step
+	return HeroSwing.HEAVY_BOLT if _combo_step == COMBO_FINISHER else HeroSwing.BOLT
 
 
 ## Swings the throwing arm of the 3D model toward `direction` (Rule 26c). A
@@ -1519,9 +1600,9 @@ func play_throw(direction: Vector2) -> void:
 ##       GDScript 4.x is insertion order — satisfied naturally by only overwriting
 ##       the current best on a strict improvement, never on an exact tie).
 ## Returns -1 when no monster is in range. `within` (world units) replaces the
-## attack range, for skills with a reach of their own.
+## stance's basic attack reach (Rule 6b), for skills with a reach of their own.
 func _select_target(within: float = -1.0) -> int:
-	var attack_range: float = within if within >= 0.0 else get_effective_stat(&"attack_range")
+	var attack_range: float = within if within >= 0.0 else get_basic_attack_reach()
 	var best_id: int = -1
 	var best_step: int = -1
 	var best_hp: float = INF
@@ -1602,6 +1683,7 @@ func _on_monster_died(payload: MonsterDiedEvent) -> void:
 ## Retry): no XP, just forget them so the hero never targets a ghost id.
 func _on_monsters_cleared() -> void:
 	_monster_cache.clear()
+	_bolt_hits.clear()
 	_wards.clear()
 
 
@@ -1763,7 +1845,7 @@ func _can_cast(skill_id: StringName) -> bool:
 			or not HeroSkillShape.NEEDS_TARGET.has(skill.effect_data.delivery):
 		return true
 	if skill.effect_data.delivery == "dash":
-		return _input_direction != Vector2.ZERO or _select_target() != -1
+		return _input_direction != Vector2.ZERO or _select_target(get_effective_stat(&"attack_range")) != -1
 	return _select_target(HeroSkillShape.aim_range_cells(skill.effect_data) * GGrid.get_cell_size()) != -1
 
 
@@ -1913,7 +1995,7 @@ func _resolve_dash(skill: SkillDefinitionResource, skill_id: StringName) -> void
 	var start: Vector2 = global_position
 	var direction: Vector2 = _input_direction.normalized()
 	var travel: float = skill.effect_data.reach_cells * cell
-	var target_id: int = _select_target()
+	var target_id: int = _select_target(get_effective_stat(&"attack_range"))
 	if target_id != -1:
 		var to_target: Vector2 = _monster_world_position(target_id, _monster_cache[target_id]["cell"] as Vector2i) - start
 		if to_target.length() > 0.001:
@@ -2248,6 +2330,7 @@ func get_save_data() -> Dictionary:
 		"level": _current_level,
 		"xp": _current_xp,
 		"class_bonuses": class_bonuses_data,
+		"longshot": _longshot,
 	}
 
 
@@ -2336,6 +2419,7 @@ func restore_save_data(data: Dictionary) -> bool:
 	_current_level = level_raw as int
 	_current_xp = xp_raw as int
 	_accumulated_class_bonuses = restored_class_bonuses
+	_longshot = data.get("longshot", false) == true  # optional: saves before 2026-12-24 lack it
 	return true
 
 
@@ -2360,6 +2444,8 @@ func reset_to_defaults() -> void:
 	_combo_step = 0
 	_combo_hold_remaining = 0.0
 	_swing_started = false
+	_longshot = false
+	_bolt_hits.clear()
 	_roll_remaining = 0.0
 	_roll_invulnerable_remaining = 0.0
 	_roll_cooldown_remaining = 0.0
@@ -2406,6 +2492,7 @@ func apply_placeholder_base_stats() -> void:
 	var saved_level: int = _current_level
 	var saved_xp: int = _current_xp
 	var saved_class_bonuses: Dictionary[StringName, float] = _accumulated_class_bonuses.duplicate()
+	var saved_longshot: bool = _longshot
 	_base_stats = PLACEHOLDER_BASE_STATS.duplicate()
 	_current_level = saved_level
 	_reapply_persistent_level_growth()
@@ -2413,10 +2500,13 @@ func apply_placeholder_base_stats() -> void:
 	_current_level = saved_level
 	_current_xp = saved_xp
 	_accumulated_class_bonuses = saved_class_bonuses
+	_longshot = saved_longshot
+	refresh_model_gear()
 	# HP was just re-derived; the SCOUT-phase broadcast can land before this runs
 	# (it fires on mission_phase_changed, this on mission_launched), which showed a
 	# gear-only Max HP in the HUD -- announce the real value now too.
 	_broadcast_health()
 	_broadcast_xp()
+	GEventBus.hero_stance_changed.emit(_longshot, get_basic_attack_reach(), false)
 
 

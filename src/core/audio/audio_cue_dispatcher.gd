@@ -532,6 +532,11 @@ func _connect_all_events() -> void:
 			dispatch_cue(&"boss_wrath_broken" if broken else &"boss_wrath_landed"))
 	_wire(GEventBus.hero_combo_struck, func(step: int, _b: Vector2, _c: float) -> void:
 			dispatch_cue(&"hero_combo_slam" if step == Hero.COMBO_FINISHER else &"hero_combo_swing"))
+	_wire(GEventBus.hero_bolt_shot, func(step: int, _b: Vector2, _c: Vector2) -> void:
+			dispatch_cue(&"hero_bolt_pierce" if step == Hero.COMBO_FINISHER else &"hero_bolt_shot"))
+	_wire(GEventBus.hero_stance_changed, func(_a: bool, _b: float, switched: bool) -> void:
+			if switched:
+				dispatch_cue(&"hero_stance_changed"))
 	_wire(GEventBus.hero_rolled, func(_a: Vector2, _b: float, _c: float) -> void: dispatch_cue(&"hero_rolled"))
 	_wire(GEventBus.hero_dodged_blow, func(_a: int) -> void: dispatch_cue(&"hero_dodged_blow"))
 	_wire(GEventBus.hero_bomb_thrown, func(_a: Vector2, _b: Vector2, _c: float, _d: float) -> void: dispatch_cue(&"hero_bomb_thrown"))

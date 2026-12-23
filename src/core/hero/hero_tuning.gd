@@ -55,6 +55,16 @@ const DEFAULT_PATH: String = "res://assets/data/hero/hero_tuning.tres"
 ## of the blow's damage it deals to everything else standing there.
 @export var combo_splash_radius_cells: float = 1.0
 @export_range(0.0, 1.0) var combo_splash_share: float = 0.4
+## Longshot stance (2026-12-24): basic attack reach and damage multipliers
+## against the Close stance.
+@export var longshot_reach_multiplier: float = 1.6
+@export var longshot_damage_multiplier: float = 0.7
+## The 3rd bolt flies on to the end of the reach: the share of its damage it
+## deals to everything else on that line, and the line's half width in cells.
+@export_range(0.0, 1.0) var longshot_pierce_share: float = 0.6
+@export var longshot_pierce_half_width_cells: float = 0.45
+## Shortest wait for the next basic attack after switching stance.
+@export var stance_switch_s: float = 0.4
 ## Level-up (2026-12-23): share of max HP healed when the hero levels up in a fight.
 @export_range(0.0, 1.0) var level_up_heal_share: float = 0.3
 

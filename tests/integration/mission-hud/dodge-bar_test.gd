@@ -37,3 +37,11 @@ func test_sprint_line_names_the_key_the_sprint_and_being_winded() -> void:
 	assert_str(label.text).is_equal(tr("HUD_WINDED"))
 	await get_tree().create_timer(0.2).timeout
 	assert_str(label.text).is_equal(tr("HUD_SPRINT"))
+
+
+## Stance line (GDD hero.md Rule 6b).
+func test_stance_line_names_the_stance() -> void:
+	var label := _hud.find_child("StanceLine", true, false) as Label
+	assert_str(label.text).is_equal(tr("HUD_STANCE_CLOSE"))
+	GEventBus.hero_stance_changed.emit(true, 352.0, false)
+	assert_str(label.text).is_equal(tr("HUD_STANCE_LONGSHOT"))

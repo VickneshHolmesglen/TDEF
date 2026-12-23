@@ -50,9 +50,30 @@ const KEYS: Array[Array] = [
 		[0.95, 0.0, -12.0, 170.0, -12.0, 160.0, 14.0, 5.0, -145.0, 0.0],
 		[1.25, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 	],
+	# Crossbow (Longshot stance): arm + elbow + wrist - lean is about -90 while
+	# aiming, which levels a weapon that points up out of a hanging fist.
+	[  # bolt: levels the crossbow, shoots, a small kick
+		[-0.22, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 10.0, -20.0, 0.0],
+		[-0.08, -16.0, 4.0, 52.0, 14.0, 50.0, -38.0, 38.0, -176.0, 0.0],
+		[0.0, -16.0, 4.0, 52.0, 14.0, 50.0, -38.0, 38.0, -176.0, 0.0],
+		[0.04, -22.0, -5.0, 60.0, 12.0, 56.0, -34.0, 46.0, -172.0, 0.0],
+		[0.2, -16.0, 3.0, 52.0, 14.0, 50.0, -38.0, 38.0, -176.0, 0.0],
+		[0.42, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	],
+	[  # piercing bolt: a braced, longer aim and a kick that lifts the heels
+		[-0.34, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 10.0, -20.0, 0.0],
+		[-0.16, -18.0, 14.0, 58.0, 14.0, 56.0, -38.0, 38.0, -172.0, 0.0],
+		[0.0, -18.0, 16.0, 60.0, 14.0, 58.0, -38.0, 38.0, -172.0, 0.0],
+		[0.05, -30.0, -18.0, 78.0, 10.0, 70.0, -30.0, 52.0, -165.0, 0.07],
+		[0.26, -18.0, 0.0, 52.0, 14.0, 50.0, -38.0, 38.0, -178.0, 0.0],
+		[0.55, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	],
 ]
 ## The step that is the level-up cheer instead of a blow.
 const CHEER: int = 3
+## The Longshot stance's crossbow shots; the blow is the bolt leaving.
+const BOLT: int = 4
+const HEAVY_BOLT: int = 5
 ## How long the swing pose takes to blend in from, and back to, the walk.
 const BLEND_IN_SECONDS: float = 0.08
 const BLEND_OUT_SECONDS: float = 0.18
@@ -67,7 +88,7 @@ func _init(skeleton: Skeleton3D) -> void:
 	_skeleton = skeleton
 
 
-## Seconds from the start of swing `step` (0-2) to its blow.
+## Seconds from the start of swing `step` to its blow.
 static func windup_seconds(step: int) -> float:
 	return -(KEYS[step][0][TIME] as float)
 
