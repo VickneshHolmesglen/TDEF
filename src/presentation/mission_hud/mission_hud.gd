@@ -245,6 +245,7 @@ func _ready() -> void:
 	GEventBus.monsters_died_batch.connect(_on_monsters_died_batch)
 	GEventBus.monster_breached.connect(_on_monster_breached)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
+	GEventBus.tower_repaired.connect(_on_tower_repaired)
 	GEventBus.boss_died.connect(_on_boss_died)
 	GEventBus.templates_ready.connect(_on_templates_ready)
 	# Boot-race fallback (GDD Edge Cases): if templates_ready already fired
@@ -360,6 +361,7 @@ func _exit_tree() -> void:
 	GEventBus.monsters_died_batch.disconnect(_on_monsters_died_batch)
 	GEventBus.monster_breached.disconnect(_on_monster_breached)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
+	GEventBus.tower_repaired.disconnect(_on_tower_repaired)
 	GEventBus.boss_died.disconnect(_on_boss_died)
 	GEventBus.templates_ready.disconnect(_on_templates_ready)
 	GEventBus.tower_destroyed.disconnect(_on_tower_destroyed)
@@ -694,6 +696,23 @@ func _on_tower_damaged(tower_id: int, _damage_dealt: float, current_hp: float, m
 	label.text = tr("HUD_TOWER_HP") % [tower_id, roundi(current_hp), roundi(max_hp)]
 
 
+## Repairs (2026-12-24): the line follows the HP up and goes once the tower is whole.
+func _on_tower_repaired(tower_id: int, amount: float, current_hp: float, max_hp: float) -> void:
+	if current_hp >= max_hp:
+		_remove_tower_hp_bar(tower_id)
+	else:
+		_on_tower_damaged(tower_id, -amount, current_hp, max_hp)
+
+
+func _remove_tower_hp_bar(tower_id: int) -> void:
+	_active_tower_hp_bars.erase(tower_id)
+	var label: Label = _tower_hp_bar_labels.get(tower_id)
+	if label != null:
+		_tower_hp_bars_host.remove_child(label)
+		label.queue_free()
+		_tower_hp_bar_labels.erase(tower_id)
+
+
 func _clear_tower_hp_bar_labels() -> void:
 	for label: Label in _tower_hp_bar_labels.values():
 		_tower_hp_bars_host.remove_child(label)
@@ -732,12 +751,7 @@ func _on_boss_died(entity_id: int, _monster_id: StringName, _wave_index: int, _c
 ## reacts to a single tower's destruction) is extended to do that, unguarded
 ## by the phase check above since a bar should disappear regardless of phase.
 func _on_tower_destroyed(tower_id: int, _grid_position: Vector2i, _archetype: String, _footprint: Array, _constellation_eligibility_tag: String) -> void:
-	_active_tower_hp_bars.erase(tower_id)
-	var label: Label = _tower_hp_bar_labels.get(tower_id)
-	if label != null:
-		_tower_hp_bars_host.remove_child(label)
-		label.queue_free()
-		_tower_hp_bar_labels.erase(tower_id)
+	_remove_tower_hp_bar(tower_id)
 	if _current_phase != "WAVE_ACTIVE":
 		return
 	_show_transient_banner(tr("HUD_PATH_UPDATE_QUEUED"))

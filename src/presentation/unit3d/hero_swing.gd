@@ -68,12 +68,21 @@ const KEYS: Array[Array] = [
 		[0.26, -18.0, 0.0, 52.0, 14.0, 50.0, -38.0, 38.0, -178.0, 0.0],
 		[0.55, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 	],
+	[  # repair: a short overhead tap on the tower in front, the off hand bracing
+		[-0.26, 0.0, 6.0, 30.0, 0.0, 40.0, 0.0, 20.0, -40.0, 0.0],
+		[-0.1, -14.0, -8.0, 158.0, -6.0, 62.0, 6.0, 55.0, -70.0, 0.0],
+		[0.0, 14.0, 20.0, 84.0, 8.0, 66.0, -4.0, 4.0, -140.0, 0.0],
+		[0.06, 10.0, 14.0, 98.0, 6.0, 64.0, -2.0, 14.0, -122.0, 0.0],
+		[0.32, 0.0, 6.0, 30.0, 0.0, 40.0, 0.0, 10.0, -30.0, 0.0],
+	],
 ]
 ## The step that is the level-up cheer instead of a blow.
 const CHEER: int = 3
 ## The Longshot stance's crossbow shots; the blow is the bolt leaving.
 const BOLT: int = 4
 const HEAVY_BOLT: int = 5
+## A hammer blow on a tower under repair.
+const HAMMER: int = 6
 ## How long the swing pose takes to blend in from, and back to, the walk.
 const BLEND_IN_SECONDS: float = 0.08
 const BLEND_OUT_SECONDS: float = 0.18

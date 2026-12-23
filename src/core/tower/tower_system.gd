@@ -1600,6 +1600,47 @@ func damage_tower(tower_id: int, amount: float) -> bool:
 	GEventBus.tower_damaged.emit(tower_id, amount, state.current_hp, state.max_hp)
 	return false
 
+
+## Gives a damaged tower back `share` of its max HP, up to full, and emits
+## tower_repaired. Returns the HP restored (0 for unknown or whole towers).
+## Example: `repair_tower(tower_id, 0.06)`
+func repair_tower(tower_id: int, share: float) -> float:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	if state == null or share <= 0.0 or state.current_hp >= state.max_hp:
+		return 0.0
+	var before: float = state.current_hp
+	state.current_hp = minf(before + state.max_hp * share, state.max_hp)
+	GEventBus.tower_repaired.emit(tower_id, state.current_hp - before, state.current_hp, state.max_hp)
+	return state.current_hp - before
+
+
+## True when `tower_id` is standing, damaged and within `range_cells` of `source`.
+func is_repairable_from(tower_id: int, source: Vector2, range_cells: float) -> bool:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return state != null and state.current_hp < state.max_hp \
+			and WorldRange.within(source, _tower_center(state), range_cells)
+
+
+## The damaged tower nearest to `source` within `range_cells`, or -1.
+## Example: `nearest_damaged_tower(hero.global_position, 1.0)`
+func nearest_damaged_tower(source: Vector2, range_cells: float) -> int:
+	var best_id: int = -1
+	var best_dist: float = INF
+	for id: int in placed_towers:
+		if not is_repairable_from(id, source, range_cells):
+			continue
+		var dist: float = source.distance_squared_to(get_tower_position(id))
+		if dist < best_dist:
+			best_dist = dist
+			best_id = id
+	return best_id
+
+
+## World centre of a placed tower, Vector2.INF for an unknown id.
+func get_tower_position(tower_id: int) -> Vector2:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return Vector2.INF if state == null else _tower_center(state)
+
 # ---------------------------------------------------------------------------
 # Monster cache (TR-tower-003: no direct MonsterEntity refs)
 # ---------------------------------------------------------------------------

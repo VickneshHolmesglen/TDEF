@@ -607,6 +607,8 @@ HUD_WINDED,Winded!
 HUD_STANCE_CLOSE,Stance: Close (Q)
 HUD_STANCE_LONGSHOT,Stance: Longshot (Q)
 HUD_BOMB,Bomb: G
+REPAIR_HINT,Hold E: repair
+REPAIR_DONE,Repaired!
 HUD_TOAST_BOMB_GAINED,Bomb picked up (%d/%d)! Press G to throw it at the cursor.
 HERO_LEVEL_UP,Level %d!
 HERO_LEVEL_UP_GAINS,"+%d HP   +%d attack   +%d magic"

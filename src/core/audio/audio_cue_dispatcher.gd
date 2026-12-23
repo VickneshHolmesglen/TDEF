@@ -510,6 +510,9 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.tower_piece_landed, func(_a: int) -> void: dispatch_cue(&"tower_piece_landed"))
 	_wire(GEventBus.tower_specialized, func(tower_id: int, _b: StringName) -> void:
 			_dispatch_spatial(&"tower_specialized", _tower_cells.get(tower_id, _hero_cell)))
+	_wire(GEventBus.tower_repaired, func(tower_id: int, _b: float, current_hp: float, max_hp: float) -> void:
+			_dispatch_spatial(&"tower_repair_done" if current_hp >= max_hp else &"tower_repair_blow",
+					_tower_cells.get(tower_id, _hero_cell)))
 	_wire(GEventBus.tower_ranked_up, func(tower_id: int, _b: int) -> void:
 			_dispatch_spatial(&"tower_ranked_up", _tower_cells.get(tower_id, _hero_cell)))
 	_wire(GEventBus.tower_overcharged, func(tower_id: int, _b: float) -> void:

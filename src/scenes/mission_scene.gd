@@ -113,6 +113,9 @@ var _level_up_effect: HeroLevelUpEffect = null
 var _sprint_dust: HeroSprintDust = null
 var _hero_bombs: HeroBombs = null
 var _companion_view: CompanionView = null
+## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
+var _repair_target_id: int = -1
+const REPAIR_NOTE_OFFSET: Vector2 = Vector2(0.0, -96.0)
 @onready var _camera: Camera2D = $GameplayRoot/Camera2D
 @onready var _monsters_container: Node2D = $GameplayRoot/MonstersContainer
 ## Real gap found during /code-review (2026-08-13, closing Epic 10's own
@@ -238,6 +241,12 @@ func _ready() -> void:
 	_hero_bombs.monster_manager = _monster_manager
 	_hero_bombs.hero_position_source = _living_hero_position
 	_gameplay_root.add_child(_hero_bombs)
+	# Repairing towers (2026-12-24): hold the key beside a damaged tower.
+	var hero_repair := HeroRepair.new()
+	hero_repair.name = "HeroRepair"
+	hero_repair.hero = _hero
+	hero_repair.tower_system = _tower_system
+	_gameplay_root.add_child(hero_repair)
 	# Menagerie companion (2026-12-24): one owned creature follows the hero.
 	var companion := MissionCompanion.new()
 	companion.name = "MissionCompanion"
@@ -285,6 +294,9 @@ func _ready() -> void:
 	GEventBus.tower_chain_arced.connect(_on_tower_chain_arced)
 	GEventBus.elemental_reaction.connect(_on_elemental_reaction)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
+	GEventBus.tower_repaired.connect(_on_tower_repaired)
+	GEventBus.hero_repair_target_changed.connect(_on_hero_repair_target_changed)
+	GEventBus.tower_wave_summary.connect(_on_tower_wave_summary)
 	GEventBus.tower_sabotaged.connect(_on_tower_sabotaged)
 	GEventBus.tower_besieged.connect(_on_tower_besieged)
 	GEventBus.gold_stolen.connect(_on_thief_gold_burst)
@@ -338,6 +350,9 @@ func _exit_tree() -> void:
 	GEventBus.tower_chain_arced.disconnect(_on_tower_chain_arced)
 	GEventBus.elemental_reaction.disconnect(_on_elemental_reaction)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
+	GEventBus.tower_repaired.disconnect(_on_tower_repaired)
+	GEventBus.hero_repair_target_changed.disconnect(_on_hero_repair_target_changed)
+	GEventBus.tower_wave_summary.disconnect(_on_tower_wave_summary)
 	GEventBus.tower_sabotaged.disconnect(_on_tower_sabotaged)
 	GEventBus.tower_besieged.disconnect(_on_tower_besieged)
 	GEventBus.gold_stolen.disconnect(_on_thief_gold_burst)
@@ -730,11 +745,62 @@ func _on_elemental_reaction(reaction: StringName, world_position: Vector2, _enti
 ## hit by a monster had zero sprite-level feedback. See TowerInstance.
 ## play_hit_flash()'s own doc comment for why this is a separate shader-
 ## driven channel from play_attack_punch()'s modulate/scale flash.
-func _on_tower_damaged(tower_id: int, _damage_dealt: float, _current_hp: float, _max_hp: float) -> void:
+func _on_tower_damaged(tower_id: int, _damage_dealt: float, current_hp: float, max_hp: float) -> void:
 	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
 	if tower_vis == null:
 		return
 	tower_vis.play_hit_flash()
+	var bar: TowerHealthBar = _tower_health_bar(tower_id)
+	if bar == null:
+		bar = TowerHealthBar.new()
+		tower_vis.add_child(bar)
+	bar.set_health(current_hp, max_hp)
+	bar.show_hint(tower_id == _repair_target_id)
+
+
+## The bar over a damaged tower, or null.
+func _tower_health_bar(tower_id: int) -> TowerHealthBar:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null:
+		return null
+	return tower_vis.get_node_or_null(^"TowerHealthBar") as TowerHealthBar
+
+
+## Repairing towers (2026-12-24): sparks fly off the blow and the bar refills.
+func _on_tower_repaired(tower_id: int, _amount: float, current_hp: float, max_hp: float) -> void:
+	var bar: TowerHealthBar = _tower_health_bar(tower_id)
+	if bar != null:
+		bar.set_health(current_hp, max_hp)
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null:
+		return
+	var done: bool = current_hp >= max_hp
+	var fx := TowerRepairSparks.new()
+	fx.name = "TowerRepairSparks"
+	_dynamic_visuals_root.add_child(fx)
+	fx.position = tower_vis.position
+	fx.setup(_hero_feet_on_screen() - fx.global_position, done)
+	if done:
+		TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, tower_vis.position + REPAIR_NOTE_OFFSET,
+				tr("REPAIR_DONE"), TowerRepairSparks.MEND_COLOR)
+
+
+## Moves the repair key hint to the tower the hero can work on now.
+func _on_hero_repair_target_changed(tower_id: int) -> void:
+	var previous: TowerHealthBar = _tower_health_bar(_repair_target_id)
+	if previous != null:
+		previous.show_hint(false)
+	_repair_target_id = tower_id
+	var bar: TowerHealthBar = _tower_health_bar(tower_id)
+	if bar != null:
+		bar.show_hint(true)
+
+
+## Tower HP refills silently at wave end (tower.md Rule 23): the bars go.
+func _on_tower_wave_summary(summary: TowerWaveSummary) -> void:
+	var bar: TowerHealthBar = _tower_health_bar(summary.tower_id)
+	if bar != null:
+		bar.set_health(summary.max_hp, summary.max_hp)
 
 
 ## Saboteurs (2026-12-07): the jinx bomb arcs from the saboteur onto the

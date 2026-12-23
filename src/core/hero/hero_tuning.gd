@@ -65,6 +65,13 @@ const DEFAULT_PATH: String = "res://assets/data/hero/hero_tuning.tres"
 @export var longshot_pierce_half_width_cells: float = 0.45
 ## Shortest wait for the next basic attack after switching stance.
 @export var stance_switch_s: float = 0.4
+## Repairing towers (2026-12-24): seconds per hammer blow, the share of the
+## tower's max HP each one restores, how near the hero must stand (WorldRange
+## cells), and how long damage taken stops the work.
+@export var repair_blow_s: float = 0.6
+@export_range(0.0, 1.0) var repair_share_per_blow: float = 0.06
+@export var repair_range_cells: float = 1.0
+@export var repair_interrupt_s: float = 1.0
 ## Level-up (2026-12-23): share of max HP healed when the hero levels up in a fight.
 @export_range(0.0, 1.0) var level_up_heal_share: float = 0.3
 

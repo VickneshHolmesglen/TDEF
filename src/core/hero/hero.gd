@@ -481,6 +481,8 @@ var _combo_hold_remaining: float = 0.0
 var _swing_started: bool = false
 ## Combat stance (Rule 6b, 2026-12-24): false = Close, true = Longshot.
 var _longshot: bool = false
+## Hammering on a damaged tower (Rule 26d); set by HeroRepair.
+var _repairing: bool = false
 ## Monsters the hero's bolts have hit: killing one is a direct kill at any distance.
 var _bolt_hits: Dictionary[int, bool] = {}
 
@@ -652,7 +654,7 @@ func set_scenery(scenery: Hd2dScenery) -> void:
 func refresh_model_gear() -> void:
 	if _model == null:
 		return
-	_model.set_attachments(model_gear_ids(MODEL_LONGSHOT_WEAPON if _longshot else &""))
+	_model.set_attachments(model_gear_ids(MODEL_LONGSHOT_WEAPON if _longshot and not _repairing else &""))
 
 
 ## Gear model ids for what GInventory has equipped: every MODEL_GEAR_SLOTS item
@@ -1275,6 +1277,37 @@ func toggle_stance() -> bool:
 	return true
 
 
+# ---------------------------------------------------------------------------
+# Repairing towers (2026-12-24, GDD hero.md Rule 26d; HeroRepair runs the work)
+# ---------------------------------------------------------------------------
+
+## True while the hero may work on a tower: alive, standing still, not rolling.
+func can_repair() -> bool:
+	return _phase != HeroPhase.DEAD and _input_direction == Vector2.ZERO and _roll_remaining <= 0.0
+
+
+## Starts or ends the repair work: no basic attacks meanwhile, and the
+## crossbow makes way for the hammer or main-hand weapon.
+## Example: hero.set_repairing(true)
+func set_repairing(active: bool) -> void:
+	if active == _repairing:
+		return
+	_repairing = active
+	if _longshot:
+		refresh_model_gear()
+
+
+func is_repairing() -> bool:
+	return _repairing
+
+
+## Swings the hammer at the tower at `tower_position`, landing in `lead` s. A
+## basic attack already winding up keeps its own swing.
+func play_repair_blow(tower_position: Vector2, lead: float) -> void:
+	if _model != null and not _swing_started and is_instance_valid(_scenery):
+		_model.play_swing(HeroSwing.HAMMER, tower_position - global_position, lead, _scenery.get_z_stretch())
+
+
 ## Keeps a walk position on the grid: clamps `pos` into the grid's world rect,
 ## inset by the hero's collision radius, so the hero can't walk out onto the
 ## off-grid lane entrance (under the build panel) or past any map edge.
@@ -1449,8 +1482,8 @@ func _on_attack_timer_timeout() -> void:
 	if _phase == HeroPhase.DEAD:
 		return
 	var t: HeroTuning = _tuning()
-	# Rule 26b: no new blow while sprinting. One already winding up still lands (Rule 7).
-	if _sprinting and not _swing_started:
+	# Rules 26b, 26d: no new blow while sprinting or repairing. One already winding up still lands (Rule 7).
+	if (_sprinting or _repairing) and not _swing_started:
 		_attack_timer.start(t.sprint_attack_recovery_s)
 		return
 	var target_id: int = _select_target()
@@ -1554,7 +1587,7 @@ func _tick_combo(delta: float) -> void:
 
 ## Starts the model's wind-up early enough that the hammer lands with the blow.
 func _wind_up_swing() -> void:
-	if _model == null or _swing_started or _sprinting or _phase == HeroPhase.DEAD:
+	if _model == null or _swing_started or _sprinting or _repairing or _phase == HeroPhase.DEAD:
 		return
 	if _attack_timer.time_left > HeroSwing.windup_seconds(_swing_step()):
 		return
@@ -2445,6 +2478,7 @@ func reset_to_defaults() -> void:
 	_combo_hold_remaining = 0.0
 	_swing_started = false
 	_longshot = false
+	_repairing = false
 	_bolt_hits.clear()
 	_roll_remaining = 0.0
 	_roll_invulnerable_remaining = 0.0

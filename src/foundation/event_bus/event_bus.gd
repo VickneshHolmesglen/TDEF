@@ -518,6 +518,15 @@ signal tower_sabotaged(tower_id: int, duration: float, source_position: Vector2)
 ## damage lands (tower_damaged / tower_destroyed follow); MissionScene plays
 ## the impact (dust ring, stone chips, cracks, a small shake).
 signal tower_besieged(tower_id: int, damage: float, source_position: Vector2)
+## Repairing by hand (2026-12-24): a hammer blow gave tower_id `amount` HP back.
+## The job is done when current_hp reaches max_hp. The refill at wave end is
+## silent (tower.md Rule 23) and does not emit this.
+## Emitted by: Tower System, synchronously.
+## Key subscribers: MissionScene (HP bar, sparks), Mission HUD, Audio.
+signal tower_repaired(tower_id: int, amount: float, current_hp: float, max_hp: float)
+## The damaged tower the repair key would work on changed; -1 for none in reach.
+## Emitted by: HeroRepair. Key subscriber: MissionScene (key hint at the tower).
+signal hero_repair_target_changed(tower_id: int)
 
 ## Emitted by Mission HUD when player presses Sell in SCOUT or INTERMISSION.
 ## Tower System must guard against this arriving outside valid phases.

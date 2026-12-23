@@ -45,3 +45,12 @@ func test_stance_line_names_the_stance() -> void:
 	assert_str(label.text).is_equal(tr("HUD_STANCE_CLOSE"))
 	GEventBus.hero_stance_changed.emit(true, 352.0, false)
 	assert_str(label.text).is_equal(tr("HUD_STANCE_LONGSHOT"))
+
+
+## A repaired tower's HP line follows the HP and goes at full (GDD hero.md Rule 26d).
+func test_tower_hp_line_follows_a_repair_and_goes_once_whole() -> void:
+	GEventBus.tower_damaged.emit(4, 50.0, 50.0, 100.0)
+	GEventBus.tower_repaired.emit(4, 6.0, 56.0, 100.0)
+	assert_str((_hud._tower_hp_bar_labels[4] as Label).text).is_equal(tr("HUD_TOWER_HP") % [4, 56, 100])
+	GEventBus.tower_repaired.emit(4, 44.0, 100.0, 100.0)
+	assert_bool(_hud._tower_hp_bar_labels.has(4)).is_false()

@@ -334,6 +334,8 @@ The Tower System is the primary strategic layer of Sanctuary Defenders: it gover
 
 23. Tower HP **resets to its Foundation-defined maximum** at the end of each wave (`wave_completed` received). HP is not persistent between waves. A tower that survives a wave at 1 HP begins the next wave at full HP.
 
+    **Repair during a wave** (2026-12-24): the Hero can restore a damaged tower by hand (`hero.md` Rule 26d). Each blow emits `tower_repaired(tower_id, amount, current_hp, max_hp)`. A destroyed tower cannot be repaired, and the component `damaged` flag (Rule 24) is a separate matter.
+
    **HP reset is a silent internal state change — no dedicated event is emitted.** The Mission HUD infers HP restoration from `wave_completed` combined with `tower_wave_summary`: on receipt of `wave_completed`, each tower emits `tower_wave_summary` (see below) with a `max_hp: float` field that the HUD uses to reconstruct full HP. This is the authoritative mechanism — the HUD must not attempt to read `max_hp` from Foundation component data directly (no direct system references) and must not poll Tower System state (Rule 25). For towers that took boss damage during the wave, the HUD may already know `max_hp` from the `tower_damaged` payload — `tower_wave_summary.max_hp` confirms the same value. For towers that took **no damage**, `tower_wave_summary.max_hp` is the only event-sourced path to this value. The Tower System does not expose a public HP polling API (Rule 25) and does not emit a `tower_hp_reset` event.
 
    **Post-wave authorship summary:** At each `wave_completed`, after HP resets, the Tower System emits `tower_wave_summary` once **per active tower** (towers in `IDLE` state after the reset). This event exposes per-tower engagement data for the Mission HUD's "Endless Theorist" feedback surface.
@@ -994,9 +996,9 @@ Ground-plane impact ring expanding to AoE radius then fading (~0.4s) — this ri
 - **Sell button (SCOUT and INTERMISSION only):** A **Sell** button is displayed in the Tower Info Panel when a placed tower is selected during `SCOUT` or `INTERMISSION`. The button shows the sell refund amount: "Sell — get 40% back ([refund] pts)". Pressing Sell triggers tower removal and returns `round(placement_cost × 0.4)` gold. The button is hidden (not grayed — fully absent) during `WAVE_ACTIVE`. No confirmation dialog is shown — the Sell action is immediate on button press.
 - **Read-only during WAVE_ACTIVE:** Info panel may display, but no interaction affordances (including Sell) are shown.
 
-### Tower HP Bar (During Boss Attacks Only)
+### Tower HP Bar
 
-- HP bar appears on first boss hit; remains until wave ends or tower destroyed.
+- HP bar appears on the first hit (boss attack, Wrath or siege breaker); remains until the wave ends, the tower is destroyed, or the Hero repairs it to full (2026-12-24, `hero.md` Rule 26d).
 - Positioned above the tower within its cell footprint — does not overlap adjacent cells.
 - Hidden during IDLE between waves (HP resets; bar is irrelevant until the next boss attack).
 - Color: neutral fill transitioning to red below 30% HP.
