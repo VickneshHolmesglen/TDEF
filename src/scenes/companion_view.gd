@@ -22,11 +22,13 @@ func setup(companion: MissionCompanion) -> void:
 func _ready() -> void:
 	GEventBus.companion_joined.connect(_on_joined)
 	GEventBus.companion_ability_used.connect(_on_ability_used)
+	GEventBus.hero_emoted.connect(_on_hero_emoted)
 
 
 func _exit_tree() -> void:
 	GEventBus.companion_joined.disconnect(_on_joined)
 	GEventBus.companion_ability_used.disconnect(_on_ability_used)
+	GEventBus.hero_emoted.disconnect(_on_hero_emoted)
 
 
 ## The scenery the model stands in; null hides it. Call again when it changes.
@@ -79,6 +81,12 @@ func _on_ability_used(_species_id: StringName, at: Vector2, radius: float) -> vo
 	var terrain: bool = is_instance_valid(_scenery) and _scenery.get_terrain() != null
 	fx.global_position = at - Vector2(0.0, _scenery.screen_lift(at) if terrain else 0.0)
 	fx.setup(ability, radius)
+
+
+## The hero emotes (GDD hero.md Rule 26f): the creature hops along.
+func _on_hero_emoted(_emote: StringName) -> void:
+	if _model != null:
+		_model.play_hop()
 
 
 func _free_model() -> void:

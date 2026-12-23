@@ -114,6 +114,7 @@ var _level_up_effect: HeroLevelUpEffect = null
 var _sprint_dust: HeroSprintDust = null
 var _hero_bombs: HeroBombs = null
 var _hero_taunt: HeroTaunt = null
+var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
 var _repair_target_id: int = -1
@@ -318,6 +319,7 @@ func _ready() -> void:
 	GEventBus.hero_leveled_up.connect(_on_hero_leveled_up)
 	GEventBus.hero_ultimate_unleashed.connect(_on_hero_ultimate_unleashed)
 	GEventBus.hero_taunted.connect(_on_hero_taunted)
+	GEventBus.hero_emoted.connect(_on_hero_emoted)
 	GEventBus.hero_rolled.connect(_on_hero_rolled)
 	GEventBus.hero_sprint_changed.connect(_on_hero_sprint_changed)
 	GEventBus.hero_dodged_blow.connect(_on_hero_dodged_blow)
@@ -375,6 +377,7 @@ func _exit_tree() -> void:
 	GEventBus.hero_leveled_up.disconnect(_on_hero_leveled_up)
 	GEventBus.hero_ultimate_unleashed.disconnect(_on_hero_ultimate_unleashed)
 	GEventBus.hero_taunted.disconnect(_on_hero_taunted)
+	GEventBus.hero_emoted.disconnect(_on_hero_emoted)
 	GEventBus.hero_rolled.disconnect(_on_hero_rolled)
 	GEventBus.hero_sprint_changed.disconnect(_on_hero_sprint_changed)
 	GEventBus.hero_dodged_blow.disconnect(_on_hero_dodged_blow)
@@ -921,6 +924,16 @@ func _on_hero_taunted(_world_position: Vector2, radius: float, seconds: float, _
 		impact.shake(TAUNT_TRAUMA)
 
 
+## Emotes (2026-12-24): the hero's words in a bubble; a new one replaces it.
+func _on_hero_emoted(emote: StringName) -> void:
+	if is_instance_valid(_emote_bubble):
+		_emote_bubble.queue_free()
+	_emote_bubble = HeroEmoteBubble.new()
+	_emote_bubble.name = "HeroEmoteBubble"
+	_dynamic_visuals_root.add_child(_emote_bubble)
+	_emote_bubble.setup(emote, _hero_feet_on_screen)
+
+
 ## Dodge roll (2026-12-23): dust kicked up along the way.
 func _on_hero_rolled(direction: Vector2, duration: float, _cooldown: float) -> void:
 	var fx := HeroRollDust.new()
@@ -1293,6 +1306,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"taunt"):
 		if _hero_taunt.try_taunt():
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"emote"):
+		if _hero.try_emote():
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"throw_bomb"):
 		if _throw_bomb(event):

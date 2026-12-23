@@ -1,0 +1,82 @@
+class_name HeroEmoteBubble
+extends Node2D
+
+## The hero's words while an emote plays (GDD hero.md Rule 26f): a painted
+## speech bubble over the hero's head. Follows the hero and frees itself.
+## Reduce Motion: it appears at full size instead of popping up.
+
+const LIFE_SECONDS: float = 1.8
+const POP_SECONDS: float = 0.16
+const FADE_SECONDS: float = 0.3
+## The tail's tip above the feet, and the bubble's gap above that tip.
+const TIP_PX: float = 86.0
+const TAIL_PX: float = 12.0
+const PADDING: Vector2 = Vector2(12.0, 5.0)
+const FONT_SIZE: int = 17
+const PAPER: Color = Color(1.0, 0.96, 0.85)
+const INK: Color = Color(0.23, 0.15, 0.12)
+const TEXT_KEYS: Dictionary[StringName, StringName] = {
+	&"wave": &"HERO_EMOTE_WAVE",
+	&"salute": &"HERO_EMOTE_SALUTE",
+	&"dance": &"HERO_EMOTE_DANCE",
+	&"laugh": &"HERO_EMOTE_LAUGH",
+}
+
+var _time: float = 0.0
+var _feet: Callable = Callable()
+var _label: Label = null
+var _box: StyleBoxFlat = null
+
+
+## emote: one of Hero.EMOTES. feet: () -> Vector2, where the hero's feet are
+## drawn now, read every frame.
+## Example: bubble.setup(&"wave", _hero_feet_on_screen)
+func setup(emote: StringName, feet: Callable) -> void:
+	_feet = feet
+	z_index = 6
+	_box = StyleBoxFlat.new()
+	_box.bg_color = PAPER
+	_box.border_color = INK
+	_box.set_border_width_all(2)
+	_box.set_corner_radius_all(12)
+	_label = Label.new()
+	_label.text = tr(TEXT_KEYS[emote])
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label.add_theme_font_size_override("font_size", FONT_SIZE)
+	_label.add_theme_color_override("font_color", INK)
+	_label.add_theme_constant_override("outline_size", 0)
+	_label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
+	add_child(_label)
+	_advance(0.0)
+
+
+## The words shown.
+func get_text() -> String:
+	return _label.text
+
+
+func _process(delta: float) -> void:
+	_advance(delta)
+
+
+func _advance(delta: float) -> void:
+	_time += delta
+	if _time >= LIFE_SECONDS or not _feet.is_valid():
+		queue_free()
+		return
+	global_position = (_feet.call() as Vector2) - Vector2(0.0, TIP_PX)
+	var words: Vector2 = _label.get_minimum_size()
+	_label.position = Vector2(-words.x * 0.5, -TAIL_PX - PADDING.y - words.y)
+	var pop: float = 1.0 if ReduceMotion.enabled() else clampf(_time / POP_SECONDS, 0.0, 1.0)
+	# Overshoots a little, then settles.
+	scale = Vector2.ONE * (pop + 0.35 * sin(PI * pop) * pop)
+	modulate.a = clampf((LIFE_SECONDS - _time) / FADE_SECONDS, 0.0, 1.0)
+	queue_redraw()
+
+
+func _draw() -> void:
+	var words: Vector2 = _label.get_minimum_size()
+	draw_style_box(_box, Rect2(_label.position - PADDING, words + PADDING * 2.0))
+	# The tail covers the box's bottom border, so both read as one shape.
+	draw_colored_polygon(PackedVector2Array([Vector2(-7.0, -TAIL_PX - 2.5), Vector2(7.0, -TAIL_PX - 2.5), Vector2.ZERO]), PAPER)
+	draw_polyline(PackedVector2Array([Vector2(-7.0, -TAIL_PX - 1.0), Vector2.ZERO, Vector2(7.0, -TAIL_PX - 1.0)]), INK, 2.0, true)

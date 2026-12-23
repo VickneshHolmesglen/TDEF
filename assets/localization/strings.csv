@@ -609,6 +609,11 @@ HUD_STANCE_LONGSHOT,Stance: Longshot (Q)
 HUD_TAUNT,Taunt: T
 HUD_TAUNTING,Taunting!
 HUD_TAUNT_WAIT,Taunt: ready in %d s
+HUD_EMOTE,Emote: V
+HERO_EMOTE_WAVE,Hello there!
+HERO_EMOTE_SALUTE,For the Sanctuary!
+HERO_EMOTE_DANCE,La la la!
+HERO_EMOTE_LAUGH,Ha ha ha!
 HUD_BOMB,Bomb: G
 REPAIR_HINT,Hold E: repair
 REPAIR_DONE,Repaired!

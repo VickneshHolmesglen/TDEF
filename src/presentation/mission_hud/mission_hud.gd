@@ -1567,6 +1567,9 @@ func _build_right_column() -> void:
 	var companion_badge := CompanionBadge.new()  # self-subscribing
 	chrome.add_child(companion_badge)
 	chrome.move_child(companion_badge, bomb_belt.get_index() + 1)
+	var emote_line := EmoteLine.new()  # self-subscribing
+	chrome.add_child(emote_line)
+	chrome.move_child(emote_line, companion_badge.get_index() + 1)
 
 	_skill_cooldown_host.add_theme_constant_override("separation", 4)
 

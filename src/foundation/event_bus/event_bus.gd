@@ -222,6 +222,11 @@ signal hero_stance_changed(longshot: bool, reach: float, switched: bool)
 ## Key subscribers: MissionScene (roar, ring), Mission HUD (taunt line), Audio.
 signal hero_taunted(world_position: Vector2, radius: float, seconds: float, cooldown: float)
 
+## The hero plays `emote` (Hero.EMOTES); a pastime with no effect on the fight.
+## Emitted by: Hero System, synchronously.
+## Key subscribers: MissionScene (speech bubble), CompanionView (hops along).
+signal hero_emoted(emote: StringName)
+
 ## Dodge roll (2026-12-23): the hero started a roll along `direction` (unit
 ## vector) lasting `duration` seconds; the next one is ready in `cooldown`.
 ## Key subscribers: MissionScene (dust), Mission HUD (dodge bar), Audio.

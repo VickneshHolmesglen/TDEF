@@ -643,6 +643,7 @@ func set_scenery(scenery: Hd2dScenery) -> void:
 	_model.name = "HeroModel3D"
 	scenery.get_dynamic_root().add_child(_model)
 	_model.build(MODEL_ID)
+	_model.enable_idle_life()
 	_model_last_position = global_position
 	refresh_model_gear()
 	if not GEventBus.equipment_slot_changed.is_connected(_on_equipment_slot_changed_model):
@@ -695,6 +696,7 @@ func _advance_model(delta: float) -> void:
 		return
 	var moved: Vector2 = global_position - _model_last_position
 	_model_last_position = global_position
+	_model.set_relaxed(can_emote() and _select_target() == -1)
 	_model.advance(_scenery.to_world(global_position, _scenery.ground_height(global_position)),
 			moved, delta, _scenery.get_z_stretch())
 
@@ -1316,6 +1318,55 @@ func play_taunt(direction: Vector2) -> void:
 				_scenery.get_z_stretch())
 
 
+# ---------------------------------------------------------------------------
+# Emotes (2026-12-24, GDD hero.md Rule 26f)
+# ---------------------------------------------------------------------------
+
+## The emotes in the order the key plays them, and their HeroSwing steps.
+const EMOTES: Array[StringName] = [&"wave", &"salute", &"dance", &"laugh"]
+const EMOTE_STEPS: Dictionary[StringName, int] = {
+	&"wave": HeroSwing.WAVE,
+	&"salute": HeroSwing.SALUTE,
+	&"dance": HeroSwing.DANCE,
+	&"laugh": HeroSwing.LAUGH,
+}
+var _next_emote: int = 0
+
+
+## True while the hero stands with nothing in hand: alive, not walking,
+## rolling, repairing or winding up a blow.
+func can_emote() -> bool:
+	return can_repair() and not _repairing and not _swing_started
+
+
+## Plays the next emote toward the player. Never holds the hero up: walking or
+## a basic attack cuts it short. Returns false when the hero is busy.
+## Example: hero.try_emote()
+func try_emote() -> bool:
+	if not can_emote():
+		return false
+	var emote: StringName = EMOTES[_next_emote]
+	_next_emote = (_next_emote + 1) % EMOTES.size()
+	_play_emote_pose(EMOTE_STEPS[emote])
+	GEventBus.hero_emoted.emit(emote)
+	return true
+
+
+func _play_emote_pose(step: int) -> void:
+	if _model != null and is_instance_valid(_scenery):
+		_model.play_swing(step, Vector2.DOWN, HeroSwing.windup_seconds(step), _scenery.get_z_stretch())
+
+
+## Raises the weapon over a cleared wave, unless the hero is busy or already
+## cheering a level-up.
+func _salute_cleared_wave() -> void:
+	if _model == null or not can_emote():
+		return
+	var swing: HeroSwing = _model.get_swing()
+	if swing == null or swing.get_step() != HeroSwing.CHEER:
+		_play_emote_pose(HeroSwing.SALUTE)
+
+
 ## Keeps a walk position on the grid: clamps `pos` into the grid's world rect,
 ## inset by the hero's collision radius, so the hero can't walk out onto the
 ## off-grid lane entrance (under the build panel) or past any map edge.
@@ -1756,6 +1807,7 @@ func _on_wave_completed(_wave_number: int, _enemies_remaining: int, _was_boss_br
 	var heal: int = roundi(_max_hp * WAVE_CLEAR_HEAL_FRACTION)
 	if heal > 0:
 		_on_hero_healed(heal)
+	_salute_cleared_wave()
 
 
 # ---------------------------------------------------------------------------

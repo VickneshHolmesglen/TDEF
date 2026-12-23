@@ -175,6 +175,9 @@ const DIVE_RISE_M: float = 0.15
 const DIVE_DROP_M: float = 0.3
 const DIVE_FORWARD_M: float = 0.25
 const DIVE_PITCH_DEGREES: float = -20.0
+## A hop for joy: height (metres) and seconds up (and down).
+const HOP_JOY_M: float = 0.3
+const HOP_JOY_SECONDS: float = 0.16
 ## A breaching body fades over this long once its gate strike lands.
 const GATE_FADE_SECONDS: float = 0.25
 
@@ -469,7 +472,9 @@ func advance(world: Vector3, moved: Vector2, delta: float, z_stretch: float) -> 
 	else:
 		_pose(REST_TIME)
 	_apply_gait(dist > MOVE_EPSILON, delta)
-	if swinging:
+	if _lively:
+		_advance_idle(dist > MOVE_EPSILON, delta)
+	if _swing != null and _swing.is_active():
 		var hop: float = _swing.apply(delta)
 		if _gait != null:
 			_gait.position.y += hop
@@ -483,6 +488,58 @@ func turn_toward(direction: Vector2, delta: float, z_stretch: float) -> void:
 	_yaw = lerp_angle(_yaw, atan2(-direction.y * z_stretch, direction.x), minf(1.0, TURN_SPEED * delta))
 	_has_yaw = true
 	rotation.y = _yaw
+
+
+## Idle life (2026-12-24, GDD hero.md Rule 26f): seconds of quiet standing
+## before the first small move and between two of them.
+const FIDGET_FIRST_SECONDS: float = 4.0
+const FIDGET_GAP_SECONDS: float = 6.0
+var _lively: bool = false
+var _relaxed: bool = false
+var _breath_amount: float = 0.0
+var _fidget_wait: float = FIDGET_FIRST_SECONDS
+var _next_fidget: int = 0
+
+
+## Turns on the hero's idle life: breathing while standing and, while relaxed,
+## a small move now and then. Only for models on the hero's rig.
+## Example: `hero_model.enable_idle_life()`
+func enable_idle_life() -> void:
+	if _skeleton == null:
+		return
+	_lively = true
+	if _swing == null:
+		_swing = HeroSwing.new(_skeleton)
+
+
+## Whether the hero has nothing to do, so small idle moves may start. Going
+## tense cuts a running one short.
+func set_relaxed(relaxed: bool) -> void:
+	_relaxed = relaxed
+
+
+func _advance_idle(moving: bool, delta: float) -> void:
+	var reduced: bool = ReduceMotion.enabled()
+	_breath_amount = move_toward(_breath_amount, 0.0 if moving or reduced else 1.0, IDLE_BLEND_SPEED * delta)
+	if _breath_amount > 0.0:
+		_swing.breathe(_gait_time, _breath_amount)
+	if moving and _swing.is_pastime():
+		_swing.release()
+	if moving or not _relaxed or reduced:
+		_fidget_wait = FIDGET_FIRST_SECONDS
+		if _swing.get_step() in HeroSwing.FIDGETS:
+			_swing.release()
+		return
+	if _swing.is_active():
+		return
+	_fidget_wait -= delta
+	if _fidget_wait > 0.0:
+		return
+	_fidget_wait = FIDGET_GAP_SECONDS
+	_swing_yaw = _yaw
+	var step: int = HeroSwing.FIDGETS[_next_fidget]
+	_next_fidget = (_next_fidget + 1) % HeroSwing.FIDGETS.size()
+	_swing.start(step, HeroSwing.windup_seconds(step))
 
 
 ## Sprint (2026-12-24), on top of whatever gait the model has (the hero has
@@ -789,7 +846,7 @@ func play_cheer(direction: Vector2, z_stretch: float) -> void:
 	play_swing(HeroSwing.CHEER, direction, HeroSwing.windup_seconds(HeroSwing.CHEER), z_stretch)
 
 
-## The hero's swing player, or null before the first play_swing.
+## The hero's swing player, or null before enable_idle_life() or play_swing().
 func get_swing() -> HeroSwing:
 	return _swing
 
@@ -939,6 +996,18 @@ func play_gate_strike(flying: bool) -> void:
 	_death_tween = create_tween()
 	_death_tween.tween_method(set_alpha, _alpha, 0.0, GATE_FADE_SECONDS).set_delay(hold)
 	_death_tween.tween_callback(queue_free)
+
+
+## Two happy little hops on the spot (the companion joining in an emote).
+## Skipped under Reduce Motion and while attacking or dying.
+## Example: `companion_model.play_hop()`
+func play_hop() -> void:
+	if _dying or _rig == null or is_attacking() or ReduceMotion.enabled() or not is_inside_tree():
+		return
+	_attack_tween = create_tween()
+	for i: int in 2:
+		_tween_rig({"position:y": HOP_JOY_M}, HOP_JOY_SECONDS, Tween.TRANS_QUAD, Tween.EASE_OUT)
+		_tween_rig({"position:y": 0.0}, HOP_JOY_SECONDS, Tween.TRANS_QUAD, Tween.EASE_IN)
 
 
 ## One beat of the attack: tweens every rig property in `to` together.
