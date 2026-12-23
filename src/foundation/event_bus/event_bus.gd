@@ -215,6 +215,13 @@ signal hero_bolt_shot(step: int, from_position: Vector2, end_position: Vector2)
 ## Key subscribers: MissionScene (reach ring), Mission HUD (stance line), Audio.
 signal hero_stance_changed(longshot: bool, reach: float, switched: bool)
 
+## Taunt (2026-12-24): the hero roared at `world_position`; the monsters within
+## `radius` world units go for the hero for `seconds`. The next taunt is ready
+## `cooldown` s from now.
+## Emitted by: HeroTaunt, synchronously.
+## Key subscribers: MissionScene (roar, ring), Mission HUD (taunt line), Audio.
+signal hero_taunted(world_position: Vector2, radius: float, seconds: float, cooldown: float)
+
 ## Dodge roll (2026-12-23): the hero started a roll along `direction` (unit
 ## vector) lasting `duration` seconds; the next one is ready in `cooldown`.
 ## Key subscribers: MissionScene (dust), Mission HUD (dodge bar), Audio.

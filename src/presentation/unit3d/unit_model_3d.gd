@@ -475,6 +475,16 @@ func advance(world: Vector3, moved: Vector2, delta: float, z_stretch: float) -> 
 			_gait.position.y += hop
 
 
+## Turns a standing body toward the 2D `direction` at walking turn speed.
+## Example: `model.turn_toward(hero - monster, delta, scenery.get_z_stretch())`
+func turn_toward(direction: Vector2, delta: float, z_stretch: float) -> void:
+	if _dying or direction == Vector2.ZERO:
+		return
+	_yaw = lerp_angle(_yaw, atan2(-direction.y * z_stretch, direction.x), minf(1.0, TURN_SPEED * delta))
+	_has_yaw = true
+	rotation.y = _yaw
+
+
 ## Sprint (2026-12-24), on top of whatever gait the model has (the hero has
 ## none): strides this much longer, a bound on every footfall this high and a
 ## forward lean of this many degrees.

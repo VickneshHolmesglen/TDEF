@@ -697,6 +697,45 @@ func apply_block(target_monster_id: int, duration: float) -> void:
 	entity.blocked_remaining = maxf(entity.blocked_remaining, duration)
 
 
+## Hero's Taunt (2026-12-24, GDD hero.md Rule 26e): every targetable monster
+## within `radius` world units of `center` goes for the Hero for `duration`
+## seconds. It leaves towers alone (a blow it is winding up at one is dropped,
+## and a boss may turn on the Hero at once), and unless it is a boss it stops
+## walking where its lane would lead it away from the Hero (is_held_by_taunt).
+## A Wrath goes on. Returns how many monsters were caught.
+## Example: `manager.taunt_around(hero.global_position, 224.0, 4.0)`
+func taunt_around(center: Vector2, radius: float, duration: float) -> int:
+	if duration <= 0.0 or not _hero_targetable():
+		return 0
+	var caught: int = 0
+	for entity in active_monsters:
+		if not is_instance_valid(entity) or entity.lifecycle_state != MonsterEntity.State.ACTIVE \
+				or not is_monster_targetable(entity.entity_id) \
+				or entity.global_position.distance_to(center) > radius:
+			continue
+		caught += 1
+		entity.taunt_remaining = maxf(entity.taunt_remaining, duration)
+		var redirects: bool = entity.boss_attack_prepare_remaining > 0.0
+		_break_tower_windup(entity)
+		if redirects:
+			entity.boss_attack_cooldown_remaining = 0.0
+	return caught
+
+
+## True while a taunted walker stands its ground: its next step would lead away
+## from the Hero. Bosses are too heavy to hold; they only change their target.
+## Example: `if manager.is_held_by_taunt(entity): entity_attacks_hero()`
+func is_held_by_taunt(entity: MonsterEntity) -> bool:
+	if entity.taunt_remaining <= 0.0 or entity.resource.tier == 2 \
+			or entity.path_step_index >= entity.current_path.size():
+		return false
+	var hero: Vector2 = _hero_world_position()
+	if hero == Vector2.INF:
+		return false
+	var step: Vector2 = _grid.cell_to_world(entity.current_path[entity.path_step_index]) - entity.path_anchor
+	return step.dot(hero - entity.path_anchor) < 0.0
+
+
 ## Armor shred: the monster takes (1 + bonus) x damage from every source for
 ## `duration` seconds. A new shred refreshes the timer and keeps the larger bonus.
 func apply_vulnerability(target_monster_id: int, bonus: float, duration: float) -> void:
@@ -832,7 +871,7 @@ func apply_zone_slow(target_monster_id: int, source: StringName, effect_value: f
 ## Never mutates entity.scaled_speed itself.
 func _effective_speed(entity: MonsterEntity) -> float:
 	if entity.stun_remaining > 0.0 or entity.blocked_remaining > 0.0 \
-			or entity.ambush_surface_remaining > 0.0:
+			or entity.ambush_surface_remaining > 0.0 or is_held_by_taunt(entity):
 		return 0.0
 	var multiplier: float = 1.0
 	for slow: ActiveSlowEffect in entity.active_slow_effects:
@@ -895,6 +934,8 @@ func _pass1b_status_effects(delta: float) -> void:
 			entity.stun_remaining = maxf(0.0, entity.stun_remaining - delta)
 		if entity.blocked_remaining > 0.0:
 			entity.blocked_remaining = maxf(0.0, entity.blocked_remaining - delta)
+		if entity.taunt_remaining > 0.0:
+			entity.taunt_remaining = maxf(0.0, entity.taunt_remaining - delta)
 		if entity.vulnerability_remaining > 0.0:
 			entity.vulnerability_remaining = maxf(0.0, entity.vulnerability_remaining - delta)
 
@@ -1075,7 +1116,9 @@ func _pass2_boss_logic(delta: float) -> void:
 
 
 func _boss_execute_scan(entity: MonsterEntity) -> void:
-	var towers: Array[int] = _towers_in_reach(entity, entity.resource.boss_attack_range_cells)
+	var towers: Array[int] = []
+	if entity.taunt_remaining <= 0.0:  # taunted: only the Hero will do
+		towers = _towers_in_reach(entity, entity.resource.boss_attack_range_cells)
 	var hero_in_range: bool = _hero_in_range(entity)
 	if towers.is_empty() and not hero_in_range:
 		return
@@ -1160,6 +1203,7 @@ func _on_hero_died() -> void:
 		if not is_instance_valid(entity):
 			continue
 		entity.hero_windup_remaining = 0.0
+		entity.taunt_remaining = 0.0
 		if entity.boss_locked_target_id == HERO_TARGET_ID:
 			entity.boss_locked_target_id = -1
 		# The visual sync pass stops with the mission on DEFEAT, so clear the telegraph here or a
@@ -1517,7 +1561,7 @@ static func lane_offset_for(entity_id: int, tier: int) -> float:
 ## (The ADR-0038 3D swarm renderer this pass also used to feed was removed
 ## 2026-11-05 when the presentation was locked to HD-2D.)
 ## Active statuses as a MonsterInstance.STATUS_ORDER bitmask (burn, poison,
-## bleed, slow, stun, shred, haste, guard, chill). A frost slow (no zone
+## bleed, slow, stun, shred, haste, guard, chill, taunt). A frost slow (no zone
 ## source, see _is_chilled) sets chill; a path-trap zone slow sets slow.
 ## Allocation-free; called per monster per frame.
 static func status_bits_for(entity: MonsterEntity) -> int:
@@ -1540,6 +1584,8 @@ static func status_bits_for(entity: MonsterEntity) -> int:
 		bits |= 64
 	if entity.guard_reduction > 0.0:
 		bits |= 128
+	if entity.taunt_remaining > 0.0:
+		bits |= 512
 	return bits
 
 
@@ -1556,6 +1602,8 @@ func _pass3c_visual_sync(delta: float) -> void:
 		# clips (MonsterInstance.advance_animation), driven from this pass so
 		# monsters keep no per-instance _process (ADR-0006).
 		if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+			entity.monster_instance.look_toward(_hero_world_position() - entity.global_position
+					if entity.taunt_remaining > 0.0 and _hero_targetable() else Vector2.ZERO)
 			entity.monster_instance.advance_animation(delta,
 					entity.boss_attack_prepare_remaining > 0.0 or entity.hero_windup_remaining > 0.0
 						or entity.siege_windup_remaining > 0.0 or entity.wrath_remaining > 0.0)
@@ -2457,9 +2505,9 @@ func _tick_burrow(entity: MonsterEntity, delta: float) -> void:
 ## Sabotage cycle: when the timer runs out the saboteur throws at the nearest
 ## free tower in reach (tower_sabotage_sink). A hit restarts the full
 ## interval; with nothing in reach it looks again after SABOTAGE_RETRY_SECONDS.
-## A stun holds the timer, and it can't throw while underground.
+## A stun or a taunt holds the timer, and it can't throw while underground.
 func _tick_sabotage(entity: MonsterEntity, delta: float) -> void:
-	if entity.stun_remaining > 0.0 or entity.burrowed:
+	if entity.stun_remaining > 0.0 or entity.taunt_remaining > 0.0 or entity.burrowed:
 		return
 	entity.sabotage_cooldown_remaining -= delta
 	if entity.sabotage_cooldown_remaining > 0.0:
@@ -2476,10 +2524,10 @@ func _tick_sabotage(entity: MonsterEntity, delta: float) -> void:
 ## reach, stands still for SIEGE_HOLD_SECONDS winding up, then slams it
 ## (tower_siege_sink). The wind-up comes out of the next interval, so slams
 ## keep their pace. With nothing in reach, or another attack in flight, it
-## looks again after SIEGE_RETRY_SECONDS. A stun holds the timer and breaks a
-## wind-up (_break_tower_windup); it can't slam while underground.
+## looks again after SIEGE_RETRY_SECONDS. A stun or a taunt holds the timer and
+## breaks a wind-up (_break_tower_windup); it can't slam while underground.
 func _tick_siege(entity: MonsterEntity, delta: float) -> void:
-	if entity.stun_remaining > 0.0 or entity.burrowed:
+	if entity.stun_remaining > 0.0 or entity.taunt_remaining > 0.0 or entity.burrowed:
 		return
 	var res: MonsterResource = entity.resource
 	if entity.siege_windup_remaining > 0.0:
@@ -2678,10 +2726,10 @@ func _tick_blink(entity: MonsterEntity, delta: float) -> void:
 		entity.monster_instance.play_blink(from)
 
 
-## True when a slow, stun or block holds a Blinker in place this frame.
+## True when a slow, stun, block or taunt holds a Blinker in place this frame.
 ## Example: `if manager.is_blink_pinned(entity): show_pinned_hint()`
 func is_blink_pinned(entity: MonsterEntity) -> bool:
-	return entity.stun_remaining > 0.0 or entity.blocked_remaining > 0.0 \
+	return entity.stun_remaining > 0.0 or entity.blocked_remaining > 0.0 or entity.taunt_remaining > 0.0 \
 			or not entity.active_slow_effects.is_empty()
 
 

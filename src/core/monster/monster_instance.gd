@@ -192,7 +192,7 @@ const NAMEPLATE_Y_OFFSET: float = 10.0  ## world units above the sprite's own to
 ## default zoom, armour shred reads as a "marked" crosshair, and a frost chill
 ## (the slow that Shatter/Scald react to) shows as a snowflake while a path-trap
 ## slow keeps the chevron.
-const STATUS_ORDER: Array[StringName] = [&"burn", &"poison", &"bleed", &"slow", &"stun", &"shred", &"haste", &"guard", &"chill"]
+const STATUS_ORDER: Array[StringName] = [&"burn", &"poison", &"bleed", &"slow", &"stun", &"shred", &"haste", &"guard", &"chill", &"taunt"]
 ## Curler plates under a rolled-up monster: slate with a pale rim.
 const CURL_PLATE_COLOR := Color(0.55, 0.52, 0.47, 0.85)
 const CURL_PLATE_EDGE := Color(0.9, 0.86, 0.76, 0.7)
@@ -219,6 +219,7 @@ const STATUS_COLORS: Dictionary[StringName, Color] = {
 	&"haste": Color(1.0, 0.45, 0.75),   # up double chevron (2026-11-04, drummer haste)
 	&"guard": Color(0.62, 0.8, 1.0),    # kite shield (2026-12-07, behind a shield-bearer)
 	&"chill": Color(0.8, 0.97, 1.0),    # snowflake: frost slow, primed for Shatter/Scald
+	&"taunt": Color(1.0, 0.36, 0.2),    # exclamation mark: taunted, goes for the hero
 }
 ## Shield-bearer guard on the map (2026-12-09, Queue "Shield-bearer guard
 ## reads only as small pips"): a bearer draws a curved shield wall in front of
@@ -475,6 +476,8 @@ const SIEGE_LUNGE_PX: float = 12.0
 var _siege_slams: int = 0
 ## Last non-zero walking direction (unit vector); ZERO until the monster has moved.
 var _heading: Vector2 = Vector2.ZERO
+## Where it looks while standing still (look_toward); ZERO keeps its heading.
+var _look: Vector2 = Vector2.ZERO
 
 
 ## Shove distance for a hit with ImpactFeedback trauma `trauma` on a monster of
@@ -1345,6 +1348,14 @@ func is_sheet_animated() -> bool:
 	return not _clips.is_empty()
 
 
+## Turns the 3D body toward `direction` whenever it stands still; ZERO stops
+## that. MonsterManager calls this every visual-sync pass (taunted monsters
+## face the Hero).
+## Example: `instance.look_toward(hero_position - global_position)`
+func look_toward(direction: Vector2) -> void:
+	_look = direction
+
+
 ## Called once per frame by MonsterManager._pass3c_visual_sync() -- monsters
 ## never run their own _process (ADR-0006 per_monster_physics_process rule).
 ## Walking vs standing and facing come from how far this instance actually
@@ -1381,6 +1392,8 @@ func advance_animation(delta: float, preparing: bool = false) -> void:
 		var lift: float = (FLY_HEIGHT_PX if _flying else 0.0) - BURROW_DEPTH_PX * _burrow_t + _drop_lift
 		var shown: Vector2 = global_position + _knock_offset
 		shown += charge_tremble(_windup_t, _charge_time)
+		if _look != Vector2.ZERO and moved.length() <= WALK_MOVE_EPSILON:
+			_model.turn_toward(_look, delta, _scenery.get_z_stretch())
 		_model.advance(_scenery.to_world(shown, _scenery.ground_height(shown) + lift),
 				moved, delta, _scenery.get_z_stretch())
 		if _sky_overhead:
@@ -1969,6 +1982,10 @@ func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.75, -r * 0.8), c + Vector2(r * 0.75, -r * 0.8),
 					c + Vector2(r * 0.7, r * 0.1), c + Vector2(0, r), c + Vector2(-r * 0.7, r * 0.1)]), color)
 			draw_line(c + Vector2(0, -r * 0.6), c + Vector2(0, r * 0.6), Color(0.15, 0.25, 0.45), 1.5)
+		&"taunt":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.36, -r * 0.95), c + Vector2(r * 0.36, -r * 0.95),
+					c + Vector2(r * 0.16, r * 0.25), c + Vector2(-r * 0.16, r * 0.25)]), color)
+			draw_circle(c + Vector2(0, r * 0.68), r * 0.24, color)
 		&"haste":
 			for dy: float in [-r * 0.45, r * 0.35]:
 				draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, dy + r * 0.35), c + Vector2(0, dy - r * 0.35), c + Vector2(r * 0.7, dy + r * 0.35)]), color, 2.0)

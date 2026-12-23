@@ -72,6 +72,18 @@ const DEFAULT_PATH: String = "res://assets/data/hero/hero_tuning.tres"
 @export_range(0.0, 1.0) var repair_share_per_blow: float = 0.06
 @export var repair_range_cells: float = 1.0
 @export var repair_interrupt_s: float = 1.0
+## Taunt (2026-12-24): its reach in cells, how long monsters stay on the hero
+## and the wait for the next one, counted from the start of the last. Ordinary
+## monsters standing within taunt_jab_range_cells claw at the hero together
+## every taunt_jab_interval_s for this share of max HP each, before armour, up
+## to taunt_jab_max_attackers of them.
+@export var taunt_radius_cells: float = 3.5
+@export var taunt_duration_s: float = 4.0
+@export var taunt_cooldown_s: float = 18.0
+@export var taunt_jab_range_cells: float = 1.5
+@export var taunt_jab_interval_s: float = 1.0
+@export_range(0.0, 1.0) var taunt_jab_share: float = 0.015
+@export var taunt_jab_max_attackers: int = 5
 ## Level-up (2026-12-23): share of max HP healed when the hero levels up in a fight.
 @export_range(0.0, 1.0) var level_up_heal_share: float = 0.3
 

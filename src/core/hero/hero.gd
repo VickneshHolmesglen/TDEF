@@ -1308,6 +1308,14 @@ func play_repair_blow(tower_position: Vector2, lead: float) -> void:
 		_model.play_swing(HeroSwing.HAMMER, tower_position - global_position, lead, _scenery.get_z_stretch())
 
 
+## The Taunt's roar (Rule 26e), arms thrown wide toward `direction`. A basic
+## attack already winding up keeps its own swing.
+func play_taunt(direction: Vector2) -> void:
+	if _model != null and not _swing_started and is_instance_valid(_scenery):
+		_model.play_swing(HeroSwing.TAUNT, direction, HeroSwing.windup_seconds(HeroSwing.TAUNT),
+				_scenery.get_z_stretch())
+
+
 ## Keeps a walk position on the grid: clamps `pos` into the grid's world rect,
 ## inset by the hero's collision radius, so the hero can't walk out onto the
 ## off-grid lane entrance (under the build panel) or past any map edge.

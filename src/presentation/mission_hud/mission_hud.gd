@@ -1555,12 +1555,15 @@ func _build_right_column() -> void:
 	var stance_line := StanceLine.new()  # self-subscribing
 	chrome.add_child(stance_line)
 	chrome.move_child(stance_line, _sprint_label.get_index() + 1)
+	var taunt_line := TauntLine.new()  # self-subscribing
+	chrome.add_child(taunt_line)
+	chrome.move_child(taunt_line, stance_line.get_index() + 1)
 	var xp_bar := HeroXpBar.new()  # self-subscribing
 	chrome.add_child(xp_bar)
-	chrome.move_child(xp_bar, stance_line.get_index() + 1)
+	chrome.move_child(xp_bar, taunt_line.get_index() + 1)
 	var bomb_belt := BombBelt.new()  # self-subscribing
 	chrome.add_child(bomb_belt)
-	chrome.move_child(bomb_belt, stance_line.get_index() + 1)
+	chrome.move_child(bomb_belt, taunt_line.get_index() + 1)
 	var companion_badge := CompanionBadge.new()  # self-subscribing
 	chrome.add_child(companion_badge)
 	chrome.move_child(companion_badge, bomb_belt.get_index() + 1)

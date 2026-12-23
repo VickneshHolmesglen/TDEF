@@ -606,6 +606,9 @@ HUD_SPRINTING,Sprinting: no basic attacks
 HUD_WINDED,Winded!
 HUD_STANCE_CLOSE,Stance: Close (Q)
 HUD_STANCE_LONGSHOT,Stance: Longshot (Q)
+HUD_TAUNT,Taunt: T
+HUD_TAUNTING,Taunting!
+HUD_TAUNT_WAIT,Taunt: ready in %d s
 HUD_BOMB,Bomb: G
 REPAIR_HINT,Hold E: repair
 REPAIR_DONE,Repaired!

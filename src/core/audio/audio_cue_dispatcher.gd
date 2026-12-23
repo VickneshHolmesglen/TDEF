@@ -540,6 +540,7 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.hero_stance_changed, func(_a: bool, _b: float, switched: bool) -> void:
 			if switched:
 				dispatch_cue(&"hero_stance_changed"))
+	_wire(GEventBus.hero_taunted, func(_a: Vector2, _b: float, _c: float, _d: float) -> void: dispatch_cue(&"hero_taunted"))
 	_wire(GEventBus.hero_rolled, func(_a: Vector2, _b: float, _c: float) -> void: dispatch_cue(&"hero_rolled"))
 	_wire(GEventBus.hero_dodged_blow, func(_a: int) -> void: dispatch_cue(&"hero_dodged_blow"))
 	_wire(GEventBus.hero_bomb_thrown, func(_a: Vector2, _b: Vector2, _c: float, _d: float) -> void: dispatch_cue(&"hero_bomb_thrown"))

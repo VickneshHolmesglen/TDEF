@@ -59,6 +59,7 @@ const REACTION_TRAUMA: float = 0.22
 const SIEGE_SLAM_TRAUMA: float = 0.18
 ## Hero combo slam (2026-12-23): it lands every 3 s, so only a light shake.
 const HERO_SLAM_TRAUMA: float = 0.24
+const TAUNT_TRAUMA: float = 0.25
 const LEVEL_UP_TRAUMA: float = 0.3
 ## The four active skills, slot by slot.
 const SKILL_ACTIONS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"skill_4"]
@@ -112,6 +113,7 @@ var _scenery: Hd2dScenery
 var _level_up_effect: HeroLevelUpEffect = null
 var _sprint_dust: HeroSprintDust = null
 var _hero_bombs: HeroBombs = null
+var _hero_taunt: HeroTaunt = null
 var _companion_view: CompanionView = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
 var _repair_target_id: int = -1
@@ -247,6 +249,12 @@ func _ready() -> void:
 	hero_repair.hero = _hero
 	hero_repair.tower_system = _tower_system
 	_gameplay_root.add_child(hero_repair)
+	# Taunt (2026-12-24): the key pulls the monsters around onto the hero.
+	_hero_taunt = HeroTaunt.new()
+	_hero_taunt.name = "HeroTaunt"
+	_hero_taunt.hero = _hero
+	_hero_taunt.monster_manager = _monster_manager
+	_gameplay_root.add_child(_hero_taunt)
 	# Menagerie companion (2026-12-24): one owned creature follows the hero.
 	var companion := MissionCompanion.new()
 	companion.name = "MissionCompanion"
@@ -309,6 +317,7 @@ func _ready() -> void:
 	GEventBus.hero_stance_changed.connect(_on_hero_stance_changed)
 	GEventBus.hero_leveled_up.connect(_on_hero_leveled_up)
 	GEventBus.hero_ultimate_unleashed.connect(_on_hero_ultimate_unleashed)
+	GEventBus.hero_taunted.connect(_on_hero_taunted)
 	GEventBus.hero_rolled.connect(_on_hero_rolled)
 	GEventBus.hero_sprint_changed.connect(_on_hero_sprint_changed)
 	GEventBus.hero_dodged_blow.connect(_on_hero_dodged_blow)
@@ -365,6 +374,7 @@ func _exit_tree() -> void:
 	GEventBus.hero_stance_changed.disconnect(_on_hero_stance_changed)
 	GEventBus.hero_leveled_up.disconnect(_on_hero_leveled_up)
 	GEventBus.hero_ultimate_unleashed.disconnect(_on_hero_ultimate_unleashed)
+	GEventBus.hero_taunted.disconnect(_on_hero_taunted)
 	GEventBus.hero_rolled.disconnect(_on_hero_rolled)
 	GEventBus.hero_sprint_changed.disconnect(_on_hero_sprint_changed)
 	GEventBus.hero_dodged_blow.disconnect(_on_hero_dodged_blow)
@@ -899,6 +909,18 @@ func _on_hero_stance_changed(longshot: bool, reach: float, switched: bool) -> vo
 	fx.setup(longshot, reach, _hero_feet_on_screen)
 
 
+## Taunt (2026-12-24): the hero roars and the challenge rolls out to its reach.
+func _on_hero_taunted(_world_position: Vector2, radius: float, seconds: float, _cooldown: float) -> void:
+	_hero.play_taunt(Vector2.DOWN)
+	var fx := HeroTauntEffect.new()
+	fx.name = "HeroTauntEffect"
+	_dynamic_visuals_root.add_child(fx)
+	fx.setup(radius, seconds, _hero_feet_on_screen)
+	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
+	if impact != null:
+		impact.shake(TAUNT_TRAUMA)
+
+
 ## Dodge roll (2026-12-23): dust kicked up along the way.
 func _on_hero_rolled(direction: Vector2, duration: float, _cooldown: float) -> void:
 	var fx := HeroRollDust.new()
@@ -1268,6 +1290,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"switch_stance"):
 		if _hero.toggle_stance():
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"taunt"):
+		if _hero_taunt.try_taunt():
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"throw_bomb"):
 		if _throw_bomb(event):

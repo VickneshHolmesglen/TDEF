@@ -75,6 +75,14 @@ const KEYS: Array[Array] = [
 		[0.06, 10.0, 14.0, 98.0, 6.0, 64.0, -2.0, 14.0, -122.0, 0.0],
 		[0.32, 0.0, 6.0, 30.0, 0.0, 40.0, 0.0, 10.0, -30.0, 0.0],
 	],
+	[  # taunt, no blow: hunches up, then throws both arms wide, chest out
+		[-0.2, 0.0, 0.0, 20.0, 0.0, 10.0, 0.0, 10.0, -20.0, 0.0],
+		[-0.08, 0.0, 24.0, 45.0, 25.0, 45.0, -25.0, 75.0, -60.0, 0.0],
+		[0.0, 0.0, -18.0, 112.0, -72.0, 112.0, 72.0, 12.0, -130.0, 0.1],
+		[0.12, 0.0, -14.0, 106.0, -70.0, 106.0, 70.0, 22.0, -130.0, 0.0],
+		[0.55, 0.0, -18.0, 112.0, -74.0, 112.0, 74.0, 12.0, -130.0, 0.0],
+		[0.8, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	],
 ]
 ## The step that is the level-up cheer instead of a blow.
 const CHEER: int = 3
@@ -83,6 +91,8 @@ const BOLT: int = 4
 const HEAVY_BOLT: int = 5
 ## A hammer blow on a tower under repair.
 const HAMMER: int = 6
+## The Taunt's roar instead of a blow.
+const TAUNT: int = 7
 ## How long the swing pose takes to blend in from, and back to, the walk.
 const BLEND_IN_SECONDS: float = 0.08
 const BLEND_OUT_SECONDS: float = 0.18

@@ -135,6 +135,9 @@ var stun_remaining: float = 0.0
 ## movement only (attacks, scans and wind-ups carry on, unlike a stun); the
 ## barricade refreshes it every frame a monster presses against it.
 var blocked_remaining: float = 0.0
+## Hero's Taunt (2026-12-24, GDD hero.md Rule 26e): seconds left going for the
+## Hero instead of towers (MonsterManager.taunt_around).
+var taunt_remaining: float = 0.0
 ## Armor shred as vulnerability: while vulnerability_remaining > 0, every hit
 ## and DoT tick on this monster is multiplied by (1 + vulnerability_bonus).
 var vulnerability_remaining: float = 0.0
