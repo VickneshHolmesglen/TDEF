@@ -99,8 +99,8 @@ Hero
 - [x] Three-hit basic attack combo with distinct animations. Done 2026-12-23. Design note (GDD hero.md Rule 6a): the hero had no attack animation at all. Basic attacks now cycle a forehand sweep, a backhand sweep (x1.0 each) and an overhead slam (x1.5) whose shockwave deals 40 % of the slam to every other monster within 1 cell of the target. Waits after the blows are 0.75 / 0.75 / 1.5 s, so three blows still take 3 s; 2 s without a blow starts the combo over. `HeroSwing` poses the rig's own bones over the walk cycle (no new Blender export, works with every weapon), starting early so the hammer lands with the damage. The hero reaches 3.4 cells, so the sweeps throw a crescent and the slam cracks the ground to its target (`HeroComboEffect`). Numbers in `hero_tuning.tres`.
 - [x] Level-up flourish during missions. Done 2026-12-23. Design note (GDD hero.md Rule 32a): a level-up had only a jingle, and the hero's level and XP were shown nowhere in a mission. Now the hero leaps and raises both fists in a pillar of golden light with "Level N!" and the stats gained, heals 30 % of max HP if in a fight (`level_up_heal_share`, a new small reward), and the hero card has a level and XP bar that fills, flashes and starts over. Several levels from one grant share one flourish.
 - [x] Visible ultimate meter and a flash when the ultimate fires. Done 2026-12-23. Design note (GDD hero.md Rule 10a): the Ultimate did nothing. None of the 19 IDs Hero Skill Build can produce had a cooldown, no effect existed, and the button could never re-enable after use. So the slice gave them all an effect: a blast around the hero whose shape (ascendant, overload, fusion, surge, convergence) sets power, reach and cooldown, and whose categories add stun, mark, burn or a heal. It is refused, charge kept, when nothing is in reach. R / gamepad Y / button. All numbers in `ultimate_combo_table.tres`.
-- [ ] Respawn sequence at the gate with a countdown.
-- [ ] Sprint for crossing large maps.
+- [ ] `needs-user` Respawn sequence at the gate with a countdown. (Conflicts with a "non-negotiable" GDD rule; see Needs user.)
+- [x] Sprint for crossing large maps. Done 2026-12-24. Design note (GDD hero.md Rule 26b): hold Left Shift or gamepad L3 to run at x1.6. The price is offence, not a stamina meter: no new basic attack starts while sprinting (skills, Ultimate and roll still work), and a blow that lands on the sprinting hero winds it for 1.5 s. The hero leans in, bounds and trails dust; a line under the Roll bar names the key and shows "Sprinting" or "Winded!". Numbers in `hero_tuning.tres`.
 - [ ] Equipped weapons visible on the 3D hero in missions.
 - [ ] Throwable bombs picked up from caches.
 - [ ] Menagerie companion: one owned creature follows the hero into missions with a small ability.
@@ -186,6 +186,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Sprint follow-ups: no sound yet (the hero has no footsteps at all), dust shows over water where a splash would fit, L3 must be held (a toggle would suit gamepads), and holding Shift does not cover Windows Sticky Keys (five quick taps open its dialog) (found 2026-12-24).
 - [ ] Level-up flourish: the sound is still the placeholder jingle, the cheer has no 2D fallback, the wave banner covers the words if both land together, the flourish does not mention the skill point every 5th level gives, and what the 30 % heal does to difficulty is unmeasured (found 2026-12-23).
 - [ ] GDD hero.md Rule 31 and Formula 8 still give the old XP curve (1.15); the game uses 1.067 since 2026-11-02 (found 2026-12-23).
 - [ ] Hero combo: the slam adds about 17 % to basic attack damage on one target, more on packs, and its effect on difficulty is unmeasured (the progression sim has no hero damage). The two sounds have not been listened to, the 2D sprite fallback still doesn't swing, only the hammer was checked on screen (not swords, the lance or a shield), and nothing on the HUD shows which blow comes next (found 2026-12-23).
@@ -282,6 +283,8 @@ Controls, comfort and accessibility
 - [ ] Gloamhart: while hidden its boss bar still shows and its nameplate stays readable, which is fine, but nothing tells the player "bring the Hero within 4 cells"; a one-line hint on the boss bar or the phase callout while it is unrevealed would teach the fight. It also borrows sentinel_drops (found 2026-12-22).
 
 ## Needs user
+
+- **Hero respawn (Queue, Hero).** `design/gdd/wave-manager.md` Rule 14 calls hero death = DEFEAT "intentional and permanent", "non-negotiable", and forbids a respawn without a full game-concept revision; `hero.md` Rule 24 says the same. The Queue line doesn't say it overrides that, so nothing was built. Options: (a) keep death = defeat and drop the item; (b) one respawn per mission: the first death costs an 8 s countdown at the gate while the towers hold alone, the hero returns with half health, and a second death is DEFEAT; (c) unlimited respawns with a growing countdown, which means only breaches could lose a mission. Recommendation: (b), it keeps death dangerous and gives the towers a moment to carry the fight. Saying yes also means rewriting both rules.
 
 ## Roadmap
 
