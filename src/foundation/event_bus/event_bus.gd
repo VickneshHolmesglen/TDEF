@@ -222,6 +222,20 @@ signal hero_sprint_changed(active: bool)
 ## Key subscribers: Mission HUD (sprint line).
 signal hero_winded(seconds: float)
 
+## Throwable bombs (2026-12-24): the hero now carries `count` of at most
+## `capacity`; `gained` is true when one was just picked up.
+## Emitted by: HeroBombs. Key subscribers: Mission HUD (bomb belt, toast).
+signal hero_bombs_changed(count: int, capacity: int, gained: bool)
+
+## A bomb left the hero's hand at `from` and lands at `to` in `flight_seconds`;
+## `radius` is its blast reach in world units.
+## Key subscribers: MissionScene (bomb and throw pose), Audio.
+signal hero_bomb_thrown(from: Vector2, to: Vector2, flight_seconds: float, radius: float)
+
+## A bomb went off and hit `hits` monsters.
+## Key subscribers: MissionScene (shake), Audio.
+signal hero_bomb_exploded(at: Vector2, radius: float, hits: int)
+
 ## Warding Stone (2026-12-08): the hero planted a ward at `ward_position` that
 ## strikes every monster within `radius` world units on placement and every
 ## `pulse_interval` s for `duration` s.

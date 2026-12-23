@@ -470,6 +470,8 @@ var _attack_timer: Timer
 
 ## Three-hit combo (2026-12-23, GDD Rule 6a): the blow that slams.
 const COMBO_FINISHER: int = 2
+## A bomb leaves the hand this soon after the throwing swing starts.
+const THROW_LEAD_SECONDS: float = 0.08
 ## The next blow (0-2), seconds before the combo starts over, and whether the
 ## model is already winding up for the next blow.
 var _combo_step: int = 0
@@ -1495,6 +1497,14 @@ func _start_swing(target_id: int, lead: float) -> void:
 	_swing_started = true
 	var at: Vector2 = _monster_world_position(target_id, _monster_cache[target_id]["cell"] as Vector2i)
 	_model.play_swing(_combo_step, at - global_position, lead, _scenery.get_z_stretch())
+
+
+## Swings the throwing arm of the 3D model toward `direction` (Rule 26c). A
+## basic attack already winding up keeps its own swing.
+## Example: hero.play_throw(landing - hero.global_position)
+func play_throw(direction: Vector2) -> void:
+	if _model != null and not _swing_started and is_instance_valid(_scenery):
+		_model.play_swing(0, direction, THROW_LEAD_SECONDS, _scenery.get_z_stretch())
 
 
 ## Rule 4: target priority —

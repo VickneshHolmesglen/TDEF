@@ -604,6 +604,8 @@ HERO_DODGED,Dodged!
 HUD_SPRINT,Sprint: hold Shift
 HUD_SPRINTING,Sprinting: no basic attacks
 HUD_WINDED,Winded!
+HUD_BOMB,Bomb: G
+HUD_TOAST_BOMB_GAINED,Bomb picked up (%d/%d)! Press G to throw it at the cursor.
 HERO_LEVEL_UP,Level %d!
 HERO_LEVEL_UP_GAINS,"+%d HP   +%d attack   +%d magic"
 HUD_HERO_LEVEL,Level %d

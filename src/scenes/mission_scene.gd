@@ -66,6 +66,9 @@ const SKILL_ACTIONS: Array[StringName] = [&"skill_1", &"skill_2", &"skill_3", &"
 ## Ultimate (2026-12-23): a boss-kill sized jolt, at most every 40 s.
 const ULTIMATE_TRAUMA: float = 0.85
 const ULTIMATE_HIT_STOP: float = 0.1
+## A thrown bomb going off (2026-12-24): shake, and hit stop when it hit anything.
+const BOMB_TRAUMA: float = 0.45
+const BOMB_HIT_STOP: float = 0.05
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/PlacementRejectFlash.tscn")
 const TowerDestroyVFXScene: PackedScene = preload("res://src/scenes/TowerDestroyVFX.tscn")
@@ -108,6 +111,7 @@ var _scenery: Hd2dScenery
 ## The newest level-up effect, so a multi-level grant adds to it.
 var _level_up_effect: HeroLevelUpEffect = null
 var _sprint_dust: HeroSprintDust = null
+var _hero_bombs: HeroBombs = null
 @onready var _camera: Camera2D = $GameplayRoot/Camera2D
 @onready var _monsters_container: Node2D = $GameplayRoot/MonstersContainer
 ## Real gap found during /code-review (2026-08-13, closing Epic 10's own
@@ -227,6 +231,12 @@ func _ready() -> void:
 	supply_caches.hero_max_hp_source = _hero.get_max_hp
 	supply_caches.hero_current_hp_source = _hero.get_current_hp
 	_gameplay_root.add_child(supply_caches)
+	# Throwable bombs (2026-12-24): each opened cache holds one.
+	_hero_bombs = HeroBombs.new()
+	_hero_bombs.name = "HeroBombs"
+	_hero_bombs.monster_manager = _monster_manager
+	_hero_bombs.hero_position_source = _living_hero_position
+	_gameplay_root.add_child(_hero_bombs)
 	# Path traps (2026-12-13): traps laid on lane cells between waves.
 	_path_traps = PathTraps.new()
 	_path_traps.name = "PathTraps"
@@ -274,6 +284,8 @@ func _ready() -> void:
 	GEventBus.hero_rolled.connect(_on_hero_rolled)
 	GEventBus.hero_sprint_changed.connect(_on_hero_sprint_changed)
 	GEventBus.hero_dodged_blow.connect(_on_hero_dodged_blow)
+	GEventBus.hero_bomb_thrown.connect(_on_hero_bomb_thrown)
+	GEventBus.hero_bomb_exploded.connect(_on_hero_bomb_exploded)
 	GEventBus.hero_ward_planted.connect(_on_hero_ward_planted)
 	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
@@ -323,6 +335,8 @@ func _exit_tree() -> void:
 	GEventBus.hero_rolled.disconnect(_on_hero_rolled)
 	GEventBus.hero_sprint_changed.disconnect(_on_hero_sprint_changed)
 	GEventBus.hero_dodged_blow.disconnect(_on_hero_dodged_blow)
+	GEventBus.hero_bomb_thrown.disconnect(_on_hero_bomb_thrown)
+	GEventBus.hero_bomb_exploded.disconnect(_on_hero_bomb_exploded)
 	GEventBus.hero_ward_planted.disconnect(_on_hero_ward_planted)
 	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.disconnect(_on_supply_cache_collected)
@@ -805,6 +819,38 @@ func _on_hero_dodged_blow(_entity_id: int) -> void:
 	fx.setup(_hero_feet_on_screen)
 
 
+## Throws a bomb where `event` aims: at the pointer, or for a gamepad at the
+## nearest monster in reach. Returns false when nothing was thrown.
+func _throw_bomb(event: InputEvent) -> bool:
+	if event is InputEventJoypadMotion or event is InputEventJoypadButton:
+		return _hero_bombs.throw_at(_hero_bombs.auto_aim())
+	var pointer: Vector2 = get_global_mouse_position()
+	return _hero_bombs.throw_at(_scenery.screen_to_ground(pointer) if _terrain_showing() else pointer)
+
+
+## The hero's position while it lives, else Vector2.INF.
+func _living_hero_position() -> Vector2:
+	return Vector2.INF if _hero.get_current_hp() <= 0.0 else _hero_world_position()
+
+
+## Bombs (2026-12-24): the hero's arm swings and the bomb arcs to its landing point.
+func _on_hero_bomb_thrown(from: Vector2, to: Vector2, flight_seconds: float, radius: float) -> void:
+	_hero.play_throw(to - from)
+	var fx := HeroBombEffect.new()
+	fx.name = "HeroBombEffect"
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = to - Vector2(0.0, _terrain_lift(to))
+	fx.setup(_hero_feet_on_screen() - fx.global_position, flight_seconds, radius)
+
+
+func _on_hero_bomb_exploded(_at: Vector2, _radius: float, hits: int) -> void:
+	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
+	if impact != null:
+		impact.shake(BOMB_TRAUMA)
+		if hits > 0:
+			impact.hit_stop(BOMB_HIT_STOP)
+
+
 ## Level-up: a pillar of light on the hero. One XP grant can cross several
 ## levels at once; they share one effect that names the last.
 func _on_hero_leveled_up(new_level: int) -> void:
@@ -1110,6 +1156,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		GEventBus.player_ready.emit()
 	elif event.is_action_pressed(&"dodge"):
 		if _hero.try_roll():
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"throw_bomb"):
+		if _throw_bomb(event):
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"ultimate"):
 		GEventBus.hero_ultimate_activated.emit()

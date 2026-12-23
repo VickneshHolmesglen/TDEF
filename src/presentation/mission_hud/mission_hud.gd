@@ -290,6 +290,7 @@ func _ready() -> void:
 	GEventBus.skill_unlocked.connect(_on_skill_unlocked)
 	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
+	GEventBus.hero_bombs_changed.connect(_on_hero_bombs_changed)
 	GEventBus.ambush_announced.connect(_on_ambush_announced)
 	GEventBus.swarm_released.connect(_on_swarm_released)
 	GEventBus.gold_stolen.connect(_on_gold_stolen)
@@ -389,6 +390,7 @@ func _exit_tree() -> void:
 	GEventBus.skill_unlocked.disconnect(_on_skill_unlocked)
 	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
 	GEventBus.supply_cache_collected.disconnect(_on_supply_cache_collected)
+	GEventBus.hero_bombs_changed.disconnect(_on_hero_bombs_changed)
 	GEventBus.ambush_announced.disconnect(_on_ambush_announced)
 	if GEventBus.swarm_released.is_connected(_on_swarm_released):
 		GEventBus.swarm_released.disconnect(_on_swarm_released)
@@ -1539,6 +1541,9 @@ func _build_right_column() -> void:
 	var xp_bar := HeroXpBar.new()  # self-subscribing
 	chrome.add_child(xp_bar)
 	chrome.move_child(xp_bar, _sprint_label.get_index() + 1)
+	var bomb_belt := BombBelt.new()  # self-subscribing
+	chrome.add_child(bomb_belt)
+	chrome.move_child(bomb_belt, _sprint_label.get_index() + 1)
 
 	_skill_cooldown_host.add_theme_constant_override("separation", 4)
 
@@ -1737,6 +1742,12 @@ func _on_supply_cache_collected(_cache_id: int, _world_position: Vector2, gold: 
 		_show_toast(tr("HUD_TOAST_SUPPLY_CACHE_OPENED") % [gold, heal])
 	else:
 		_show_toast(tr("HUD_TOAST_SUPPLY_CACHE_GOLD") % gold)
+
+
+## Bombs (2026-12-24): each one picked up names the key that throws it.
+func _on_hero_bombs_changed(count: int, capacity: int, gained: bool) -> void:
+	if gained:
+		_show_toast(tr("HUD_TOAST_BOMB_GAINED") % [count, capacity])
 
 
 ## Ambush groups (2026-12-08): warn that a pack is breaking in from the flank.

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BombResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/mission_events/bomb_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+capacity = 3
+per_cache = 1
+range_cells = 5.0
+flight_seconds = 0.55
+blast_radius_cells = 1.5
+damage = 120.0
+damage_wave_growth = 0.12
+stun_seconds = 0.8
+knockback_cells = 0.5
