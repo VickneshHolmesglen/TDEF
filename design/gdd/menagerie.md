@@ -154,6 +154,27 @@ The Menagerie System is the sanctuary's living-care layer: it lets the player co
     Key Subscribers: Encyclopedia (species-discovery entry), Mission HUD
     (acquisition toast). Payload shape deliberately mirrors `creature_bred`'s
     existing `(offspring_id, species)` pair for catalogue consistency.
+15. **Mission companion (2026-12-24).** One HABITAT creature follows the hero
+    through each mission. The player picks it on the Menagerie screen, or
+    leaves everyone at home. Until they pick, the first HABITAT creature goes;
+    if the picked one leaves the HABITAT, the first one still there takes over;
+    a rehomed companion's replacement keeps the job. It cannot be attacked,
+    costs nothing, and acts by itself during waves when a monster is in reach:
+
+    | Species | Every | Ability at 100 happiness |
+    |---|---|---|
+    | Glimmer Hare | 10 s | stuns monsters within 2 cells of it for 0.8 s (never bosses) |
+    | Mossback Toad | 9 s | slows monsters within 2.5 cells of it by 35 % for 3.5 s |
+    | Duskfang Fox | 6 s | darts up to 4 cells: 60 damage (+12 % per wave) and a 3 % max HP bleed over 6 s |
+    | Emberwing Moth | 10 s | burns monsters within 1.5 cells of its target for 5 % max HP over 4 s |
+    | Aurora Stag | 14 s | heals the hero 8 % max HP; towers within 3.5 cells attack 20 % faster for 5 s |
+
+    Strength is `0.5 + 0.5 x happiness / 100` (it scales the size of an effect
+    and the stun's length), so tending the companion matters. Temperament
+    traits stay economy-only. The hare's stun skips bosses because an
+    automatic stun would break boss blows and Wrath for free. Numbers:
+    `assets/data/companions/*.tres`. The pick is saved as `companion_id`
+    (optional key; saves without it use the automatic choice).
 
 ### States and Transitions
 

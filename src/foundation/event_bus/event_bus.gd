@@ -236,6 +236,16 @@ signal hero_bomb_thrown(from: Vector2, to: Vector2, flight_seconds: float, radiu
 ## Key subscribers: MissionScene (shake), Audio.
 signal hero_bomb_exploded(at: Vector2, radius: float, hits: int)
 
+## Menagerie companion (GDD menagerie.md Rule 15): `species_id` follows the hero
+## through this mission; &"" when nobody came along.
+## Emitted by: MissionCompanion. Key subscribers: CompanionView, Mission HUD badge.
+signal companion_joined(species_id: StringName)
+
+## The companion used its ability at `at`; `radius` is its reach in world units
+## (0 = one target).
+## Emitted by: MissionCompanion. Key subscribers: CompanionView, Audio.
+signal companion_ability_used(species_id: StringName, at: Vector2, radius: float)
+
 ## Warding Stone (2026-12-08): the hero planted a ward at `ward_position` that
 ## strikes every monster within `radius` world units on placement and every
 ## `pulse_interval` s for `duration` s.
@@ -1063,6 +1073,10 @@ signal sanctuary_gold_changed(balance: int, delta: int, source: StringName)
 ## old_creature_id was replaced in place by new_creature_id with a fresh
 ## temperament. Key subscribers: Menagerie screen.
 signal creature_rehomed(old_creature_id: int, new_creature_id: int, species_id: String, trait_id: String, grade: int)
+
+## The player picked who follows the hero into missions (-1: nobody).
+## Emitted by: Menagerie. Key subscribers: Menagerie screen.
+signal creature_companion_changed(creature_id: int)
 
 # =============================================================================
 # Tower Mastery System

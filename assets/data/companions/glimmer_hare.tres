@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CompanionAbilityResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/menagerie/companion_ability_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+species_id = &"glimmer_hare"
+cooldown_s = 10.0
+reach_cells = 2.0
+radius_cells = 2.0
+around_self = true
+color = Color(1, 0.93, 0.55, 1)
+stun_s = 0.8

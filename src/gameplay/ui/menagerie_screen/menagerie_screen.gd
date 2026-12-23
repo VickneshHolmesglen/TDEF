@@ -132,6 +132,7 @@ func _ready() -> void:
 	_sacrifice_confirm_dialog.get_ok_button().set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
 	_input_mode_tracker.input_mode_changed.connect(_on_input_mode_changed)
 	_build_rehome_controls()
+	_build_companion_controls()
 	_build_figure_view()
 	_apply_room_styles()
 
@@ -142,6 +143,7 @@ func _ready() -> void:
 	GEventBus.creature_moved_to_breeding_pen.connect(_on_roster_changed)
 	GEventBus.creature_returned_from_breeding_pen.connect(_on_roster_changed)
 	GEventBus.creature_rehomed.connect(_on_creature_rehomed)
+	GEventBus.creature_companion_changed.connect(_on_roster_changed)
 	GEventBus.sanctuary_gold_changed.connect(_on_roster_changed)
 
 	_build_lure_panel()
@@ -157,6 +159,7 @@ func disconnect_own_subscriptions() -> void:
 	GEventBus.creature_moved_to_breeding_pen.disconnect(_on_roster_changed)
 	GEventBus.creature_returned_from_breeding_pen.disconnect(_on_roster_changed)
 	GEventBus.creature_rehomed.disconnect(_on_creature_rehomed)
+	GEventBus.creature_companion_changed.disconnect(_on_roster_changed)
 	GEventBus.sanctuary_gold_changed.disconnect(_on_roster_changed)
 
 
@@ -286,6 +289,8 @@ func _species_texture(species_id: StringName) -> Texture2D:
 func _roster_entry_text(creature: CreatureInstance) -> String:
 	var state_tag: String = String(CreatureInstance.CreatureState.keys()[creature.state]).capitalize()
 	var selected_tag: String = " [selected]" if _breeding_selection.has(creature.creature_id) else ""
+	if _is_companion(creature):
+		state_tag = tr("MENAGERIE_COMPANION_TAG")
 	return "%s\n%s  ·  H:%d%s\n%s" % [_species_display_name(creature.species), state_tag, int(creature.happiness), selected_tag,
 			temperament_text(creature, true)]
 
@@ -478,6 +483,8 @@ func _refresh_detail_panel() -> void:
 		_sacrifice_button.disabled = true
 		_detail_temperament_label.text = ""
 		_rehome_button.visible = false
+		_companion_label.visible = false
+		_companion_button.visible = false
 		_show_figure(&"")
 		return
 
@@ -489,6 +496,7 @@ func _refresh_detail_panel() -> void:
 		or creature.state == CreatureInstance.CreatureState.SACRIFICED
 	_detail_temperament_label.text = temperament_text(creature)
 	_refresh_rehome_button(creature)
+	_refresh_companion_controls(creature)
 	_show_figure(creature.species)
 
 
@@ -598,6 +606,53 @@ func _build_rehome_controls() -> void:
 	_rehome_confirm_dialog.get_cancel_button().set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CANCEL)
 	_rehome_confirm_dialog.get_ok_button().set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
 	add_child(_rehome_confirm_dialog)
+
+
+## Mission companion (GDD menagerie.md Rule 15): what the creature does in a
+## mission, and a button that takes it along or leaves it at home.
+var _companion_label: Label
+var _companion_button: Button
+
+
+func _build_companion_controls() -> void:
+	_companion_label = Label.new()
+	_companion_label.name = &"CompanionLabel"
+	_companion_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_companion_label.visible = false
+	_companion_button = Button.new()
+	_companion_button.name = &"CompanionButton"
+	_companion_button.focus_mode = Control.FOCUS_ALL
+	_companion_button.visible = false
+	_companion_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_companion_button.pressed.connect(_on_companion_pressed)
+	var column: Node = _detail_temperament_label.get_parent()
+	column.add_child(_companion_label)
+	column.move_child(_companion_label, _detail_temperament_label.get_index() + 1)
+	column.add_child(_companion_button)
+	column.move_child(_companion_button, _companion_label.get_index() + 1)
+
+
+func _refresh_companion_controls(creature: CreatureInstance) -> void:
+	var known: bool = CompanionAbilityResource.for_species(creature.species) != null
+	_companion_label.visible = known
+	_companion_button.visible = known and creature.state == CreatureInstance.CreatureState.HABITAT
+	_companion_label.text = tr("COMPANION_DESC_" + String(creature.species).to_upper())
+	_companion_button.text = tr("MENAGERIE_COMPANION_STAY" if _is_companion(creature) else "MENAGERIE_COMPANION_TAKE")
+
+
+func _is_companion(creature: CreatureInstance) -> bool:
+	var companion: CreatureInstance = menagerie.get_companion()
+	return companion != null and companion.creature_id == creature.creature_id
+
+
+func _on_companion_pressed() -> void:
+	var creature: CreatureInstance = menagerie.get_creature(_focused_creature_id)
+	if creature != null:
+		menagerie.set_companion(Menagerie.COMPANION_NONE if _is_companion(creature) else creature.creature_id)
+
+
+func get_companion_button() -> Button:
+	return _companion_button
 
 
 func _build_figure_view() -> void:

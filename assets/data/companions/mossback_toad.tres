@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CompanionAbilityResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/menagerie/companion_ability_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+species_id = &"mossback_toad"
+cooldown_s = 9.0
+reach_cells = 2.5
+radius_cells = 2.5
+around_self = true
+color = Color(0.55, 0.82, 0.38, 1)
+slow = 0.35
+slow_s = 3.5

@@ -786,10 +786,10 @@ func _find_bleed(entity: MonsterEntity) -> ActiveStatusEffect:
 ## Public DoT entry for non-tower sources (e.g. equipment-set capstones).
 ## Same stacking instance as a tower hit; unrecognized types are ignored.
 func apply_dot(target_monster_id: int, effect_type: String, effect_value: float,
-		effect_duration: float) -> void:
+		effect_duration: float, source: StringName = &"tower") -> void:
 	if not RECOGNIZED_DOT_EFFECTS.has(effect_type):
 		return
-	_apply_dot_effect(target_monster_id, effect_type, effect_value, effect_duration)
+	_apply_dot_effect(target_monster_id, effect_type, effect_value, effect_duration, source)
 
 
 ## damage-status.md Formula D6. speed_multiplier is 1.0 - effect_value, floored

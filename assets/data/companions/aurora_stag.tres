@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CompanionAbilityResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/menagerie/companion_ability_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+species_id = &"aurora_stag"
+cooldown_s = 14.0
+reach_cells = 5.0
+radius_cells = 3.5
+around_self = true
+color = Color(0.45, 0.95, 0.85, 1)
+hero_heal_share = 0.08
+tower_haste = 0.2
+tower_haste_s = 5.0

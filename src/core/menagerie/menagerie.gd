@@ -49,6 +49,11 @@ const RNG_SEED: int = 0x5A4E_C7A1
 var _rng := RandomNumberGenerator.new()
 var _rehomes_since_high_grade: int = 0
 
+## Companion (GDD menagerie.md Rule 15): a creature_id, or one of these two.
+const COMPANION_NONE: int = -1  ## the player sends the hero out alone
+const COMPANION_AUTO: int = -2  ## never picked: the first HABITAT creature goes
+var _companion_id: int = COMPANION_AUTO
+
 
 func _ready() -> void:
 	_rng.seed = RNG_SEED
@@ -504,6 +509,7 @@ func get_save_data() -> Dictionary:
 		"next_creature_id": _next_creature_id,
 		"rehomes_since_high_grade": _rehomes_since_high_grade,
 		"rng_state": _rng.state,
+		"companion_id": _companion_id,
 	}
 
 
@@ -589,6 +595,8 @@ func restore_save_data(data: Dictionary) -> bool:
 	_next_creature_id = next_id_raw as int
 	var pity_raw: Variant = data.get("rehomes_since_high_grade", 0)
 	_rehomes_since_high_grade = maxi(0, pity_raw as int) if pity_raw is int else 0
+	var companion_raw: Variant = data.get("companion_id", COMPANION_AUTO)
+	_companion_id = companion_raw as int if companion_raw is int else COMPANION_AUTO
 	var rng_raw: Variant = data.get("rng_state", null)
 	_rng.seed = RNG_SEED
 	if rng_raw is int:
@@ -605,7 +613,43 @@ func reset_to_defaults() -> void:
 	_habitat_capacity = HABITAT_BASE_CAPACITY
 	_next_creature_id = 0
 	_rehomes_since_high_grade = 0
+	_companion_id = COMPANION_AUTO
 	_rng.seed = RNG_SEED
+
+
+# ---------------------------------------------------------------------------
+# Mission companion (GDD menagerie.md Rule 15)
+# ---------------------------------------------------------------------------
+
+## The creature that follows the hero into the next mission, or null. Only
+## HABITAT creatures go; a pick that has left the HABITAT (breeding, sacrifice)
+## hands over to the first one still there, unless the player chose nobody.
+##     var pet: CreatureInstance = GMenagerie.get_companion()
+func get_companion() -> CreatureInstance:
+	if _companion_id == COMPANION_NONE:
+		return null
+	var first: CreatureInstance = null
+	for creature: CreatureInstance in _creatures:
+		if creature.state != CreatureInstance.CreatureState.HABITAT:
+			continue
+		if creature.creature_id == _companion_id:
+			return creature
+		if first == null:
+			first = creature
+	return first
+
+
+## Picks the companion: a HABITAT creature_id, or COMPANION_NONE for nobody.
+## Returns false, changing nothing, for any other creature.
+##     GMenagerie.set_companion(creature.creature_id)
+func set_companion(creature_id: int) -> bool:
+	if creature_id != COMPANION_NONE:
+		var creature: CreatureInstance = get_creature(creature_id)
+		if creature == null or creature.state != CreatureInstance.CreatureState.HABITAT:
+			return false
+	_companion_id = creature_id
+	GEventBus.creature_companion_changed.emit(creature_id)
+	return true
 
 
 # ---------------------------------------------------------------------------
@@ -698,6 +742,8 @@ func rehome_creature(creature_id: int) -> int:
 	_assign_temperament(fresh, tier, min_grade)
 	_rehomes_since_high_grade = 0 if fresh.grade >= Temperament.HIGH_GRADE else _rehomes_since_high_grade + 1
 	_creatures[_creatures.find(old)] = fresh
+	if _companion_id == creature_id:
+		_companion_id = fresh.creature_id  # the newcomer takes over the job
 	GEventBus.creature_rehomed.emit(creature_id, fresh.creature_id, String(fresh.species), String(fresh.trait_id), fresh.grade)
 	if fresh.state == CreatureInstance.CreatureState.HABITAT:
 		_recompute_and_push_aggregate(fresh.creature_id)

@@ -325,3 +325,26 @@ func test_menagerie_detail_figure_frames_the_full_turn_of_wide_creatures() -> vo
 	var box: AABB = view.model.bounds()
 	var aspect: float = float(view.size.y) / float(view.size.x)
 	assert_float(view.camera.size).is_greater_equal(2.0 * UnitViewport3D.turn_radius(box) * aspect)
+
+
+# ---------------------------------------------------------------------------
+# Mission companion (GDD menagerie.md Rule 15)
+# ---------------------------------------------------------------------------
+
+func test_menagerie_screen_companion_button_takes_along_and_leaves_at_home() -> void:
+	# Arrange
+	var fox: int = _add_creature(CreatureInstance.CreatureState.HABITAT, 70.0, &"duskfang_fox")
+	var stag: int = _add_creature(CreatureInstance.CreatureState.HABITAT, 70.0, &"aurora_stag")
+	var hare: int = _add_creature(CreatureInstance.CreatureState.RESERVE, 70.0, &"glimmer_hare")
+	var button: Button = _screen.call("get_companion_button")
+
+	# Act / Assert: the stag takes over from the automatic pick, then stays home
+	assert_int(GMenagerie.get_companion().creature_id).is_equal(fox)
+	_screen.call("_on_roster_entry_pressed", stag)
+	button.pressed.emit()
+	assert_int(GMenagerie.get_companion().creature_id).is_equal(stag)
+	assert_str(button.text).is_equal(tr("MENAGERIE_COMPANION_STAY"))
+	button.pressed.emit()
+	assert_object(GMenagerie.get_companion()).is_null()
+	_screen.call("_on_roster_entry_pressed", hare)
+	assert_bool(button.visible).is_false()

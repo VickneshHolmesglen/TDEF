@@ -112,6 +112,7 @@ var _scenery: Hd2dScenery
 var _level_up_effect: HeroLevelUpEffect = null
 var _sprint_dust: HeroSprintDust = null
 var _hero_bombs: HeroBombs = null
+var _companion_view: CompanionView = null
 @onready var _camera: Camera2D = $GameplayRoot/Camera2D
 @onready var _monsters_container: Node2D = $GameplayRoot/MonstersContainer
 ## Real gap found during /code-review (2026-08-13, closing Epic 10's own
@@ -237,6 +238,19 @@ func _ready() -> void:
 	_hero_bombs.monster_manager = _monster_manager
 	_hero_bombs.hero_position_source = _living_hero_position
 	_gameplay_root.add_child(_hero_bombs)
+	# Menagerie companion (2026-12-24): one owned creature follows the hero.
+	var companion := MissionCompanion.new()
+	companion.name = "MissionCompanion"
+	companion.monster_manager = _monster_manager
+	companion.hero_position_source = _living_hero_position
+	companion.hero_heal_sink = _hero.apply_heal
+	companion.hero_max_hp_source = _hero.get_max_hp
+	companion.tower_rally_sink = _tower_system.rally_towers
+	_companion_view = CompanionView.new()
+	_companion_view.name = "CompanionView"
+	_companion_view.setup(companion)
+	_dynamic_visuals_root.add_child(_companion_view)
+	_gameplay_root.add_child(companion)
 	# Path traps (2026-12-13): traps laid on lane cells between waves.
 	_path_traps = PathTraps.new()
 	_path_traps.name = "PathTraps"
@@ -413,6 +427,7 @@ func _build_scenery(cols: int, rows: int, cell_size: float) -> void:
 		_grid_visual.visible = true
 		_monster_manager.scenery = null
 		_hero.set_scenery(null)
+		_companion_view.set_scenery(null)
 		Hd2dScenery.apply_unit_light(_gameplay_root, Color.WHITE)
 		return
 	if _scenery == null:
@@ -443,6 +458,7 @@ func _build_scenery(cols: int, rows: int, cell_size: float) -> void:
 	_grid_visual.visible = false
 	_monster_manager.scenery = _scenery  # 3D creatures (ADR-0045)
 	_hero.set_scenery(_scenery)
+	_companion_view.set_scenery(_scenery)
 	Hd2dScenery.apply_unit_light(_gameplay_root, profile.unit_tint)
 
 

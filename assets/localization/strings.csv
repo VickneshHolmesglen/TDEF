@@ -640,3 +640,11 @@ ULTIMATE_DESC_PHYSICAL,Stuns for %.1f s (half on bosses).
 ULTIMATE_DESC_RANGED,Targets take %d%% more damage for %.0f s.
 ULTIMATE_DESC_ELEMENTAL,Burns away %d%% of their health over %.0f s.
 ULTIMATE_DESC_SUPPORT,Heals the hero for %d%% of max health.
+MENAGERIE_COMPANION_TAG,Companion
+MENAGERIE_COMPANION_TAKE,Take on missions
+MENAGERIE_COMPANION_STAY,Leave at home
+COMPANION_DESC_GLIMMER_HARE,"On missions: a dazzling flash briefly stuns monsters around it. Bosses don't blink."
+COMPANION_DESC_MOSSBACK_TOAD,"On missions: a boggy croak slows every monster around it."
+COMPANION_DESC_DUSKFANG_FOX,"On missions: darts at a nearby monster, bites hard and leaves it bleeding."
+COMPANION_DESC_EMBERWING_MOTH,"On missions: scatters ember dust that sets a group of monsters alight."
+COMPANION_DESC_AURORA_STAG,"On missions: its aurora heals you and makes nearby towers attack faster."

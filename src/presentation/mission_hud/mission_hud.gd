@@ -1544,6 +1544,9 @@ func _build_right_column() -> void:
 	var bomb_belt := BombBelt.new()  # self-subscribing
 	chrome.add_child(bomb_belt)
 	chrome.move_child(bomb_belt, _sprint_label.get_index() + 1)
+	var companion_badge := CompanionBadge.new()  # self-subscribing
+	chrome.add_child(companion_badge)
+	chrome.move_child(companion_badge, bomb_belt.get_index() + 1)
 
 	_skill_cooldown_host.add_theme_constant_override("separation", 4)
 

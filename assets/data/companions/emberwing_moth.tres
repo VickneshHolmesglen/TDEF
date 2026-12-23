@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CompanionAbilityResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/menagerie/companion_ability_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+species_id = &"emberwing_moth"
+cooldown_s = 10.0
+reach_cells = 4.0
+radius_cells = 1.5
+flies = true
+color = Color(1, 0.55, 0.18, 1)
+burn_share = 0.05
+burn_s = 4.0
