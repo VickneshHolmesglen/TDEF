@@ -14,7 +14,7 @@ extends Resource
 ## Key subscribers: Monster System (apply HP reduction), Mission HUD.
 ##
 ## source_type values (GDD event-bus.md note after D&S section):
-##   0 = tower, 1 = hero, 2 = reserved for future sources.
+##   0 = tower, 1 = hero, 2 = environment (map hazards) for future sources.
 ##   Consuming systems must not assume additional values without updating the catalogue.
 ##
 ## hero_bonus_tier values:

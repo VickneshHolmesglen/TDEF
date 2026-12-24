@@ -70,6 +70,10 @@ const ULTIMATE_HIT_STOP: float = 0.1
 ## A thrown bomb going off (2026-12-24): shake, and hit stop when it hit anything.
 const BOMB_TRAUMA: float = 0.45
 const BOMB_HIT_STOP: float = 0.05
+## A rolling boulder landing on the lane, running into something, breaking up (2026-12-25).
+const BOULDER_LAND_TRAUMA: float = 0.4
+const BOULDER_HIT_TRAUMA: float = 0.25
+const BOULDER_END_TRAUMA: float = 0.3
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/PlacementRejectFlash.tscn")
 const TowerDestroyVFXScene: PackedScene = preload("res://src/scenes/TowerDestroyVFX.tscn")
@@ -116,6 +120,8 @@ var _level_up_effect: HeroLevelUpEffect = null
 var _sprint_dust: HeroSprintDust = null
 var _hero_bombs: HeroBombs = null
 var _hero_taunt: HeroTaunt = null
+var _rolling_boulders: RollingBoulders = null
+var _boulder_visual: RollingBoulderVisual = null
 var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
@@ -280,6 +286,14 @@ func _ready() -> void:
 	var ambush_groups := AmbushGroups.new()
 	ambush_groups.name = "AmbushGroups"
 	_gameplay_root.add_child(ambush_groups)
+	# Map hazard (2026-12-25): boulders roll up the lane on the hill maps.
+	_rolling_boulders = RollingBoulders.new()
+	_rolling_boulders.name = "RollingBoulders"
+	_rolling_boulders.monster_manager = _monster_manager
+	_rolling_boulders.hero_position_source = _living_hero_position
+	_rolling_boulders.hero_max_hp_source = _hero.get_max_hp
+	_rolling_boulders.hero_invulnerable_source = _hero.is_invulnerable
+	_gameplay_root.add_child(_rolling_boulders)
 	# Fast-forward (1x/2x/3x); the HUD's speed button finds it via GameSpeed.GROUP_NAME.
 	var game_speed := GameSpeed.new()
 	game_speed.name = "GameSpeed"
@@ -337,6 +351,10 @@ func _ready() -> void:
 	GEventBus.ambush_announced.connect(_on_ambush_announced)
 	GEventBus.ambush_sprung.connect(_on_ambush_sprung)
 	GEventBus.ambush_cancelled.connect(_on_ambush_cancelled)
+	GEventBus.boulder_announced.connect(_on_boulder_announced)
+	GEventBus.boulder_released.connect(_on_boulder_released)
+	GEventBus.boulder_struck.connect(_on_boulder_struck)
+	GEventBus.boulder_ended.connect(_on_boulder_ended)
 	GEventBus.tower_aura_pulse.connect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.connect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
@@ -396,6 +414,10 @@ func _exit_tree() -> void:
 	GEventBus.ambush_announced.disconnect(_on_ambush_announced)
 	GEventBus.ambush_sprung.disconnect(_on_ambush_sprung)
 	GEventBus.ambush_cancelled.disconnect(_on_ambush_cancelled)
+	GEventBus.boulder_announced.disconnect(_on_boulder_announced)
+	GEventBus.boulder_released.disconnect(_on_boulder_released)
+	GEventBus.boulder_struck.disconnect(_on_boulder_struck)
+	GEventBus.boulder_ended.disconnect(_on_boulder_ended)
 	GEventBus.tower_aura_pulse.disconnect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.disconnect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
@@ -1158,6 +1180,42 @@ func _on_ambush_cancelled() -> void:
 	if is_instance_valid(_ambush_visual):
 		_ambush_visual.dismiss()
 	_ambush_visual = null
+
+
+## Rolling boulders (2026-12-25): the lane is marked, then the boulder drops in and rolls.
+func _on_boulder_announced(from: Vector2, to: Vector2, warning_seconds: float) -> void:
+	_boulder_visual = RollingBoulderVisual.new()
+	_boulder_visual.name = "RollingBoulder"
+	_dynamic_visuals_root.add_child(_boulder_visual)
+	_boulder_visual.setup(from, to, warning_seconds,
+			_rolling_boulders.boulder.hit_radius_cells * GGrid.get_cell_size(), _rolling_boulders.get_boulder_position,
+			_terrain_lift, _scenery if _terrain_showing() else null)
+
+
+func _on_boulder_released(_from: Vector2, _to: Vector2) -> void:
+	if is_instance_valid(_boulder_visual):
+		_boulder_visual.release()
+	_shake(BOULDER_LAND_TRAUMA)
+
+
+func _on_boulder_struck(at: Vector2) -> void:
+	if is_instance_valid(_boulder_visual):
+		_boulder_visual.strike(at)
+	_shake(BOULDER_HIT_TRAUMA)
+
+
+func _on_boulder_ended(at: Vector2, rolled: bool) -> void:
+	if is_instance_valid(_boulder_visual):
+		_boulder_visual.finish(at, rolled)
+	_boulder_visual = null
+	if rolled:
+		_shake(BOULDER_END_TRAUMA)
+
+
+func _shake(trauma: float) -> void:
+	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
+	if impact != null:
+		impact.shake(trauma)
 
 
 func _on_supply_cache_expired(cache_id: int) -> void:

@@ -694,3 +694,5 @@ TWIST_HEROS_DAY_NAME,Hero's Day
 TWIST_HEROS_DAY_DESC,Your hero deals 75% more damage and moves 15% faster but towers deal 20% less damage
 TWIST_LONG_WATCH_NAME,Long Watch
 TWIST_LONG_WATCH_DESC,Towers reach 2 cells further but deal 15% less damage
+HAZARD_BOULDERS,Hazard: boulders roll up the lane. They crush monsters and your hero alike.
+HUD_TOAST_BOULDER_ANNOUNCED,Rockslide! Stay clear of the marked lane.

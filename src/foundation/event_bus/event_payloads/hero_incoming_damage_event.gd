@@ -16,7 +16,7 @@ extends Resource
 ## "physical" (armor), "fire" / "frost" (elemental resist), anything else is unmitigated.
 @export var damage_type: String = "physical"
 
-## 0 = monster attack. 1 = status effect and 2 = environmental are reserved.
+## 0 = monster attack. 2 = environmental (map hazards). 1 = status effect is reserved.
 @export var source_type: int = 0
 
 ## The attacking monster's entity id, or -1 when not applicable.

@@ -213,6 +213,7 @@ grid_config = SubResource("Resource_grid_twinpass")
 wave_config_path = "res://assets/data/waves/the_twinpass_waves.tres"
 base_wave_count = 9
 recommended_difficulty_tier = 3
+hazard = &"boulders"
 campaign_order = 9
 spawn_count = 2
 path_winding = 0.5

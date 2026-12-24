@@ -48,6 +48,9 @@ extends Resource
 ## Mission events (supply caches, ambush packs) roll on this map. Off on
 ## the_gap so a brand-new player's first run stays calm (user, 2026-12-08).
 @export var mission_events: bool = true
+## Map hazard of this map (map-hazards spec 2026-12-25), named on Mission
+## Select. &"" = none; RollingBoulders.HAZARD_ID = boulders roll up the lane.
+@export var hazard: StringName = &""
 ## design/gdd/mission-select.md "Mission list presentation": "a small flat
 ## environment-motif icon (silhouette-level, not a diorama render)" shown per
 ## card. Optional at load time (null renders as no icon, not an error) since
@@ -73,7 +76,6 @@ var _icon: Texture2D = null
 var _icon_loaded: bool = false
 
 
-## Load-time validation. Called by GameDataRegistry at boot (ADR-0009 pattern).
 ## Whether mission events roll on `mission_id`'s map. Unknown missions (tests,
 ## generated maps) keep them on.
 ## Example: MissionEntry.events_enabled_for(GGameDataRegistry.get_mission_entry("the_gap")) == false
@@ -81,6 +83,13 @@ static func events_enabled_for(entry: MissionEntry) -> bool:
 	return entry == null or entry.mission_events
 
 
+## Localization key of `hazard_id`'s one-line warning.
+## Example: tr(MissionEntry.hazard_key(&"boulders"))
+static func hazard_key(hazard_id: StringName) -> String:
+	return "HAZARD_%s" % String(hazard_id).to_upper()
+
+
+## Load-time validation. Called by GameDataRegistry at boot (ADR-0009 pattern).
 func validate() -> Array[String]:
 	var errors: Array[String] = []
 	if mission_id == "":

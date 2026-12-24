@@ -73,6 +73,7 @@ var _mission_buttons: Dictionary[String, Button] = {}
 var _daily_button: Button = null
 ## The daily's two rules in the config panel; hidden for a normal run.
 var _twists_label: Label = null
+var _hazard_label: Label = null
 var _tier_buttons: Dictionary[int, Button] = {}
 var _modifier_buttons: Dictionary[StringName, Button] = {}
 var _launch_armed: bool = false
@@ -92,6 +93,7 @@ func _ready() -> void:
 	_build_world_backdrop()
 	_apply_chrome_styles()
 	_build_twists_label()
+	_build_hazard_label()
 	_build_intel_section()
 
 	_input_mode_tracker.input_mode_changed.connect(_on_input_mode_changed)
@@ -312,6 +314,27 @@ func _refresh_twists_label() -> void:
 	_twists_label.visible = not lines.is_empty()
 
 
+## The map's own danger under the objective (map-hazards spec 2026-12-25).
+func _build_hazard_label() -> void:
+	_hazard_label = Label.new()
+	_hazard_label.name = "MapHazard"
+	_hazard_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hazard_label.add_theme_color_override("font_color", ShellChromeStyle.UI_ACCENT)
+	_config_body.add_child(_hazard_label)
+	_config_body.move_child(_hazard_label, _difficulty_header.get_index())
+
+
+func _refresh_hazard_label(entry: MissionEntry) -> void:
+	_hazard_label.visible = entry != null and entry.hazard != &""
+	if _hazard_label.visible:
+		_hazard_label.text = tr(MissionEntry.hazard_key(entry.hazard))
+
+
+## Test/live-check accessor.
+func get_hazard_label() -> Label:
+	return _hazard_label
+
+
 ## Test/live-check accessor.
 func get_twists_label() -> Label:
 	return _twists_label
@@ -489,6 +512,7 @@ func _refresh_config_panel() -> void:
 		_mission_title_label.text = tr("MISSION_SELECT_DAILY_TAG") % _mission_title_label.text
 	_refresh_objective_label()
 	_refresh_twists_label()
+	_refresh_hazard_label(entry)
 	_refresh_intel(entry)
 	_refresh_tier_button_labels()
 	_refresh_modifier_button_labels()

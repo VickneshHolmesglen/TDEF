@@ -293,6 +293,7 @@ func _ready() -> void:
 	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
 	GEventBus.hero_bombs_changed.connect(_on_hero_bombs_changed)
 	GEventBus.ambush_announced.connect(_on_ambush_announced)
+	GEventBus.boulder_announced.connect(_on_boulder_announced)
 	GEventBus.swarm_released.connect(_on_swarm_released)
 	GEventBus.gold_stolen.connect(_on_gold_stolen)
 	GEventBus.monsters_raised.connect(_on_monsters_raised)
@@ -394,6 +395,7 @@ func _exit_tree() -> void:
 	GEventBus.supply_cache_collected.disconnect(_on_supply_cache_collected)
 	GEventBus.hero_bombs_changed.disconnect(_on_hero_bombs_changed)
 	GEventBus.ambush_announced.disconnect(_on_ambush_announced)
+	GEventBus.boulder_announced.disconnect(_on_boulder_announced)
 	if GEventBus.swarm_released.is_connected(_on_swarm_released):
 		GEventBus.swarm_released.disconnect(_on_swarm_released)
 	if GEventBus.gold_stolen.is_connected(_on_gold_stolen):
@@ -1786,6 +1788,11 @@ func _on_hero_bombs_changed(count: int, capacity: int, gained: bool) -> void:
 ## Ambush groups (2026-12-08): warn that a pack is breaking in from the flank.
 func _on_ambush_announced(_approach: PackedVector2Array, _warning_seconds: float, pack_size: int) -> void:
 	_show_toast(tr("HUD_TOAST_AMBUSH_ANNOUNCED") % pack_size)
+
+
+## Map hazards (2026-12-25): the lane marks and the rumble warn of every boulder.
+func _on_boulder_announced(_from: Vector2, _to: Vector2, _warning_seconds: float) -> void:
+	_show_toast(tr("HUD_TOAST_BOULDER_ANNOUNCED"))
 
 
 ## Swarm waves (2026-12-15): name the swarm pouring out of the spawn.

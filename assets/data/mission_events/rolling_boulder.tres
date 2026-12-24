@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RollingBoulderResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/mission_events/rolling_boulder_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+first_wave = 2
+first_delay = 9.0
+interval_min = 14.0
+interval_max = 20.0
+warning_seconds = 2.6
+speed_cells = 4.5
+hit_radius_cells = 0.7
+min_run_cells = 3
+max_run_cells = 8
+damage_share_standard = 0.35
+damage_share_elite = 0.15
+damage_share_boss = 0.03
+stun_seconds = 0.7
+knockback_cells = 1.0
+hero_damage_share = 0.18

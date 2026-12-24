@@ -485,6 +485,11 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.supply_cache_collected, func(_a: int, _b: Vector2, _c: int, _d: int) -> void: dispatch_cue(&"supply_cache_opened"))
 	_wire(GEventBus.ambush_announced, func(_a: PackedVector2Array, _b: float, _c: int) -> void: dispatch_cue(&"ambush_announced"))
 	_wire(GEventBus.ambush_sprung, func(_a: Vector2, _b: int) -> void: dispatch_cue(&"ambush_sprung"))
+	_wire(GEventBus.boulder_announced, func(_a: Vector2, _b: Vector2, _c: float) -> void: dispatch_cue(&"boulder_announced"))
+	_wire(GEventBus.boulder_released, func(_a: Vector2, _b: Vector2) -> void: dispatch_cue(&"boulder_released"))
+	_wire(GEventBus.boulder_ended, func(_a: Vector2, rolled: bool) -> void:
+			if rolled:
+				dispatch_cue(&"boulder_ended"))
 	# Ambush burrowers (2026-12-19) burst out with the ambush cue.
 	_wire(GEventBus.burrower_surfaced, func(_a: int, _b: Vector2) -> void: dispatch_cue(&"ambush_sprung"))
 	# Sky drops (2026-12-20) dive in with the same ambush cue.

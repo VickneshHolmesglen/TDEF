@@ -336,6 +336,22 @@ signal birds_scattered(world_position: Vector2)
 ## Key subscribers: MissionScene (crate visual fades out).
 signal supply_cache_expired(cache_id: int)
 
+## Map hazards (2026-12-25): the lane from `from` to `to` (world units) is marked;
+## a boulder starts rolling along it in `warning_seconds`.
+## Emitted by: RollingBoulders. Key subscribers: MissionScene (lane marks and
+## boulder), MissionHud (toast), audio.
+signal boulder_announced(from: Vector2, to: Vector2, warning_seconds: float)
+
+## The marked boulder started to roll. Key subscribers: MissionScene, audio.
+signal boulder_released(from: Vector2, to: Vector2)
+
+## The boulder ran into a monster or the hero at `at`. Key subscribers: MissionScene.
+signal boulder_struck(at: Vector2)
+
+## The boulder is gone: it broke up at `at` after rolling (`rolled`), or the
+## warning was withdrawn. Key subscribers: MissionScene, audio.
+signal boulder_ended(at: Vector2, rolled: bool)
+
 ## Path traps (2026-12-13): the player armed trap `trap_kind` in the build
 ## list (&"" disarms). Key subscribers: MissionScene (placement cursor).
 signal trap_selected(trap_kind: StringName)
