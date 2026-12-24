@@ -734,7 +734,7 @@ func set_water_immunity(immune: bool) -> void:
 ## Emits hero_water_debuff_changed on each on/off edge.
 func _tick_water_debuff(delta: float) -> void:
 	var was_active: bool = water_debuff_remaining > 0.0
-	if not _water_immune and GGrid.is_water(GGrid.world_to_cell(global_position)):
+	if not _water_immune and GGrid.is_wading(GGrid.world_to_cell(global_position)):
 		water_debuff_remaining = TerrainTuning.load_default().water_hero_linger_seconds
 	else:
 		water_debuff_remaining = maxf(0.0, water_debuff_remaining - delta)

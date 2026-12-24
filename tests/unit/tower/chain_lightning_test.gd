@@ -60,6 +60,18 @@ func test_chain_jumps_to_the_nearest_unstruck_monster_each_time() -> void:
 	assert_array(Array(struck)).contains_exactly([1, 2, 3, 5])
 
 
+func test_chain_leaps_further_from_a_flooded_monster() -> void:
+	var state: TowerMissionState = _state(1)
+	for i: int in 5:
+		_monster(i + 1, Vector2(500.0 + 60.0 * i, 500.0))
+	var flooded: Array[Vector2i] = [GGrid.world_to_cell(Vector2(500.0, 500.0))]
+	GGrid.set_flooded_cells(flooded)
+	var struck: PackedInt32Array = _ts._apply_chain(state, 1, 100.0, false, false)
+	flooded.clear()
+	GGrid.set_flooded_cells(flooded)
+	assert_int(struck.size()).is_equal(2 + TerrainTuning.load_default().flood_chain_jumps)
+
+
 func test_chain_damage_falls_off_per_jump() -> void:
 	var state: TowerMissionState = _state(3)
 	_monster(1, Vector2(500.0, 500.0))

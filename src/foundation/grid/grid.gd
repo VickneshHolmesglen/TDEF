@@ -27,6 +27,9 @@ var _cell_types: Dictionary[Vector2i, int] = {}
 # and water cells (absent = dry). Hills block walking; water blocks building.
 var _heights: Dictionary[Vector2i, int] = {}
 var _water: Dictionary[Vector2i, bool] = {}
+# Cells under a passing flood (map-hazards spec 2026-12-25). Only wading reads
+# it: building, paths and terrain keep to _water.
+var _flooded: Dictionary[Vector2i, bool] = {}
 var _occupancy: Dictionary[Vector2i, int] = {}
 # Free placement (ADR-0005 amendment 2026-11-04). _occupancy above holds each
 # tower's LOGICAL cells (its square rounded to the grid: single owner, what
@@ -65,6 +68,7 @@ func initialize(config: GridConfig) -> void:
 		_cell_types[cell] = config.cells[cell]
 	_heights = config.heights.duplicate()
 	_water = config.water.duplicate()
+	_flooded.clear()
 	_occupancy.clear()
 	_tower_rects.clear()
 	_tower_cover.clear()
@@ -243,6 +247,28 @@ func get_height_level(cell: Vector2i) -> int:
 ## True if the cell is water (a river; a PATH cell with water is a ford).
 func is_water(cell: Vector2i) -> bool:
 	return _water.get(cell, false)
+
+
+## Lays a flood over `cells`, replacing the last one; an empty list ends it.
+## Allowed in every grid state: it changes who wades, never the layout.
+## Written by RisingWater only.
+## Example: GGrid.set_flooded_cells([Vector2i(3, 5), Vector2i(4, 5)])
+func set_flooded_cells(cells: Array[Vector2i]) -> void:
+	_flooded.clear()
+	for cell: Vector2i in cells:
+		_flooded[cell] = true
+
+
+## True while a flood covers the cell.
+## Example: if GGrid.is_flooded(cell): jumps += 2
+func is_flooded(cell: Vector2i) -> bool:
+	return _flooded.has(cell)
+
+
+## True if whoever walks the cell wades: river, ford or flood.
+## Example: if GGrid.is_wading(GGrid.world_to_cell(position)): speed *= 0.6
+func is_wading(cell: Vector2i) -> bool:
+	return is_water(cell) or is_flooded(cell)
 
 
 ## Height level shared by every cell a size-cell square centred on `center`

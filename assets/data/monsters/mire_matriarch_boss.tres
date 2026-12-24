@@ -27,3 +27,4 @@ phase2_attack_interval_mult = 0.65
 phase2_title_key = "BOSS_PHASE_MATRIARCH"
 split_into_monster_id = &"bog_slime_great"
 split_count = 2
+swims = true

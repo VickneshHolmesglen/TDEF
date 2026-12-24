@@ -50,7 +50,8 @@ extends Resource
 @export var mission_events: bool = true
 ## Map hazard of this map (map-hazards spec 2026-12-25), named on Mission
 ## Select. &"" = none; RollingBoulders.HAZARD_ID = boulders roll up the lane,
-## LavaVents.HAZARD_ID = vents on the lane erupt.
+## LavaVents.HAZARD_ID = vents on the lane erupt, RisingWater.HAZARD_ID = the
+## rivers flood the lane.
 @export var hazard: StringName = &""
 ## design/gdd/mission-select.md "Mission list presentation": "a small flat
 ## environment-motif icon (silhouette-level, not a diorama render)" shown per

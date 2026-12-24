@@ -15,6 +15,10 @@ const DEFAULT_PATH: String = "res://assets/data/terrain/terrain_tuning.tres"
 @export var water_hero_speed_mult: float = 0.7
 ## Seconds the hero's water debuff lasts after leaving the water.
 @export var water_hero_linger_seconds: float = 3.0
+## Speed multiplier of swimming monsters (MonsterResource.swims) in a flood.
+@export var flood_swimmer_speed_mult: float = 1.25
+## Extra jumps of a lightning chain that strikes a monster standing in a flood.
+@export var flood_chain_jumps: int = 2
 ## Generation floor: share of interior cells that must stay buildable.
 @export var min_buildable_share: float = 0.40
 ## Visual height of one level, in cells (presentation only).

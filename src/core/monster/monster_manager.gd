@@ -844,6 +844,21 @@ func apply_dot(target_monster_id: int, effect_type: String, effect_value: float,
 	_resolve_reactions(entity, was_chilled, 0.0, false, effect_type, source)
 
 
+## Puts out every burn on the monster (flood water, map-hazards spec
+## 2026-12-25). Returns true if it was burning.
+## Example: `if manager.douse(entity_id): puff_of_steam()`
+func douse(target_monster_id: int) -> bool:
+	var entity: MonsterEntity = _live_entity(target_monster_id)
+	if entity == null:
+		return false
+	var was_burning: bool = false
+	for i: int in range(entity.active_status_effects.size() - 1, -1, -1):
+		if entity.active_status_effects[i].effect_type == "burn":
+			entity.active_status_effects.remove_at(i)
+			was_burning = true
+	return was_burning
+
+
 ## damage-status.md Formula D6. speed_multiplier is 1.0 - effect_value, floored
 ## at SPEED_MULTIPLIER_FLOOR — never applied by mutating scaled_speed (immutable
 ## after spawn per ADR-0006).
@@ -903,8 +918,12 @@ func _effective_speed(entity: MonsterEntity) -> float:
 		multiplier *= entity.resource.flee_speed_multiplier
 	# Wading (spec 2026-11-07-3d-terrain §4.3): positional, only while in water;
 	# flyers pass over. Terrain is read from the GGrid autoload, like TowerSystem.
-	if not entity.resource.is_flying() and GGrid.is_water(GGrid.world_to_cell(entity.path_anchor)):
-		multiplier *= TerrainTuning.load_default().water_monster_speed_mult
+	if not entity.resource.is_flying():
+		var cell: Vector2i = GGrid.world_to_cell(entity.path_anchor)
+		if entity.resource.swims and GGrid.is_flooded(cell):
+			multiplier *= TerrainTuning.load_default().flood_swimmer_speed_mult
+		elif GGrid.is_wading(cell):
+			multiplier *= TerrainTuning.load_default().water_monster_speed_mult
 	return entity.scaled_speed * multiplier
 
 

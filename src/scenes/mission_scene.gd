@@ -127,6 +127,7 @@ var _boulder_visual: RollingBoulderVisual = null
 var _lava_vents: LavaVents = null
 ## One per vent, in LavaVents' order.
 var _lava_vent_visuals: Array[LavaVentVisual] = []
+var _flood_visual: RisingWaterVisual = null
 var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
@@ -307,6 +308,11 @@ func _ready() -> void:
 	_lava_vents.hero_max_hp_source = _hero.get_max_hp
 	_lava_vents.hero_invulnerable_source = _hero.is_invulnerable
 	_gameplay_root.add_child(_lava_vents)
+	# Map hazard (2026-12-25): the rivers flood the lane on The Mirefen.
+	var rising_water := RisingWater.new()
+	rising_water.name = "RisingWater"
+	rising_water.monster_manager = _monster_manager
+	_gameplay_root.add_child(rising_water)
 	# Fast-forward (1x/2x/3x); the HUD's speed button finds it via GameSpeed.GROUP_NAME.
 	var game_speed := GameSpeed.new()
 	game_speed.name = "GameSpeed"
@@ -372,6 +378,10 @@ func _ready() -> void:
 	GEventBus.lava_vents_warned.connect(_on_lava_vents_warned)
 	GEventBus.lava_vents_erupted.connect(_on_lava_vents_erupted)
 	GEventBus.lava_vents_cooled.connect(_on_lava_vents_cooled)
+	GEventBus.flood_warned.connect(_on_flood_warned)
+	GEventBus.flood_risen.connect(_on_flood_risen)
+	GEventBus.flood_receded.connect(_on_flood_receded)
+	GEventBus.flood_doused.connect(_on_flood_doused)
 	GEventBus.tower_aura_pulse.connect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.connect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
@@ -439,6 +449,10 @@ func _exit_tree() -> void:
 	GEventBus.lava_vents_warned.disconnect(_on_lava_vents_warned)
 	GEventBus.lava_vents_erupted.disconnect(_on_lava_vents_erupted)
 	GEventBus.lava_vents_cooled.disconnect(_on_lava_vents_cooled)
+	GEventBus.flood_warned.disconnect(_on_flood_warned)
+	GEventBus.flood_risen.disconnect(_on_flood_risen)
+	GEventBus.flood_receded.disconnect(_on_flood_receded)
+	GEventBus.flood_doused.disconnect(_on_flood_doused)
 	GEventBus.tower_aura_pulse.disconnect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.disconnect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
@@ -1261,6 +1275,32 @@ func _on_lava_vents_erupted(indices: PackedInt32Array, _pool_seconds: float) -> 
 func _on_lava_vents_cooled(indices: PackedInt32Array) -> void:
 	for index: int in indices:
 		_lava_vent_visuals[index].cool()
+
+
+## Rising water (2026-12-25): the rivers creep over their banks, then withdraw.
+func _on_flood_warned(cells: Array[Vector2i], warning_seconds: float) -> void:
+	if is_instance_valid(_flood_visual):
+		_flood_visual.queue_free()
+	_flood_visual = RisingWaterVisual.new()
+	_flood_visual.name = "RisingWater"
+	_dynamic_visuals_root.add_child(_flood_visual)
+	_flood_visual.setup(cells, GGrid, _terrain_lift, _scenery if _terrain_showing() else null)
+	_flood_visual.warn(warning_seconds)
+
+
+func _on_flood_risen(_flood_seconds: float) -> void:
+	if is_instance_valid(_flood_visual):
+		_flood_visual.rise()
+
+
+func _on_flood_receded() -> void:
+	if is_instance_valid(_flood_visual):
+		_flood_visual.recede()
+
+
+func _on_flood_doused(world_position: Vector2) -> void:
+	if is_instance_valid(_flood_visual):
+		_flood_visual.puff(world_position)
 
 
 func _shake(trauma: float) -> void:

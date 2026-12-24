@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RisingWaterResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/mission_events/rising_water_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+first_wave = 2
+first_delay = 8.0
+interval_min = 12.0
+interval_max = 17.0
+warning_seconds = 3.0
+flood_seconds = 10.0

@@ -369,6 +369,23 @@ signal lava_vents_erupted(indices: PackedInt32Array, pool_seconds: float)
 ## Key subscribers: MissionScene, audio.
 signal lava_vents_cooled(indices: PackedInt32Array)
 
+## Rising water (2026-12-25): a river swells and covers `cells` in
+## `warning_seconds`. Emitted by: RisingWater. Key subscribers: MissionScene
+## (flood visual), MissionHud (toast), audio.
+signal flood_warned(cells: Array[Vector2i], warning_seconds: float)
+
+## The marked cells are under water for `flood_seconds`.
+## Key subscribers: MissionScene, audio.
+signal flood_risen(flood_seconds: float)
+
+## The water withdrew, or its warning was called off.
+## Key subscribers: MissionScene, audio.
+signal flood_receded()
+
+## The flood put out a burning monster at `world_position` (its first time this
+## flood). Key subscribers: MissionScene (steam puff).
+signal flood_doused(world_position: Vector2)
+
 ## Path traps (2026-12-13): the player armed trap `trap_kind` in the build
 ## list (&"" disarms). Key subscribers: MissionScene (placement cursor).
 signal trap_selected(trap_kind: StringName)

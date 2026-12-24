@@ -9,5 +9,7 @@ hill_range_per_level = 1
 water_monster_speed_mult = 0.6
 water_hero_speed_mult = 0.7
 water_hero_linger_seconds = 3.0
+flood_swimmer_speed_mult = 1.25
+flood_chain_jumps = 2
 min_buildable_share = 0.4
 height_per_level_cells = 0.5

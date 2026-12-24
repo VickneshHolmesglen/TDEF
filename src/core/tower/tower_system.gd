@@ -1128,6 +1128,7 @@ func _apply_splash_damage(state: TowerMissionState, primary_id: int, blast_cente
 ## effect (same rule as splash) and counts toward damage_dealt but not
 ## shots_fired. Emits tower_chain_arced with the struck ids when at least one
 ## jump happened. Returns the ids struck, primary first.
+## A primary standing in a flood adds TerrainTuning.flood_chain_jumps jumps.
 ## Example: _apply_chain(state, 7, 15.0, false, false) -> [7, 9, 4]
 func _apply_chain(state: TowerMissionState, primary_id: int, damage: float, is_siege: bool,
 		is_crit: bool) -> PackedInt32Array:
@@ -1136,7 +1137,10 @@ func _apply_chain(state: TowerMissionState, primary_id: int, damage: float, is_s
 		return struck
 	var from: Vector2 = _monster_position(primary_id)
 	var jump_damage: float = damage
-	for _jump: int in state.weapon.chain_count:
+	var jumps: int = state.weapon.chain_count
+	if GGrid.is_flooded(GGrid.world_to_cell(from)):  # water carries the current
+		jumps += TerrainTuning.load_default().flood_chain_jumps
+	for _jump: int in jumps:
 		var best_id: int = -1
 		var best_distance: float = INF
 		for entity_id: int in _monster_cache:

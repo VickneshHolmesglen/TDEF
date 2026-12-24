@@ -18,3 +18,4 @@ boss_attack_range_cells = 2
 base_damage = 30.0
 base_attack_interval = 2.5
 hero_attack_windup_seconds = 0.9
+swims = true

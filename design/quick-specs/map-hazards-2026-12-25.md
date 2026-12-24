@@ -1,6 +1,6 @@
 # Map hazards
 
-Date: 2026-12-25. Status: **slices 1 (rolling boulders) and 2 (lava vents) built**; rising water to come.
+Date: 2026-12-25. Status: **all three slices built** (rolling boulders, lava vents, rising water).
 
 ## Why
 
@@ -34,9 +34,17 @@ Numbers: `assets/data/mission_events/rolling_boulder.tres`. Rules: `rolling_boul
 
 Numbers: `assets/data/mission_events/lava_vent.tres`. Rules: `lava_vents.gd`. Looks: `lava_vent_visual.gd` and `lava_vent.gdshader`.
 
-## Next slice
+## Slice 3: rising water (The Mirefen)
 
-3. Rising water (The Mirefen): the river swells for part of a wave and slows whatever wades through it.
+- One of the map's rivers, picked at random each time, swells and floods every ground-level cell touching it, lane included. Only one rises at a time: both together drowned 13 of 21 lane cells in a live check.
+- First warning 8 s into the wave, then 12 to 17 s after the water withdrew. A dashed line shows how far it will reach while the water creeps toward it for 3 s. The flood then stands for 10 s. It rounds off its outer corners a little, but the whole cell counts.
+- Walkers wade at 60 % speed and the hero at 70 %, exactly as in the river. Flyers pass over. Nobody loses HP: unlike the other two hazards, this one changes how fast things move and what your towers are worth.
+- Fires go out: a burning walker in the flood loses its burn (poison stays). A burn that lands there can still set off a Scald or Combust.
+- Lightning leaps further: a chain that strikes a monster in the flood makes 2 extra jumps.
+- Bog beasts swim: Bog Lurkers and the Mire Matriarch move at 125 % speed in the flood. Permanent fords still slow them as before.
+- Building rules don't change while the water is up, and towers are never touched.
+
+Numbers: `assets/data/mission_events/rising_water.tres` (timing) and `assets/data/terrain/terrain_tuning.tres` (what the flood does). Rules: `rising_water.gd`, which marks cells on `Grid` (`is_flooded`, `is_wading`). Looks: `rising_water_visual.gd` and `rising_water.gdshader`.
 
 ## Not measured
 

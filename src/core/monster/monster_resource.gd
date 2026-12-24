@@ -156,6 +156,10 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 ## With nothing to steal it breaches like any other monster. 0 = not a thief.
 @export var steal_gold: int = 0
 @export var flee_speed_multiplier: float = 1.0
+## Swimmer (2026-12-25, map hazards): a flood speeds it up
+## (TerrainTuning.flood_swimmer_speed_mult) instead of slowing it. Permanent
+## fords still slow it like any walker.
+@export var swims: bool = false
 
 ## Necromancer (2026-12-16): every raise_interval_seconds it raises up to
 ## raise_count monsters that died within raise_radius_cells of it in the last
