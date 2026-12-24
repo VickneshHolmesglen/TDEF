@@ -3,7 +3,8 @@ extends VBoxContainer
 
 ## Mission panel lines for Endless mode (design/quick-specs/endless-mode-2026-12-24.md):
 ## the gate's remaining strength as text and a bar that flashes when a monster
-## gets through. Hidden in normal missions. Self-subscribing.
+## gets through. In an escort mission (never both) the same lines show the
+## caravan. Hidden in normal missions. Self-subscribing.
 ##
 ## Example: chrome.add_child(EndlessGateLine.new())
 
@@ -17,6 +18,8 @@ var _label: Label
 var _bar: ProgressBar
 var _fill: StyleBoxTexture
 var _flash: Tween = null
+## What has to hold: the text of the line, with strength and full strength.
+var _text_key: String = "HUD_ENDLESS_GATE"
 
 
 func _ready() -> void:
@@ -38,11 +41,13 @@ func _ready() -> void:
 	visible = false
 	GEventBus.mission_launched.connect(_on_mission_launched)
 	GEventBus.endless_gate_changed.connect(_on_endless_gate_changed)
+	GEventBus.caravan_strength_changed.connect(_on_caravan_strength_changed)
 
 
 func _exit_tree() -> void:
 	GEventBus.mission_launched.disconnect(_on_mission_launched)
 	GEventBus.endless_gate_changed.disconnect(_on_endless_gate_changed)
+	GEventBus.caravan_strength_changed.disconnect(_on_caravan_strength_changed)
 
 
 ## True when the gate is close to breaking.
@@ -57,9 +62,12 @@ func get_text() -> String:
 
 
 func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, _difficulty_tier: int) -> void:
-	visible = modifiers.has(EndlessWaves.MODIFIER_ID)
+	var escort: bool = modifiers.has(EscortCaravan.MODIFIER_ID)
+	visible = escort or modifiers.has(EndlessWaves.MODIFIER_ID)
 	if visible:
-		var full: int = (load(EndlessTuning.PATH) as EndlessTuning).gate_strength
+		_text_key = "HUD_CARAVAN" if escort else "HUD_ENDLESS_GATE"
+		var full: int = (load(EscortCaravan.NUMBERS_PATH) as EscortCaravanResource).strength if escort \
+				else (load(EndlessTuning.PATH) as EndlessTuning).gate_strength
 		_show_strength(full, full)
 
 
@@ -72,9 +80,16 @@ func _on_endless_gate_changed(strength: int, max_strength: int) -> void:
 	_flash.tween_property(self, "modulate", Color.WHITE, FLASH_SECONDS)
 
 
+func _on_caravan_strength_changed(strength: int, max_strength: int, change: int) -> void:
+	if change < 0:
+		_on_endless_gate_changed(strength, max_strength)
+	else:
+		_show_strength(strength, max_strength)
+
+
 func _show_strength(strength: int, max_strength: int) -> void:
 	var color: Color = WEAK_COLOR if is_weak(strength, max_strength) else STRONG_COLOR
-	_label.text = tr("HUD_ENDLESS_GATE") % [strength, max_strength]
+	_label.text = tr(_text_key) % [strength, max_strength]
 	_label.add_theme_color_override("font_color", color)
 	_fill.modulate_color = color
 	_bar.max_value = max_strength

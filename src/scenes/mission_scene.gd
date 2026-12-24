@@ -78,6 +78,8 @@ const BOULDER_END_TRAUMA: float = 0.3
 const RUBBLE_CLEARED_TRAUMA: float = 0.25
 ## The barrier slamming down on the other lane (2026-12-25).
 const LANE_SWITCH_TRAUMA: float = 0.15
+## A blow on the caravan of an escort mission (2026-12-25).
+const CARAVAN_HIT_TRAUMA: float = 0.12
 ## Lava vents erupting (2026-12-25).
 const LAVA_ERUPT_TRAUMA: float = 0.35
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
@@ -140,6 +142,9 @@ var _lane_fork_visual: LaneForkVisual = null
 ## Night missions (2026-12-25): the lights and the darkness around them.
 var _night_lights: NightLights = null
 var _night_overlay: NightOverlay = null
+## Escort missions (2026-12-25): the caravan's rules and its wagon.
+var _escort_caravan: EscortCaravan = null
+var _caravan_visual: EscortCaravanVisual = null
 var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
@@ -278,12 +283,19 @@ func _ready() -> void:
 	_lane_switch = LaneSwitch.new()
 	_lane_switch.name = "LaneSwitch"
 	_gameplay_root.add_child(_lane_switch)
+	# Escort missions (2026-12-25): the caravan travels up the lane, a leg per wave.
+	_escort_caravan = EscortCaravan.new()
+	_escort_caravan.name = "EscortCaravan"
+	_escort_caravan.monster_manager = _monster_manager
+	_gameplay_root.add_child(_escort_caravan)
+	_lane_switch.blocked_source = _escort_caravan.is_in_fork
 	# Repairing towers (2026-12-24): hold the key beside a damaged tower.
 	var hero_repair := HeroRepair.new()
 	hero_repair.name = "HeroRepair"
 	hero_repair.hero = _hero
 	hero_repair.tower_system = _tower_system
 	hero_repair.rubble = rubble_piles
+	hero_repair.caravan = _escort_caravan
 	_gameplay_root.add_child(hero_repair)
 	# Taunt (2026-12-24): the key pulls the monsters around onto the hero.
 	_hero_taunt = HeroTaunt.new()
@@ -340,6 +352,7 @@ func _ready() -> void:
 	_night_lights.monster_manager = _monster_manager
 	_night_lights.tower_system = _tower_system
 	_night_lights.hero_position_source = _living_hero_position
+	_night_lights.caravan_position_source = _escort_caravan.get_position
 	_gameplay_root.add_child(_night_lights)
 	_tower_system.monster_in_dark_source = _night_lights.is_in_dark
 	_night_overlay = NightOverlay.new()
@@ -419,6 +432,11 @@ func _ready() -> void:
 	GEventBus.rubble_struck.connect(_on_rubble_struck)
 	GEventBus.rubble_cleared.connect(_on_rubble_cleared)
 	GEventBus.hero_rubble_target_changed.connect(_on_hero_rubble_target_changed)
+	GEventBus.caravan_set_out.connect(_on_caravan_set_out)
+	GEventBus.caravan_strength_changed.connect(_on_caravan_strength_changed)
+	GEventBus.caravan_lost.connect(_on_caravan_lost)
+	GEventBus.caravan_delivered.connect(_on_caravan_delivered)
+	GEventBus.hero_caravan_in_reach_changed.connect(_on_hero_caravan_in_reach_changed)
 	GEventBus.lane_fork_placed.connect(_on_lane_fork_placed)
 	GEventBus.lane_switched.connect(_on_lane_switched)
 	GEventBus.lane_switch_denied.connect(_on_lane_switch_denied)
@@ -498,6 +516,11 @@ func _exit_tree() -> void:
 	GEventBus.rubble_struck.disconnect(_on_rubble_struck)
 	GEventBus.rubble_cleared.disconnect(_on_rubble_cleared)
 	GEventBus.hero_rubble_target_changed.disconnect(_on_hero_rubble_target_changed)
+	GEventBus.caravan_set_out.disconnect(_on_caravan_set_out)
+	GEventBus.caravan_strength_changed.disconnect(_on_caravan_strength_changed)
+	GEventBus.caravan_lost.disconnect(_on_caravan_lost)
+	GEventBus.caravan_delivered.disconnect(_on_caravan_delivered)
+	GEventBus.hero_caravan_in_reach_changed.disconnect(_on_hero_caravan_in_reach_changed)
 	GEventBus.lane_fork_placed.disconnect(_on_lane_fork_placed)
 	GEventBus.lane_switched.disconnect(_on_lane_switched)
 	GEventBus.lane_switch_denied.disconnect(_on_lane_switch_denied)
@@ -623,9 +646,11 @@ func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, dif
 
 	var spawn_cells: Array[Vector2i] = GGrid.get_spawn_cells()
 	_hero.global_position = GGrid.cell_to_world(spawn_cells[0]) if not spawn_cells.is_empty() else Vector2.ZERO
+	if not modifiers.has(EscortCaravan.MODIFIER_ID) and is_instance_valid(_caravan_visual):
+		_caravan_visual.queue_free()
 	_set_hero_placeholder_stats()
 	var reward_multiplier: float = DifficultyRewards.multiplier_for_tier(difficulty_tier) \
-			* NightLights.reward_mult_for(modifiers)
+			* NightLights.reward_mult_for(modifiers) * EscortCaravan.reward_mult_for(modifiers)
 	_hero.set_reward_multiplier(reward_multiplier)
 	_resource_economy.set_tier_reward_multiplier(reward_multiplier)
 	_tier_reward_multiplier = reward_multiplier
@@ -1326,7 +1351,42 @@ func _on_lane_switched(_fork: Vector2i, open_lane: int) -> void:
 
 func _on_lane_switch_denied(seconds_left: float) -> void:
 	TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, _lane_fork_visual.get_note_spot(),
-			tr("OVERCHARGE_NOTE_COOLING") % ceili(seconds_left))
+			tr("OVERCHARGE_NOTE_COOLING") % ceili(seconds_left) if seconds_left > 0.0 else tr("LANE_SWITCH_CARAVAN"))
+
+
+## Escort missions (2026-12-25): the wagon stands at the gate from the mission's start.
+func _on_caravan_set_out(_at: Vector2) -> void:
+	if is_instance_valid(_caravan_visual):
+		_caravan_visual.queue_free()
+	_caravan_visual = EscortCaravanVisual.new()
+	_caravan_visual.name = "EscortCaravanVisual"
+	_dynamic_visuals_root.add_child(_caravan_visual)
+	_caravan_visual.setup(_escort_caravan, _terrain_lift, _scenery if _terrain_showing() else null)
+
+
+func _on_caravan_strength_changed(strength: int, max_strength: int, change: int) -> void:
+	if not is_instance_valid(_caravan_visual):
+		return
+	_caravan_visual.show_strength(strength, max_strength, change)
+	if change < 0:
+		_shake(CARAVAN_HIT_TRAUMA)
+
+
+func _on_caravan_lost(_at: Vector2) -> void:
+	if is_instance_valid(_caravan_visual):
+		_caravan_visual.wreck()
+	_shake(BOULDER_LAND_TRAUMA)
+
+
+func _on_caravan_delivered(_at: Vector2) -> void:
+	if is_instance_valid(_caravan_visual):
+		TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, _caravan_visual.position + Vector2(0.0, -90.0),
+				tr("CARAVAN_SAFE"), Color(1.0, 0.86, 0.5))
+
+
+func _on_hero_caravan_in_reach_changed(in_reach: bool) -> void:
+	if is_instance_valid(_caravan_visual):
+		_caravan_visual.show_hint(in_reach)
 
 
 func _on_lane_brambles_changed(cells: Array[Vector2i]) -> void:

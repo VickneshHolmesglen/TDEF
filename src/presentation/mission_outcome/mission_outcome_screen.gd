@@ -72,6 +72,7 @@ var _launched_mission_id: String = ""
 ## Endless mode: whether this attempt is endless, and the best before
 ## it started.
 var _endless: bool = false
+var _caravan_lost: bool = false
 var _endless_best_before: int = 0
 
 
@@ -121,6 +122,7 @@ func _ready() -> void:
 	GEventBus.mission_completion_recorded.connect(_on_mission_completion_recorded)
 	GEventBus.ascension_shards_awarded.connect(_on_ascension_shards_awarded)
 	GEventBus.sanctuary_gold_changed.connect(_on_sanctuary_gold_changed)
+	GEventBus.caravan_lost.connect(_on_caravan_lost)
 	_build_unlock_label()
 
 
@@ -193,9 +195,16 @@ func outcome_lines(mode: Mode) -> PackedStringArray:
 	var lines: PackedStringArray = _unlock_lines.duplicate() if mode == Mode.VICTORY else PackedStringArray()
 	if _endless and mode == Mode.DEFEAT:
 		lines.append_array(_endless_lines())
+	if _caravan_lost and mode == Mode.DEFEAT:
+		lines.append(tr("OUTCOME_CARAVAN_LOST"))
 	if _gold_banked > 0:
 		lines.append(tr("OUTCOME_GOLD_BANKED") % _gold_banked)
 	return lines
+
+
+## Escort missions: a defeat by the caravan says so.
+func _on_caravan_lost(_at: Vector2) -> void:
+	_caravan_lost = true
 
 
 ## How the endless run compares with the best, and the milestone shards it paid.
@@ -247,6 +256,8 @@ func _exit_tree() -> void:
 		GEventBus.ascension_shards_awarded.disconnect(_on_ascension_shards_awarded)
 	if GEventBus.sanctuary_gold_changed.is_connected(_on_sanctuary_gold_changed):
 		GEventBus.sanctuary_gold_changed.disconnect(_on_sanctuary_gold_changed)
+	if GEventBus.caravan_lost.is_connected(_on_caravan_lost):
+		GEventBus.caravan_lost.disconnect(_on_caravan_lost)
 	_cancel_pending_show()
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
@@ -352,6 +363,7 @@ func _on_hero_died() -> void:
 func _on_mission_launched(id: String, modifiers: PackedStringArray, tier: int) -> void:
 	_launched_mission_id = id
 	_endless = modifiers.has(EndlessWaves.MODIFIER_ID)
+	_caravan_lost = false
 	_endless_best_before = GMissionSelect.get_endless_best(id, tier)
 	_open_maps_at_launch = open_maps()
 	_open_tier_at_launch = GMissionSelect.get_highest_unlocked_tier(id)

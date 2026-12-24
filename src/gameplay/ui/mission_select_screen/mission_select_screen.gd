@@ -85,6 +85,8 @@ var _best_time_label: Label
 var _endless_button: Button
 ## Night mission toggle, under Endless.
 var _night_button: Button
+## Escort mission toggle, under Night.
+var _escort_button: Button
 
 
 func _ready() -> void:
@@ -112,6 +114,7 @@ func _ready() -> void:
 
 	_endless_button = _create_launch_toggle("EndlessButton", tr("MISSION_SELECT_ENDLESS_TOOLTIP"), _on_endless_pressed)
 	_night_button = _create_launch_toggle("NightButton", tr("MISSION_SELECT_NIGHT_TOOLTIP"), _on_night_pressed)
+	_escort_button = _create_launch_toggle("EscortButton", tr("MISSION_SELECT_ESCORT_TOOLTIP"), _on_escort_pressed)
 
 	GEventBus.mission_selected.connect(_on_mission_selected)
 	GEventBus.run_modifier_selected.connect(_on_run_modifier_selected)
@@ -528,6 +531,7 @@ func _refresh_config_panel() -> void:
 	_refresh_modifier_button_labels()
 	_refresh_endless_button()
 	_refresh_night_button()
+	_refresh_escort_button()
 
 
 ## TD-mission-001: MissionResource.objective_text had no display path
@@ -808,7 +812,7 @@ func _on_modifier_pressed(modifier_id: StringName) -> void:
 	mission_select.set_run_modifier(modifier_id, steps[next_index])
 
 
-## An on/off launch option under the run modifiers (Endless, Night).
+## An on/off launch option under the run modifiers (Endless, Night, Escort).
 func _create_launch_toggle(node_name: String, tooltip: String, on_pressed: Callable) -> Button:
 	var button := Button.new()
 	button.name = node_name
@@ -852,6 +856,18 @@ func _refresh_night_button() -> void:
 	_style_launch_toggle(_night_button, on)
 
 
+## "Escort: Off / On"; locked until that difficulty is cleared.
+func _refresh_escort_button() -> void:
+	var tier: int = mission_select.difficulty_tier
+	var on: bool = mission_select.is_escort_selected()
+	_escort_button.disabled = not mission_select.is_escort_unlocked(mission_select.get_current_mission_id(), tier)
+	if _escort_button.disabled:
+		_escort_button.text = tr("MISSION_SELECT_ESCORT_LOCKED") % _tier_display_name(tier)
+	else:
+		_escort_button.text = tr("MISSION_SELECT_ESCORT_ON") if on else tr("MISSION_SELECT_ESCORT_OFF")
+	_style_launch_toggle(_escort_button, on)
+
+
 func _style_launch_toggle(button: Button, on: bool) -> void:
 	var box: StyleBox = ShellChromeStyle.skin_button_for(true) if on else _padded_outline_stylebox()
 	box.content_margin_left = 12.0
@@ -868,6 +884,17 @@ func _on_night_pressed() -> void:
 ## Test/live-check accessor.
 func get_night_button() -> Button:
 	return _night_button
+
+
+func _on_escort_pressed() -> void:
+	mission_select.set_escort(not mission_select.is_escort_selected())
+	_disarm_launch()
+	_refresh_config_panel()
+
+
+## Test/live-check accessor.
+func get_escort_button() -> Button:
+	return _escort_button
 
 
 func _on_endless_pressed() -> void:
@@ -925,6 +952,10 @@ func _build_recap_text() -> String:
 			modifier_parts.append("%s: %s" % [_modifier_display_name(modifier_id), _step_label(step_index) if step_index != -1 else str(value)])
 	if mission_select.is_endless_selected():
 		modifier_parts.append(tr("MISSION_SELECT_ENDLESS"))
+	if mission_select.is_night_selected():
+		modifier_parts.append(tr("MISSION_SELECT_NIGHT"))
+	if mission_select.is_escort_selected():
+		modifier_parts.append(tr("MISSION_SELECT_ESCORT"))
 	var modifier_text: String = ", ".join(modifier_parts) if not modifier_parts.is_empty() else tr("MISSION_SELECT_MODIFIERS_NONE")
 	return tr("MISSION_SELECT_RECAP") % [mission_name, _tier_display_name(mission_select.difficulty_tier), modifier_text]
 

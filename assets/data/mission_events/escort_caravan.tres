@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EscortCaravanResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/mission_events/escort_caravan_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strength = 40
+start_share = 0.06
+end_share = 0.7
+speed_cells = 0.5
+rest_speed_cells = 1.5
+reach_cells = 0.9
+blow_interval_s = 1.2
+blow_standard = 1
+blow_elite = 3
+blow_boss = 4
+camp_repair_share = 0.2
+hammer_points = 1
+lantern_cells = 1.5
+reward_mult = 1.25

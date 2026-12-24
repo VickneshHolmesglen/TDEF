@@ -8,6 +8,7 @@ extends Node
 ##   - every placed tower that isn't jammed; Support towers shine furthest, and
 ##     a detection tower lights at least its detection circle,
 ##   - the gate,
+##   - the caravan's lantern in an escort mission,
 ##   - burning monsters, which light themselves and those beside them.
 ## Bosses are always visible. The hero, traps and bombs don't need light.
 ##
@@ -36,6 +37,9 @@ var monster_manager: MonsterManager = null
 var tower_system: TowerSystem = null
 ## -> Vector2, Vector2.INF without a living hero.
 var hero_position_source: Callable = Callable()
+## -> Vector2, the caravan's lantern; Vector2.INF without a caravan. Optional.
+var caravan_position_source: Callable = Callable()
+var _caravan_cells: float = (load(EscortCaravan.NUMBERS_PATH) as EscortCaravanResource).lantern_cells
 ## The grid the gate stands on; defaults to the GGrid autoload.
 var grid: Grid = null
 ## The night's numbers; defaults to NUMBERS_PATH.
@@ -120,6 +124,10 @@ func refresh() -> void:
 		var hero_position: Vector2 = hero_position_source.call()
 		if hero_position != Vector2.INF:
 			_add_light(hero_position, numbers.hero_cells)
+	if caravan_position_source.is_valid():
+		var caravan_position: Vector2 = caravan_position_source.call()
+		if caravan_position != Vector2.INF:
+			_add_light(caravan_position, _caravan_cells)
 	if grid != null:
 		for goal: Vector2i in grid.get_goal_cells():
 			_add_light(grid.cell_to_world(goal), numbers.gate_cells)

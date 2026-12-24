@@ -403,6 +403,28 @@ signal rubble_cleared(cell: Vector2i)
 ## Emitted by: HeroRepair. Key subscribers: MissionScene (key hint).
 signal hero_rubble_target_changed(cell: Vector2i)
 
+## Escort missions (escort-mission spec 2026-12-25): the caravan stands ready on
+## the lane at `at`. Emitted by: EscortCaravan. Key subscribers: MissionScene.
+signal caravan_set_out(at: Vector2)
+
+## It lost (`change` < 0) or regained strength. Emitted by: EscortCaravan.
+## Key subscribers: MissionScene (bar), MissionHud (EndlessGateLine), audio.
+signal caravan_strength_changed(strength: int, max_strength: int, change: int)
+
+## It reached the end of this wave's leg. Key subscribers: MissionScene, audio.
+signal caravan_camped(at: Vector2)
+
+## Its last strength is gone. Key subscribers: WaveManager (DEFEAT),
+## MissionScene (wreck), Mission Outcome screen, audio.
+signal caravan_lost(at: Vector2)
+
+## The mission is won with the caravan safe. Key subscribers: MissionScene.
+signal caravan_delivered(at: Vector2)
+
+## The hero can hammer on the caravan now, or no longer can.
+## Emitted by: HeroRepair. Key subscribers: MissionScene (key hint).
+signal hero_caravan_in_reach_changed(in_reach: bool)
+
 ## Lane switch (2026-12-25): the mission starts with a forked lane; `fork` is
 ## where it splits, or GridConfig.NO_FORK on maps without one.
 ## Emitted by: LaneSwitch. Key subscribers: MissionScene (signpost), MissionHud (toast).
@@ -413,7 +435,8 @@ signal lane_fork_placed(fork: Vector2i)
 ## MonsterManager and AmbushGroups (reroute), MissionScene (signpost), audio.
 signal lane_switched(fork: Vector2i, open_lane: int)
 
-## The switch refused: it is ready again in `seconds_left`.
+## The switch refused: it is ready again in `seconds_left`, or 0 when the
+## caravan stands in the fork (escort missions).
 ## Key subscribers: MissionScene (note over the signpost).
 signal lane_switch_denied(seconds_left: float)
 

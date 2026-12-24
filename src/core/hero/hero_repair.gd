@@ -6,7 +6,8 @@ extends Node
 ## into shape, a share of its max HP per blow. The price is the hero: standing
 ## still, no basic attacks, and any damage taken interrupts the work.
 ## With no damaged tower in reach the same key and blows clear a rubble pile
-## (rubble-piles spec 2026-12-25).
+## (rubble-piles spec 2026-12-25). In an escort mission a damaged caravan comes
+## before both (escort-mission spec 2026-12-25).
 ##
 ## Mission-scoped: MissionScene creates one in _ready() and injects the hero and
 ## the tower system. Nothing is saved. Numbers live in HeroTuning (repair_*).
@@ -17,6 +18,7 @@ extends Node
 ## repair.hero = hero
 ## repair.tower_system = tower_system
 ## repair.rubble = rubble_piles  # optional
+## repair.caravan = escort_caravan  # optional
 ## add_child(repair)
 ## [/codeblock]
 
@@ -24,12 +26,16 @@ var hero: Hero = null
 var tower_system: TowerSystem = null
 ## The map's rubble piles, or null when there is nothing to clear.
 var rubble: RubblePiles = null
+## The caravan of an escort mission, or null.
+var caravan: EscortCaravan = null
 
 var _tuning: HeroTuning = HeroTuning.load_default()
 ## The damaged tower in reach that the key repairs, -1 when there is none.
 var _target_id: int = -1
 ## The rubble pile in reach that the key clears while no tower needs it.
 var _rubble_cell: Vector2i = RubblePiles.NO_CELL
+## True while the damaged caravan is in reach; tower and rubble then wait.
+var _at_caravan: bool = false
 var _working: bool = false
 ## Seconds until the next hammer blow lands, and whether it is being swung.
 var _blow_remaining: float = 0.0
@@ -60,7 +66,12 @@ func get_rubble_target() -> Vector2i:
 	return _rubble_cell
 
 
-## True while the hero is hammering away at get_target() or get_rubble_target().
+## True when the key repairs the caravan right now.
+func is_at_caravan() -> bool:
+	return _at_caravan
+
+
+## True while the hero is hammering away at whatever is in reach.
 func is_working() -> bool:
 	return _working
 
@@ -71,11 +82,15 @@ func tick(delta: float, held: bool) -> void:
 	_interrupted_remaining = maxf(0.0, _interrupted_remaining - delta)
 	var previous: int = _target_id
 	var previous_cell: Vector2i = _rubble_cell
+	var previous_caravan: bool = _at_caravan
+	_set_at_caravan(caravan != null and tower_system.is_wave_active() and hero.get_current_hp() > 0.0 \
+			and caravan.is_repairable_from(hero.global_position, _tuning.repair_range_cells))
 	_set_target(_find_target())
 	_set_rubble_target(_find_rubble())
-	var works: bool = held and (_target_id != -1 or _rubble_cell != RubblePiles.NO_CELL) \
+	var works: bool = held and (_at_caravan or _target_id != -1 or _rubble_cell != RubblePiles.NO_CELL) \
 			and _interrupted_remaining <= 0.0 and hero.can_repair()
-	if works and (not _working or previous != _target_id or previous_cell != _rubble_cell):
+	if works and (not _working or previous != _target_id or previous_cell != _rubble_cell \
+			or previous_caravan != _at_caravan):
 		_start_blow(_tuning.repair_blow_s)
 	_working = works
 	hero.set_repairing(works)
@@ -84,12 +99,19 @@ func tick(delta: float, held: bool) -> void:
 	_blow_remaining -= delta
 	if not _swinging and _blow_remaining <= HeroSwing.windup_seconds(HeroSwing.HAMMER):
 		_swinging = true
-		var at: Vector2 = tower_system.get_tower_position(_target_id) if _target_id != -1 \
-				else rubble.get_center(_rubble_cell)
+		var at: Vector2
+		if _at_caravan:
+			at = caravan.get_position()
+		elif _target_id != -1:
+			at = tower_system.get_tower_position(_target_id)
+		else:
+			at = rubble.get_center(_rubble_cell)
 		hero.play_repair_blow(at, maxf(_blow_remaining, 0.0))
 	if _blow_remaining <= 0.0:
 		_start_blow(_blow_remaining + _tuning.repair_blow_s)
-		if _target_id != -1:
+		if _at_caravan:
+			caravan.repair_blow()
+		elif _target_id != -1:
 			tower_system.repair_tower(_target_id, _tuning.repair_share_per_blow)
 		else:
 			rubble.strike(_rubble_cell)
@@ -103,7 +125,7 @@ func _start_blow(seconds: float) -> void:
 ## Keeps the tower being worked on while it is damaged and in reach, so two
 ## damaged neighbours don't trade the hammer; otherwise the nearest one.
 func _find_target() -> int:
-	if not tower_system.is_wave_active() or hero.get_current_hp() <= 0.0:
+	if _at_caravan or not tower_system.is_wave_active() or hero.get_current_hp() <= 0.0:
 		return -1
 	if _working and tower_system.is_repairable_from(_target_id, hero.global_position, _tuning.repair_range_cells):
 		return _target_id
@@ -112,11 +134,18 @@ func _find_target() -> int:
 
 ## A damaged tower always comes first; the pile being worked on is kept.
 func _find_rubble() -> Vector2i:
-	if rubble == null or _target_id != -1 or not tower_system.is_wave_active() or hero.get_current_hp() <= 0.0:
+	if rubble == null or _at_caravan or _target_id != -1 or not tower_system.is_wave_active() or hero.get_current_hp() <= 0.0:
 		return RubblePiles.NO_CELL
 	if _working and rubble.is_in_reach(_rubble_cell, hero.global_position):
 		return _rubble_cell
 	return rubble.nearest(hero.global_position)
+
+
+func _set_at_caravan(in_reach: bool) -> void:
+	if in_reach == _at_caravan:
+		return
+	_at_caravan = in_reach
+	GEventBus.hero_caravan_in_reach_changed.emit(in_reach)
 
 
 func _set_rubble_target(cell: Vector2i) -> void:

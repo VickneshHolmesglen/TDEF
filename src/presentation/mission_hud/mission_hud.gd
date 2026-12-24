@@ -460,6 +460,8 @@ func _on_mission_launched_show_combat_cluster(_mission_id: String, modifiers: Pa
 	_combat_cluster.visible = true
 	if modifiers.has(NightLights.MODIFIER_ID):
 		_show_toast(tr("HUD_TOAST_NIGHT"))
+	if modifiers.has(EscortCaravan.MODIFIER_ID):
+		_show_toast(tr("HUD_TOAST_ESCORT"))
 
 
 ## AC-2/AC-3: mount on IDLE->SCOUT (reset + become visible), unmount on entry
@@ -1539,7 +1541,7 @@ func _build_right_column() -> void:
 	if gold_icon != null:
 		gold_icon.custom_minimum_size = Vector2(24, 24)
 
-	var gate_line := EndlessGateLine.new()  # self-subscribing, Endless mode only
+	var gate_line := EndlessGateLine.new()  # self-subscribing, Endless and escort missions only
 	chrome.add_child(gate_line)
 	chrome.move_child(gate_line, _wave_label.get_index() + 1)
 

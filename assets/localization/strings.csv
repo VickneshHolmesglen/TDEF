@@ -713,3 +713,14 @@ MISSION_SELECT_NIGHT_OFF,Night: Off
 MISSION_SELECT_NIGHT_LOCKED,Night: clear %s first
 MISSION_SELECT_NIGHT_TOOLTIP,"Towers can't shoot monsters in the dark. Every tower lights the ground around it, Support towers furthest, and so do you, the gate and burning monsters. Pays 20% more XP and drops."
 HUD_TOAST_NIGHT,Night! Towers only shoot what is lit.
+MISSION_SELECT_NIGHT,Night
+MISSION_SELECT_ESCORT,Escort
+MISSION_SELECT_ESCORT_ON,Escort: On  ·  +25% XP and drops
+MISSION_SELECT_ESCORT_OFF,Escort: Off
+MISSION_SELECT_ESCORT_LOCKED,Escort: clear %s first
+MISSION_SELECT_ESCORT_TOOLTIP,"A caravan leaves the gate and travels up the lane, one stretch per wave. Monsters strike it as they pass; lose it and the mission is lost. Hammer it back into shape with the repair key. Pays 25% more XP and drops. Can't be combined with Endless."
+HUD_TOAST_ESCORT,Protect the caravan! It follows the dotted line.
+HUD_CARAVAN,Caravan: %d/%d
+OUTCOME_CARAVAN_LOST,The caravan was lost
+CARAVAN_SAFE,The caravan is safe!
+LANE_SWITCH_CARAVAN,The caravan is in the fork

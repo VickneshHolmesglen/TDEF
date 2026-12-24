@@ -29,6 +29,9 @@ var numbers: LaneSwitchResource = null
 var grid: Grid = null
 ## Who plans the routes; defaults to the GPathfindingSystem autoload.
 var pathfinding: PathfindingSystem = null
+## Optional: returns true while the switch may not be flipped (the caravan of an
+## escort mission stands in the fork).
+var blocked_source: Callable = Callable()
 
 var _cooldown_left: float = 0.0
 var _wave_running: bool = false
@@ -81,12 +84,16 @@ func is_signpost_at(point: Vector2) -> bool:
 
 
 ## Opens the closed lane and closes the open one. Returns false on a map
-## without a fork, before the routes stand, and while the switch is not ready.
+## without a fork, before the routes stand, while the switch is not ready and
+## while blocked_source says so.
 func try_switch() -> bool:
 	if not has_fork() or not pathfinding.is_templates_ready():
 		return false
 	if _cooldown_left > 0.0:
 		GEventBus.lane_switch_denied.emit(_cooldown_left)
+		return false
+	if blocked_source.is_valid() and blocked_source.call():
+		GEventBus.lane_switch_denied.emit(0.0)
 		return false
 	var opened: int = 1 - grid.get_open_lane()
 	grid.open_lane(opened)

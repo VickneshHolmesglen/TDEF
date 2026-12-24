@@ -151,6 +151,9 @@ var _endless_best: Dictionary[String, Dictionary] = {}
 ## Night missions (night-missions spec 2026-12-25): the CURRENT selection is
 ## played in the dark.
 var _night: bool = false
+## Escort missions (escort-mission spec 2026-12-25): the CURRENT selection sends
+## a caravan along. Never together with Endless, which has no last camp.
+var _escort: bool = false
 var _runtime_endless_best: int = 0
 var _endless_tuning: EndlessTuning = preload("res://assets/data/endless/endless_tuning.tres")
 
@@ -337,6 +340,7 @@ func is_endless_unlocked(mission_id: String, tier: int) -> bool:
 ## Turns Endless on or off for the current selection; ignored while it is locked.
 func set_endless(enabled: bool) -> void:
 	_endless = enabled and is_endless_unlocked(_current_mission_id, difficulty_tier)
+	_escort = _escort and not _endless
 	_end_daily()
 
 
@@ -359,6 +363,25 @@ func set_night(enabled: bool) -> void:
 
 func is_night_selected() -> bool:
 	return _night
+
+
+## Escort opens on a map and difficulty once that difficulty is cleared there,
+## the same rule as Endless and Night.
+## Example: is_escort_unlocked("the_gap", 1) is true once The Gap is cleared on Normal.
+func is_escort_unlocked(mission_id: String, tier: int) -> bool:
+	return is_endless_unlocked(mission_id, tier)
+
+
+## Turns Escort on or off for the current selection; ignored while it is
+## locked. Turning it on turns Endless off, and the other way round.
+func set_escort(enabled: bool) -> void:
+	_escort = enabled and is_escort_unlocked(_current_mission_id, difficulty_tier)
+	_endless = _endless and not _escort
+	_end_daily()
+
+
+func is_escort_selected() -> bool:
+	return _escort
 
 
 ## Most waves survived in Endless on this map and difficulty, 0 if never played.
@@ -487,6 +510,7 @@ func select_mission(mission_id: String) -> void:
 	_end_daily()
 	_endless = false
 	_night = false
+	_escort = false
 	_run_modifiers.clear()
 	var entry: MissionEntry = GGameDataRegistry.get_mission_entry(mission_id)
 	var recommended: int = entry.recommended_difficulty_tier if entry != null else 1
@@ -523,6 +547,7 @@ func set_difficulty_tier(tier: int) -> void:
 	difficulty_tier = tier
 	_endless = _endless and is_endless_unlocked(_current_mission_id, tier)
 	_night = _night and is_night_unlocked(_current_mission_id, tier)
+	_escort = _escort and is_escort_unlocked(_current_mission_id, tier)
 	_end_daily()
 
 
@@ -590,6 +615,8 @@ func confirm_launch() -> void:
 		modifiers.append(EndlessWaves.MODIFIER_ID)
 	if _night:
 		modifiers.append(NightLights.MODIFIER_ID)
+	if _escort:
+		modifiers.append(EscortCaravan.MODIFIER_ID)
 	for twist: StringName in _twists:
 		modifiers.append(twist)
 	state = State.LAUNCHED
@@ -812,6 +839,7 @@ func reset_to_defaults() -> void:
 	_completion_ledger.clear()
 	_endless = false
 	_night = false
+	_escort = false
 	_endless_best.clear()
 	_runtime_endless_best = 0
 	_held_shards = 0

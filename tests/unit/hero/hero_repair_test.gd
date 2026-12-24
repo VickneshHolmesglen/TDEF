@@ -183,3 +183,25 @@ func test_hero_repair_sparks_free_themselves() -> void:
 		await get_tree().process_frame
 		fx._process(TowerRepairSparks.LIFETIME)
 		assert_bool(fx.is_queued_for_deletion()).is_true()
+
+
+## Escort missions (escort-mission spec 2026-12-25): the caravan comes first.
+func test_hero_repair_hammers_a_damaged_caravan_before_a_tower() -> void:
+	_tower(1, Vector2(20.0, 0.0), 50.0)
+	var caravan := EscortCaravan.new()
+	caravan.lane_source = func() -> Array[Vector2i]: return []
+	add_child(caravan)
+	caravan.set_physics_process(false)
+	caravan._escort = true
+	caravan._points = PackedVector2Array([HERO_AT, HERO_AT + Vector2(200.0, 0.0)])
+	caravan._length = 200.0
+	caravan._strength = caravan.numbers.strength - 2
+	_repair.caravan = caravan
+	_work(1)
+	assert_bool(_repair.is_at_caravan()).is_true()
+	assert_int(_repair.get_target()).is_equal(-1)
+	_work(3)
+	assert_int(caravan.get_strength()).is_equal(caravan.numbers.strength)
+	assert_bool(_repair.is_at_caravan()).is_false()
+	assert_int(_repair.get_target()).is_equal(1)
+	caravan.free()
