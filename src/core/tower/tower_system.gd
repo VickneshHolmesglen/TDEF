@@ -110,6 +110,9 @@ var _current_phase: Phase = Phase.UNKNOWN
 ## see _on_monster_spawned()'s own doc comment for the is_armored bugfix
 ## that came with them.
 var _monster_cache: Dictionary = {}
+## Night missions (2026-12-25): monster_in_dark_source(entity_id) -> bool, true
+## while no light reaches the monster (NightLights.is_in_dark). Unset = daylight.
+var monster_in_dark_source: Callable = Callable()
 ## Hero cell for the stealth reveal rule (2026-11-02). (-1, -1) = no living Hero.
 var _hero_cell: Vector2i = Vector2i(-1, -1)
 
@@ -859,6 +862,12 @@ func is_in_range_at(tower_pos: Vector2, enemy_pos: Vector2, focus: FocusComponen
 
 ## World centre a tower measures its ranges from: its true square centre, or
 ## its cell's centre for a state built without place_tower_at() (unit fixtures).
+## Example: _tower_system.center_of(state) -> Vector2(96, 96)
+func center_of(state: TowerMissionState) -> Vector2:
+	return _tower_center(state)
+
+
+## As center_of(), for this file's own hot paths.
 func _tower_center(state: TowerMissionState) -> Vector2:
 	if state.world_position != Vector2.ZERO:
 		return state.world_position
@@ -1399,6 +1408,7 @@ static func prefers_flyers(foundation: FoundationComponent) -> bool:
 ##   * A stealthed monster is only targetable while the Hero is within its
 ##     reveal radius (MonsterManager.is_revealed, the same rule the sprite fade uses)
 ##     or inside a detection tower's circle (is_detected).
+##   * In a night mission a monster in the dark can't be targeted (NightLights).
 ## `entity_id` (optional) lets the reveal rule use the monster's live position;
 ## without it the cached cell's centre is used.
 func can_target(state: TowerMissionState, entry: Dictionary, entity_id: int = -1) -> bool:
@@ -1406,6 +1416,8 @@ func can_target(state: TowerMissionState, entry: Dictionary, entity_id: int = -1
 		return false
 	if entity_id >= 0 and monster_targetable_source.is_valid() 			and not monster_targetable_source.call(entity_id):
 		return false  # burrowed underground
+	if entity_id >= 0 and monster_in_dark_source.is_valid() and monster_in_dark_source.call(entity_id):
+		return false  # night mission: no light on it
 	if entry.get("stealthed", false):
 		var pos: Vector2 = _monster_position(entity_id) if _monster_cache.has(entity_id) \
 				else _grid.cell_to_world(entry["cell"] as Vector2i)

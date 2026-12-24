@@ -708,3 +708,8 @@ MISSION_LANE_FORK,"The lane forks and only one way is open. Press X or click the
 HUD_TOAST_LANE_FORK,The lane forks! X or the signpost switches the open way.
 LANE_SWITCH_HINT,X: switch lanes
 LANE_SWITCHED,Lanes switched!
+MISSION_SELECT_NIGHT_ON,Night: On  ·  +20% XP and drops
+MISSION_SELECT_NIGHT_OFF,Night: Off
+MISSION_SELECT_NIGHT_LOCKED,Night: clear %s first
+MISSION_SELECT_NIGHT_TOOLTIP,"Towers can't shoot monsters in the dark. Every tower lights the ground around it, Support towers furthest, and so do you, the gate and burning monsters. Pays 20% more XP and drops."
+HUD_TOAST_NIGHT,Night! Towers only shoot what is lit.

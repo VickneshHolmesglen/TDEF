@@ -83,6 +83,8 @@ var _ascension_button: Button
 var _best_time_label: Label
 ## Endless mode toggle, under the run modifiers.
 var _endless_button: Button
+## Night mission toggle, under Endless.
+var _night_button: Button
 
 
 func _ready() -> void:
@@ -108,7 +110,8 @@ func _ready() -> void:
 	for modifier_id: StringName in RUN_MODIFIER_STEPS.keys():
 		_modifier_buttons[modifier_id] = _create_modifier_button(modifier_id)
 
-	_endless_button = _create_endless_button()
+	_endless_button = _create_launch_toggle("EndlessButton", tr("MISSION_SELECT_ENDLESS_TOOLTIP"), _on_endless_pressed)
+	_night_button = _create_launch_toggle("NightButton", tr("MISSION_SELECT_NIGHT_TOOLTIP"), _on_night_pressed)
 
 	GEventBus.mission_selected.connect(_on_mission_selected)
 	GEventBus.run_modifier_selected.connect(_on_run_modifier_selected)
@@ -524,6 +527,7 @@ func _refresh_config_panel() -> void:
 	_refresh_tier_button_labels()
 	_refresh_modifier_button_labels()
 	_refresh_endless_button()
+	_refresh_night_button()
 
 
 ## TD-mission-001: MissionResource.objective_text had no display path
@@ -804,15 +808,16 @@ func _on_modifier_pressed(modifier_id: StringName) -> void:
 	mission_select.set_run_modifier(modifier_id, steps[next_index])
 
 
-func _create_endless_button() -> Button:
+## An on/off launch option under the run modifiers (Endless, Night).
+func _create_launch_toggle(node_name: String, tooltip: String, on_pressed: Callable) -> Button:
 	var button := Button.new()
-	button.name = "EndlessButton"
+	button.name = node_name
 	button.focus_mode = Control.FOCUS_ALL
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.custom_minimum_size = Vector2(0, 40)
 	button.add_theme_stylebox_override("focus", ShellChromeStyle.skin_focus())
-	button.tooltip_text = tr("MISSION_SELECT_ENDLESS_TOOLTIP")
-	button.pressed.connect(_on_endless_pressed)
+	button.tooltip_text = tooltip
+	button.pressed.connect(on_pressed)
 	_wire_focus_ring(button)
 	_modifier_row.add_child(button)
 	return button
@@ -832,10 +837,37 @@ func _refresh_endless_button() -> void:
 		var best: int = mission_select.get_endless_best(mission_id, tier)
 		if best > 0:
 			_endless_button.text += tr("MISSION_SELECT_ENDLESS_BEST") % best
+	_style_launch_toggle(_endless_button, on)
+
+
+## "Night: Off / On"; locked until that difficulty is cleared.
+func _refresh_night_button() -> void:
+	var tier: int = mission_select.difficulty_tier
+	var on: bool = mission_select.is_night_selected()
+	_night_button.disabled = not mission_select.is_night_unlocked(mission_select.get_current_mission_id(), tier)
+	if _night_button.disabled:
+		_night_button.text = tr("MISSION_SELECT_NIGHT_LOCKED") % _tier_display_name(tier)
+	else:
+		_night_button.text = tr("MISSION_SELECT_NIGHT_ON") if on else tr("MISSION_SELECT_NIGHT_OFF")
+	_style_launch_toggle(_night_button, on)
+
+
+func _style_launch_toggle(button: Button, on: bool) -> void:
 	var box: StyleBox = ShellChromeStyle.skin_button_for(true) if on else _padded_outline_stylebox()
 	box.content_margin_left = 12.0
-	_endless_button.add_theme_stylebox_override("normal", box)
-	_endless_button.add_theme_stylebox_override("hover", box)
+	button.add_theme_stylebox_override("normal", box)
+	button.add_theme_stylebox_override("hover", box)
+
+
+func _on_night_pressed() -> void:
+	mission_select.set_night(not mission_select.is_night_selected())
+	_disarm_launch()
+	_refresh_config_panel()
+
+
+## Test/live-check accessor.
+func get_night_button() -> Button:
+	return _night_button
 
 
 func _on_endless_pressed() -> void:

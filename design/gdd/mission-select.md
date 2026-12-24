@@ -110,6 +110,8 @@ Mission Select subscribes to `mission_phase_changed` only to know when to clear 
 
 **Endless mode (added 2026-12-24, `design/quick-specs/endless-mode-2026-12-24.md`).** A toggle under the run modifiers, open per map and difficulty once that difficulty is cleared. It adds `endless` to the `mission_launched` modifiers. This system records the most waves survived per map and difficulty and pays 3 Ascendant Shards for every 5th wave past the map's own, once ever.
 
+**Night missions (added 2026-12-25, `design/quick-specs/night-missions-2026-12-25.md`).** A second toggle with the same unlock rule as Endless. It adds `night` to the `mission_launched` modifiers: towers only target monsters that some light reaches, and the mission pays 20 % more XP and material drops.
+
 ## Formulas
 
 ### Formula 1: Requested Wave Count Delta

@@ -456,8 +456,10 @@ func _on_planning_cluster_route_updated(routes: Array) -> void:
 ## must become visible (and therefore able to receive input again) once a
 ## mission genuinely launches, not stay permanently hidden after blocking
 ## Mission Select's pre-launch clicks.
-func _on_mission_launched_show_combat_cluster(_mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
+func _on_mission_launched_show_combat_cluster(_mission_id: String, modifiers: PackedStringArray, _difficulty_tier: int) -> void:
 	_combat_cluster.visible = true
+	if modifiers.has(NightLights.MODIFIER_ID):
+		_show_toast(tr("HUD_TOAST_NIGHT"))
 
 
 ## AC-2/AC-3: mount on IDLE->SCOUT (reset + become visible), unmount on entry

@@ -148,6 +148,9 @@ var _daily_streak: int = 0
 ## announced once.
 var _endless: bool = false
 var _endless_best: Dictionary[String, Dictionary] = {}
+## Night missions (night-missions spec 2026-12-25): the CURRENT selection is
+## played in the dark.
+var _night: bool = false
 var _runtime_endless_best: int = 0
 var _endless_tuning: EndlessTuning = preload("res://assets/data/endless/endless_tuning.tres")
 
@@ -341,6 +344,23 @@ func is_endless_selected() -> bool:
 	return _endless
 
 
+## Night opens on a map and difficulty once that difficulty is cleared there,
+## the same rule as Endless; the two can be combined.
+## Example: is_night_unlocked("the_gap", 1) is true once The Gap is cleared on Normal.
+func is_night_unlocked(mission_id: String, tier: int) -> bool:
+	return is_endless_unlocked(mission_id, tier)
+
+
+## Turns Night on or off for the current selection; ignored while it is locked.
+func set_night(enabled: bool) -> void:
+	_night = enabled and is_night_unlocked(_current_mission_id, difficulty_tier)
+	_end_daily()
+
+
+func is_night_selected() -> bool:
+	return _night
+
+
 ## Most waves survived in Endless on this map and difficulty, 0 if never played.
 func get_endless_best(mission_id: String, tier: int) -> int:
 	return (_endless_best.get(mission_id, {}) as Dictionary).get(tier, 0)
@@ -466,6 +486,7 @@ func select_mission(mission_id: String) -> void:
 	_current_mission_id = mission_id
 	_end_daily()
 	_endless = false
+	_night = false
 	_run_modifiers.clear()
 	var entry: MissionEntry = GGameDataRegistry.get_mission_entry(mission_id)
 	var recommended: int = entry.recommended_difficulty_tier if entry != null else 1
@@ -501,6 +522,7 @@ func get_run_modifier_value(modifier_id: StringName) -> float:
 func set_difficulty_tier(tier: int) -> void:
 	difficulty_tier = tier
 	_endless = _endless and is_endless_unlocked(_current_mission_id, tier)
+	_night = _night and is_night_unlocked(_current_mission_id, tier)
 	_end_daily()
 
 
@@ -566,6 +588,8 @@ func confirm_launch() -> void:
 			modifiers.append(modifier_id)
 	if _endless:
 		modifiers.append(EndlessWaves.MODIFIER_ID)
+	if _night:
+		modifiers.append(NightLights.MODIFIER_ID)
 	for twist: StringName in _twists:
 		modifiers.append(twist)
 	state = State.LAUNCHED
@@ -787,6 +811,7 @@ func _restore_endless_best(raw: Variant) -> void:
 func reset_to_defaults() -> void:
 	_completion_ledger.clear()
 	_endless = false
+	_night = false
 	_endless_best.clear()
 	_runtime_endless_best = 0
 	_held_shards = 0

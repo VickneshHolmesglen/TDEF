@@ -137,6 +137,9 @@ var _rubble_visuals: Dictionary[Vector2i, RubblePileVisual] = {}
 ## Forked lanes (2026-12-25): the switch, and its signpost, barrier and brambles.
 var _lane_switch: LaneSwitch = null
 var _lane_fork_visual: LaneForkVisual = null
+## Night missions (2026-12-25): the lights and the darkness around them.
+var _night_lights: NightLights = null
+var _night_overlay: NightOverlay = null
 var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
@@ -331,6 +334,18 @@ func _ready() -> void:
 	rising_water.name = "RisingWater"
 	rising_water.monster_manager = _monster_manager
 	_gameplay_root.add_child(rising_water)
+	# Night missions (2026-12-25): towers only shoot what some light reaches.
+	_night_lights = NightLights.new()
+	_night_lights.name = "NightLights"
+	_night_lights.monster_manager = _monster_manager
+	_night_lights.tower_system = _tower_system
+	_night_lights.hero_position_source = _living_hero_position
+	_gameplay_root.add_child(_night_lights)
+	_tower_system.monster_in_dark_source = _night_lights.is_in_dark
+	_night_overlay = NightOverlay.new()
+	_night_overlay.name = "NightOverlay"
+	_night_overlay.setup(_night_lights, _monster_manager, _terrain_lift)
+	_dynamic_visuals_root.add_child(_night_overlay)
 	# Fast-forward (1x/2x/3x); the HUD's speed button finds it via GameSpeed.GROUP_NAME.
 	var game_speed := GameSpeed.new()
 	game_speed.name = "GameSpeed"
@@ -593,7 +608,7 @@ func _build_scenery(cols: int, rows: int, cell_size: float) -> void:
 ## Grid/camera/GridVisual are already set up by _on_grid_initialized() above
 ## by the time this fires — this handler only reveals the gameplay subtree
 ## and positions the Hero, mirroring the_gap.gd's own _ready() assembly.
-func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, difficulty_tier: int) -> void:
+func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, difficulty_tier: int) -> void:
 	if _mission_select_screen.has_method(&"disconnect_own_subscriptions"):
 		_mission_select_screen.disconnect_own_subscriptions()
 	_mission_select_screen.visible = false
@@ -609,7 +624,8 @@ func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, di
 	var spawn_cells: Array[Vector2i] = GGrid.get_spawn_cells()
 	_hero.global_position = GGrid.cell_to_world(spawn_cells[0]) if not spawn_cells.is_empty() else Vector2.ZERO
 	_set_hero_placeholder_stats()
-	var reward_multiplier: float = DifficultyRewards.multiplier_for_tier(difficulty_tier)
+	var reward_multiplier: float = DifficultyRewards.multiplier_for_tier(difficulty_tier) \
+			* NightLights.reward_mult_for(modifiers)
 	_hero.set_reward_multiplier(reward_multiplier)
 	_resource_economy.set_tier_reward_multiplier(reward_multiplier)
 	_tier_reward_multiplier = reward_multiplier
@@ -1753,6 +1769,7 @@ func _spawn_placement_reject_flash(center: Vector2, blueprint_id: StringName) ->
 ## TowerSystem reference of its own (see tower_placement_preview_updated's
 ## own doc comment in event_bus.gd for the full rationale).
 func _update_placement_preview() -> void:
+	_night_overlay.show_ghost_light(Vector2.ZERO, 0.0)
 	if _selected_trap_kind != &"":
 		_range_overlay.clear_rings()
 		_update_trap_preview()
@@ -1772,6 +1789,8 @@ func _update_placement_preview() -> void:
 	GEventBus.tower_placement_preview_updated.emit(GGrid.logical_top_left(center, size), size, preview.valid,
 			center, GGrid.covered_cells(GGrid.square_rect(center, size)), lift, preview.cost)
 	_update_range_overlay(center, lift, preview.valid)
+	_night_overlay.show_ghost_light(center,
+			WorldRange.radius_px(_night_lights.tower_light_cells(data.weapon, data.focus)))
 
 
 ## Placement range preview: the ghost's reach at `center` (drawn `lift` px up
