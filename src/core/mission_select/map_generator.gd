@@ -40,6 +40,8 @@ const MIN_DIMENSION: int = 5  ## smallest cols/rows this generator can produce a
 ## 0.5 reproduces the original fixed 3.0 weight, so existing maps are unchanged.
 const DEFAULT_WINDING: float = 0.5
 const MAX_SPAWNS: int = 2
+## Fresh lanes tried until one has room for a fork (lane-switch spec 2026-12-25).
+const FORK_LANE_TRIES: int = 30
 
 
 ## Forward-step weight for `winding` (0 = nearly straight, 1 = coils freely).
@@ -62,8 +64,11 @@ static func forward_weight(winding: float) -> float:
 ## merges into the main lane. winding: see forward_weight().
 ## terrain: the map's TerrainProfile (spec 2026-11-07-3d-terrain §5); hills and
 ## rivers are generated from the same rng after the lanes. null = flat and dry.
+## lane_fork: split the main lane in two for a stretch (LaneFork). Needs
+## spawn_count 1. A lane without room for it is walked anew.
 static func generate(cols: int, rows: int, cell_size: float, rng: RandomNumberGenerator = null,
-		spawn_count: int = 1, winding: float = DEFAULT_WINDING, terrain: TerrainProfile = null) -> GridConfig:
+		spawn_count: int = 1, winding: float = DEFAULT_WINDING, terrain: TerrainProfile = null,
+		lane_fork: bool = false) -> GridConfig:
 	if rng == null:
 		rng = RandomNumberGenerator.new()
 		rng.randomize()
@@ -99,6 +104,14 @@ static func generate(cols: int, rows: int, cell_size: float, rng: RandomNumberGe
 
 	var weight: float = forward_weight(winding)
 	var path: Array[Vector2i] = _walk(spawn_entry, goal_entry, cols, rows, rng, weight)
+
+	if lane_fork:
+		for attempt: int in FORK_LANE_TRIES:
+			if LaneFork.carve(config, path, rng):
+				break
+			path = _walk(spawn_entry, goal_entry, cols, rows, rng, weight)
+		for cell: Vector2i in config.fork_side:
+			cells[cell] = Grid.CellType.PATH
 
 	cells[spawn_cell] = Grid.CellType.SPAWN
 	cells[goal_cell] = Grid.CellType.GOAL

@@ -215,4 +215,5 @@ base_wave_count = 9
 recommended_difficulty_tier = 3
 campaign_order = 7
 rubble_piles = 3
+lane_fork = true
 icon_path = "res://assets/art/ui/mission_card_the_broodwarrens.png"

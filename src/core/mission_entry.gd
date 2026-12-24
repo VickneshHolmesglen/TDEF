@@ -56,6 +56,9 @@ extends Resource
 ## Rubble piles on the best building spots of this map (rubble-piles spec
 ## 2026-12-25): clearing one uncovers a cheap old foundation. 0 = none.
 @export var rubble_piles: int = 0
+## The lane splits in two and meets again; the player opens one lane at a time
+## (lane-switch spec 2026-12-25). Only for maps with one entrance.
+@export var lane_fork: bool = false
 ## design/gdd/mission-select.md "Mission list presentation": "a small flat
 ## environment-motif icon (silhouette-level, not a diorama render)" shown per
 ## card. Optional at load time (null renders as no icon, not an error) since
@@ -111,6 +114,8 @@ func validate() -> Array[String]:
 		errors.append("base_wave_count must be > 0 (got %d)" % base_wave_count)
 	if spawn_count < 1 or spawn_count > MapGenerator.MAX_SPAWNS:
 		errors.append("spawn_count must be in [1,%d] (got %d)" % [MapGenerator.MAX_SPAWNS, spawn_count])
+	if lane_fork and spawn_count != 1:
+		errors.append("lane_fork needs spawn_count 1 (got %d)" % spawn_count)
 	if rubble_piles < 0:
 		errors.append("rubble_piles must be >= 0 (got %d)" % rubble_piles)
 	if path_winding < 0.0 or path_winding > 1.0:

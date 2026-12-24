@@ -132,6 +132,8 @@ The chokepoints that hold, the lanes that funnel correctly, the BOSS that routes
 20. Tower writes are locked by the Grid during `WAVE_ACTIVE`. Therefore, `path_invalidated` is only ever emitted during SCOUT and INTERMISSION — not during active waves. During WAVE_ACTIVE, all templates are stable; active monsters hold valid local path copies.
 21. On mission restart (DEFEAT → SCOUT): all templates are cleared; `_templates_built` is reset to `false`; `_spawn_assignment` is cleared to `{}`; `_dirty_templates` is cleared to `{}`; `_rebuild_queued` is reset to `false`; `_tower_destroyed_during_wave` is reset to `false`. Any locally cached `grid_cols`, `grid_rows`, or `super_goal_id` values from the prior mission must not be used — they will be re-read from the Grid at the start of the next template build (Rule 13a–b). Templates are rebuilt from the fresh `GridConfig` when `mission_phase_changed(new_phase == "SCOUT")` fires for the new mission.
 
+**Amendment 2026-12-25 (lane switch).** On maps with a forked lane, cells of the closed lane cost 20 and stay walkable. `rebuild_routes()` rebuilds every template at once, in any phase, when the player switches lanes; it is the one exception to the WAVE_ACTIVE rebuild lock, allowed because a switch never changes walkability. `rerouted()` gives a walker short of the fork its new route. See design/quick-specs/lane-switch-2026-12-25.md.
+
 ### Level Design Authoring Guidelines
 
 These constraints apply to any mission map whose GridConfig is consumed by the Pathfinding System. Violating them does not crash the engine but produces silent routing failure or degenerate gameplay.

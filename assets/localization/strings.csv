@@ -704,3 +704,7 @@ MISSION_RUBBLE_PILES,"Rubble covers some of the best building spots. Clear it du
 HUD_TOAST_RUBBLE_PLACED,Rubble on the best spots! Clear it during a wave.
 RUBBLE_HINT,Hold E: clear rubble
 RUBBLE_CLEARED,Old foundation: towers 30% off
+MISSION_LANE_FORK,"The lane forks and only one way is open. Press X or click the signpost to switch. A lane that rests for a whole wave grows brambles that slow the next monsters to walk it."
+HUD_TOAST_LANE_FORK,The lane forks! X or the signpost switches the open way.
+LANE_SWITCH_HINT,X: switch lanes
+LANE_SWITCHED,Lanes switched!

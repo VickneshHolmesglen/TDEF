@@ -194,7 +194,8 @@ func test_rubble_maps_have_room_for_every_pile_on_generated_layouts() -> void:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = seed_value + 1
 			var config: GridConfig = MapGenerator.generate(entry.grid_config.cols, entry.grid_config.rows,
-					entry.grid_config.cell_size, rng, entry.spawn_count, entry.path_winding, entry.terrain_profile)
+					entry.grid_config.cell_size, rng, entry.spawn_count, entry.path_winding, entry.terrain_profile,
+					entry.lane_fork)
 			_grid.initialize(config)
 			var found: int = RubblePiles.pick_cells(_grid, 3, _numbers).size()
 			total += found

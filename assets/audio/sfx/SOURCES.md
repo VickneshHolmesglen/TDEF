@@ -100,6 +100,7 @@ CC0 by default; a CC-BY source also needs its attribution in `LICENSE.txt`.
 | flood_receded (flood_receded.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_rising_water.py: water draining away with sinking gurgles; 44.1 kHz mono, loud-part RMS -18 dBFS |
 | rubble_struck | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_rubble.py: hammer crack on stone and skittering chips; 44.1 kHz mono, peak -4 dBFS |
 | rubble_cleared | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_rubble.py: a stone heap collapsing, then a low settling thud; 44.1 kHz mono, peak -4 dBFS |
+| lane_switched | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_lane_switch.py: a wooden lever clacking over, a chain and the barrier thudding down; 44.1 kHz mono, peak -10 dBFS |
 | ambush_announced (ambush_announced.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_ambush.py: three low war-drum hits under a rough two-note horn blat rising a fourth; 44.1 kHz mono, peak -4 dBFS |
 | ambush_sprung (ambush_sprung.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_ambush.py: brush crash, deep drum thud and a short tremolo growl; 44.1 kHz mono, peak -4 dBFS |
 | swarm_released (swarm_released.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_swarm.py: dense patter of tiny chitin clicks building then thinning, over a rustling hiss and soft wing drone; 44.1 kHz mono, peak -4 dBFS |

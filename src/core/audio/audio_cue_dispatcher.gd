@@ -498,6 +498,7 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.flood_receded, func() -> void: dispatch_cue(&"flood_receded"))
 	_wire(GEventBus.rubble_struck, func(cell: Vector2i, _b: int, _c: int) -> void: _dispatch_spatial(&"rubble_struck", cell))
 	_wire(GEventBus.rubble_cleared, func(cell: Vector2i) -> void: _dispatch_spatial(&"rubble_cleared", cell))
+	_wire(GEventBus.lane_switched, func(fork: Vector2i, _b: int) -> void: _dispatch_spatial(&"lane_switched", fork))
 	# Ambush burrowers (2026-12-19) burst out with the ambush cue.
 	_wire(GEventBus.burrower_surfaced, func(_a: int, _b: Vector2) -> void: dispatch_cue(&"ambush_sprung"))
 	# Sky drops (2026-12-20) dive in with the same ambush cue.

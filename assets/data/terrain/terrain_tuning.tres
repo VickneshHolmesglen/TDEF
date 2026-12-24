@@ -8,6 +8,7 @@ hill_cost_per_level = 0.25
 old_foundation_cost_mult = 0.7
 hill_range_per_level = 1
 water_monster_speed_mult = 0.6
+bramble_speed_mult = 0.8
 water_hero_speed_mult = 0.7
 water_hero_linger_seconds = 3.0
 flood_swimmer_speed_mult = 1.25

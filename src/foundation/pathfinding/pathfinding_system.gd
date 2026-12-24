@@ -18,6 +18,7 @@
 ## Cell costs (weight_scale in AStar2D):
 ##   PATH / SPAWN / GOAL          → 1.0
 ##   unoccupied PLACEABLE         → 10.0
+##   closed lane of a fork        → 20.0 (lane-switch spec 2026-12-25)
 ##   occupied PLACEABLE (tower)   → absent from graph (disabled)
 class_name PathfindingSystem
 extends Node
@@ -25,6 +26,9 @@ extends Node
 const STANDARD_TIER: int = 0
 const PLACEABLE_COST: float = 10.0
 const PATH_COST: float = 1.0
+## Dear enough that no route takes a closed lane, yet still walkable, so
+## whoever is on it when it closes walks out.
+const CLOSED_LANE_COST: float = 20.0
 
 # Injected in production from global Autoloads; overridden in tests via _inject().
 var _grid: Grid = null
@@ -399,6 +403,40 @@ func _rebuild_dirty_templates() -> void:
 		_pending_affected_cells_set.clear()
 		return
 
+	_rebuild_dirty_now()
+
+
+## Rebuilds every route at once, in any phase, and emits path_invalidated with
+## `affected_cells`. For changes that never touch walkability (a lane switch);
+## tower changes go through the deferred rebuild. No-op before templates_ready.
+## Example: GPathfindingSystem.rebuild_routes(GGrid.get_fork_lane(0))
+func rebuild_routes(affected_cells: Array[Vector2i]) -> void:
+	if not _templates_built:
+		return
+	for spawn_cell: Vector2i in _templates:
+		_dirty_templates[spawn_cell] = true
+	for cell: Vector2i in affected_cells:
+		_pending_affected_cells_set[cell] = true
+	_rebuild_dirty_now()
+
+
+## `route` with everything after `fork` replaced by the way that is open now.
+## A route that has passed the fork by step `from_index`, or never comes to it,
+## is returned unchanged.
+## Example: entity.current_path = GPathfindingSystem.rerouted(entity.current_path, entity.path_step_index, fork)
+func rerouted(route: Array[Vector2i], from_index: int, fork: Vector2i) -> Array[Vector2i]:
+	var at: int = route.find(fork, from_index)
+	if at < 0:
+		return route
+	var onward: Array[Vector2i] = find_path(fork, STANDARD_TIER)
+	if onward.is_empty():
+		return route
+	var result: Array[Vector2i] = route.slice(0, at + 1)
+	result.append_array(onward)
+	return result
+
+
+func _rebuild_dirty_now() -> void:
 	_rebuild_queued = false
 
 	var grid_cols: int = _grid.get_grid_cols()
@@ -525,7 +563,7 @@ func _cell_weight_scale(cell: Vector2i) -> float:
 		Grid.CellType.PLACEABLE:
 			return PLACEABLE_COST
 		_:
-			return PATH_COST
+			return CLOSED_LANE_COST if _grid.is_closed_lane(cell) else PATH_COST
 
 
 # ---------------------------------------------------------------------------

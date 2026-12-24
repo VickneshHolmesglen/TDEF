@@ -29,8 +29,15 @@ extends Resource
 @export var heights: Dictionary[Vector2i, int] = {}
 ## Water cells (rivers). Absent = dry. A PATH cell with water is a ford.
 @export var water: Dictionary[Vector2i, bool] = {}
+## Lane fork (lane-switch spec 2026-12-25): the PATH cell where the lane splits,
+## or NO_FORK, and the cells of the two lanes between it and where they meet
+## again (neither end included). The main lane is open when the mission starts.
+@export var fork_cell: Vector2i = NO_FORK
+@export var fork_main: Array[Vector2i] = []
+@export var fork_side: Array[Vector2i] = []
 
 const MAX_HEIGHT_LEVEL: int = 2
+const NO_FORK: Vector2i = Vector2i(-1, -1)
 
 ## Returns validation errors. Empty array means the config is valid.
 func validate() -> Array[String]:

@@ -34,6 +34,13 @@ var _flooded: Dictionary[Vector2i, bool] = {}
 # cleared pile leaves an _old_foundations cell. Paths ignore both.
 var _rubble: Dictionary[Vector2i, bool] = {}
 var _old_foundations: Dictionary[Vector2i, bool] = {}
+# Lane fork (lane-switch spec 2026-12-25). Closed cells stay walkable, so
+# whoever is on them walks out; PathfindingSystem just routes around them.
+var _fork_cell: Vector2i = GridConfig.NO_FORK
+var _fork_lanes: Array[Array] = [[], []]
+var _open_lane: int = 0
+var _closed: Dictionary[Vector2i, bool] = {}
+var _overgrown: Dictionary[Vector2i, bool] = {}
 var _occupancy: Dictionary[Vector2i, int] = {}
 # Free placement (ADR-0005 amendment 2026-11-04). _occupancy above holds each
 # tower's LOGICAL cells (its square rounded to the grid: single owner, what
@@ -75,6 +82,10 @@ func initialize(config: GridConfig) -> void:
 	_flooded.clear()
 	_rubble.clear()
 	_old_foundations.clear()
+	_fork_cell = config.fork_cell
+	_fork_lanes = [config.fork_main.duplicate(), config.fork_side.duplicate()]
+	_overgrown.clear()
+	open_lane(0)
 	_occupancy.clear()
 	_tower_rects.clear()
 	_tower_cover.clear()
@@ -309,6 +320,59 @@ func is_on_old_foundation(center: Vector2, size: Vector2i) -> bool:
 		if block.has_point(cell):
 			return true
 	return false
+
+
+## The cell where the lane splits in two, or GridConfig.NO_FORK.
+## Example: if GGrid.get_fork_cell() != GridConfig.NO_FORK: ...
+func get_fork_cell() -> Vector2i:
+	return _fork_cell
+
+
+## Cells of lane `index` (0 main, 1 side) between the fork and where the lanes
+## meet again. Returns a copy; empty without a fork.
+## Example: GGrid.get_fork_lane(GGrid.get_open_lane())
+func get_fork_lane(index: int) -> Array[Vector2i]:
+	var lane: Array[Vector2i] = []
+	lane.assign(_fork_lanes[index])
+	return lane
+
+
+## Index of the fork's open lane (0 main, 1 side).
+## Example: GGrid.open_lane(1 - GGrid.get_open_lane())
+func get_open_lane() -> int:
+	return _open_lane
+
+
+## Opens lane `index` of the fork and closes the other. Allowed in every grid
+## state. Routes follow after PathfindingSystem.rebuild_routes(). Written by
+## LaneSwitch only.
+## Example: GGrid.open_lane(1)
+func open_lane(index: int) -> void:
+	_open_lane = index
+	_closed.clear()
+	for cell: Vector2i in _fork_lanes[1 - index]:
+		_closed[cell] = true
+
+
+## True for a cell of the fork's closed lane.
+## Example: if GGrid.is_closed_lane(cell): cost = CLOSED_LANE_COST
+func is_closed_lane(cell: Vector2i) -> bool:
+	return _closed.has(cell)
+
+
+## Lets brambles grow on `cells`, replacing the last ones. Allowed in every
+## grid state. Written by LaneSwitch only.
+## Example: GGrid.set_overgrown_cells(GGrid.get_fork_lane(1))
+func set_overgrown_cells(cells: Array[Vector2i]) -> void:
+	_overgrown.clear()
+	for cell: Vector2i in cells:
+		_overgrown[cell] = true
+
+
+## True while brambles slow whoever walks the cell.
+## Example: if GGrid.is_overgrown(cell): speed *= 0.8
+func is_overgrown(cell: Vector2i) -> bool:
+	return _overgrown.has(cell)
 
 
 ## Height level shared by every cell a size-cell square centred on `center`

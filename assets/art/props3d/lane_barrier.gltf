@@ -1,0 +1,398 @@
+{
+	"asset": {
+		"generator": "Khronos glTF Blender I/O v5.1.18",
+		"version": "2.0"
+	},
+	"scene": 0,
+	"scenes": [
+		{
+			"name": "Scene",
+			"nodes": [
+				0
+			]
+		}
+	],
+	"nodes": [
+		{
+			"mesh": 0,
+			"name": "lane_barrier_mesh"
+		}
+	],
+	"materials": [
+		{
+			"doubleSided": true,
+			"name": "tk_wood",
+			"pbrMetallicRoughness": {
+				"baseColorTexture": {
+					"index": 0
+				},
+				"metallicFactor": 0,
+				"roughnessFactor": 0.800000011920929
+			}
+		},
+		{
+			"doubleSided": true,
+			"name": "tk_stone_lite",
+			"pbrMetallicRoughness": {
+				"baseColorTexture": {
+					"index": 1
+				},
+				"metallicFactor": 0,
+				"roughnessFactor": 0.8500000238418579
+			}
+		},
+		{
+			"doubleSided": true,
+			"name": "tk_brass",
+			"pbrMetallicRoughness": {
+				"baseColorTexture": {
+					"index": 2
+				},
+				"metallicFactor": 0.800000011920929,
+				"roughnessFactor": 0.4000000059604645
+			}
+		},
+		{
+			"doubleSided": true,
+			"name": "tk_pennant",
+			"pbrMetallicRoughness": {
+				"baseColorTexture": {
+					"index": 3
+				},
+				"metallicFactor": 0,
+				"roughnessFactor": 0.800000011920929
+			}
+		}
+	],
+	"meshes": [
+		{
+			"name": "Cylinder.002",
+			"primitives": [
+				{
+					"attributes": {
+						"POSITION": 0,
+						"NORMAL": 1,
+						"TEXCOORD_0": 2
+					},
+					"indices": 3,
+					"material": 0
+				},
+				{
+					"attributes": {
+						"POSITION": 4,
+						"NORMAL": 5,
+						"TEXCOORD_0": 6
+					},
+					"indices": 7,
+					"material": 1
+				},
+				{
+					"attributes": {
+						"POSITION": 8,
+						"NORMAL": 9,
+						"TEXCOORD_0": 10
+					},
+					"indices": 11,
+					"material": 2
+				},
+				{
+					"attributes": {
+						"POSITION": 12,
+						"NORMAL": 13,
+						"TEXCOORD_0": 14
+					},
+					"indices": 15,
+					"material": 3
+				}
+			]
+		}
+	],
+	"textures": [
+		{
+			"sampler": 0,
+			"source": 0
+		},
+		{
+			"sampler": 0,
+			"source": 1
+		},
+		{
+			"sampler": 0,
+			"source": 2
+		},
+		{
+			"sampler": 0,
+			"source": 3
+		}
+	],
+	"images": [
+		{
+			"mimeType": "image/png",
+			"name": "wood",
+			"uri": "../towers3d/textures/wood.png"
+		},
+		{
+			"mimeType": "image/png",
+			"name": "stone_lite",
+			"uri": "../towers3d/textures/stone_lite.png"
+		},
+		{
+			"mimeType": "image/png",
+			"name": "brass",
+			"uri": "../towers3d/textures/brass.png"
+		},
+		{
+			"mimeType": "image/png",
+			"name": "pennant",
+			"uri": "../towers3d/textures/pennant.png"
+		}
+	],
+	"accessors": [
+		{
+			"bufferView": 0,
+			"componentType": 5126,
+			"count": 3672,
+			"max": [
+				0.25465089082717896,
+				0.5019161105155945,
+				0.4699999988079071
+			],
+			"min": [
+				-0.2520163059234619,
+				-0.011815261095762253,
+				-0.4699999988079071
+			],
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 1,
+			"componentType": 5126,
+			"count": 3672,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 2,
+			"componentType": 5126,
+			"count": 3672,
+			"type": "VEC2"
+		},
+		{
+			"bufferView": 3,
+			"componentType": 5123,
+			"count": 5580,
+			"type": "SCALAR"
+		},
+		{
+			"bufferView": 4,
+			"componentType": 5126,
+			"count": 360,
+			"max": [
+				0.2871338129043579,
+				0.5977821946144104,
+				0.4411769211292267
+			],
+			"min": [
+				-0.2906835079193115,
+				0.44631221890449524,
+				-0.4411769211292267
+			],
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 5,
+			"componentType": 5126,
+			"count": 360,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 6,
+			"componentType": 5126,
+			"count": 360,
+			"type": "VEC2"
+		},
+		{
+			"bufferView": 7,
+			"componentType": 5123,
+			"count": 600,
+			"type": "SCALAR"
+		},
+		{
+			"bufferView": 8,
+			"componentType": 5126,
+			"count": 864,
+			"max": [
+				0.06504892557859421,
+				0.33504894375801086,
+				0.4449999928474426
+			],
+			"min": [
+				-0.06504892557859421,
+				0.2053450345993042,
+				-0.4449999928474426
+			],
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 9,
+			"componentType": 5126,
+			"count": 864,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 10,
+			"componentType": 5126,
+			"count": 864,
+			"type": "VEC2"
+		},
+		{
+			"bufferView": 11,
+			"componentType": 5123,
+			"count": 1320,
+			"type": "SCALAR"
+		},
+		{
+			"bufferView": 12,
+			"componentType": 5126,
+			"count": 216,
+			"max": [
+				0.06248493120074272,
+				0.4885161519050598,
+				0.20999999344348907
+			],
+			"min": [
+				-0.06248493120074272,
+				0.3514838218688965,
+				-0.20999999344348907
+			],
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 13,
+			"componentType": 5126,
+			"count": 216,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 14,
+			"componentType": 5126,
+			"count": 216,
+			"type": "VEC2"
+		},
+		{
+			"bufferView": 15,
+			"componentType": 5123,
+			"count": 324,
+			"type": "SCALAR"
+		}
+	],
+	"bufferViews": [
+		{
+			"buffer": 0,
+			"byteLength": 44064,
+			"byteOffset": 0,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 44064,
+			"byteOffset": 44064,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 29376,
+			"byteOffset": 88128,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 11160,
+			"byteOffset": 117504,
+			"target": 34963
+		},
+		{
+			"buffer": 0,
+			"byteLength": 4320,
+			"byteOffset": 128664,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 4320,
+			"byteOffset": 132984,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 2880,
+			"byteOffset": 137304,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 1200,
+			"byteOffset": 140184,
+			"target": 34963
+		},
+		{
+			"buffer": 0,
+			"byteLength": 10368,
+			"byteOffset": 141384,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 10368,
+			"byteOffset": 151752,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 6912,
+			"byteOffset": 162120,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 2640,
+			"byteOffset": 169032,
+			"target": 34963
+		},
+		{
+			"buffer": 0,
+			"byteLength": 2592,
+			"byteOffset": 171672,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 2592,
+			"byteOffset": 174264,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 1728,
+			"byteOffset": 176856,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 648,
+			"byteOffset": 178584,
+			"target": 34963
+		}
+	],
+	"samplers": [
+		{
+			"magFilter": 9729,
+			"minFilter": 9987
+		}
+	],
+	"buffers": [
+		{
+			"byteLength": 179232,
+			"uri": "lane_barrier.bin"
+		}
+	]
+}

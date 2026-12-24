@@ -76,6 +76,8 @@ const BOULDER_HIT_TRAUMA: float = 0.25
 const BOULDER_END_TRAUMA: float = 0.3
 ## A rubble pile breaking apart (2026-12-25).
 const RUBBLE_CLEARED_TRAUMA: float = 0.25
+## The barrier slamming down on the other lane (2026-12-25).
+const LANE_SWITCH_TRAUMA: float = 0.15
 ## Lava vents erupting (2026-12-25).
 const LAVA_ERUPT_TRAUMA: float = 0.35
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
@@ -132,6 +134,9 @@ var _lava_vent_visuals: Array[LavaVentVisual] = []
 var _flood_visual: RisingWaterVisual = null
 ## Rubble piles and the old foundations left of them, by cell (2026-12-25).
 var _rubble_visuals: Dictionary[Vector2i, RubblePileVisual] = {}
+## Forked lanes (2026-12-25): the switch, and its signpost, barrier and brambles.
+var _lane_switch: LaneSwitch = null
+var _lane_fork_visual: LaneForkVisual = null
 var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
@@ -266,6 +271,10 @@ func _ready() -> void:
 	var rubble_piles := RubblePiles.new()
 	rubble_piles.name = "RubblePiles"
 	_gameplay_root.add_child(rubble_piles)
+	# Forked lanes (2026-12-25): a key or a click on the signpost flips the switch.
+	_lane_switch = LaneSwitch.new()
+	_lane_switch.name = "LaneSwitch"
+	_gameplay_root.add_child(_lane_switch)
 	# Repairing towers (2026-12-24): hold the key beside a damaged tower.
 	var hero_repair := HeroRepair.new()
 	hero_repair.name = "HeroRepair"
@@ -395,6 +404,10 @@ func _ready() -> void:
 	GEventBus.rubble_struck.connect(_on_rubble_struck)
 	GEventBus.rubble_cleared.connect(_on_rubble_cleared)
 	GEventBus.hero_rubble_target_changed.connect(_on_hero_rubble_target_changed)
+	GEventBus.lane_fork_placed.connect(_on_lane_fork_placed)
+	GEventBus.lane_switched.connect(_on_lane_switched)
+	GEventBus.lane_switch_denied.connect(_on_lane_switch_denied)
+	GEventBus.lane_brambles_changed.connect(_on_lane_brambles_changed)
 	GEventBus.tower_aura_pulse.connect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.connect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
@@ -470,6 +483,10 @@ func _exit_tree() -> void:
 	GEventBus.rubble_struck.disconnect(_on_rubble_struck)
 	GEventBus.rubble_cleared.disconnect(_on_rubble_cleared)
 	GEventBus.hero_rubble_target_changed.disconnect(_on_hero_rubble_target_changed)
+	GEventBus.lane_fork_placed.disconnect(_on_lane_fork_placed)
+	GEventBus.lane_switched.disconnect(_on_lane_switched)
+	GEventBus.lane_switch_denied.disconnect(_on_lane_switch_denied)
+	GEventBus.lane_brambles_changed.disconnect(_on_lane_brambles_changed)
 	GEventBus.tower_aura_pulse.disconnect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.disconnect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
@@ -1268,6 +1285,39 @@ func _on_hero_rubble_target_changed(target: Vector2i) -> void:
 		_rubble_visuals[cell].show_hint(cell == target)
 
 
+## Forked lanes (2026-12-25): the signpost stands from the mission's start.
+func _on_lane_fork_placed(fork: Vector2i) -> void:
+	if is_instance_valid(_lane_fork_visual):
+		_lane_fork_visual.queue_free()
+	_lane_fork_visual = null
+	if fork == GridConfig.NO_FORK:
+		return
+	_lane_fork_visual = LaneForkVisual.new()
+	_lane_fork_visual.name = "LaneFork"
+	_dynamic_visuals_root.add_child(_lane_fork_visual)
+	_lane_fork_visual.setup(GGrid, _lane_switch.get_cooldown_left, _terrain_lift,
+			_scenery if _terrain_showing() else null)
+
+
+func _on_lane_switched(_fork: Vector2i, open_lane: int) -> void:
+	_lane_fork_visual.show_open(open_lane)
+	TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, _lane_fork_visual.get_note_spot(),
+			tr("LANE_SWITCHED"), Color(1.0, 0.86, 0.5))
+	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
+	if impact != null:
+		impact.shake(LANE_SWITCH_TRAUMA)
+
+
+func _on_lane_switch_denied(seconds_left: float) -> void:
+	TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, _lane_fork_visual.get_note_spot(),
+			tr("OVERCHARGE_NOTE_COOLING") % ceili(seconds_left))
+
+
+func _on_lane_brambles_changed(cells: Array[Vector2i]) -> void:
+	if _lane_fork_visual != null:
+		_lane_fork_visual.show_brambles(cells)
+
+
 ## Rolling boulders (2026-12-25): the lane is marked, then the boulder drops in and rolls.
 func _on_boulder_announced(from: Vector2, to: Vector2, warning_seconds: float) -> void:
 	_boulder_visual = RollingBoulderVisual.new()
@@ -1496,7 +1546,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			attempt_trap_at(get_global_mouse_position())
 			return
 		if _selected_blueprint_id == &"":
-			if _tower_system.is_wave_active():
+			if _lane_switch.is_signpost_at(_ground_under(get_global_mouse_position())):
+				_lane_switch.try_switch()
+			elif _tower_system.is_wave_active():
 				overcharge_tower_at(get_global_mouse_position())
 			else:
 				inspect_tower_at(get_global_mouse_position())
@@ -1514,6 +1566,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"switch_stance"):
 		if _hero.toggle_stance():
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"switch_lane"):
+		if _lane_switch.try_switch():
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"taunt"):
 		if _hero_taunt.try_taunt():
@@ -1596,10 +1651,13 @@ func inspect_tower_at(pointer: Vector2) -> int:
 
 ## The placed tower under `pointer` (world units, height-aware on terrain), or -1.
 func _tower_id_at(pointer: Vector2) -> int:
-	if _terrain_showing():
-		pointer = _scenery.screen_to_ground(pointer)
-	var tower_id: int = GGrid.get_occupant(GGrid.world_to_cell(pointer))
+	var tower_id: int = GGrid.get_occupant(GGrid.world_to_cell(_ground_under(pointer)))
 	return tower_id if _tower_system.placed_towers.has(tower_id) else -1
+
+
+## The ground point drawn under `pointer` (world units).
+func _ground_under(pointer: Vector2) -> Vector2:
+	return _scenery.screen_to_ground(pointer) if _terrain_showing() else pointer
 
 
 ## Overcharge (2026-12-12): during a wave a click on a placed tower

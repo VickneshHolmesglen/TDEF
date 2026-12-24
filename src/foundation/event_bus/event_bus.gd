@@ -403,6 +403,24 @@ signal rubble_cleared(cell: Vector2i)
 ## Emitted by: HeroRepair. Key subscribers: MissionScene (key hint).
 signal hero_rubble_target_changed(cell: Vector2i)
 
+## Lane switch (2026-12-25): the mission starts with a forked lane; `fork` is
+## where it splits, or GridConfig.NO_FORK on maps without one.
+## Emitted by: LaneSwitch. Key subscribers: MissionScene (signpost), MissionHud (toast).
+signal lane_fork_placed(fork: Vector2i)
+
+## The player opened lane `open_lane` (Grid.get_fork_lane()) at `fork`. Grid and
+## routes already follow it. Emitted by: LaneSwitch. Key subscribers:
+## MonsterManager and AmbushGroups (reroute), MissionScene (signpost), audio.
+signal lane_switched(fork: Vector2i, open_lane: int)
+
+## The switch refused: it is ready again in `seconds_left`.
+## Key subscribers: MissionScene (note over the signpost).
+signal lane_switch_denied(seconds_left: float)
+
+## Brambles grow on `cells` now, and nowhere else.
+## Key subscribers: MissionScene (bramble models).
+signal lane_brambles_changed(cells: Array[Vector2i])
+
 ## Path traps (2026-12-13): the player armed trap `trap_kind` in the build
 ## list (&"" disarms). Key subscribers: MissionScene (placement cursor).
 signal trap_selected(trap_kind: StringName)

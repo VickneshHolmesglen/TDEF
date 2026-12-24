@@ -190,6 +190,7 @@ func _ready() -> void:
 	GEventBus.wave_completed.connect(_on_wave_completed)
 	GEventBus.monster_spawn_requested.connect(_on_monster_spawn_requested)
 	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
+	GEventBus.lane_switched.connect(_on_lane_switched)
 
 
 func _exit_tree() -> void:
@@ -198,6 +199,7 @@ func _exit_tree() -> void:
 	GEventBus.wave_completed.disconnect(_on_wave_completed)
 	GEventBus.monster_spawn_requested.disconnect(_on_monster_spawn_requested)
 	GEventBus.mission_phase_changed.disconnect(_on_mission_phase_changed)
+	GEventBus.lane_switched.disconnect(_on_lane_switched)
 
 
 ## Seeds the roll and the entry pick (tests; a mission seeds randomly).
@@ -303,6 +305,11 @@ func _announce() -> bool:
 		points.append(grid.cell_to_world(cell))
 	GEventBus.ambush_announced.emit(points, WARNING_SECONDS, _pack_size)
 	return true
+
+
+## A pack still to come follows the lane that is open now.
+func _on_lane_switched(fork: Vector2i, _open_lane: int) -> void:
+	_route = GPathfindingSystem.rerouted(_route, 0, fork)
 
 
 func _default_lane() -> Array[Vector2i]:

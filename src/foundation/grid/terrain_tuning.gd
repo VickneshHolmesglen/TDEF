@@ -13,6 +13,8 @@ const DEFAULT_PATH: String = "res://assets/data/terrain/terrain_tuning.tres"
 @export var hill_range_per_level: int = 1
 ## Ground-monster speed multiplier while standing in water.
 @export var water_monster_speed_mult: float = 0.6
+## Ground-monster speed multiplier on a lane overgrown with brambles.
+@export var bramble_speed_mult: float = 0.8
 ## Hero move-speed multiplier while the water debuff is active.
 @export var water_hero_speed_mult: float = 0.7
 ## Seconds the hero's water debuff lasts after leaving the water.

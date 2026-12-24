@@ -49,6 +49,7 @@ func _make_data(id: StringName, aura: bool) -> TowerBlueprintData:
 
 
 func before_test() -> void:
+	GGrid.initialize(GridConfig.new())  # flat: an earlier suite may have left a hilly map
 	GMissionEconomy._on_grid_initialized(0, 0, 0.0)
 	_ts = TowerSystem.new()
 	_ts._grid = _StubGrid.new()

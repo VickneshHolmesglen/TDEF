@@ -331,6 +331,8 @@ func _refresh_hazard_label(entry: MissionEntry) -> void:
 		lines.append(tr(MissionEntry.hazard_key(entry.hazard)))
 	if entry != null and entry.rubble_piles > 0:
 		lines.append(tr("MISSION_RUBBLE_PILES"))
+	if entry != null and entry.lane_fork:
+		lines.append(tr("MISSION_LANE_FORK"))
 	_hazard_label.visible = not lines.is_empty()
 	_hazard_label.text = "\n".join(lines)
 

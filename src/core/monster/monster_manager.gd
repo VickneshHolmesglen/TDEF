@@ -265,6 +265,7 @@ func _ready() -> void:
 	GEventBus.wave_completed.connect(_on_wave_completed)
 	GEventBus.mission_modifier_applied.connect(_on_mission_modifier_applied)
 	GEventBus.path_invalidated.connect(_on_path_invalidated)
+	GEventBus.lane_switched.connect(_on_lane_switched)
 	GEventBus.monster_damage_taken.connect(_on_monster_damage_taken)
 	GEventBus.tower_attacked.connect(_on_tower_attacked_status)
 	GEventBus.hero_skill_attacked.connect(_on_hero_skill_attacked_status)
@@ -280,6 +281,7 @@ func _exit_tree() -> void:
 	GEventBus.wave_completed.disconnect(_on_wave_completed)
 	GEventBus.mission_modifier_applied.disconnect(_on_mission_modifier_applied)
 	GEventBus.path_invalidated.disconnect(_on_path_invalidated)
+	GEventBus.lane_switched.disconnect(_on_lane_switched)
 	GEventBus.monster_damage_taken.disconnect(_on_monster_damage_taken)
 	GEventBus.tower_attacked.disconnect(_on_tower_attacked_status)
 	GEventBus.hero_skill_attacked.disconnect(_on_hero_skill_attacked_status)
@@ -924,6 +926,8 @@ func _effective_speed(entity: MonsterEntity) -> float:
 			multiplier *= TerrainTuning.load_default().flood_swimmer_speed_mult
 		elif GGrid.is_wading(cell):
 			multiplier *= TerrainTuning.load_default().water_monster_speed_mult
+		if GGrid.is_overgrown(cell):
+			multiplier *= TerrainTuning.load_default().bramble_speed_mult
 	return entity.scaled_speed * multiplier
 
 
@@ -2394,6 +2398,14 @@ func _on_mission_modifier_applied(modifier_type: String, modifier_value: float, 
 ## Dead code at MVP (Grid locks tower writes during WAVE_ACTIVE). Kept for post-MVP.
 func _on_path_invalidated(_affected_cells: Array) -> void:
 	pass
+
+
+## Lane switch (2026-12-25): walkers still short of the fork take the newly
+## opened lane; whoever is past it walks on, and so do flyers and fleeing thieves.
+func _on_lane_switched(fork: Vector2i, _open_lane: int) -> void:
+	for entity: MonsterEntity in active_monsters:
+		if is_instance_valid(entity) and not entity.fleeing and not entity.resource.is_flying():
+			entity.current_path = _pathfinding.rerouted(entity.current_path, entity.path_step_index, fork)
 
 
 func _on_monster_damage_taken(payload: MonsterDamageTaken) -> void:
