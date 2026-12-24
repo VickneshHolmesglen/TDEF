@@ -677,3 +677,20 @@ MISSION_SELECT_ENDLESS_BEST,  ·  best: %d waves
 MISSION_SELECT_ENDLESS_LOCKED,Endless: clear %s first
 MISSION_SELECT_ENDLESS_TOOLTIP,"The waves never stop. Monsters that get through wear the gate down, and the run ends when it breaks or your hero falls."
 MISSION_SELECT_INTEL_ENDLESS,Endless waves
+RUN_TWIST_LINE,%s: %s
+TWIST_CHAMPIONS_NAME,Champions
+TWIST_CHAMPIONS_DESC,Another 30% of ordinary monsters carry an elite power
+TWIST_COLOSSI_NAME,Colossi
+TWIST_COLOSSI_DESC,Monsters have 40% more health but walk 20% slower
+TWIST_STAMPEDE_NAME,Stampede
+TWIST_STAMPEDE_DESC,Monsters are 30% faster but have 15% less health
+TWIST_TROLLBLOOD_NAME,Trollblood
+TWIST_TROLLBLOOD_DESC,"Monsters regrow 2% of their health each second but have 10% less of it. Bosses don't regrow"
+TWIST_BLOOD_MONEY_NAME,Blood Money
+TWIST_BLOOD_MONEY_DESC,Every kill pays 1 more gold but towers attack 10% slower
+TWIST_HEAVY_SHOT_NAME,Heavy Shot
+TWIST_HEAVY_SHOT_DESC,Towers hit 60% harder but attack 25% slower
+TWIST_HEROS_DAY_NAME,Hero's Day
+TWIST_HEROS_DAY_DESC,Your hero deals 75% more damage and moves 15% faster but towers deal 20% less damage
+TWIST_LONG_WATCH_NAME,Long Watch
+TWIST_LONG_WATCH_DESC,Towers reach 2 cells further but deal 15% less damage

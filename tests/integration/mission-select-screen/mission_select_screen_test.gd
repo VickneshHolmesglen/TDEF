@@ -293,5 +293,10 @@ func test_daily_card_is_first_and_selects_todays_setup() -> void:
 	_screen.call("_on_daily_pressed")
 
 	assert_bool(GMissionSelect.is_daily_selected()).is_true()
+	var rules: Label = _screen.call("get_twists_label")
+	assert_bool(rules.visible).is_true()
+	for twist: StringName in GMissionSelect.get_twists():
+		assert_str(daily.text).contains(tr(RunTwists.name_key(twist)))
+		assert_str(rules.text).contains(tr(RunTwists.desc_key(twist)))
 	assert_bool(daily.button_pressed).is_true()
 	assert_bool((_screen.call("get_mission_button", MISSION_THE_GAP) as Button).button_pressed).is_false()

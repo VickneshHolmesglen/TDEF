@@ -136,6 +136,8 @@ var _runtime_launch_timestamp: float = 0.0
 ## retries, cleared on completion). Last clear + streak are persisted.
 var _daily_date: String = ""
 var _runtime_daily_date: String = ""
+## The daily's twists (RunTwists ids); only ever set while _daily_date is.
+var _twists: Array[StringName] = []
 var _daily_last_cleared: String = ""
 var _daily_streak: int = 0
 
@@ -251,9 +253,9 @@ func _award_ascension_shards(tier: int, first_clear: bool) -> void:
 ## deliver_held_shards() as soon as there is room, so a once-only first-clear
 ## bounty is never lost.
 ## Today's Daily Challenge setup (DailyChallenge.roll over the launchable
-## maps): {mission_id, modifiers, tier, date}. Tier = the best tier the
+## maps): {mission_id, twists, tier, date}. Tier = the best tier the
 ## player has cleared on that map (1 if none): their proven level, which the
-## rolled modifiers then push past.
+## twists then change.
 func get_daily_setup(now_unix: float = Time.get_unix_time_from_system()) -> Dictionary:
 	var key: String = DailyChallenge.date_key(now_unix)
 	var candidates: Array[String] = []
@@ -267,20 +269,29 @@ func get_daily_setup(now_unix: float = Time.get_unix_time_from_system()) -> Dict
 	return setup
 
 
-## Selects today's Daily Challenge: the rolled map, tier and modifiers, all
-## through the normal selection path (so the screen and Tarot see the usual
-## mission_selected / run_modifier_selected events). False if no map is open.
+## Selects today's Daily Challenge: the rolled map, tier and twists. The map
+## goes through the normal selection path (so the screen and Tarot see the
+## usual mission_selected event). False if no map is open.
 func select_daily(now_unix: float = Time.get_unix_time_from_system()) -> bool:
 	var setup: Dictionary = get_daily_setup(now_unix)
 	if (setup["mission_id"] as String).is_empty():
 		return false
 	select_mission(setup["mission_id"])
 	difficulty_tier = setup["tier"]
-	var modifiers: Dictionary = setup["modifiers"]
-	for modifier_id: StringName in modifiers:
-		set_run_modifier(modifier_id, modifiers[modifier_id])
-	_daily_date = setup["date"]  # last: the setters above clear it
+	_twists.assign(setup["twists"])
+	_daily_date = setup["date"]
 	return true
+
+
+## Twists of the current selection (RunTwists ids), empty outside the daily.
+func get_twists() -> Array[StringName]:
+	return _twists.duplicate()
+
+
+## A changed setup is no longer the daily, and loses its twists.
+func _end_daily() -> void:
+	_daily_date = ""
+	_twists.clear()
 
 
 ## True while the current selection is today's daily (for the screen).
@@ -323,7 +334,7 @@ func is_endless_unlocked(mission_id: String, tier: int) -> bool:
 ## Turns Endless on or off for the current selection; ignored while it is locked.
 func set_endless(enabled: bool) -> void:
 	_endless = enabled and is_endless_unlocked(_current_mission_id, difficulty_tier)
-	_daily_date = ""  # a changed setup is no longer the daily
+	_end_daily()
 
 
 func is_endless_selected() -> bool:
@@ -453,7 +464,7 @@ func is_tier_unlocked(mission_id: String, tier: int) -> bool:
 ## Mission Select's own local state and emits mission_selected.
 func select_mission(mission_id: String) -> void:
 	_current_mission_id = mission_id
-	_daily_date = ""
+	_end_daily()
 	_endless = false
 	_run_modifiers.clear()
 	var entry: MissionEntry = GGameDataRegistry.get_mission_entry(mission_id)
@@ -490,7 +501,7 @@ func get_run_modifier_value(modifier_id: StringName) -> float:
 func set_difficulty_tier(tier: int) -> void:
 	difficulty_tier = tier
 	_endless = _endless and is_endless_unlocked(_current_mission_id, tier)
-	_daily_date = ""  # a changed setup is no longer the daily
+	_end_daily()
 
 
 ## Toggles a run modifier's stepper position and emits run_modifier_selected
@@ -503,7 +514,7 @@ func set_difficulty_tier(tier: int) -> void:
 ## is also cached locally for confirm_launch()'s payload assembly (Rule 7).
 func set_run_modifier(modifier_id: StringName, modifier_value: float) -> void:
 	_run_modifiers[modifier_id] = modifier_value
-	_daily_date = ""  # a changed setup is no longer the daily
+	_end_daily()
 	GEventBus.run_modifier_selected.emit(modifier_id, modifier_value)
 
 
@@ -555,6 +566,8 @@ func confirm_launch() -> void:
 			modifiers.append(modifier_id)
 	if _endless:
 		modifiers.append(EndlessWaves.MODIFIER_ID)
+	for twist: StringName in _twists:
+		modifiers.append(twist)
 	state = State.LAUNCHED
 	# MissionRuntimeState (Rule 10) — cache the exact GridConfig instance
 	# reference, never duplicated, so retry_current_mission() can later
@@ -776,7 +789,7 @@ func reset_to_defaults() -> void:
 	_endless_best.clear()
 	_runtime_endless_best = 0
 	_held_shards = 0
-	_daily_date = ""
+	_end_daily()
 	_runtime_daily_date = ""
 	_daily_last_cleared = ""
 	_daily_streak = 0

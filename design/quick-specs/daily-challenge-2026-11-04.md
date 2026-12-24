@@ -6,8 +6,8 @@ Date: 2026-11-04. Status: **built** (overnight autonomy pass). Source idea: the 
 
 - **One setup per UTC calendar day**, rolled by `DailyChallenge.roll(date, unlocked maps)`:
   - the map, from the maps the player can launch (sorted, so the pick is stable);
-  - the run modifiers: `extend_waves` and `difficulty_growth_boost`, each at off/low/high, at least one on (a daily is meant to be harder than a normal run);
-  - the tier: the best tier the player has cleared on that map (Normal if none), so the daily sits at their proven level plus the modifiers.
+  - two twists, one for the monsters and one for the defence (`daily-twists-2026-12-24.md`; until 2026-12-24 this rolled the two run modifiers, which have no effect in the game);
+  - the tier: the best tier the player has cleared on that map (Normal if none), so the daily sits at their proven level, changed by the twists.
 - **Same board all day.** The date seeds `MapGenerator.generate`, so every attempt that day, retries included, plays the same layout. Normal runs stay fresh per launch.
 - **Changing the setup ends the daily.** Pressing a tier or modifier after choosing the daily makes it a normal run (`set_difficulty_tier` / `set_run_modifier` clear the daily flag). Retrying a defeated daily keeps it.
 - **Reward, first clear of the day only:** `5 + min(streak - 1, 7)` Ascendant Shards (5 to 12), delivered through Mission Select's held-shard path (safe with a full bag). Repeat clears that day pay nothing extra. The normal completion record and ascension shards still apply.
@@ -27,4 +27,4 @@ No online leaderboard (no backend); the daily is per save. The map pool is the p
 
 ## Verification
 
-`tests/unit/mission-select/daily-challenge_test.gd` (date keys, deterministic roll, a modifier always on, same layout all day, streak/shard maths, select flow, setup change ends the daily, first clear only once, save round trip + legacy save). `mission_select_screen_test.gd`: card is first and selects the daily. Live: real save, card "Daily Challenge | The Gap · Normal | First clear: +5 shards"; selecting it set Extend Waves Low and could launch.
+`tests/unit/mission-select/daily-challenge_test.gd` (date keys, deterministic roll, a twist pair every day, same layout all day, streak/shard maths, select flow, setup change ends the daily, first clear only once, save round trip + legacy save). `mission_select_screen_test.gd`: card is first and selects the daily. Live: real save, card "Daily Challenge | The Gap · Normal | First clear: +5 shards"; selecting it set Extend Waves Low and could launch.

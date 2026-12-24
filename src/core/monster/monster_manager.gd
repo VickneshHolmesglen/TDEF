@@ -143,6 +143,11 @@ var _current_wave_index: int = -1
 ## Endless mode's extra HP factor (MonsterSpawnRequest.hp_mult) of the running
 ## wave; kept so summons and ambushers grow with it too.
 var _wave_hp_mult: float = 1.0
+## Daily Challenge twists (RunTwists) of this launch, neutral in normal runs.
+var _twist_hp_mult: float = 1.0
+var _twist_speed_mult: float = 1.0
+var _twist_regen: float = 0.0
+var _twist_affix_chance: float = 0.0
 var _is_wave_active: bool = false
 ## Hero-damage spec §4.2: the Hero's last known grid cell (from hero_position_changed) and
 ## whether it can be targeted. The cell is deliberately NOT cleared on wave/mission reset:
@@ -1923,7 +1928,7 @@ func _roll_captain_affix(taken: StringName = &"") -> StringName:
 func _roll_affix(res: MonsterResource, is_split: bool, wave_index: int = 1) -> StringName:
 	if is_split or res.tier == 2:
 		return &""
-	if res.tier == 0 and affix_rng.randf() >= standard_affix_chance(wave_index):
+	if res.tier == 0 and affix_rng.randf() >= standard_affix_chance(wave_index) + _twist_affix_chance:
 		return &""
 	var pool: Array[StringName] = ELITE_AFFIXES.duplicate()
 	if res.tier == 0:
@@ -1942,10 +1947,10 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	# Tiers above Brutal are Ascension ranks: Brutal's HP times a per-rank growth.
 	var diff_mult := (1.0 + HP_DIFFICULTY_GROWTH_RATE * float(mini(difficulty_tier, DifficultyRewards.BRUTAL_TIER) - 1)) \
 			* DifficultyRewards.ascension_hp_multiplier(difficulty_tier)
-	var scaled_hp := maxf(1.0, res.base_hp * hp_mult * diff_mult * _wave_hp_mult)
+	var scaled_hp := maxf(1.0, res.base_hp * hp_mult * diff_mult * _wave_hp_mult * _twist_hp_mult)
 	# Speed scaling: base_speed × (1 + rate × (wave-1)) × tarot_scalar
 	var speed_mult := 1.0 + SPEED_WAVE_GROWTH_RATE * float(wave_index - 1)
-	var scaled_speed := maxf(0.1, res.base_speed * speed_mult * _tarot_speed_scalar)
+	var scaled_speed := maxf(0.1, res.base_speed * speed_mult * _tarot_speed_scalar * _twist_speed_mult)
 	var affix: StringName = &""
 	var is_captain: bool = captain_name_key != &"" and res.tier == 1 and not swarmling
 	if is_captain:
@@ -2292,9 +2297,14 @@ func _release_entity(entity: MonsterEntity) -> void:
 
 ## mission_launched (fresh launch OR Retry re-emit): frees any leftover
 ## entities from a previous attempt. Wave state is re-armed by wave_started.
-func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
+func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, _difficulty_tier: int) -> void:
 	_is_wave_active = false
 	_wave_hp_mult = 1.0
+	var twists: RunTwists = RunTwists.load_default()
+	_twist_hp_mult = 1.0 + twists.total(modifiers, &"monster_hp")
+	_twist_speed_mult = 1.0 + twists.total(modifiers, &"monster_speed")
+	_twist_regen = twists.total(modifiers, &"monster_regen")
+	_twist_affix_chance = twists.total(modifiers, &"monster_affix_chance")
 	_pending_absorbed.clear()
 	_pending_damage.clear()
 	_pending_deaths.clear()
@@ -2451,8 +2461,9 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 				_haste_pulse(entity)
 		if entity.haste_remaining > 0.0:
 			entity.haste_remaining = maxf(0.0, entity.haste_remaining - delta)
-		if entity.has_affix(&"regenerating") and entity.current_hp < entity.scaled_hp:
-			entity.current_hp = minf(entity.scaled_hp, entity.current_hp + entity.scaled_hp * AFFIX_REGEN_FRACTION_PER_SECOND * delta)
+		var regen: float = (_twist_regen if res.tier != 2 else 0.0) + (AFFIX_REGEN_FRACTION_PER_SECOND if entity.has_affix(&"regenerating") else 0.0)
+		if regen > 0.0 and entity.current_hp < entity.scaled_hp:
+			entity.current_hp = minf(entity.scaled_hp, entity.current_hp + entity.scaled_hp * regen * delta)
 		if res.tier == 2:
 			_tick_wrath(entity, delta)
 		if entity.wrath_remaining > 0.0:

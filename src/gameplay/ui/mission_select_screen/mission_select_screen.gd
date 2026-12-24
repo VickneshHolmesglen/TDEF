@@ -71,6 +71,8 @@ const SECTION_HEADER_ALPHA: float = 0.7
 var _mission_buttons: Dictionary[String, Button] = {}
 ## Daily Challenge card, first in the mission grid (rebuilt with the list).
 var _daily_button: Button = null
+## The daily's two rules in the config panel; hidden for a normal run.
+var _twists_label: Label = null
 var _tier_buttons: Dictionary[int, Button] = {}
 var _modifier_buttons: Dictionary[StringName, Button] = {}
 var _launch_armed: bool = false
@@ -89,6 +91,7 @@ func _ready() -> void:
 	_background.color = ShellChromeStyle.UI_CHROME
 	_build_world_backdrop()
 	_apply_chrome_styles()
+	_build_twists_label()
 	_build_intel_section()
 
 	_input_mode_tracker.input_mode_changed.connect(_on_input_mode_changed)
@@ -271,6 +274,10 @@ func _daily_card_text(setup: Dictionary) -> String:
 	var map_name: String = entry.display_name if entry != null else mission_id
 	var lines: Array[String] = [tr("MISSION_SELECT_DAILY_TITLE"),
 			tr("MISSION_SELECT_DAILY_INFO") % [map_name, _tier_display_name(setup["tier"])]]
+	var names := PackedStringArray()
+	for twist: StringName in setup["twists"]:
+		names.append(tr(RunTwists.name_key(twist)))
+	lines.append(" + ".join(names))
 	var streak: int = mission_select.get_daily_streak()
 	if mission_select.has_cleared_daily(setup["date"]):
 		lines.append(tr("MISSION_SELECT_DAILY_CLEARED"))
@@ -285,6 +292,29 @@ func _daily_card_text(setup: Dictionary) -> String:
 func _on_daily_pressed() -> void:
 	mission_select.select_daily()
 	_refresh_config_panel()
+
+
+## The daily's rules under the objective (design/quick-specs/daily-twists-2026-12-24.md).
+func _build_twists_label() -> void:
+	_twists_label = Label.new()
+	_twists_label.name = "DailyTwists"
+	_twists_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_twists_label.add_theme_color_override("font_color", ShellChromeStyle.UI_ACCENT)
+	_config_body.add_child(_twists_label)
+	_config_body.move_child(_twists_label, _difficulty_header.get_index())
+
+
+func _refresh_twists_label() -> void:
+	var lines := PackedStringArray()
+	for twist: StringName in mission_select.get_twists():
+		lines.append(tr("RUN_TWIST_LINE") % [tr(RunTwists.name_key(twist)), tr(RunTwists.desc_key(twist))])
+	_twists_label.text = "\n".join(lines)
+	_twists_label.visible = not lines.is_empty()
+
+
+## Test/live-check accessor.
+func get_twists_label() -> Label:
+	return _twists_label
 
 
 ## Test/live-check accessor.
@@ -458,6 +488,7 @@ func _refresh_config_panel() -> void:
 	if daily:
 		_mission_title_label.text = tr("MISSION_SELECT_DAILY_TAG") % _mission_title_label.text
 	_refresh_objective_label()
+	_refresh_twists_label()
 	_refresh_intel(entry)
 	_refresh_tier_button_labels()
 	_refresh_modifier_button_labels()

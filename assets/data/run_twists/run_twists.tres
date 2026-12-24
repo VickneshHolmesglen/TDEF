@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="RunTwists" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/mission_select/run_twists.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+monster = Dictionary[StringName, Dictionary]({
+&"champions": {
+&"monster_affix_chance": 0.3
+},
+&"colossi": {
+&"monster_hp": 0.4,
+&"monster_speed": -0.2
+},
+&"stampede": {
+&"monster_hp": -0.15,
+&"monster_speed": 0.3
+},
+&"trollblood": {
+&"monster_hp": -0.1,
+&"monster_regen": 0.02
+}
+})
+defence = Dictionary[StringName, Dictionary]({
+&"blood_money": {
+&"kill_gold": 1.0,
+&"tower_attack_speed": -0.1
+},
+&"heavy_shot": {
+&"tower_attack_speed": -0.25,
+&"tower_damage": 0.6
+},
+&"heros_day": {
+&"hero_attack": 0.75,
+&"hero_move_speed": 0.15,
+&"tower_damage": -0.2
+},
+&"long_watch": {
+&"tower_damage": -0.15,
+&"tower_range": 2.0
+}
+})

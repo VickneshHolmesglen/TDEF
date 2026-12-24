@@ -4,7 +4,9 @@ extends Control
 ## Between-wave boons slice 3 (design/quick-specs/wave-boons-2026-12-07.md):
 ## a row of small chips at the bottom centre listing the boons taken this
 ## mission, e.g. "Sharpened Steel x2", each in its effect colour. Hidden while
-## no boon is held and while the BoonPickPanel is open (it uses the same spot).
+## nothing is active and while the BoonPickPanel is open (it uses the same spot).
+## Daily Challenge twists come first; until the first boon is taken their chips
+## also spell out the rule.
 ## Display only: every node ignores the mouse so the map under it stays
 ## clickable.
 ##
@@ -20,6 +22,8 @@ extends Control
 const MAX_WIDTH: float = 620.0
 const BOTTOM_MARGIN: float = 12.0
 const CHIP_FONT_SIZE: int = 13
+## Twist chips: one colour, apart from every boon effect colour.
+const TWIST_COLOR: Color = Color(0.93, 0.5, 0.36)
 
 var _flow: HFlowContainer
 
@@ -63,14 +67,26 @@ func _on_boon_offer_changed(offer: Array[StringName], _pending: int) -> void:
 	if boons == null:
 		visible = false
 		return
-	for boon_id: StringName in boons.get_held():
-		_flow.add_child(_make_chip(boon_id, boons.get_stacks(boon_id)))
+	var held: Array[StringName] = boons.get_held()
+	for twist: StringName in boons.get_twists():
+		var text: String = tr(RunTwists.name_key(twist))
+		if held.is_empty():
+			text = tr("RUN_TWIST_LINE") % [text, tr(RunTwists.desc_key(twist))]
+		_flow.add_child(_make_chip(text, TWIST_COLOR))
+	for boon_id: StringName in held:
+		_flow.add_child(_make_boon_chip(boon_id, boons.get_stacks(boon_id)))
 	visible = offer.is_empty() and _flow.get_child_count() > 0
 	_layout.call_deferred()
 
 
-func _make_chip(boon_id: StringName, stacks: int) -> PanelContainer:
-	var accent: Color = BoonPickPanel.EFFECT_COLORS.get(BoonCatalog.effect(boon_id), BoonPickPanel.COLOR_GOLD)
+func _make_boon_chip(boon_id: StringName, stacks: int) -> PanelContainer:
+	var text: String = tr(BoonCatalog.name_key(boon_id))
+	if stacks > 1:
+		text += " " + tr("HUD_BOONS_ACTIVE_STACKS") % stacks
+	return _make_chip(text, BoonPickPanel.EFFECT_COLORS.get(BoonCatalog.effect(boon_id), BoonPickPanel.COLOR_GOLD))
+
+
+func _make_chip(text: String, accent: Color) -> PanelContainer:
 	var chip := PanelContainer.new()
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
@@ -85,9 +101,7 @@ func _make_chip(boon_id: StringName, stacks: int) -> PanelContainer:
 	chip.add_theme_stylebox_override("panel", box)
 	var label := Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.text = tr(BoonCatalog.name_key(boon_id))
-	if stacks > 1:
-		label.text += " " + tr("HUD_BOONS_ACTIVE_STACKS") % stacks
+	label.text = text
 	label.add_theme_font_size_override("font_size", CHIP_FONT_SIZE)
 	label.add_theme_color_override("font_color", accent.lightened(0.2))
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))

@@ -33,18 +33,21 @@ func test_daily_roll_is_deterministic_and_order_independent() -> void:
 	var b: Dictionary = DailyChallenge.roll("2026-11-04", reversed)
 	# Assert
 	assert_str(a["mission_id"]).is_equal(b["mission_id"])
-	assert_dict(a["modifiers"]).is_equal(b["modifiers"])
+	assert_array(a["twists"]).is_equal(b["twists"])
 
 
-func test_daily_roll_always_turns_on_a_modifier() -> void:
+func test_daily_roll_pairs_a_monster_and_a_defence_twist_and_uses_them_all() -> void:
 	var ids: Array[String] = ["the_gap"]
+	var twists: RunTwists = RunTwists.load_default()
+	var seen: Dictionary[StringName, bool] = {}
 	for day: int in 60:
 		var key: String = DailyChallenge.date_key(1_760_000_000.0 + 86400.0 * day)
-		var modifiers: Dictionary = DailyChallenge.roll(key, ids)["modifiers"]
-		var any_on: bool = false
-		for value: float in modifiers.values():
-			any_on = any_on or value != 0.0
-		assert_bool(any_on).override_failure_message("no modifier on " + key).is_true()
+		var pair: Array[StringName] = DailyChallenge.roll(key, ids)["twists"]
+		assert_int(pair.size()).is_equal(2)
+		assert_bool(twists.monster.has(pair[0]) and twists.defence.has(pair[1])).is_true()
+		seen[pair[0]] = true
+		seen[pair[1]] = true
+	assert_int(seen.size()).is_equal(twists.monster.size() + twists.defence.size())
 
 
 func test_daily_map_layout_is_the_same_all_day() -> void:
@@ -76,8 +79,7 @@ func test_daily_select_uses_the_rolled_setup_on_an_unlocked_map() -> void:
 	assert_bool(_mission_select.is_daily_selected()).is_true()
 	assert_int(_mission_select.state).is_equal(MissionSelect.State.CONFIGURING)
 	assert_int(_mission_select.difficulty_tier).is_equal(1)
-	for modifier_id: StringName in (setup["modifiers"] as Dictionary):
-		assert_float(_mission_select.get_run_modifier_value(modifier_id)).is_equal(setup["modifiers"][modifier_id])
+	assert_array(_mission_select.get_twists()).is_equal(setup["twists"])
 	assert_bool(_mission_select.can_launch()).is_true()
 
 
@@ -85,6 +87,7 @@ func test_daily_changing_the_setup_makes_it_a_normal_run() -> void:
 	_mission_select.select_daily(1_762_214_400.0)
 	_mission_select.set_run_modifier(&"extend_waves", 0.0)
 	assert_bool(_mission_select.is_daily_selected()).is_false()
+	assert_array(_mission_select.get_twists()).is_empty()
 
 
 func test_daily_first_clear_advances_streak_and_grants_shards_once() -> void:

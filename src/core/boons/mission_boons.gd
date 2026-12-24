@@ -49,6 +49,10 @@ var _offer: Array[StringName] = []
 ## Rarity of each card of the open offer (BoonCatalog.COMMON/RARE/EPIC).
 var _offer_rarity: Array[int] = []
 var _rerolls_left: int = FREE_REROLLS
+## Daily Challenge twists (RunTwists) of this launch, and their summed effects:
+## they add to the boon totals, and can lower them.
+var _twist_ids: Array[StringName] = []
+var _twist_totals: Dictionary[StringName, float] = {}
 ## Offers waiting, the open one included.
 var _pending: int = 0
 var _total_waves: int = 0
@@ -141,6 +145,11 @@ func get_held() -> Array[StringName]:
 	return out
 
 
+## The Daily Challenge twists of this mission (a copy; empty in normal runs).
+func get_twists() -> Array[StringName]:
+	return _twist_ids.duplicate()
+
+
 ## Total value of [param boon_id] this mission (rarity included).
 ## Example: one Rare Sharpened Steel -> 0.18.
 func boon_total(boon_id: StringName) -> float:
@@ -228,7 +237,7 @@ func kill_gold() -> int:
 
 
 func _total(effect_id: StringName) -> float:
-	var sum: float = 0.0
+	var sum: float = _twist_totals.get(effect_id, 0.0)
 	for boon_id: StringName in _power:
 		if BoonCatalog.effect(boon_id) == effect_id:
 			sum += boon_total(boon_id)
@@ -275,7 +284,10 @@ func _emit_offer() -> void:
 	GEventBus.boon_offer_changed.emit(get_offer(), _pending)
 
 
-func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
+func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, _difficulty_tier: int) -> void:
+	var twists: RunTwists = RunTwists.load_default()
+	_twist_ids = twists.ids_in(modifiers)
+	_twist_totals = twists.totals(modifiers)
 	reset()
 
 

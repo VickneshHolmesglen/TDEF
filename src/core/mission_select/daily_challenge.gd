@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Daily Challenge (design/quick-specs/daily-challenge-2026-11-04.md): one
 ## seeded run per calendar day (UTC). The date picks the map (from the maps
-## the player has unlocked), the run modifiers, and the procedural layout, so
+## the player has unlocked), the two twists (RunTwists), and the procedural layout, so
 ## every attempt that day, retries included, plays the same board. Pure and
 ## static: MissionSelect owns the state (streak, last clear) and the launch.
 
@@ -11,14 +11,6 @@ extends RefCounted
 ## (capped), delivered through MissionSelect's held-shard path.
 const CLEAR_SHARDS: int = 5
 const STREAK_BONUS_CAP: int = 7
-
-## Modifier steps the daily may roll, mirroring Mission Select's steppers
-## (mission-select.md Rule 5). At least one modifier is always on: a daily is
-## meant to be harder than a normal run of the same map.
-const MODIFIER_STEPS: Dictionary[StringName, Array] = {
-	&"extend_waves": [0.0, 1.0, 2.0],
-	&"difficulty_growth_boost": [0.0, 0.03, 0.05],
-}
 
 
 ## "YYYY-MM-DD" (UTC) for a unix timestamp.
@@ -39,14 +31,14 @@ static func seed_for(key: String) -> int:
 
 
 ## A seeded generator for `key`; `salt` separates independent draws (the map
-## layout must not shift when the modifier roll logic changes).
+## layout must not shift when the twist roll changes).
 static func rng_for(key: String, salt: int = 0) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_for(key) + salt
 	return rng
 
 
-## Today's setup: {mission_id, modifiers: Dictionary[StringName, float]}.
+## Today's setup: {mission_id, twists: Array[StringName]}.
 ## `candidate_mission_ids` = the maps the player can launch; sorted first so
 ## the pick does not depend on Dictionary order. Empty -> empty mission_id.
 static func roll(key: String, candidate_mission_ids: Array[String]) -> Dictionary:
@@ -54,16 +46,7 @@ static func roll(key: String, candidate_mission_ids: Array[String]) -> Dictionar
 	ids.sort()
 	var rng: RandomNumberGenerator = rng_for(key, 1)
 	var mission_id: String = ids[rng.randi_range(0, ids.size() - 1)] if not ids.is_empty() else ""
-	var modifiers: Dictionary[StringName, float] = {}
-	var any_on: bool = false
-	for modifier_id: StringName in [&"extend_waves", &"difficulty_growth_boost"]:
-		var steps: Array = MODIFIER_STEPS[modifier_id]
-		var value: float = steps[rng.randi_range(0, steps.size() - 1)]
-		modifiers[modifier_id] = value
-		any_on = any_on or value != 0.0
-	if not any_on:
-		modifiers[&"extend_waves"] = 1.0
-	return {"mission_id": mission_id, "modifiers": modifiers}
+	return {"mission_id": mission_id, "twists": RunTwists.load_default().roll(rng_for(key, 2))}
 
 
 ## Streak after clearing `key`, given the previous last-cleared date and

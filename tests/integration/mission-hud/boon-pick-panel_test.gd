@@ -62,6 +62,21 @@ func test_boon_pick_panel_rare_card_shows_a_rarity_tag() -> void:
 	assert_object(_panel.find_child("Card1", true, false).find_child("Rarity", true, false)).is_null()
 
 
+func test_active_boons_strip_explains_daily_twists_until_the_first_boon() -> void:
+	# Arrange
+	var strip := auto_free(ActiveBoonsStrip.new()) as ActiveBoonsStrip
+	add_child(strip)
+	# Act
+	_boons._on_mission_launched("the_gap", PackedStringArray(["stampede", "long_watch"]), 1)
+	# Assert
+	assert_bool(strip.visible).is_true()
+	assert_str(strip.get_chip_texts()[0]).contains(tr("TWIST_STAMPEDE_DESC"))
+	_boons.queue_offer()
+	_boons.pick(0)
+	assert_str(strip.get_chip_texts()[1]).is_equal(tr("TWIST_LONG_WATCH_NAME"))
+	assert_int(strip.get_chip_texts().size()).is_equal(3)
+
+
 func test_active_boons_strip_lists_held_boons_while_no_offer_is_open() -> void:
 	# Arrange
 	var strip := auto_free(ActiveBoonsStrip.new()) as ActiveBoonsStrip
