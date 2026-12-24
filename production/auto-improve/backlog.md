@@ -115,7 +115,7 @@ Modes and maps
 - [x] Map hazards: rolling boulders, lava vents, rising water on the Mirefen. Design note (design/quick-specs/map-hazards-2026-12-25.md): one hazard per map, always marked first, hits monsters and the hero but never towers, waves only. Slices: (1) rolling boulders on The Foothills, The Hollow and The Twinpass: done 2026-12-25; (2) lava vents on The Ashfields and The Rift Gate: done 2026-12-25; (3) rising water on The Mirefen: done 2026-12-25.
 - [x] Destructible scenery that opens new build spots. Done 2026-12-25: rubble covers up to three of the best spots on the five maps without a hazard; hammering it (repair key, during a wave) or bombing it uncovers an old foundation where towers cost 30 % less. Spec design/quick-specs/rubble-piles-2026-12-25.md.
 - [x] Branching paths on later maps with a lane switch the player can flip. Done 2026-12-25: The Broodwarrens, The Duskwood and The Coilmarsh fork; X, D-pad Right or a click on the signpost opens the other lane (12 s wait during waves). A lane rested for a whole wave grows brambles that slow ground monsters to 80 %. Spec design/quick-specs/lane-switch-2026-12-25.md.
-- [ ] Night missions: light only around towers and the hero.
+- [x] Night missions: light only around towers and the hero. Done 2026-12-25: a Night button on Mission Select for cleared maps. Towers can't shoot what stands in the dark; towers (Support ones furthest), the hero, the gate and burning monsters give light. Pays 20 % more XP and drops. Spec design/quick-specs/night-missions-2026-12-25.md.
 - [ ] Escort mission: protect a caravan walking the lane.
 - [ ] Two-gate defence mission.
 - [ ] Star rating per mission (e.g. 3 stars for no leaks), shown on Mission Select.
@@ -296,6 +296,7 @@ Controls, comfort and accessibility
 - [ ] Rising water follow-ups: the effect on difficulty is unmeasured (it slows most monsters, so it may well make The Mirefen easier), the three sounds have not been listened to, only the Mission Select line says that fires go out, lightning leaps further and bog beasts swim, and birds and rabbits stay sitting in the flood (found 2026-12-25).
 - [ ] Rubble follow-ups: the effect on difficulty is unmeasured (the progression sim knows no positions and no hero time), the two sounds have not been listened to, the key hint names E for gamepad players too, the build ghost shows the lower price but not why, and the painted pile can be mistaken for the ordinary scenery rocks until the hero stands beside it (found 2026-12-25).
 - [ ] Forked lane follow-ups: the effect on difficulty is unmeasured (longer routes and brambles probably make the three maps easier), the switch sound has not been listened to, the hint names X for gamepad players too, pressing X while it is not ready floats a note over the last one, brambles are hard to see in The Duskwood's dark, and the entrances of The Twinpass, The Shardplain and The Rift Gate rule out a fork there (found 2026-12-25).
+- [ ] Night follow-ups: how much harder night is has not been measured, there is no night sound (an owl, crickets), a cleared night leaves no mark on Mission Select, fire shots and lava vents give no light, and hazard warnings are dim outside the light (found 2026-12-25).
 
 ## Needs user
 
