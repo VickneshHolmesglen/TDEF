@@ -49,7 +49,8 @@ extends Resource
 ## the_gap so a brand-new player's first run stays calm (user, 2026-12-08).
 @export var mission_events: bool = true
 ## Map hazard of this map (map-hazards spec 2026-12-25), named on Mission
-## Select. &"" = none; RollingBoulders.HAZARD_ID = boulders roll up the lane.
+## Select. &"" = none; RollingBoulders.HAZARD_ID = boulders roll up the lane,
+## LavaVents.HAZARD_ID = vents on the lane erupt.
 @export var hazard: StringName = &""
 ## design/gdd/mission-select.md "Mission list presentation": "a small flat
 ## environment-motif icon (silhouette-level, not a diorama render)" shown per

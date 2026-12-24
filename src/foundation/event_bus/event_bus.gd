@@ -352,6 +352,23 @@ signal boulder_struck(at: Vector2)
 ## warning was withdrawn. Key subscribers: MissionScene, audio.
 signal boulder_ended(at: Vector2, rolled: bool)
 
+## Lava vents (2026-12-25) lie at `centers` (world units) for this mission; empty
+## = none. The other lava_vents_* signals index into it.
+## Emitted by: LavaVents. Key subscribers: MissionScene (vent visuals).
+signal lava_vents_opened(centers: PackedVector2Array)
+
+## The vents `indices` glow and erupt in `warning_seconds`.
+## Key subscribers: MissionScene, MissionHud (toast), audio.
+signal lava_vents_warned(indices: PackedInt32Array, warning_seconds: float)
+
+## The vents `indices` erupted; their lava burns for `pool_seconds`.
+## Key subscribers: MissionScene, audio.
+signal lava_vents_erupted(indices: PackedInt32Array, pool_seconds: float)
+
+## The vents `indices` cooled, or their warning was called off.
+## Key subscribers: MissionScene, audio.
+signal lava_vents_cooled(indices: PackedInt32Array)
+
 ## Path traps (2026-12-13): the player armed trap `trap_kind` in the build
 ## list (&"" disarms). Key subscribers: MissionScene (placement cursor).
 signal trap_selected(trap_kind: StringName)

@@ -215,3 +215,4 @@ base_wave_count = 8
 recommended_difficulty_tier = 2
 campaign_order = 5
 icon_path = "res://assets/art/ui/mission_card_the_ashfields.png"
+hazard = &"lava_vents"

@@ -490,6 +490,9 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.boulder_ended, func(_a: Vector2, rolled: bool) -> void:
 			if rolled:
 				dispatch_cue(&"boulder_ended"))
+	_wire(GEventBus.lava_vents_warned, func(_a: PackedInt32Array, _b: float) -> void: dispatch_cue(&"lava_vents_warned"))
+	_wire(GEventBus.lava_vents_erupted, func(_a: PackedInt32Array, _b: float) -> void: dispatch_cue(&"lava_vents_erupted"))
+	_wire(GEventBus.lava_vents_cooled, func(_a: PackedInt32Array) -> void: dispatch_cue(&"lava_vents_cooled"))
 	# Ambush burrowers (2026-12-19) burst out with the ambush cue.
 	_wire(GEventBus.burrower_surfaced, func(_a: int, _b: Vector2) -> void: dispatch_cue(&"ambush_sprung"))
 	# Sky drops (2026-12-20) dive in with the same ambush cue.

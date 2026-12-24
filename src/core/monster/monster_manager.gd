@@ -832,11 +832,16 @@ func _find_bleed(entity: MonsterEntity) -> ActiveStatusEffect:
 
 ## Public DoT entry for non-tower sources (e.g. equipment-set capstones).
 ## Same stacking instance as a tower hit; unrecognized types are ignored.
+## `reacts`: the DoT can set off an elemental reaction, as a tower's would
+## (lava on a poisoned monster combusts, on a chilled one scalds).
 func apply_dot(target_monster_id: int, effect_type: String, effect_value: float,
-		effect_duration: float, source: StringName = &"tower") -> void:
+		effect_duration: float, source: StringName = &"tower", reacts: bool = false) -> void:
 	if not RECOGNIZED_DOT_EFFECTS.has(effect_type):
 		return
+	var entity: MonsterEntity = _live_entity(target_monster_id) if reacts else null
+	var was_chilled: bool = entity != null and _is_chilled(entity)
 	_apply_dot_effect(target_monster_id, effect_type, effect_value, effect_duration, source)
+	_resolve_reactions(entity, was_chilled, 0.0, false, effect_type, source)
 
 
 ## damage-status.md Formula D6. speed_multiplier is 1.0 - effect_value, floored

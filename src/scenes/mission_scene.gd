@@ -74,6 +74,8 @@ const BOMB_HIT_STOP: float = 0.05
 const BOULDER_LAND_TRAUMA: float = 0.4
 const BOULDER_HIT_TRAUMA: float = 0.25
 const BOULDER_END_TRAUMA: float = 0.3
+## Lava vents erupting (2026-12-25).
+const LAVA_ERUPT_TRAUMA: float = 0.35
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/PlacementRejectFlash.tscn")
 const TowerDestroyVFXScene: PackedScene = preload("res://src/scenes/TowerDestroyVFX.tscn")
@@ -122,6 +124,9 @@ var _hero_bombs: HeroBombs = null
 var _hero_taunt: HeroTaunt = null
 var _rolling_boulders: RollingBoulders = null
 var _boulder_visual: RollingBoulderVisual = null
+var _lava_vents: LavaVents = null
+## One per vent, in LavaVents' order.
+var _lava_vent_visuals: Array[LavaVentVisual] = []
 var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
@@ -294,6 +299,14 @@ func _ready() -> void:
 	_rolling_boulders.hero_max_hp_source = _hero.get_max_hp
 	_rolling_boulders.hero_invulnerable_source = _hero.is_invulnerable
 	_gameplay_root.add_child(_rolling_boulders)
+	# Map hazard (2026-12-25): vents on the lane erupt on the volcanic maps.
+	_lava_vents = LavaVents.new()
+	_lava_vents.name = "LavaVents"
+	_lava_vents.monster_manager = _monster_manager
+	_lava_vents.hero_position_source = _living_hero_position
+	_lava_vents.hero_max_hp_source = _hero.get_max_hp
+	_lava_vents.hero_invulnerable_source = _hero.is_invulnerable
+	_gameplay_root.add_child(_lava_vents)
 	# Fast-forward (1x/2x/3x); the HUD's speed button finds it via GameSpeed.GROUP_NAME.
 	var game_speed := GameSpeed.new()
 	game_speed.name = "GameSpeed"
@@ -355,6 +368,10 @@ func _ready() -> void:
 	GEventBus.boulder_released.connect(_on_boulder_released)
 	GEventBus.boulder_struck.connect(_on_boulder_struck)
 	GEventBus.boulder_ended.connect(_on_boulder_ended)
+	GEventBus.lava_vents_opened.connect(_on_lava_vents_opened)
+	GEventBus.lava_vents_warned.connect(_on_lava_vents_warned)
+	GEventBus.lava_vents_erupted.connect(_on_lava_vents_erupted)
+	GEventBus.lava_vents_cooled.connect(_on_lava_vents_cooled)
 	GEventBus.tower_aura_pulse.connect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.connect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
@@ -418,6 +435,10 @@ func _exit_tree() -> void:
 	GEventBus.boulder_released.disconnect(_on_boulder_released)
 	GEventBus.boulder_struck.disconnect(_on_boulder_struck)
 	GEventBus.boulder_ended.disconnect(_on_boulder_ended)
+	GEventBus.lava_vents_opened.disconnect(_on_lava_vents_opened)
+	GEventBus.lava_vents_warned.disconnect(_on_lava_vents_warned)
+	GEventBus.lava_vents_erupted.disconnect(_on_lava_vents_erupted)
+	GEventBus.lava_vents_cooled.disconnect(_on_lava_vents_cooled)
 	GEventBus.tower_aura_pulse.disconnect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.disconnect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
@@ -1210,6 +1231,36 @@ func _on_boulder_ended(at: Vector2, rolled: bool) -> void:
 	_boulder_visual = null
 	if rolled:
 		_shake(BOULDER_END_TRAUMA)
+
+
+## Lava vents (2026-12-25): the vents lie on the lane from the start of the mission.
+func _on_lava_vents_opened(centers: PackedVector2Array) -> void:
+	for fx: LavaVentVisual in _lava_vent_visuals:
+		if is_instance_valid(fx):
+			fx.queue_free()
+	_lava_vent_visuals.clear()
+	for center: Vector2 in centers:
+		var fx := LavaVentVisual.new()
+		fx.name = "LavaVent"
+		_dynamic_visuals_root.add_child(fx)
+		fx.setup(center, _lava_vents.get_radius(), _terrain_lift, _scenery if _terrain_showing() else null)
+		_lava_vent_visuals.append(fx)
+
+
+func _on_lava_vents_warned(indices: PackedInt32Array, warning_seconds: float) -> void:
+	for index: int in indices:
+		_lava_vent_visuals[index].warn(warning_seconds)
+
+
+func _on_lava_vents_erupted(indices: PackedInt32Array, _pool_seconds: float) -> void:
+	for index: int in indices:
+		_lava_vent_visuals[index].erupt()
+	_shake(LAVA_ERUPT_TRAUMA)
+
+
+func _on_lava_vents_cooled(indices: PackedInt32Array) -> void:
+	for index: int in indices:
+		_lava_vent_visuals[index].cool()
 
 
 func _shake(trauma: float) -> void:

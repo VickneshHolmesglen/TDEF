@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="LavaVentResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/mission_events/lava_vent_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+first_wave = 2
+vent_count = 4
+min_spacing_cells = 3.0
+vents_per_eruption = 2
+first_delay = 8.0
+interval_min = 9.0
+interval_max = 14.0
+warning_seconds = 2.4
+pool_seconds = 5.0
+radius_cells = 1.1
+burst_share_standard = 0.25
+burst_share_elite = 0.12
+burst_share_boss = 0.03
+burn_share_standard = 0.16
+burn_share_elite = 0.08
+burn_share_boss = 0.02
+burn_seconds = 4.0
+hero_burst_share = 0.16
+hero_tick_share = 0.03
+hero_tick_seconds = 0.5
