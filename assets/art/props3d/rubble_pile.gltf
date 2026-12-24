@@ -1,0 +1,398 @@
+{
+	"asset": {
+		"generator": "Khronos glTF Blender I/O v5.1.18",
+		"version": "2.0"
+	},
+	"scene": 0,
+	"scenes": [
+		{
+			"name": "Scene",
+			"nodes": [
+				0
+			]
+		}
+	],
+	"nodes": [
+		{
+			"mesh": 0,
+			"name": "rubble_pile_mesh"
+		}
+	],
+	"materials": [
+		{
+			"doubleSided": true,
+			"name": "tk_wood",
+			"pbrMetallicRoughness": {
+				"baseColorTexture": {
+					"index": 0
+				},
+				"metallicFactor": 0,
+				"roughnessFactor": 0.800000011920929
+			}
+		},
+		{
+			"doubleSided": true,
+			"name": "tk_stone_lite",
+			"pbrMetallicRoughness": {
+				"baseColorTexture": {
+					"index": 1
+				},
+				"metallicFactor": 0,
+				"roughnessFactor": 0.8500000238418579
+			}
+		},
+		{
+			"doubleSided": true,
+			"name": "tk_stone",
+			"pbrMetallicRoughness": {
+				"baseColorTexture": {
+					"index": 2
+				},
+				"metallicFactor": 0,
+				"roughnessFactor": 0.8999999761581421
+			}
+		},
+		{
+			"doubleSided": true,
+			"name": "tk_stone_dark",
+			"pbrMetallicRoughness": {
+				"baseColorTexture": {
+					"index": 3
+				},
+				"metallicFactor": 0,
+				"roughnessFactor": 0.8999999761581421
+			}
+		}
+	],
+	"meshes": [
+		{
+			"name": "Cube.019",
+			"primitives": [
+				{
+					"attributes": {
+						"POSITION": 0,
+						"NORMAL": 1,
+						"TEXCOORD_0": 2
+					},
+					"indices": 3,
+					"material": 0
+				},
+				{
+					"attributes": {
+						"POSITION": 4,
+						"NORMAL": 5,
+						"TEXCOORD_0": 6
+					},
+					"indices": 7,
+					"material": 1
+				},
+				{
+					"attributes": {
+						"POSITION": 8,
+						"NORMAL": 9,
+						"TEXCOORD_0": 10
+					},
+					"indices": 11,
+					"material": 2
+				},
+				{
+					"attributes": {
+						"POSITION": 12,
+						"NORMAL": 13,
+						"TEXCOORD_0": 14
+					},
+					"indices": 15,
+					"material": 3
+				}
+			]
+		}
+	],
+	"textures": [
+		{
+			"sampler": 0,
+			"source": 0
+		},
+		{
+			"sampler": 0,
+			"source": 1
+		},
+		{
+			"sampler": 0,
+			"source": 2
+		},
+		{
+			"sampler": 0,
+			"source": 3
+		}
+	],
+	"images": [
+		{
+			"mimeType": "image/png",
+			"name": "wood",
+			"uri": "../towers3d/textures/wood.png"
+		},
+		{
+			"mimeType": "image/png",
+			"name": "stone_lite",
+			"uri": "../towers3d/textures/stone_lite.png"
+		},
+		{
+			"mimeType": "image/png",
+			"name": "stone",
+			"uri": "../towers3d/textures/stone.png"
+		},
+		{
+			"mimeType": "image/png",
+			"name": "stone_dark",
+			"uri": "../towers3d/textures/stone_dark.png"
+		}
+	],
+	"accessors": [
+		{
+			"bufferView": 0,
+			"componentType": 5126,
+			"count": 432,
+			"max": [
+				0.3970230221748352,
+				0.5399154424667358,
+				0.30087873339653015
+			],
+			"min": [
+				-0.3583439588546753,
+				0.14008456468582153,
+				-0.28449878096580505
+			],
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 1,
+			"componentType": 5126,
+			"count": 432,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 2,
+			"componentType": 5126,
+			"count": 432,
+			"type": "VEC2"
+		},
+		{
+			"bufferView": 3,
+			"componentType": 5123,
+			"count": 648,
+			"type": "SCALAR"
+		},
+		{
+			"bufferView": 4,
+			"componentType": 5126,
+			"count": 3456,
+			"max": [
+				0.5053349137306213,
+				0.4304901957511902,
+				0.4974924623966217
+			],
+			"min": [
+				-0.5022211670875549,
+				-0.022196978330612183,
+				-0.4984279274940491
+			],
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 5,
+			"componentType": 5126,
+			"count": 3456,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 6,
+			"componentType": 5126,
+			"count": 3456,
+			"type": "VEC2"
+		},
+		{
+			"bufferView": 7,
+			"componentType": 5123,
+			"count": 5220,
+			"type": "SCALAR"
+		},
+		{
+			"bufferView": 8,
+			"componentType": 5126,
+			"count": 2592,
+			"max": [
+				0.43709301948547363,
+				0.43390148878097534,
+				0.4552943706512451
+			],
+			"min": [
+				-0.33737364411354065,
+				-0.02435290813446045,
+				-0.4075043201446533
+			],
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 9,
+			"componentType": 5126,
+			"count": 2592,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 10,
+			"componentType": 5126,
+			"count": 2592,
+			"type": "VEC2"
+		},
+		{
+			"bufferView": 11,
+			"componentType": 5123,
+			"count": 3888,
+			"type": "SCALAR"
+		},
+		{
+			"bufferView": 12,
+			"componentType": 5126,
+			"count": 864,
+			"max": [
+				0.4413125514984131,
+				0.4432707726955414,
+				0.25054049491882324
+			],
+			"min": [
+				-0.4651632308959961,
+				-0.04003074765205383,
+				-0.260084331035614
+			],
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 13,
+			"componentType": 5126,
+			"count": 864,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 14,
+			"componentType": 5126,
+			"count": 864,
+			"type": "VEC2"
+		},
+		{
+			"bufferView": 15,
+			"componentType": 5123,
+			"count": 1296,
+			"type": "SCALAR"
+		}
+	],
+	"bufferViews": [
+		{
+			"buffer": 0,
+			"byteLength": 5184,
+			"byteOffset": 0,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 5184,
+			"byteOffset": 5184,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 3456,
+			"byteOffset": 10368,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 1296,
+			"byteOffset": 13824,
+			"target": 34963
+		},
+		{
+			"buffer": 0,
+			"byteLength": 41472,
+			"byteOffset": 15120,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 41472,
+			"byteOffset": 56592,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 27648,
+			"byteOffset": 98064,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 10440,
+			"byteOffset": 125712,
+			"target": 34963
+		},
+		{
+			"buffer": 0,
+			"byteLength": 31104,
+			"byteOffset": 136152,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 31104,
+			"byteOffset": 167256,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 20736,
+			"byteOffset": 198360,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 7776,
+			"byteOffset": 219096,
+			"target": 34963
+		},
+		{
+			"buffer": 0,
+			"byteLength": 10368,
+			"byteOffset": 226872,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 10368,
+			"byteOffset": 237240,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 6912,
+			"byteOffset": 247608,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 2592,
+			"byteOffset": 254520,
+			"target": 34963
+		}
+	],
+	"samplers": [
+		{
+			"magFilter": 9729,
+			"minFilter": 9987
+		}
+	],
+	"buffers": [
+		{
+			"byteLength": 257112,
+			"uri": "rubble_pile.bin"
+		}
+	]
+}

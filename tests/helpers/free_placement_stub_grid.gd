@@ -54,3 +54,7 @@ func is_square_placeable(center: Vector2, size: Vector2i) -> bool:
 
 func place_tower_at(tower_id: int, center: Vector2, size: Vector2i) -> int:
 	return place_tower(tower_id, logical_top_left(center, size), size)
+
+
+func is_on_old_foundation(_center: Vector2, _size: Vector2i) -> bool:
+	return false

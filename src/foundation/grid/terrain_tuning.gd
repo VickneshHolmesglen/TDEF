@@ -7,6 +7,8 @@ const DEFAULT_PATH: String = "res://assets/data/terrain/terrain_tuning.tres"
 
 ## Extra placement cost per height level, as a share of the base cost.
 @export var hill_cost_per_level: float = 0.25
+## Placement cost multiplier on an old foundation uncovered from rubble.
+@export var old_foundation_cost_mult: float = 0.7
 ## Cells added to every tower range per height level.
 @export var hill_range_per_level: int = 1
 ## Ground-monster speed multiplier while standing in water.

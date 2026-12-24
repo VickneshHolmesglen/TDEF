@@ -1,0 +1,398 @@
+{
+	"asset": {
+		"generator": "Khronos glTF Blender I/O v5.1.18",
+		"version": "2.0"
+	},
+	"scene": 0,
+	"scenes": [
+		{
+			"name": "Scene",
+			"nodes": [
+				0
+			]
+		}
+	],
+	"nodes": [
+		{
+			"mesh": 0,
+			"name": "old_foundation_mesh"
+		}
+	],
+	"materials": [
+		{
+			"doubleSided": true,
+			"name": "tk_stone_dark",
+			"pbrMetallicRoughness": {
+				"baseColorTexture": {
+					"index": 0
+				},
+				"metallicFactor": 0,
+				"roughnessFactor": 0.8999999761581421
+			}
+		},
+		{
+			"doubleSided": true,
+			"name": "tk_stone_lite",
+			"pbrMetallicRoughness": {
+				"baseColorTexture": {
+					"index": 1
+				},
+				"metallicFactor": 0,
+				"roughnessFactor": 0.8500000238418579
+			}
+		},
+		{
+			"doubleSided": true,
+			"name": "tk_stone",
+			"pbrMetallicRoughness": {
+				"baseColorTexture": {
+					"index": 2
+				},
+				"metallicFactor": 0,
+				"roughnessFactor": 0.8999999761581421
+			}
+		},
+		{
+			"doubleSided": true,
+			"name": "tk_brass",
+			"pbrMetallicRoughness": {
+				"baseColorTexture": {
+					"index": 3
+				},
+				"metallicFactor": 0.800000011920929,
+				"roughnessFactor": 0.4000000059604645
+			}
+		}
+	],
+	"meshes": [
+		{
+			"name": "Cube.030",
+			"primitives": [
+				{
+					"attributes": {
+						"POSITION": 0,
+						"NORMAL": 1,
+						"TEXCOORD_0": 2
+					},
+					"indices": 3,
+					"material": 0
+				},
+				{
+					"attributes": {
+						"POSITION": 4,
+						"NORMAL": 5,
+						"TEXCOORD_0": 6
+					},
+					"indices": 7,
+					"material": 1
+				},
+				{
+					"attributes": {
+						"POSITION": 8,
+						"NORMAL": 9,
+						"TEXCOORD_0": 10
+					},
+					"indices": 11,
+					"material": 2
+				},
+				{
+					"attributes": {
+						"POSITION": 12,
+						"NORMAL": 13,
+						"TEXCOORD_0": 14
+					},
+					"indices": 15,
+					"material": 3
+				}
+			]
+		}
+	],
+	"textures": [
+		{
+			"sampler": 0,
+			"source": 0
+		},
+		{
+			"sampler": 0,
+			"source": 1
+		},
+		{
+			"sampler": 0,
+			"source": 2
+		},
+		{
+			"sampler": 0,
+			"source": 3
+		}
+	],
+	"images": [
+		{
+			"mimeType": "image/png",
+			"name": "stone_dark",
+			"uri": "../towers3d/textures/stone_dark.png"
+		},
+		{
+			"mimeType": "image/png",
+			"name": "stone_lite",
+			"uri": "../towers3d/textures/stone_lite.png"
+		},
+		{
+			"mimeType": "image/png",
+			"name": "stone",
+			"uri": "../towers3d/textures/stone.png"
+		},
+		{
+			"mimeType": "image/png",
+			"name": "brass",
+			"uri": "../towers3d/textures/brass.png"
+		}
+	],
+	"accessors": [
+		{
+			"bufferView": 0,
+			"componentType": 5126,
+			"count": 216,
+			"max": [
+				0.44999998807907104,
+				0.029999999329447746,
+				0.44999998807907104
+			],
+			"min": [
+				-0.44999998807907104,
+				0,
+				-0.44999998807907104
+			],
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 1,
+			"componentType": 5126,
+			"count": 216,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 2,
+			"componentType": 5126,
+			"count": 216,
+			"type": "VEC2"
+		},
+		{
+			"bufferView": 3,
+			"componentType": 5123,
+			"count": 324,
+			"type": "SCALAR"
+		},
+		{
+			"bufferView": 4,
+			"componentType": 5126,
+			"count": 1728,
+			"max": [
+				0.4950000047683716,
+				0.11999999731779099,
+				0.4950000047683716
+			],
+			"min": [
+				-0.4950000047683716,
+				0,
+				-0.4950000047683716
+			],
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 5,
+			"componentType": 5126,
+			"count": 1728,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 6,
+			"componentType": 5126,
+			"count": 1728,
+			"type": "VEC2"
+		},
+		{
+			"bufferView": 7,
+			"componentType": 5123,
+			"count": 2592,
+			"type": "SCALAR"
+		},
+		{
+			"bufferView": 8,
+			"componentType": 5126,
+			"count": 1728,
+			"max": [
+				0.4675000309944153,
+				0.08249999582767487,
+				0.4675000011920929
+			],
+			"min": [
+				-0.4675000011920929,
+				-0.0025000013411045074,
+				-0.4675000309944153
+			],
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 9,
+			"componentType": 5126,
+			"count": 1728,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 10,
+			"componentType": 5126,
+			"count": 1728,
+			"type": "VEC2"
+		},
+		{
+			"bufferView": 11,
+			"componentType": 5123,
+			"count": 2592,
+			"type": "SCALAR"
+		},
+		{
+			"bufferView": 12,
+			"componentType": 5126,
+			"count": 864,
+			"max": [
+				0.46640557050704956,
+				0.14499999582767487,
+				0.46640557050704956
+			],
+			"min": [
+				-0.46640557050704956,
+				0.11499999463558197,
+				-0.46640557050704956
+			],
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 13,
+			"componentType": 5126,
+			"count": 864,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 14,
+			"componentType": 5126,
+			"count": 864,
+			"type": "VEC2"
+		},
+		{
+			"bufferView": 15,
+			"componentType": 5123,
+			"count": 1296,
+			"type": "SCALAR"
+		}
+	],
+	"bufferViews": [
+		{
+			"buffer": 0,
+			"byteLength": 2592,
+			"byteOffset": 0,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 2592,
+			"byteOffset": 2592,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 1728,
+			"byteOffset": 5184,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 648,
+			"byteOffset": 6912,
+			"target": 34963
+		},
+		{
+			"buffer": 0,
+			"byteLength": 20736,
+			"byteOffset": 7560,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 20736,
+			"byteOffset": 28296,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 13824,
+			"byteOffset": 49032,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 5184,
+			"byteOffset": 62856,
+			"target": 34963
+		},
+		{
+			"buffer": 0,
+			"byteLength": 20736,
+			"byteOffset": 68040,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 20736,
+			"byteOffset": 88776,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 13824,
+			"byteOffset": 109512,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 5184,
+			"byteOffset": 123336,
+			"target": 34963
+		},
+		{
+			"buffer": 0,
+			"byteLength": 10368,
+			"byteOffset": 128520,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 10368,
+			"byteOffset": 138888,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 6912,
+			"byteOffset": 149256,
+			"target": 34962
+		},
+		{
+			"buffer": 0,
+			"byteLength": 2592,
+			"byteOffset": 156168,
+			"target": 34963
+		}
+	],
+	"samplers": [
+		{
+			"magFilter": 9729,
+			"minFilter": 9987
+		}
+	],
+	"buffers": [
+		{
+			"byteLength": 158760,
+			"uri": "old_foundation.bin"
+		}
+	]
+}

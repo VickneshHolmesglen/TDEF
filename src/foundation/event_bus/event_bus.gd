@@ -386,6 +386,23 @@ signal flood_receded()
 ## flood). Key subscribers: MissionScene (steam puff).
 signal flood_doused(world_position: Vector2)
 
+## Rubble piles (2026-12-25): the mission starts with rubble on `cells`; an
+## empty list on maps without any. Emitted by: RubblePiles.
+## Key subscribers: MissionScene (models), MissionHud (toast).
+signal rubble_placed(cells: Array[Vector2i])
+
+## A hammer blow hit the pile on `cell`; `blows_left` of `blows_total` remain.
+## Key subscribers: MissionScene (chips, bar), audio.
+signal rubble_struck(cell: Vector2i, blows_left: int, blows_total: int)
+
+## The pile on `cell` is gone and its old foundation lies open.
+## Key subscribers: MissionScene (burst, foundation), audio.
+signal rubble_cleared(cell: Vector2i)
+
+## The pile the hero can hammer on now changed; RubblePiles.NO_CELL for none.
+## Emitted by: HeroRepair. Key subscribers: MissionScene (key hint).
+signal hero_rubble_target_changed(cell: Vector2i)
+
 ## Path traps (2026-12-13): the player armed trap `trap_kind` in the build
 ## list (&"" disarms). Key subscribers: MissionScene (placement cursor).
 signal trap_selected(trap_kind: StringName)

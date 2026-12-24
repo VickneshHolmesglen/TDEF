@@ -74,6 +74,8 @@ const BOMB_HIT_STOP: float = 0.05
 const BOULDER_LAND_TRAUMA: float = 0.4
 const BOULDER_HIT_TRAUMA: float = 0.25
 const BOULDER_END_TRAUMA: float = 0.3
+## A rubble pile breaking apart (2026-12-25).
+const RUBBLE_CLEARED_TRAUMA: float = 0.25
 ## Lava vents erupting (2026-12-25).
 const LAVA_ERUPT_TRAUMA: float = 0.35
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
@@ -128,6 +130,8 @@ var _lava_vents: LavaVents = null
 ## One per vent, in LavaVents' order.
 var _lava_vent_visuals: Array[LavaVentVisual] = []
 var _flood_visual: RisingWaterVisual = null
+## Rubble piles and the old foundations left of them, by cell (2026-12-25).
+var _rubble_visuals: Dictionary[Vector2i, RubblePileVisual] = {}
 var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
@@ -258,11 +262,16 @@ func _ready() -> void:
 	_hero_bombs.monster_manager = _monster_manager
 	_hero_bombs.hero_position_source = _living_hero_position
 	_gameplay_root.add_child(_hero_bombs)
+	# Rubble piles (2026-12-25): cleared with the repair key or a bomb.
+	var rubble_piles := RubblePiles.new()
+	rubble_piles.name = "RubblePiles"
+	_gameplay_root.add_child(rubble_piles)
 	# Repairing towers (2026-12-24): hold the key beside a damaged tower.
 	var hero_repair := HeroRepair.new()
 	hero_repair.name = "HeroRepair"
 	hero_repair.hero = _hero
 	hero_repair.tower_system = _tower_system
+	hero_repair.rubble = rubble_piles
 	_gameplay_root.add_child(hero_repair)
 	# Taunt (2026-12-24): the key pulls the monsters around onto the hero.
 	_hero_taunt = HeroTaunt.new()
@@ -382,6 +391,10 @@ func _ready() -> void:
 	GEventBus.flood_risen.connect(_on_flood_risen)
 	GEventBus.flood_receded.connect(_on_flood_receded)
 	GEventBus.flood_doused.connect(_on_flood_doused)
+	GEventBus.rubble_placed.connect(_on_rubble_placed)
+	GEventBus.rubble_struck.connect(_on_rubble_struck)
+	GEventBus.rubble_cleared.connect(_on_rubble_cleared)
+	GEventBus.hero_rubble_target_changed.connect(_on_hero_rubble_target_changed)
 	GEventBus.tower_aura_pulse.connect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.connect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
@@ -453,6 +466,10 @@ func _exit_tree() -> void:
 	GEventBus.flood_risen.disconnect(_on_flood_risen)
 	GEventBus.flood_receded.disconnect(_on_flood_receded)
 	GEventBus.flood_doused.disconnect(_on_flood_doused)
+	GEventBus.rubble_placed.disconnect(_on_rubble_placed)
+	GEventBus.rubble_struck.disconnect(_on_rubble_struck)
+	GEventBus.rubble_cleared.disconnect(_on_rubble_cleared)
+	GEventBus.hero_rubble_target_changed.disconnect(_on_hero_rubble_target_changed)
 	GEventBus.tower_aura_pulse.disconnect(_on_tower_aura_pulse)
 	GEventBus.pre_placement_perk_activated.disconnect(_on_pre_placement_perk_activated)
 	GEventBus.tower_ranked_up.disconnect(_on_tower_ranked_up)
@@ -1215,6 +1232,40 @@ func _on_ambush_cancelled() -> void:
 	if is_instance_valid(_ambush_visual):
 		_ambush_visual.dismiss()
 	_ambush_visual = null
+
+
+## Rubble piles (2026-12-25): they lie on the best spots from the mission's start.
+func _on_rubble_placed(cells: Array[Vector2i]) -> void:
+	for fx: RubblePileVisual in _rubble_visuals.values():
+		if is_instance_valid(fx):
+			fx.queue_free()
+	_rubble_visuals.clear()
+	for cell: Vector2i in cells:
+		var fx := RubblePileVisual.new()
+		fx.name = "RubblePile"
+		_dynamic_visuals_root.add_child(fx)
+		fx.setup(GGrid.cell_to_world(cell), _terrain_lift, _scenery if _terrain_showing() else null)
+		_rubble_visuals[cell] = fx
+
+
+func _on_rubble_struck(cell: Vector2i, blows_left: int, blows_total: int) -> void:
+	_rubble_visuals[cell].strike(blows_left, blows_total)
+
+
+func _on_rubble_cleared(cell: Vector2i) -> void:
+	var fx: RubblePileVisual = _rubble_visuals[cell]
+	fx.clear()
+	TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, fx.position + Vector2(0.0, -RubblePileVisual.BAR_RISE),
+			tr("RUBBLE_CLEARED"), Color(1.0, 0.86, 0.5))
+	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
+	if impact != null:
+		impact.shake(RUBBLE_CLEARED_TRAUMA)
+
+
+## Moves the key hint to the pile the hero can work on now.
+func _on_hero_rubble_target_changed(target: Vector2i) -> void:
+	for cell: Vector2i in _rubble_visuals:
+		_rubble_visuals[cell].show_hint(cell == target)
 
 
 ## Rolling boulders (2026-12-25): the lane is marked, then the boulder drops in and rolls.

@@ -314,7 +314,8 @@ func _refresh_twists_label() -> void:
 	_twists_label.visible = not lines.is_empty()
 
 
-## The map's own danger under the objective (map-hazards spec 2026-12-25).
+## The map's own danger or rubble under the objective (map-hazards and
+## rubble-piles specs 2026-12-25).
 func _build_hazard_label() -> void:
 	_hazard_label = Label.new()
 	_hazard_label.name = "MapHazard"
@@ -325,9 +326,13 @@ func _build_hazard_label() -> void:
 
 
 func _refresh_hazard_label(entry: MissionEntry) -> void:
-	_hazard_label.visible = entry != null and entry.hazard != &""
-	if _hazard_label.visible:
-		_hazard_label.text = tr(MissionEntry.hazard_key(entry.hazard))
+	var lines: PackedStringArray = []
+	if entry != null and entry.hazard != &"":
+		lines.append(tr(MissionEntry.hazard_key(entry.hazard)))
+	if entry != null and entry.rubble_piles > 0:
+		lines.append(tr("MISSION_RUBBLE_PILES"))
+	_hazard_label.visible = not lines.is_empty()
+	_hazard_label.text = "\n".join(lines)
 
 
 ## Test/live-check accessor.

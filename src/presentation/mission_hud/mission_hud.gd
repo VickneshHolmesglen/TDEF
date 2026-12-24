@@ -296,6 +296,7 @@ func _ready() -> void:
 	GEventBus.boulder_announced.connect(_on_boulder_announced)
 	GEventBus.lava_vents_warned.connect(_on_lava_vents_warned)
 	GEventBus.flood_warned.connect(_on_flood_warned)
+	GEventBus.rubble_placed.connect(_on_rubble_placed)
 	GEventBus.swarm_released.connect(_on_swarm_released)
 	GEventBus.gold_stolen.connect(_on_gold_stolen)
 	GEventBus.monsters_raised.connect(_on_monsters_raised)
@@ -400,6 +401,7 @@ func _exit_tree() -> void:
 	GEventBus.boulder_announced.disconnect(_on_boulder_announced)
 	GEventBus.lava_vents_warned.disconnect(_on_lava_vents_warned)
 	GEventBus.flood_warned.disconnect(_on_flood_warned)
+	GEventBus.rubble_placed.disconnect(_on_rubble_placed)
 	if GEventBus.swarm_released.is_connected(_on_swarm_released):
 		GEventBus.swarm_released.disconnect(_on_swarm_released)
 	if GEventBus.gold_stolen.is_connected(_on_gold_stolen):
@@ -1805,6 +1807,12 @@ func _on_lava_vents_warned(_indices: PackedInt32Array, _warning_seconds: float) 
 
 func _on_flood_warned(_cells: Array[Vector2i], _warning_seconds: float) -> void:
 	_show_toast(tr("HUD_TOAST_FLOOD_WARNED"))
+
+
+## Rubble piles (2026-12-25): say what the piles are for as the mission opens.
+func _on_rubble_placed(cells: Array[Vector2i]) -> void:
+	if not cells.is_empty():
+		_show_toast(tr("HUD_TOAST_RUBBLE_PLACED"))
 
 
 ## Swarm waves (2026-12-15): name the swarm pouring out of the spawn.

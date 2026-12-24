@@ -5,6 +5,8 @@ extends Node
 ## holding the repair key next to a damaged tower makes the hero hammer it back
 ## into shape, a share of its max HP per blow. The price is the hero: standing
 ## still, no basic attacks, and any damage taken interrupts the work.
+## With no damaged tower in reach the same key and blows clear a rubble pile
+## (rubble-piles spec 2026-12-25).
 ##
 ## Mission-scoped: MissionScene creates one in _ready() and injects the hero and
 ## the tower system. Nothing is saved. Numbers live in HeroTuning (repair_*).
@@ -14,15 +16,20 @@ extends Node
 ## var repair := HeroRepair.new()
 ## repair.hero = hero
 ## repair.tower_system = tower_system
+## repair.rubble = rubble_piles  # optional
 ## add_child(repair)
 ## [/codeblock]
 
 var hero: Hero = null
 var tower_system: TowerSystem = null
+## The map's rubble piles, or null when there is nothing to clear.
+var rubble: RubblePiles = null
 
 var _tuning: HeroTuning = HeroTuning.load_default()
 ## The damaged tower in reach that the key repairs, -1 when there is none.
 var _target_id: int = -1
+## The rubble pile in reach that the key clears while no tower needs it.
+var _rubble_cell: Vector2i = RubblePiles.NO_CELL
 var _working: bool = false
 ## Seconds until the next hammer blow lands, and whether it is being swung.
 var _blow_remaining: float = 0.0
@@ -48,7 +55,12 @@ func get_target() -> int:
 	return _target_id
 
 
-## True while the hero is hammering away at get_target().
+## The rubble pile the hero could clear right now, or RubblePiles.NO_CELL.
+func get_rubble_target() -> Vector2i:
+	return _rubble_cell
+
+
+## True while the hero is hammering away at get_target() or get_rubble_target().
 func is_working() -> bool:
 	return _working
 
@@ -58,9 +70,12 @@ func is_working() -> bool:
 func tick(delta: float, held: bool) -> void:
 	_interrupted_remaining = maxf(0.0, _interrupted_remaining - delta)
 	var previous: int = _target_id
+	var previous_cell: Vector2i = _rubble_cell
 	_set_target(_find_target())
-	var works: bool = held and _target_id != -1 and _interrupted_remaining <= 0.0 and hero.can_repair()
-	if works and (not _working or previous != _target_id):
+	_set_rubble_target(_find_rubble())
+	var works: bool = held and (_target_id != -1 or _rubble_cell != RubblePiles.NO_CELL) \
+			and _interrupted_remaining <= 0.0 and hero.can_repair()
+	if works and (not _working or previous != _target_id or previous_cell != _rubble_cell):
 		_start_blow(_tuning.repair_blow_s)
 	_working = works
 	hero.set_repairing(works)
@@ -69,10 +84,15 @@ func tick(delta: float, held: bool) -> void:
 	_blow_remaining -= delta
 	if not _swinging and _blow_remaining <= HeroSwing.windup_seconds(HeroSwing.HAMMER):
 		_swinging = true
-		hero.play_repair_blow(tower_system.get_tower_position(_target_id), maxf(_blow_remaining, 0.0))
+		var at: Vector2 = tower_system.get_tower_position(_target_id) if _target_id != -1 \
+				else rubble.get_center(_rubble_cell)
+		hero.play_repair_blow(at, maxf(_blow_remaining, 0.0))
 	if _blow_remaining <= 0.0:
 		_start_blow(_blow_remaining + _tuning.repair_blow_s)
-		tower_system.repair_tower(_target_id, _tuning.repair_share_per_blow)
+		if _target_id != -1:
+			tower_system.repair_tower(_target_id, _tuning.repair_share_per_blow)
+		else:
+			rubble.strike(_rubble_cell)
 
 
 func _start_blow(seconds: float) -> void:
@@ -88,6 +108,22 @@ func _find_target() -> int:
 	if _working and tower_system.is_repairable_from(_target_id, hero.global_position, _tuning.repair_range_cells):
 		return _target_id
 	return tower_system.nearest_damaged_tower(hero.global_position, _tuning.repair_range_cells)
+
+
+## A damaged tower always comes first; the pile being worked on is kept.
+func _find_rubble() -> Vector2i:
+	if rubble == null or _target_id != -1 or not tower_system.is_wave_active() or hero.get_current_hp() <= 0.0:
+		return RubblePiles.NO_CELL
+	if _working and rubble.is_in_reach(_rubble_cell, hero.global_position):
+		return _rubble_cell
+	return rubble.nearest(hero.global_position)
+
+
+func _set_rubble_target(cell: Vector2i) -> void:
+	if cell == _rubble_cell:
+		return
+	_rubble_cell = cell
+	GEventBus.hero_rubble_target_changed.emit(cell)
 
 
 func _set_target(tower_id: int) -> void:

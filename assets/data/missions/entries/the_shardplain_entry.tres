@@ -214,6 +214,7 @@ wave_config_path = "res://assets/data/waves/the_shardplain_waves.tres"
 base_wave_count = 9
 recommended_difficulty_tier = 3
 campaign_order = 11
+rubble_piles = 3
 spawn_count = 2
 path_winding = 0.15
 icon_path = "res://assets/art/ui/mission_card_the_shardplain.png"

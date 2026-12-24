@@ -150,9 +150,9 @@ static func plan_entry(on_grid: Grid, lane: Array[Vector2i], rng: RandomNumberGe
 	return {"approach": approach, "join_index": source_index[cell]}
 
 
-## Open ground a pack can cross: a build cell, flat, dry and without a tower.
+## Open ground a pack can cross: a build cell, flat, dry, without a tower or rubble.
 static func _is_open_ground(on_grid: Grid, cell: Vector2i) -> bool:
-	return on_grid.is_in_bounds(cell) 			and on_grid.get_cell_type(cell) == Grid.CellType.PLACEABLE 			and on_grid.get_occupant(cell) == -1 			and on_grid.get_height_level(cell) == 0 			and not on_grid.is_water(cell)
+	return on_grid.is_in_bounds(cell) 			and on_grid.get_cell_type(cell) == Grid.CellType.PLACEABLE 			and on_grid.get_occupant(cell) == -1 			and on_grid.get_height_level(cell) == 0 			and not on_grid.is_water(cell) and not on_grid.is_rubble(cell)
 
 
 ## The map-edge cell a pack steps out of next to open cell `cell`: a BLOCKED

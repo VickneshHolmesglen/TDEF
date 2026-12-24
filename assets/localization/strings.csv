@@ -700,3 +700,7 @@ HAZARD_LAVA_VENTS,Hazard: vents on the lane erupt. Lava burns monsters and your 
 HUD_TOAST_LAVA_VENTS_WARNED,The ground is heating up! Keep off the glowing vents.
 HAZARD_RISING_WATER,"Hazard: one river at a time floods. Walkers wade slowly, fires go out and lightning leaps further, but bog beasts swim faster."
 HUD_TOAST_FLOOD_WARNED,A river is rising! It will flood up to the marks.
+MISSION_RUBBLE_PILES,"Rubble covers some of the best building spots. Clear it during a wave, by hand or with a bomb: towers cost 30% less on the old foundations underneath."
+HUD_TOAST_RUBBLE_PLACED,Rubble on the best spots! Clear it during a wave.
+RUBBLE_HINT,Hold E: clear rubble
+RUBBLE_CLEARED,Old foundation: towers 30% off

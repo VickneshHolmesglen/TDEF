@@ -589,7 +589,7 @@ func place_tower_at(blueprint_id: StringName, center: Vector2) -> bool:
 	# Hill price (spec 2026-11-07-3d-terrain §4.2). A mixed-height square (-1)
 	# is rejected by Gate 3; its base price only matters for the gate order.
 	var level: int = maxi(0, GGrid.square_height_level(center, size))
-	var cost: int = terrain_cost(data.placement_cost, level)
+	var cost: int = terrain_cost(data.placement_cost, level, _grid.is_on_old_foundation(center, size))
 	# Gate 2 — Resource
 	if not GMissionEconomy.can_afford(cost):
 		return false
@@ -731,7 +731,8 @@ func get_placement_preview_at(blueprint_id: StringName, center: Vector2) -> Plac
 		preview.reason = PlacementPreview.PlacementBlockReason.WAVE_ACTIVE
 		return preview
 	preview.cost = terrain_cost(data.placement_cost,
-			maxi(0, GGrid.square_height_level(center, data.foundation.footprint)))
+			maxi(0, GGrid.square_height_level(center, data.foundation.footprint)),
+			_grid.is_on_old_foundation(center, data.foundation.footprint))
 	# Gate 2
 	if not GMissionEconomy.can_afford(preview.cost):
 		preview.valid = false
@@ -948,9 +949,12 @@ func _get_effective_range(focus: FocusComponent, shaft: ShaftComponent = null, t
 
 
 ## Placement price on a hill: base × (1 + hill_cost_per_level × level), rounded.
+## On an old foundation (rubble-piles spec) × old_foundation_cost_mult as well.
 ## Example: TowerSystem.terrain_cost(100, 1) == 125
-static func terrain_cost(base_cost: int, level: int) -> int:
-	return roundi(base_cost * (1.0 + TerrainTuning.load_default().hill_cost_per_level * level))
+static func terrain_cost(base_cost: int, level: int, on_old_foundation: bool = false) -> int:
+	var tuning: TerrainTuning = TerrainTuning.load_default()
+	return roundi(base_cost * (1.0 + tuning.hill_cost_per_level * level)
+			* (tuning.old_foundation_cost_mult if on_old_foundation else 1.0))
 
 
 ## Cells a hill of `level` adds to every range of a tower standing on it.

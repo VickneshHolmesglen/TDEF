@@ -98,6 +98,7 @@ mission_id = "the_narrows"
 display_name = "The Narrows"
 grid_config = SubResource("Resource_grid_narrows")
 campaign_order = 3
+rubble_piles = 3
 wave_config_path = "res://assets/data/waves/the_narrows_waves.tres"
 base_wave_count = 7
 recommended_difficulty_tier = 2

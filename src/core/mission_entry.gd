@@ -53,6 +53,9 @@ extends Resource
 ## LavaVents.HAZARD_ID = vents on the lane erupt, RisingWater.HAZARD_ID = the
 ## rivers flood the lane.
 @export var hazard: StringName = &""
+## Rubble piles on the best building spots of this map (rubble-piles spec
+## 2026-12-25): clearing one uncovers a cheap old foundation. 0 = none.
+@export var rubble_piles: int = 0
 ## design/gdd/mission-select.md "Mission list presentation": "a small flat
 ## environment-motif icon (silhouette-level, not a diorama render)" shown per
 ## card. Optional at load time (null renders as no icon, not an error) since
@@ -108,6 +111,8 @@ func validate() -> Array[String]:
 		errors.append("base_wave_count must be > 0 (got %d)" % base_wave_count)
 	if spawn_count < 1 or spawn_count > MapGenerator.MAX_SPAWNS:
 		errors.append("spawn_count must be in [1,%d] (got %d)" % [MapGenerator.MAX_SPAWNS, spawn_count])
+	if rubble_piles < 0:
+		errors.append("rubble_piles must be >= 0 (got %d)" % rubble_piles)
 	if path_winding < 0.0 or path_winding > 1.0:
 		errors.append("path_winding must be in [0,1] (got %f)" % path_winding)
 	if recommended_difficulty_tier < 1 or recommended_difficulty_tier > 3:

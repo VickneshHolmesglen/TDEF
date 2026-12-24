@@ -30,6 +30,10 @@ var _water: Dictionary[Vector2i, bool] = {}
 # Cells under a passing flood (map-hazards spec 2026-12-25). Only wading reads
 # it: building, paths and terrain keep to _water.
 var _flooded: Dictionary[Vector2i, bool] = {}
+# Rubble piles (rubble-piles spec 2026-12-25): no tower stands on _rubble; a
+# cleared pile leaves an _old_foundations cell. Paths ignore both.
+var _rubble: Dictionary[Vector2i, bool] = {}
+var _old_foundations: Dictionary[Vector2i, bool] = {}
 var _occupancy: Dictionary[Vector2i, int] = {}
 # Free placement (ADR-0005 amendment 2026-11-04). _occupancy above holds each
 # tower's LOGICAL cells (its square rounded to the grid: single owner, what
@@ -69,6 +73,8 @@ func initialize(config: GridConfig) -> void:
 	_heights = config.heights.duplicate()
 	_water = config.water.duplicate()
 	_flooded.clear()
+	_rubble.clear()
+	_old_foundations.clear()
 	_occupancy.clear()
 	_tower_rects.clear()
 	_tower_cover.clear()
@@ -144,14 +150,14 @@ func is_footprint_placeable(top_left: Vector2i, size: Vector2i) -> bool:
 	return is_square_placeable(footprint_center(top_left, size), size)
 
 
-## Free placement check: every cell the square overlaps is PLACEABLE, dry and
+## Free placement check: every cell the square overlaps is PLACEABLE, dry, free of rubble and
 ## at one height level (no straddling a slope), none of
 ## its logical cells is occupied, and it does not overlap another tower's
 ## square (touching is fine). Covered cells may be shared between towers.
 func is_square_placeable(center: Vector2, size: Vector2i) -> bool:
 	var rect: Rect2 = square_rect(center, size)
 	for cell: Vector2i in covered_cells(rect):
-		if get_cell_type(cell) != CellType.PLACEABLE:
+		if get_cell_type(cell) != CellType.PLACEABLE or _rubble.has(cell):
 			return false
 	if square_height_level(center, size) < 0:
 		return false
@@ -269,6 +275,40 @@ func is_flooded(cell: Vector2i) -> bool:
 ## Example: if GGrid.is_wading(GGrid.world_to_cell(position)): speed *= 0.6
 func is_wading(cell: Vector2i) -> bool:
 	return is_water(cell) or is_flooded(cell)
+
+
+## Lays rubble on `cells`, replacing the last piles and old foundations.
+## Written by RubblePiles only, before the first tower.
+## Example: GGrid.set_rubble_cells([Vector2i(3, 5)])
+func set_rubble_cells(cells: Array[Vector2i]) -> void:
+	_rubble.clear()
+	_old_foundations.clear()
+	for cell: Vector2i in cells:
+		_rubble[cell] = true
+
+
+## Clears the rubble on `cell`, leaving an old foundation to build on. Allowed
+## in every grid state: piles are cleared while a wave runs.
+## Example: GGrid.uncover_foundation(Vector2i(3, 5))
+func uncover_foundation(cell: Vector2i) -> void:
+	if _rubble.erase(cell):
+		_old_foundations[cell] = true
+
+
+## True while rubble blocks building on the cell.
+func is_rubble(cell: Vector2i) -> bool:
+	return _rubble.has(cell)
+
+
+## True if a size-cell square centred on `center` counts as standing on an old
+## foundation: one of its logical cells (logical_top_left()) is one.
+## Example: GGrid.is_on_old_foundation(center, Vector2i.ONE)
+func is_on_old_foundation(center: Vector2, size: Vector2i) -> bool:
+	var block := Rect2i(logical_top_left(center, size), size)
+	for cell: Vector2i in _old_foundations:
+		if block.has_point(cell):
+			return true
+	return false
 
 
 ## Height level shared by every cell a size-cell square centred on `center`
