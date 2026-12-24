@@ -1,6 +1,6 @@
 # Map hazards
 
-Date: 2026-12-25. Status: **slice 1 (rolling boulders) built**; lava vents and rising water to come.
+Date: 2026-12-25. Status: **slices 1 (rolling boulders) and 2 (lava vents) built**; rising water to come.
 
 ## Why
 
@@ -23,9 +23,19 @@ Maps differ in shape and monsters, but the ground itself never does anything. A 
 
 Numbers: `assets/data/mission_events/rolling_boulder.tres`. Rules: `rolling_boulders.gd`. Looks: `rolling_boulder_visual.gd`, model from `tools/asset-pipeline/blender/boulder.py`.
 
-## Next slices
+## Slice 2: lava vents (The Ashfields, The Rift Gate)
 
-2. Lava vents (The Ashfields, The Rift Gate): cracks on the lane that glow, then erupt and leave burning ground.
+- Four vents lie on the lane from the moment the map loads, spread along it (two per lane with two entrances), at least 3 cells apart and never on or beside the river. They never move, so towers can be planned around them.
+- First warning 8 s into the wave, then 9 to 14 s after the lava cools. Two random vents glow for 2.4 s, with a ring showing exactly how far the eruption reaches (1.1 cells).
+- The eruption takes 25 % of max HP from ordinary monsters, 12 % from elites, 3 % from bosses. Flyers are hit too, burrowed monsters are not.
+- The lava stays for 5 s. Each walker that touches it catches fire once: 16 / 8 / 2 % of max HP over 4 s. It is the ordinary burn, so a poisoned monster combusts and a chilled one scalds.
+- The hero loses 16 % of max HP to the eruption and 3 % per half second in the lava, before fire resistance. A dodge roll avoids both.
+- No stun and no shove: boulders stop a wave, lava wears it down.
+
+Numbers: `assets/data/mission_events/lava_vent.tres`. Rules: `lava_vents.gd`. Looks: `lava_vent_visual.gd` and `lava_vent.gdshader`.
+
+## Next slice
+
 3. Rising water (The Mirefen): the river swells for part of a wave and slows whatever wades through it.
 
 ## Not measured
