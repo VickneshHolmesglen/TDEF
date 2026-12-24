@@ -112,7 +112,7 @@ Hero
 Modes and maps
 - [x] Endless mode per map, tracking your best wave. Done 2026-12-24. Design note (design/quick-specs/endless-mode-2026-12-24.md): a toggle on Mission Select, open once that difficulty is cleared. After the map's own waves the second half repeats with more and tougher monsters, and from the second cycle a visiting boss. Leaks cost nothing in normal missions, so Endless gives the gate 25 strength (leaks cost 1 / 3 / 10 by tier) and the run ends when it breaks or the hero falls. Best wave saved per map and difficulty; 3 Ascendant Shards for every 5th wave past the map's own, once ever; reduced gold, drops and XP past the map's own waves.
 - [x] Daily challenge: fixed seed and modifiers. Done 2026-12-25. The card, the date-seeded map and layout, the streak and the shards were already there, but the two modifiers it rolled do nothing. Design note (design/quick-specs/daily-twists-2026-12-24.md): the date now rolls one monster twist (Champions, Colossi, Stampede, Trollblood) and one defence twist (Blood Money, Heavy Shot, Hero's Day, Long Watch), 16 pairs, most of them trades. Shown on the card, in the mission details and at the bottom of the mission screen. Numbers in `run_twists.tres`.
-- [ ] Map hazards: rolling boulders, lava vents, rising water on the Mirefen.
+- [ ] Map hazards: rolling boulders, lava vents, rising water on the Mirefen. Design note (design/quick-specs/map-hazards-2026-12-25.md): one hazard per map, always marked first, hits monsters and the hero but never towers, waves only. Slices: (1) rolling boulders on The Foothills, The Hollow and The Twinpass: done 2026-12-25; (2) lava vents on The Ashfields and The Rift Gate; (3) rising water on The Mirefen.
 - [ ] Destructible scenery that opens new build spots.
 - [ ] Branching paths on later maps with a lane switch the player can flip.
 - [ ] Night missions: light only around towers and the hero.
@@ -291,6 +291,7 @@ Controls, comfort and accessibility
 - [ ] Emote follow-ups: no sounds, the wave-cleared banner can cover the salute, the Inventory figure still stands stiff, the hero stands upright and breathing even once defeated, and the 2D sprite fallback shows only the bubble (found 2026-12-24).
 - [ ] Taunt follow-ups: its effect on difficulty is unmeasured (the progression sim has no hero damage or crowd control), the war cry has not been listened to, pressing T with nothing in reach gives no feedback, the hero panel names only the T key, and the bunched-up monsters overlap a lot on a narrow lane (found 2026-12-24).
 - [ ] Repair follow-ups: the effect on difficulty is unmeasured; the hint always names E, also for gamepad players; hammering a jammed tower does not shorten the jam (it could); the side panel's "Tower 1: 20/100" lines now repeat the bars over the towers and could go (found 2026-12-24).
+- [ ] Boulder follow-ups: the effect on difficulty is unmeasured (the progression sim has no hazards), the three sounds have not been listened to, on The Twinpass a boulder can pick the lane no monster is using, and nothing in the game says that a dodge roll passes through it or that taunting monsters onto the marked lane pays off (found 2026-12-25).
 
 ## Needs user
 
