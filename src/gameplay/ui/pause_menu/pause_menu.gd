@@ -65,6 +65,7 @@ const VOLUME_BUSES: Array[StringName] = [&"Music", &"SFX", &"Voice", &"UI"]
 
 @onready var _objective_panel: Control = $ObjectivePanel
 @onready var _objective_text_label: Label = $ObjectivePanel/ObjectiveContent/ObjectiveTextLabel
+@onready var _bounties_label: Label = $ObjectivePanel/ObjectiveContent/BountiesLabel
 @onready var _objective_back_button: Button = $ObjectivePanel/ObjectiveContent/BackButton
 
 @onready var _quit_confirm_panel: Control = $QuitToMainMenuConfirmPanel
@@ -311,6 +312,7 @@ func _on_volume_slider_changed(value: float, bus_name: StringName) -> void:
 func _on_objective_pressed() -> void:
 	var resource: MissionResource = GGameDataRegistry.get_mission_resource(StringName(_current_mission_id))
 	_objective_text_label.text = resource.objective_text if resource != null else ""
+	_bounties_label.text = "%s\n%s" % [tr("PAUSE_BOUNTIES"), "\n".join(GBountyBoard.summary_lines())]
 	_objective_panel.visible = true
 	_set_button_stack_focusable(false)
 	_objective_back_button.grab_focus()

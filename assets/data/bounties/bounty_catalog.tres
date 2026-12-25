@@ -1,0 +1,393 @@
+[gd_resource type="Resource" script_class="BountyCatalog" load_steps=35 format=3]
+
+[ext_resource type="Script" path="res://src/core/bounties/bounty_catalog.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/bounties/bounty_resource.gd" id="2"]
+
+[sub_resource type="Resource" id="goblin_raiders"]
+script = ExtResource("2")
+bounty_id = &"goblin_raiders"
+group = 0
+counts = &"kills"
+monster_ids = Array[StringName]([&"goblin_runner", &"goblin_charger", &"goblin_cutpurse", &"goblin_drummer", &"goblin_mender", &"goblin_necromancer", &"goblin_saboteur", &"goblin_sapper", &"goblin_shieldbearer", &"goblin_wallbreaker"])
+target = 40
+from_map = "the_gap"
+gold = 50
+material_id = &"goblin_fang"
+material_quantity = 8
+
+[sub_resource type="Resource" id="troll_cull"]
+script = ExtResource("2")
+bounty_id = &"troll_cull"
+group = 0
+counts = &"kills"
+monster_ids = Array[StringName]([&"forest_troll_elite"])
+target = 8
+from_map = "the_gap"
+gold = 60
+material_id = &"troll_marrow"
+material_quantity = 4
+
+[sub_resource type="Resource" id="spore_sweep"]
+script = ExtResource("2")
+bounty_id = &"spore_sweep"
+group = 0
+counts = &"kills"
+monster_ids = Array[StringName]([&"spore_skitterling"])
+target = 35
+from_map = "the_foothills"
+gold = 50
+material_id = &"spore_dust"
+material_quantity = 20
+
+[sub_resource type="Resource" id="brute_force"]
+script = ExtResource("2")
+bounty_id = &"brute_force"
+group = 0
+counts = &"kills"
+monster_ids = Array[StringName]([&"armored_brute"])
+target = 16
+from_map = "the_foothills"
+gold = 60
+material_id = &"iron_plating"
+material_quantity = 15
+
+[sub_resource type="Resource" id="lurker_trophies"]
+script = ExtResource("2")
+bounty_id = &"lurker_trophies"
+group = 0
+counts = &"kills"
+monster_ids = Array[StringName]([&"bog_lurker_elite"])
+target = 8
+from_map = "the_foothills"
+gold = 60
+material_id = &"bog_pearl"
+material_quantity = 4
+
+[sub_resource type="Resource" id="iron_giants"]
+script = ExtResource("2")
+bounty_id = &"iron_giants"
+group = 0
+counts = &"kills"
+monster_ids = Array[StringName]([&"iron_colossus_elite"])
+target = 3
+from_map = "the_foothills"
+gold = 70
+material_id = &"brute_core"
+material_quantity = 6
+
+[sub_resource type="Resource" id="moth_swarm"]
+script = ExtResource("2")
+bounty_id = &"moth_swarm"
+group = 0
+counts = &"kills"
+monster_ids = Array[StringName]([&"ashwing_moth", &"ashwing_broodmother"])
+target = 25
+from_map = "the_ashfields"
+gold = 60
+material_id = &"spore_dust"
+material_quantity = 25
+
+[sub_resource type="Resource" id="silence_the_menders"]
+script = ExtResource("2")
+bounty_id = &"silence_the_menders"
+group = 0
+counts = &"kills"
+monster_ids = Array[StringName]([&"goblin_mender"])
+target = 10
+from_map = "the_mirefen"
+gold = 70
+material_id = &"goblin_hide"
+material_quantity = 25
+
+[sub_resource type="Resource" id="burst_the_sacs"]
+script = ExtResource("2")
+bounty_id = &"burst_the_sacs"
+group = 0
+counts = &"kills"
+monster_ids = Array[StringName]([&"brood_sac"])
+target = 14
+from_map = "the_broodwarrens"
+gold = 70
+material_id = &"spore_dust"
+material_quantity = 30
+
+[sub_resource type="Resource" id="shade_hunt"]
+script = ExtResource("2")
+bounty_id = &"shade_hunt"
+group = 0
+counts = &"kills"
+monster_ids = Array[StringName]([&"shade_stalker"])
+target = 25
+from_map = "the_duskwood"
+gold = 80
+material_id = &"goblin_fang"
+material_quantity = 14
+
+[sub_resource type="Resource" id="stop_the_drums"]
+script = ExtResource("2")
+bounty_id = &"stop_the_drums"
+group = 0
+counts = &"kills"
+monster_ids = Array[StringName]([&"goblin_drummer"])
+target = 5
+from_map = "the_twinpass"
+gold = 80
+material_id = &"drum_hide"
+material_quantity = 10
+
+[sub_resource type="Resource" id="rift_pack"]
+script = ExtResource("2")
+bounty_id = &"rift_pack"
+group = 0
+counts = &"kills"
+monster_ids = Array[StringName]([&"rift_hound"])
+target = 12
+from_map = "the_twinpass"
+gold = 90
+material_id = &"rift_fang"
+material_quantity = 6
+
+[sub_resource type="Resource" id="wanted_goblin_warlord"]
+script = ExtResource("2")
+bounty_id = &"wanted_goblin_warlord"
+group = 1
+counts = &"kills"
+monster_ids = Array[StringName]([&"goblin_warlord_boss"])
+target = 1
+from_map = "the_gap"
+gold = 50
+material_id = &"warlord_emblem"
+material_quantity = 3
+
+[sub_resource type="Resource" id="wanted_cairn_ogre"]
+script = ExtResource("2")
+bounty_id = &"wanted_cairn_ogre"
+group = 1
+counts = &"kills"
+monster_ids = Array[StringName]([&"cairn_ogre_boss"])
+target = 1
+from_map = "the_foothills"
+gold = 60
+material_id = &"warlord_emblem"
+material_quantity = 3
+
+[sub_resource type="Resource" id="wanted_boulderback"]
+script = ExtResource("2")
+bounty_id = &"wanted_boulderback"
+group = 1
+counts = &"kills"
+monster_ids = Array[StringName]([&"boulderback_boss"])
+target = 1
+from_map = "the_narrows"
+gold = 60
+material_id = &"sentinel_core"
+material_quantity = 3
+
+[sub_resource type="Resource" id="wanted_hollowbark_elder"]
+script = ExtResource("2")
+bounty_id = &"wanted_hollowbark_elder"
+group = 1
+counts = &"kills"
+monster_ids = Array[StringName]([&"hollowbark_elder_boss"])
+target = 1
+from_map = "the_hollow"
+gold = 70
+material_id = &"sentinel_core"
+material_quantity = 3
+
+[sub_resource type="Resource" id="wanted_pyrewing"]
+script = ExtResource("2")
+bounty_id = &"wanted_pyrewing"
+group = 1
+counts = &"kills"
+monster_ids = Array[StringName]([&"pyrewing_boss"])
+target = 1
+from_map = "the_ashfields"
+gold = 70
+material_id = &"warlord_emblem"
+material_quantity = 3
+
+[sub_resource type="Resource" id="wanted_mire_matriarch"]
+script = ExtResource("2")
+bounty_id = &"wanted_mire_matriarch"
+group = 1
+counts = &"kills"
+monster_ids = Array[StringName]([&"mire_matriarch_boss"])
+target = 1
+from_map = "the_mirefen"
+gold = 80
+material_id = &"sentinel_core"
+material_quantity = 3
+
+[sub_resource type="Resource" id="wanted_warren_queen"]
+script = ExtResource("2")
+bounty_id = &"wanted_warren_queen"
+group = 1
+counts = &"kills"
+monster_ids = Array[StringName]([&"warren_queen_boss"])
+target = 1
+from_map = "the_broodwarrens"
+gold = 80
+material_id = &"warlord_emblem"
+material_quantity = 3
+
+[sub_resource type="Resource" id="wanted_gloamhart"]
+script = ExtResource("2")
+bounty_id = &"wanted_gloamhart"
+group = 1
+counts = &"kills"
+monster_ids = Array[StringName]([&"gloamhart_boss"])
+target = 1
+from_map = "the_duskwood"
+gold = 90
+material_id = &"sentinel_core"
+material_quantity = 3
+
+[sub_resource type="Resource" id="wanted_twinhead_warden"]
+script = ExtResource("2")
+bounty_id = &"wanted_twinhead_warden"
+group = 1
+counts = &"kills"
+monster_ids = Array[StringName]([&"twinhead_warden_boss"])
+target = 1
+from_map = "the_twinpass"
+gold = 90
+material_id = &"warlord_emblem"
+material_quantity = 3
+
+[sub_resource type="Resource" id="wanted_sporemaw"]
+script = ExtResource("2")
+bounty_id = &"wanted_sporemaw"
+group = 1
+counts = &"kills"
+monster_ids = Array[StringName]([&"sporemaw_boss"])
+target = 1
+from_map = "the_coilmarsh"
+gold = 100
+material_id = &"sentinel_core"
+material_quantity = 3
+
+[sub_resource type="Resource" id="wanted_prismhorn"]
+script = ExtResource("2")
+bounty_id = &"wanted_prismhorn"
+group = 1
+counts = &"kills"
+monster_ids = Array[StringName]([&"prismhorn_boss"])
+target = 1
+from_map = "the_shardplain"
+gold = 100
+material_id = &"warlord_emblem"
+material_quantity = 3
+
+[sub_resource type="Resource" id="wanted_rift_sentinel"]
+script = ExtResource("2")
+bounty_id = &"wanted_rift_sentinel"
+group = 1
+counts = &"kills"
+monster_ids = Array[StringName]([&"rift_sentinel_boss"])
+target = 1
+from_map = "the_riftgate"
+gold = 120
+material_id = &"sentinel_core"
+material_quantity = 3
+
+[sub_resource type="Resource" id="own_hand"]
+script = ExtResource("2")
+bounty_id = &"own_hand"
+group = 2
+counts = &"hero_kills"
+target = 40
+from_map = "the_gap"
+gold = 50
+material_id = &"iron_ore"
+material_quantity = 15
+icon_item_id = &"iron_sword"
+
+[sub_resource type="Resource" id="no_waiting"]
+script = ExtResource("2")
+bounty_id = &"no_waiting"
+group = 2
+counts = &"early_calls"
+target = 5
+from_map = "the_gap"
+gold = 60
+material_id = &"common_scrap"
+material_quantity = 20
+icon_item_id = &"drum_hide"
+
+[sub_resource type="Resource" id="chain_of_elements"]
+script = ExtResource("2")
+bounty_id = &"chain_of_elements"
+group = 2
+counts = &"reactions"
+target = 25
+from_map = "the_gap"
+gold = 60
+material_id = &"refined_essence"
+material_quantity = 2
+icon_item_id = &"refined_essence"
+
+[sub_resource type="Resource" id="three_victories"]
+script = ExtResource("2")
+bounty_id = &"three_victories"
+group = 2
+counts = &"wins"
+target = 3
+from_map = "the_gap"
+gold = 80
+material_id = &"menagerie_lure"
+material_quantity = 2
+icon_item_id = &"warlords_standard_amulet"
+
+[sub_resource type="Resource" id="not_one_through"]
+script = ExtResource("2")
+bounty_id = &"not_one_through"
+group = 2
+counts = &"perfect_wins"
+target = 1
+from_map = "the_gap"
+gold = 80
+material_id = &"menagerie_lure"
+material_quantity = 2
+icon_item_id = &"iron_buckler"
+
+[sub_resource type="Resource" id="captains_heads"]
+script = ExtResource("2")
+bounty_id = &"captains_heads"
+group = 2
+counts = &"captains"
+target = 3
+from_map = "the_foothills"
+gold = 80
+material_id = &"warlord_iron"
+material_quantity = 12
+icon_item_id = &"warlord_emblem"
+
+[sub_resource type="Resource" id="lost_supplies"]
+script = ExtResource("2")
+bounty_id = &"lost_supplies"
+group = 2
+counts = &"caches"
+target = 4
+from_map = "the_foothills"
+gold = 50
+material_id = &"healing_salve"
+material_quantity = 2
+icon_item_id = &"travelers_bedroll"
+
+[sub_resource type="Resource" id="the_hard_way"]
+script = ExtResource("2")
+bounty_id = &"the_hard_way"
+group = 2
+counts = &"hard_wins"
+target = 1
+from_map = "the_gap"
+min_tier = 2
+gold = 100
+material_id = &"warlord_emblem"
+material_quantity = 3
+icon_item_id = &"steel_greatsword"
+
+[resource]
+script = ExtResource("1")
+bounties = Array[ExtResource("2")]([SubResource("goblin_raiders"), SubResource("troll_cull"), SubResource("spore_sweep"), SubResource("brute_force"), SubResource("lurker_trophies"), SubResource("iron_giants"), SubResource("moth_swarm"), SubResource("silence_the_menders"), SubResource("burst_the_sacs"), SubResource("shade_hunt"), SubResource("stop_the_drums"), SubResource("rift_pack"), SubResource("wanted_goblin_warlord"), SubResource("wanted_cairn_ogre"), SubResource("wanted_boulderback"), SubResource("wanted_hollowbark_elder"), SubResource("wanted_pyrewing"), SubResource("wanted_mire_matriarch"), SubResource("wanted_warren_queen"), SubResource("wanted_gloamhart"), SubResource("wanted_twinhead_warden"), SubResource("wanted_sporemaw"), SubResource("wanted_prismhorn"), SubResource("wanted_rift_sentinel"), SubResource("own_hand"), SubResource("no_waiting"), SubResource("chain_of_elements"), SubResource("three_victories"), SubResource("not_one_through"), SubResource("captains_heads"), SubResource("lost_supplies"), SubResource("the_hard_way")])

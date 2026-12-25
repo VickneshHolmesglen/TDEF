@@ -410,6 +410,15 @@ func bounds() -> AABB:
 	return box
 
 
+## bounds() with the headroom a hopping body needs while it walks (the same
+## box for every other gait).
+func walking_bounds() -> AABB:
+	var box: AABB = bounds()
+	if _gait_style == GaitStyle.HOP:
+		box.size.y = box.size.y * (1.0 + HOP_STRETCH) + HOP_HEIGHT_M * _base_scale.y
+	return box
+
+
 ## `node`'s transform relative to this model (works out of the scene tree).
 func _relative_transform(node: Node3D) -> Transform3D:
 	var t := Transform3D.IDENTITY

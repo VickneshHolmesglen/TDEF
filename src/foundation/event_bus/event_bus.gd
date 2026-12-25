@@ -452,6 +452,15 @@ signal mission_objective_changed(kind: StringName, progress: int, target: int, s
 ## MissionObjectives, after paying. Key subscribers: Mission Outcome screen.
 signal mission_objective_paid(gold: int)
 
+## Bounty board (bounty-board spec 2026-12-26): an open bounty was finished and
+## waits at the board. Emitted by: BountyBoard. Key subscribers: MissionHud
+## (toast), Mission Outcome screen, audio.
+signal bounty_completed(bounty_id: StringName)
+
+## A finished bounty was paid out at the board. Emitted by: BountyBoard. Key
+## subscribers: audio.
+signal bounty_collected(bounty_id: StringName)
+
 ## Building reactions (2026-12-26): the player pressed a Sanctuary town
 ## building. Emitted by: Diorama. Key subscribers: audio (each has its own cue).
 signal sanctuary_building_pressed(building_id: StringName)

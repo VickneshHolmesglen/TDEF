@@ -766,3 +766,65 @@ HUD_TOAST_OBJECTIVE_FAILED,Bonus objective missed
 MISSION_SELECT_OBJECTIVE,Bonus objective: %s. Pays %d Sanctuary gold.
 MISSION_SELECT_OBJECTIVE_COUNT,Objectives done on this map: %d
 OUTCOME_OBJECTIVE,Bonus objective done: +%d Sanctuary gold
+BOUNTY_GOBLIN_RAIDERS_TITLE,Goblin Raiders
+BOUNTY_GOBLIN_RAIDERS_TASK,Defeat %d goblins of any kind
+BOUNTY_TROLL_CULL_TITLE,Trolls at the Door
+BOUNTY_TROLL_CULL_TASK,Defeat %d Forest Trolls
+BOUNTY_SPORE_SWEEP_TITLE,Spores in the Well
+BOUNTY_SPORE_SWEEP_TASK,Defeat %d Spore Skitterlings
+BOUNTY_BRUTE_FORCE_TITLE,Brute Force
+BOUNTY_BRUTE_FORCE_TASK,Defeat %d Armored Brutes
+BOUNTY_LURKER_TROPHIES_TITLE,Teeth from the Bog
+BOUNTY_LURKER_TROPHIES_TASK,Defeat %d Bog Lurkers
+BOUNTY_IRON_GIANTS_TITLE,Iron Giants
+BOUNTY_IRON_GIANTS_TASK,Defeat %d Iron Colossi
+BOUNTY_MOTH_SWARM_TITLE,Ash on the Wind
+BOUNTY_MOTH_SWARM_TASK,Defeat %d Ashwings
+BOUNTY_SILENCE_THE_MENDERS_TITLE,Silence the Menders
+BOUNTY_SILENCE_THE_MENDERS_TASK,Defeat %d Goblin Menders
+BOUNTY_BURST_THE_SACS_TITLE,Burst the Sacs
+BOUNTY_BURST_THE_SACS_TASK,Destroy %d Brood Sacs
+BOUNTY_SHADE_HUNT_TITLE,Shades in the Wood
+BOUNTY_SHADE_HUNT_TASK,Defeat %d Shade Stalkers
+BOUNTY_STOP_THE_DRUMS_TITLE,Stop the Drums
+BOUNTY_STOP_THE_DRUMS_TASK,Defeat %d Goblin Drummers
+BOUNTY_RIFT_PACK_TITLE,The Rift Pack
+BOUNTY_RIFT_PACK_TASK,Defeat %d Rift Hounds
+BOUNTY_OWN_HAND_TITLE,By Your Own Hand
+BOUNTY_OWN_HAND_TASK,Defeat %d monsters with your hero
+BOUNTY_NO_WAITING_TITLE,No Waiting
+BOUNTY_NO_WAITING_TASK,Call %d waves early
+BOUNTY_CHAIN_OF_ELEMENTS_TITLE,Chain of Elements
+BOUNTY_CHAIN_OF_ELEMENTS_TASK,Set off %d elemental reactions
+BOUNTY_THREE_VICTORIES_TITLE,Three Victories
+BOUNTY_THREE_VICTORIES_TASK,Win %d missions
+BOUNTY_NOT_ONE_THROUGH_TITLE,Not One Through
+BOUNTY_NOT_ONE_THROUGH_TASK,Win a mission with three stars
+BOUNTY_CAPTAINS_HEADS_TITLE,Captains' Heads
+BOUNTY_CAPTAINS_HEADS_TASK,Defeat %d monster captains
+BOUNTY_LOST_SUPPLIES_TITLE,Lost Supplies
+BOUNTY_LOST_SUPPLIES_TASK,Pick up %d supply caches in missions
+BOUNTY_THE_HARD_WAY_TITLE,The Hard Way
+BOUNTY_THE_HARD_WAY_TASK,Win a mission on Hard or above
+BOUNTY_WANTED_TITLE,Wanted: %s
+BOUNTY_WANTED_TASK,Defeat it once. Seen on %s.
+BOUNTY_BOARD_NAME,Bounty Board
+BOUNTY_BOARD_INFO,Bounty Board: three jobs that pay gold and materials.
+BOUNTY_BOARD_INFO_DONE,Bounty Board: %d finished. Click to collect.
+BOUNTY_GROUP_HUNT,Hunt
+BOUNTY_GROUP_WANTED,Wanted
+BOUNTY_GROUP_FEAT,Feat
+BOUNTY_PROGRESS,%d / %d
+BOUNTY_DONE,Done!
+BOUNTY_REWARD_GOLD,%d gold
+BOUNTY_REWARD_MATERIAL,%d x %s
+BOUNTY_COLLECT,Collect
+BOUNTY_SWAP,Swap
+BOUNTY_PAID,Paid
+BOUNTY_BAG_FULL,Your bag has no room for the materials. Make space and come back.
+BOUNTY_SWAP_READY,"Bounties fill up in any mission, won or lost. You can swap one before your next mission."
+BOUNTY_SWAP_SPENT,"Bounties fill up in any mission, won or lost. Play a mission to swap another."
+BOUNTY_CLOSE,Close
+HUD_TOAST_BOUNTY_DONE,Bounty finished: %s
+OUTCOME_BOUNTY,"Bounty finished: %s. Collect it at the Bounty Board."
+PAUSE_BOUNTIES,Open bounties

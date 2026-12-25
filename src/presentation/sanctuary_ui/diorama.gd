@@ -140,6 +140,10 @@ var _opening_tween: Tween = null
 
 var _town_views: Dictionary[StringName, TownBuildingView] = {}
 var _town_info_label: Label = null
+## The bounty board (2026-12-26) stands among the buildings but has no tab and
+## no progress of its own: it opens a panel over the town.
+var _bounty_view: BountyBoardView = null
+var _bounty_panel: BountyPanel = null
 ## Progress events that can raise a building's tier (spec §4).
 var _town_refresh_signals: Array[Signal] = []
 
@@ -178,6 +182,7 @@ func _exit_tree() -> void:
 	for sig: Signal in _town_refresh_signals:
 		if sig.is_connected(_on_town_progress_event):
 			sig.disconnect(_on_town_progress_event)
+	GEventBus.sanctuary_state_restored.disconnect(_on_sanctuary_state_restored)
 	GEventBus.sanctuary_structure_built.disconnect(_on_sanctuary_structure_built)
 	GEventBus.creature_acquired.disconnect(_on_habitat_composition_changed)
 	GEventBus.creature_happiness_changed.disconnect(_on_creature_happiness_changed)
@@ -281,6 +286,7 @@ func _build_town() -> void:
 		view.focus_exited.connect(_show_town_prompt)
 		town.add_child(view)
 		_town_views[res.building_id] = view
+	_build_bounty_board(town)
 	add_child(_build_town_info_strip())
 	_show_town_prompt()
 	_town_refresh_signals = [
@@ -318,6 +324,7 @@ func _setup_hd2d_backdrop() -> void:
 	var buildings: Array[SanctuaryBuildingResource] = []
 	for id: StringName in _town_views:
 		buildings.append(_town_views[id].building)
+	buildings.append(_bounty_view.building)
 	if _town_backdrop.setup(size, buildings, _town_hero_blockers(), TownCreatureRoamer.habitat_species()):
 		background.texture = _town_backdrop.get_texture()
 		background.stretch_mode = TextureRect.STRETCH_SCALE
@@ -334,6 +341,7 @@ func refresh_town(animate: bool = true) -> void:
 		if rose and animate:
 			_town_views[id].play_tier_up()
 			grew = true
+	_bounty_view.set_waiting(GBountyBoard.done_count())
 	if _town_backdrop != null and _town_backdrop.get_hero_walker() != null:
 		_town_backdrop.get_hero_walker().set_blockers(_town_hero_blockers())
 	if _town_backdrop != null and _town_backdrop.get_creature_roamer() != null:
@@ -361,6 +369,7 @@ func _town_hero_blockers() -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	for id: StringName in _town_views:
 		rects.append(_town_views[id].occupied_rect())
+	rects.append(_bounty_view.occupied_rect())
 	rects.append_array(town_overlay_rects(size))
 	return rects
 
@@ -391,6 +400,7 @@ func _on_town_visibility_changed() -> void:
 	_cancel_opening()
 	for id: StringName in _town_views:
 		_town_views[id].stop_reaction()
+	_bounty_view.stop_reaction()
 
 
 ## The building reacts, and its room opens a beat later. Pressing it again
@@ -416,6 +426,62 @@ func _on_town_building_pressed(building_id: StringName) -> void:
 		_opening_tween = create_tween()
 		_opening_tween.tween_interval(REACTION_BEAT_S)
 		_opening_tween.tween_callback(_open_room.bind(building_id))
+
+
+func _build_bounty_board(town: Node2D) -> void:
+	_bounty_view = BountyBoardView.new()
+	_bounty_view.setup(load(BountyBoardView.PLOT_PATH) as SanctuaryBuildingResource)
+	_bounty_view.pressed.connect(_on_bounty_board_pressed)
+	_bounty_view.mouse_entered.connect(_show_bounty_info)
+	_bounty_view.focus_entered.connect(_show_bounty_info)
+	_bounty_view.mouse_exited.connect(_show_town_prompt)
+	_bounty_view.focus_exited.connect(_show_town_prompt)
+	town.add_child(_bounty_view)
+	_bounty_panel = BountyPanel.new()
+	_bounty_panel.closed.connect(_on_bounty_panel_closed)
+	add_child(_bounty_panel)
+	GEventBus.sanctuary_state_restored.connect(_on_sanctuary_state_restored)
+
+
+func _on_bounty_board_pressed() -> void:
+	_cancel_opening()
+	_bounty_view.play_reaction()
+	GEventBus.sanctuary_building_pressed.emit(_bounty_view.building.building_id)
+	_set_town_focusable(false)
+	_bounty_panel.move_to_front()
+	_bounty_panel.open()
+
+
+func _on_bounty_panel_closed() -> void:
+	_set_town_focusable(true)
+	_bounty_view.set_waiting(GBountyBoard.done_count())
+	if is_visible_in_tree():
+		_bounty_view.grab_focus()
+
+
+## A loaded save brings its own bounties.
+func _on_sanctuary_state_restored(_save_slot: int) -> void:
+	_bounty_view.set_waiting(GBountyBoard.done_count())
+
+
+## Keyboard and gamepad focus stays off the town while the panel covers it.
+func _set_town_focusable(focusable: bool) -> void:
+	for view: TownBuildingView in _town_views.values() + [_bounty_view]:
+		view.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
+
+
+func _show_bounty_info() -> void:
+	var waiting: int = GBountyBoard.done_count()
+	_town_info_label.text = tr("BOUNTY_BOARD_INFO_DONE") % waiting if waiting > 0 else tr("BOUNTY_BOARD_INFO")
+
+
+## The board and its panel (for tests and live checks).
+func get_bounty_view() -> BountyBoardView:
+	return _bounty_view
+
+
+func get_bounty_panel() -> BountyPanel:
+	return _bounty_panel
 
 
 func _open_room(building_id: StringName) -> void:

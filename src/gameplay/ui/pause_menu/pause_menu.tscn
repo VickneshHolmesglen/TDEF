@@ -193,12 +193,21 @@ offset_bottom = 380.0
 theme_override_font_sizes/font_size = 22
 autowrap_mode = 3
 
-[node name="BackButton" type="Button" parent="ObjectivePanel/ObjectiveContent"]
+[node name="BountiesLabel" type="Label" parent="ObjectivePanel/ObjectiveContent"]
 layout_mode = 0
 offset_left = 380.0
 offset_top = 400.0
+offset_right = 900.0
+offset_bottom = 500.0
+theme_override_font_sizes/font_size = 17
+text_overrun_behavior = 3
+
+[node name="BackButton" type="Button" parent="ObjectivePanel/ObjectiveContent"]
+layout_mode = 0
+offset_left = 380.0
+offset_top = 520.0
 offset_right = 500.0
-offset_bottom = 440.0
+offset_bottom = 560.0
 text = "PAUSE_BACK"
 
 [node name="QuitToMainMenuConfirmPanel" type="ColorRect" parent="."]

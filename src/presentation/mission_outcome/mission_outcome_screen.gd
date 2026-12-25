@@ -66,6 +66,7 @@ var _stars_earned: int = 0
 var _gold_banked: int = 0
 ## Sanctuary gold paid for the bonus objective (mission-objectives spec 2026-12-26).
 var _objective_gold: int = 0
+var _bounties_done: Array[StringName] = []
 ## Snapshot at mission_launched of what was open, so a recorded win can be
 ## diffed into what it newly opened.
 var _open_maps_at_launch: PackedStringArray = PackedStringArray()
@@ -134,6 +135,7 @@ func _ready() -> void:
 	GEventBus.caravan_lost.connect(_on_caravan_lost)
 	GEventBus.gate_lost.connect(_on_gate_lost)
 	GEventBus.mission_objective_paid.connect(_on_mission_objective_paid)
+	GEventBus.bounty_completed.connect(_on_bounty_completed)
 	_build_unlock_label()
 	_star_row = StarRow.create(STAR_SIZE_PX)
 	_title_label.add_sibling(_star_row)
@@ -208,6 +210,10 @@ func _on_mission_objective_paid(gold: int) -> void:
 	_objective_gold = gold
 
 
+func _on_bounty_completed(bounty_id: StringName) -> void:
+	_bounties_done.append(bounty_id)
+
+
 ## Lines under the title: victory unlocks/shards, then banked gold (any outcome).
 func outcome_lines(mode: Mode) -> PackedStringArray:
 	var lines: PackedStringArray = _unlock_lines.duplicate() if mode == Mode.VICTORY else PackedStringArray()
@@ -219,6 +225,8 @@ func outcome_lines(mode: Mode) -> PackedStringArray:
 		lines.append(tr("OUTCOME_GATE_LOST") % tr(TwoGates.name_key(_lost_gate, GGrid)))
 	if _objective_gold > 0 and mode == Mode.VICTORY:
 		lines.append(tr("OUTCOME_OBJECTIVE") % _objective_gold)
+	for bounty_id: StringName in _bounties_done:
+		lines.append(tr("OUTCOME_BOUNTY") % GBountyBoard.title_of(bounty_id))
 	if _gold_banked > 0:
 		lines.append(tr("OUTCOME_GOLD_BANKED") % _gold_banked)
 	return lines
@@ -292,6 +300,8 @@ func _exit_tree() -> void:
 		GEventBus.caravan_lost.disconnect(_on_caravan_lost)
 	if GEventBus.mission_objective_paid.is_connected(_on_mission_objective_paid):
 		GEventBus.mission_objective_paid.disconnect(_on_mission_objective_paid)
+	if GEventBus.bounty_completed.is_connected(_on_bounty_completed):
+		GEventBus.bounty_completed.disconnect(_on_bounty_completed)
 	if GEventBus.gate_lost.is_connected(_on_gate_lost):
 		GEventBus.gate_lost.disconnect(_on_gate_lost)
 	_cancel_pending_show()
@@ -411,6 +421,7 @@ func _on_mission_launched(id: String, modifiers: PackedStringArray, tier: int) -
 	_unlock_lines = PackedStringArray()
 	_gold_banked = 0
 	_objective_gold = 0
+	_bounties_done.clear()
 	_stats.reset()
 	_reset_attempt_state()
 	_live = true

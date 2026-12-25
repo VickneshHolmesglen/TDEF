@@ -305,6 +305,7 @@ func _ready() -> void:
 	GEventBus.gate_reached.connect(_on_gate_reached)
 	GEventBus.gate_marked.connect(_on_gate_marked)
 	GEventBus.mission_objective_changed.connect(_on_mission_objective_changed)
+	GEventBus.bounty_completed.connect(_on_bounty_completed)
 	GEventBus.gold_stolen.connect(_on_gold_stolen)
 	GEventBus.monsters_raised.connect(_on_monsters_raised)
 	GEventBus.carrier_dropped.connect(_on_carrier_dropped)
@@ -415,6 +416,7 @@ func _exit_tree() -> void:
 	GEventBus.gate_reached.disconnect(_on_gate_reached)
 	GEventBus.gate_marked.disconnect(_on_gate_marked)
 	GEventBus.mission_objective_changed.disconnect(_on_mission_objective_changed)
+	GEventBus.bounty_completed.disconnect(_on_bounty_completed)
 	if GEventBus.gold_stolen.is_connected(_on_gold_stolen):
 		GEventBus.gold_stolen.disconnect(_on_gold_stolen)
 	if GEventBus.monsters_raised.is_connected(_on_monsters_raised):
@@ -1859,6 +1861,11 @@ func _on_mission_objective_changed(_kind: StringName, _progress: int, _target: i
 		_show_toast(tr("HUD_TOAST_OBJECTIVE_MET"))
 	elif status == MissionObjectives.Status.FAILED:
 		_show_toast(tr("HUD_TOAST_OBJECTIVE_FAILED"))
+
+
+## Bounty board: one of the open bounties was finished here.
+func _on_bounty_completed(bounty_id: StringName) -> void:
+	_show_toast(tr("HUD_TOAST_BOUNTY_DONE") % GBountyBoard.title_of(bounty_id))
 
 
 ## Two-gate missions: names the next wave's gate. The first is on the map

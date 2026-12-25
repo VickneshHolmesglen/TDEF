@@ -150,10 +150,11 @@ func show_model(model_id: StringName, attachments: Array[StringName] = []) -> Un
 ## A ready-to-add UI figure: a SubViewportContainer ("Figure3D") of
 ## `figure_size` holding a view ("UnitViewport3D") of `model_id` marching in
 ## place at `march_speed_px`, as monsters do in the mission. Flyers get the
-## higher FLYER_PITCH_DEG camera. The view only renders while visible and the
+## higher FLYER_PITCH_DEG camera; `margin` is its frame_margin. The view only renders while visible and the
 ## container ignores the mouse, so a parent's tooltip still shows. Used by
 ## Mission Select's enemy roster and the HUD's Next Wave card.
-static func make_marching_figure(model_id: StringName, figure_size: Vector2, march_speed: float, flying: bool = false) -> SubViewportContainer:
+static func make_marching_figure(model_id: StringName, figure_size: Vector2, march_speed: float, flying: bool = false,
+		margin: float = 1.12) -> SubViewportContainer:
 	var holder := SubViewportContainer.new()
 	holder.name = "Figure3D"
 	holder.stretch = true
@@ -164,6 +165,7 @@ static func make_marching_figure(model_id: StringName, figure_size: Vector2, mar
 	view.size = Vector2i(figure_size)
 	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	view.march_speed_px = march_speed
+	view.frame_margin = margin
 	if flying:
 		view.pitch_deg = FLYER_PITCH_DEG
 	holder.add_child(view)
@@ -190,7 +192,7 @@ func clear() -> void:
 ## tiny hero) unless `fit_turn_width` is on; a marching one, which keeps its
 ## facing, to its width as well.
 func _frame_on_model() -> void:
-	var box: AABB = model.bounds()
+	var box: AABB = model.walking_bounds() if march_speed_px > 0.0 else model.bounds()
 	var pitch: float = deg_to_rad(pitch_deg)
 	var back := Vector3(0.0, sin(pitch), cos(pitch))  # toward the camera
 	var centre: Vector3 = box.get_center()
