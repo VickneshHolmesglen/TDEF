@@ -42,6 +42,11 @@ const DEFAULT_WINDING: float = 0.5
 const MAX_SPAWNS: int = 2
 ## Fresh lanes tried until one has room for a fork (lane-switch spec 2026-12-25).
 const FORK_LANE_TRIES: int = 30
+## A second gate (two-gates spec 2026-12-26): lanes walked until the way to each
+## gate is this long after the split and the gates stand this far apart (cells).
+const SECOND_GATE_TRIES: int = 40
+const GATE_LANE_MIN: int = 6
+const GATES_APART_MIN: int = 7
 
 
 ## Forward-step weight for `winding` (0 = nearly straight, 1 = coils freely).
@@ -66,9 +71,11 @@ static func forward_weight(winding: float) -> float:
 ## rivers are generated from the same rng after the lanes. null = flat and dry.
 ## lane_fork: split the main lane in two for a stretch (LaneFork). Needs
 ## spawn_count 1. A lane without room for it is walked anew.
+## second_gate: a lane splits off to a second GOAL on the top or bottom edge
+## (two-gate missions). Meant for one entrance and no fork.
 static func generate(cols: int, rows: int, cell_size: float, rng: RandomNumberGenerator = null,
 		spawn_count: int = 1, winding: float = DEFAULT_WINDING, terrain: TerrainProfile = null,
-		lane_fork: bool = false) -> GridConfig:
+		lane_fork: bool = false, second_gate: bool = false) -> GridConfig:
 	if rng == null:
 		rng = RandomNumberGenerator.new()
 		rng.randomize()
@@ -112,6 +119,20 @@ static func generate(cols: int, rows: int, cell_size: float, rng: RandomNumberGe
 			path = _walk(spawn_entry, goal_entry, cols, rows, rng, weight)
 		for cell: Vector2i in config.fork_side:
 			cells[cell] = Grid.CellType.PATH
+
+	if second_gate:
+		var gate_lane: Array[Vector2i] = []
+		for attempt: int in SECOND_GATE_TRIES:
+			gate_lane = _plan_gate_lane(path, cols, rows, rng, weight)
+			if not gate_lane.is_empty():
+				break
+			path = _walk(spawn_entry, goal_entry, cols, rows, rng, weight)
+		if gate_lane.is_empty():
+			push_error("MapGenerator: no room for a second gate on %dx%d." % [cols, rows])
+		else:
+			for cell: Vector2i in gate_lane:
+				cells[cell] = Grid.CellType.PATH
+			cells[_edge_beside(gate_lane[0], rows)] = Grid.CellType.GOAL
 
 	cells[spawn_cell] = Grid.CellType.SPAWN
 	cells[goal_cell] = Grid.CellType.GOAL
@@ -248,6 +269,50 @@ static func _straight_connector(from: Vector2i, to: Vector2i) -> Array[Vector2i]
 ## walk dead-ends (defensive; the open interior makes that unlikely).
 static func _add_merging_lane(cells: Dictionary[Vector2i, int], main: Array[Vector2i], cols: int, rows: int,
 		rng: RandomNumberGenerator, weight: float) -> void:
+	var spans: Array[Vector2i] = [Vector2i(cols / 4, (cols * 3) / 4), Vector2i(2, cols - 2)]
+	var lane: Array[Vector2i] = _plan_edge_lane(main, spans, cols, rows, rng, weight)
+	if lane.is_empty():
+		return  # the main lane covers both edge rows entirely: one entrance only
+	cells[_edge_beside(lane[0], rows)] = Grid.CellType.SPAWN
+	for cell: Vector2i in lane:
+		cells[cell] = Grid.CellType.PATH
+
+
+## The lane to a second gate, gate end first: a merging lane seen from the main
+## lane's far end, so it leaves the main lane in its first two thirds. [] when
+## the two ways or the gates would lie too close together.
+static func _plan_gate_lane(main: Array[Vector2i], cols: int, rows: int, rng: RandomNumberGenerator,
+		weight: float) -> Array[Vector2i]:
+	var backwards: Array[Vector2i] = main.duplicate()
+	backwards.reverse()
+	var spans: Array[Vector2i] = [Vector2i(cols / 2, cols - 2)]
+	var lane: Array[Vector2i] = _plan_edge_lane(backwards, spans, cols, rows, rng, weight)
+	if lane.size() < GATE_LANE_MIN:
+		return []
+	# The walk's straight fallback may run along the main lane: monsters would cross over.
+	var main_set: Dictionary[Vector2i, bool] = {}
+	for cell: Vector2i in main:
+		main_set[cell] = true
+	for i: int in lane.size() - 1:
+		if main_set.has(lane[i]) or _adjacent_to(lane[i], main_set):
+			return []
+	var gap: Vector2i = (lane[0] - main[main.size() - 1]).abs()
+	var split: int = main.rfind_custom(func(cell: Vector2i) -> bool:
+			return (cell - lane[lane.size() - 1]).length_squared() == 1)
+	if gap.x + gap.y < GATES_APART_MIN or split < 1 or main.size() - split - 1 < GATE_LANE_MIN:
+		return []
+	return lane
+
+
+## The border cell above or below `cell`, which lies on the top or bottom row.
+static func _edge_beside(cell: Vector2i, rows: int) -> Vector2i:
+	return Vector2i(cell.x, 0 if cell.y == 1 else rows - 1)
+
+
+## Plans a lane from the top or bottom row to the later two thirds of `main`,
+## edge end first. `spans`: the column ranges its end may lie in, best first.
+static func _plan_edge_lane(main: Array[Vector2i], spans: Array[Vector2i], cols: int, rows: int,
+		rng: RandomNumberGenerator, weight: float) -> Array[Vector2i]:
 	var main_set: Dictionary[Vector2i, bool] = {}
 	for c: Vector2i in main:
 		main_set[c] = true
@@ -267,10 +332,9 @@ static func _add_merging_lane(cells: Dictionary[Vector2i, int], main: Array[Vect
 	# possible (so the second lane has length), else just not on it.
 	var first_top: bool = rng.randf() < 0.5
 	var entry := Vector2i(-1, -1)
-	var edge_y: int = 0
 	for top: bool in [first_top, not first_top]:
 		var entry_y: int = 1 if top else rows - 2
-		for span: Vector2i in [Vector2i(cols / 4, (cols * 3) / 4), Vector2i(2, cols - 2)]:
+		for span: Vector2i in spans:
 			var xs: Array[int] = []
 			for x: int in range(maxi(2, span.x), span.y):
 				xs.append(x)
@@ -287,13 +351,10 @@ static func _add_merging_lane(cells: Dictionary[Vector2i, int], main: Array[Vect
 			if entry.x >= 0:
 				break
 		if entry.x >= 0:
-			edge_y = 0 if top else rows - 1
 			break
 	if entry.x < 0:
-		return  # the main lane covers both edge rows entirely: one entrance only
-	cells[Vector2i(entry.x, edge_y)] = Grid.CellType.SPAWN
-	for cell: Vector2i in _walk_to_join(entry, target, main_set, join_set, early_set, cols, rows, rng, weight):
-		cells[cell] = Grid.CellType.PATH
+		return []
+	return _walk_to_join(entry, target, main_set, join_set, early_set, cols, rows, rng, weight)
 
 
 static func _walk_to_join(from: Vector2i, target: Vector2i, main_set: Dictionary[Vector2i, bool],

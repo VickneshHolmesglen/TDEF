@@ -87,6 +87,8 @@ var _endless_button: Button
 var _night_button: Button
 ## Escort mission toggle, under Night.
 var _escort_button: Button
+## Two-gate mission toggle, under Escort.
+var _two_gates_button: Button
 
 
 func _ready() -> void:
@@ -115,6 +117,7 @@ func _ready() -> void:
 	_endless_button = _create_launch_toggle("EndlessButton", tr("MISSION_SELECT_ENDLESS_TOOLTIP"), _on_endless_pressed)
 	_night_button = _create_launch_toggle("NightButton", tr("MISSION_SELECT_NIGHT_TOOLTIP"), _on_night_pressed)
 	_escort_button = _create_launch_toggle("EscortButton", tr("MISSION_SELECT_ESCORT_TOOLTIP"), _on_escort_pressed)
+	_two_gates_button = _create_launch_toggle("TwoGatesButton", tr("MISSION_SELECT_TWO_GATES_TOOLTIP"), _on_two_gates_pressed)
 
 	GEventBus.mission_selected.connect(_on_mission_selected)
 	GEventBus.run_modifier_selected.connect(_on_run_modifier_selected)
@@ -337,7 +340,7 @@ func _refresh_hazard_label(entry: MissionEntry) -> void:
 		lines.append(tr(MissionEntry.hazard_key(entry.hazard)))
 	if entry != null and entry.rubble_piles > 0:
 		lines.append(tr("MISSION_RUBBLE_PILES"))
-	if entry != null and entry.lane_fork:
+	if entry != null and entry.lane_fork and not mission_select.is_two_gates_selected():
 		lines.append(tr("MISSION_LANE_FORK"))
 	_hazard_label.visible = not lines.is_empty()
 	_hazard_label.text = "\n".join(lines)
@@ -532,6 +535,7 @@ func _refresh_config_panel() -> void:
 	_refresh_endless_button()
 	_refresh_night_button()
 	_refresh_escort_button()
+	_refresh_two_gates_button()
 
 
 ## TD-mission-001: MissionResource.objective_text had no display path
@@ -868,6 +872,18 @@ func _refresh_escort_button() -> void:
 	_style_launch_toggle(_escort_button, on)
 
 
+## "Two Gates: Off / On"; locked until that difficulty is cleared.
+func _refresh_two_gates_button() -> void:
+	var tier: int = mission_select.difficulty_tier
+	var on: bool = mission_select.is_two_gates_selected()
+	_two_gates_button.disabled = not mission_select.is_two_gates_unlocked(mission_select.get_current_mission_id(), tier)
+	if _two_gates_button.disabled:
+		_two_gates_button.text = tr("MISSION_SELECT_TWO_GATES_LOCKED") % _tier_display_name(tier)
+	else:
+		_two_gates_button.text = tr("MISSION_SELECT_TWO_GATES_ON") if on else tr("MISSION_SELECT_TWO_GATES_OFF")
+	_style_launch_toggle(_two_gates_button, on)
+
+
 func _style_launch_toggle(button: Button, on: bool) -> void:
 	var box: StyleBox = ShellChromeStyle.skin_button_for(true) if on else _padded_outline_stylebox()
 	box.content_margin_left = 12.0
@@ -895,6 +911,17 @@ func _on_escort_pressed() -> void:
 ## Test/live-check accessor.
 func get_escort_button() -> Button:
 	return _escort_button
+
+
+func _on_two_gates_pressed() -> void:
+	mission_select.set_two_gates(not mission_select.is_two_gates_selected())
+	_disarm_launch()
+	_refresh_config_panel()
+
+
+## Test/live-check accessor.
+func get_two_gates_button() -> Button:
+	return _two_gates_button
 
 
 func _on_endless_pressed() -> void:
@@ -956,6 +983,8 @@ func _build_recap_text() -> String:
 		modifier_parts.append(tr("MISSION_SELECT_NIGHT"))
 	if mission_select.is_escort_selected():
 		modifier_parts.append(tr("MISSION_SELECT_ESCORT"))
+	if mission_select.is_two_gates_selected():
+		modifier_parts.append(tr("MISSION_SELECT_TWO_GATES"))
 	var modifier_text: String = ", ".join(modifier_parts) if not modifier_parts.is_empty() else tr("MISSION_SELECT_MODIFIERS_NONE")
 	return tr("MISSION_SELECT_RECAP") % [mission_name, _tier_display_name(mission_select.difficulty_tier), modifier_text]
 

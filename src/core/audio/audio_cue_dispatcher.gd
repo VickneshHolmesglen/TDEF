@@ -503,6 +503,11 @@ func _connect_all_events() -> void:
 				dispatch_cue(&"caravan_struck"))
 	_wire(GEventBus.caravan_camped, func(_a: Vector2) -> void: dispatch_cue(&"caravan_camped"))
 	_wire(GEventBus.caravan_lost, func(_a: Vector2) -> void: dispatch_cue(&"caravan_lost"))
+	_wire(GEventBus.gate_marked, func(_a: Vector2i, _b: int) -> void: dispatch_cue(&"gate_marked"))
+	_wire(GEventBus.gate_strength_changed, func(gate: Vector2i, _b: int, _c: int, change: int) -> void:
+			if change < 0:
+				_dispatch_spatial(&"gate_struck", gate))
+	_wire(GEventBus.gate_lost, func(_a: Vector2i) -> void: dispatch_cue(&"gate_lost"))
 	_wire(GEventBus.lane_switched, func(fork: Vector2i, _b: int) -> void: _dispatch_spatial(&"lane_switched", fork))
 	# Ambush burrowers (2026-12-19) burst out with the ambush cue.
 	_wire(GEventBus.burrower_surfaced, func(_a: int, _b: Vector2) -> void: dispatch_cue(&"ambush_sprung"))

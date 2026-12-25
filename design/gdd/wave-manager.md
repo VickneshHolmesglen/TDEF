@@ -121,6 +121,8 @@ The Wave Manager is invisible. What the player feels is that the mission has a s
 
     **Escort missions (2026-12-25, `design/quick-specs/escort-mission-2026-12-25.md`).** `caravan_lost` during WAVE_ACTIVE ends the mission in DEFEAT, like the hero's death.
 
+    **Two-gate missions (2026-12-26, `design/quick-specs/two-gates-2026-12-26.md`).** `gate_lost` during WAVE_ACTIVE ends the mission in DEFEAT. It arrives before the `monster_breached` of the same leak, so the last leak of a mission cannot win it.
+
     **Design intent (non-negotiable):** `hero_died` = DEFEAT is intentional and permanent. The hero is not "one battlefield asset" — the hero is the player's embodied agency on the battlefield. The commander archetype (strategic frame) and the hero (tactical instrument) fail together because the game ends when the player can no longer act. This failure condition must not be changed to a "hero-respawn" or "continue without hero" model without a full game-concept revision. Future systems must not attempt to suppress or reroute `hero_died` → DEFEAT.
 
 ---

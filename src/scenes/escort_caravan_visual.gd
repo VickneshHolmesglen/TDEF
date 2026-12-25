@@ -29,8 +29,6 @@ const TOPPLE_DEGREES: float = 78.0
 const FLEE_SECONDS: float = 1.3
 const FLEE_PX_PER_S: float = 260.0
 const FLEE_SWERVE: float = 0.6
-const CHIP_SECONDS: float = 0.8
-const GRAVITY: float = 620.0
 const BAR_RISE: float = 74.0
 const DOT_SPACING: float = 18.0
 const WAY_COLOR: Color = Color(1.0, 0.87, 0.5, 0.9)
@@ -54,8 +52,7 @@ var _jolt: float = 0.0
 var _wreck_time: float = 0.0
 ## Which way the stag runs off.
 var _flee: Vector2 = Vector2.ZERO
-## Splinters: {"at", "velocity": Vector2, "ground", "size", "spin", "age": float}
-var _chips: Array[Dictionary] = []
+var _splinters: Splinters = null
 
 
 ## Puts the wagon where `caravan` stands. `lift_source` tells how far the
@@ -66,6 +63,8 @@ func setup(caravan: EscortCaravan, lift_source: Callable, scenery: Hd2dScenery =
 	_scenery = scenery
 	_still = ReduceMotion.enabled()
 	z_index = 1
+	_splinters = Splinters.new()
+	add_child(_splinters)
 	_at = caravan.get_position()
 	_stag_at = caravan.get_point_ahead(STAG_AHEAD_PX)
 	if _scenery != null:
@@ -84,7 +83,7 @@ func show_strength(strength: int, max_strength: int, change: int) -> void:
 	_bar.set_health(strength, max_strength)
 	if change < 0:
 		_jolt = 0.0 if _still else JOLT_SECONDS
-		_scatter(2 if _still else 5, 0.6)
+		_splinters.scatter(2 if _still else 5, 0.6)
 
 
 ## Shows or hides the repair key hint under the wagon.
@@ -99,7 +98,7 @@ func wreck() -> void:
 	if is_instance_valid(_bar):
 		_bar.queue_free()
 	_flee = (_at - _stag_at).normalized().rotated(FLEE_SWERVE)  # back past the wagon
-	_scatter(8 if _still else 26, 1.0)
+	_splinters.scatter(8 if _still else 26, 1.0)
 
 
 ## The 3D wagon, or null without scenery.
@@ -133,7 +132,6 @@ func _build_models() -> void:
 
 func _process(delta: float) -> void:
 	_jolt = maxf(0.0, _jolt - delta)
-	_age_chips(delta)
 	if _wrecked:
 		_fall(delta)
 	elif _caravan.is_active():
@@ -180,42 +178,11 @@ func _fall(delta: float) -> void:
 	_stag.advance(_scenery.to_world(_stag_at, _scenery.ground_height(_stag_at)), step, delta, _scenery.get_z_stretch())
 
 
-func _scatter(count: int, strength: float) -> void:
-	for i: int in count:
-		var out := Vector2.from_angle(TAU * (i + randf()) / count)
-		_chips.append({
-			"at": out * 14.0 - Vector2(0.0, 26.0),
-			"velocity": (out * randf_range(60.0, 170.0) - Vector2(0.0, randf_range(110.0, 260.0))) * strength,
-			"ground": out.y * 26.0 + 6.0,
-			"size": randf_range(6.0, 13.0) * maxf(strength, 0.8),
-			"spin": randf_range(-11.0, 11.0),
-			"age": 0.0,
-		})
-
-
-func _age_chips(delta: float) -> void:
-	for i: int in range(_chips.size() - 1, -1, -1):
-		var chip: Dictionary = _chips[i]
-		chip["age"] += delta
-		chip["velocity"].y += GRAVITY * delta
-		chip["at"] += chip["velocity"] * delta
-		if chip["at"].y > chip["ground"] and chip["velocity"].y > 0.0:
-			chip["at"].y = chip["ground"]
-			chip["velocity"] *= Vector2(0.5, -0.35)
-		if chip["age"] >= CHIP_SECONDS:
-			_chips.remove_at(i)
-
-
 func _draw() -> void:
 	if not _wrecked:
 		_draw_way()
 	if _scenery == null:
 		_draw_flat()
-	for chip: Dictionary in _chips:
-		var along: Vector2 = Vector2.from_angle(chip["spin"] * chip["age"]) * chip["size"]
-		var fade: float = clampf((CHIP_SECONDS - chip["age"]) / 0.25, 0.0, 1.0)
-		draw_line(chip["at"] - along, chip["at"] + along, Color(WOOD_DARK, fade), 6.0)
-		draw_line(chip["at"] - along * 0.85, chip["at"] + along * 0.85, Color(WOOD, fade), 3.5)
 
 
 ## Dots along the lane to the next camp, and a flag on it.

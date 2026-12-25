@@ -270,6 +270,7 @@ func _ready() -> void:
 	GEventBus.monster_died.connect(_on_monster_died)
 	GEventBus.hero_died.connect(_on_hero_died)
 	GEventBus.caravan_lost.connect(_on_caravan_lost)
+	GEventBus.gate_lost.connect(_on_gate_lost)
 	GEventBus.mission_launched.connect(_on_mission_launched)
 	# Story 003 (boss-fastpaths-wave-clear-robustness):
 	GEventBus.boss_died.connect(_on_boss_died)
@@ -285,6 +286,7 @@ func _exit_tree() -> void:
 	GEventBus.monster_died.disconnect(_on_monster_died)
 	GEventBus.hero_died.disconnect(_on_hero_died)
 	GEventBus.caravan_lost.disconnect(_on_caravan_lost)
+	GEventBus.gate_lost.disconnect(_on_gate_lost)
 	GEventBus.mission_launched.disconnect(_on_mission_launched)
 	GEventBus.boss_died.disconnect(_on_boss_died)
 	GEventBus.monster_breached.disconnect(_on_monster_breached)
@@ -1250,6 +1252,13 @@ func _on_hero_died() -> void:
 ## Escort missions (escort-mission spec 2026-12-25): no caravan, no victory.
 ## It is only ever struck during a wave, so a finished mission stays finished.
 func _on_caravan_lost(_at: Vector2) -> void:
+	if _phase == Phase.WAVE_ACTIVE:
+		_transition_to(Phase.DEFEAT)
+
+
+## Two-gate missions (two-gates spec 2026-12-26): both gates have to hold.
+## Arrives before monster_breached, so the last leak can't win the mission.
+func _on_gate_lost(_gate: Vector2i) -> void:
 	if _phase == Phase.WAVE_ACTIVE:
 		_transition_to(Phase.DEFEAT)
 

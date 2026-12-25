@@ -724,3 +724,16 @@ HUD_CARAVAN,Caravan: %d/%d
 OUTCOME_CARAVAN_LOST,The caravan was lost
 CARAVAN_SAFE,The caravan is safe!
 LANE_SWITCH_CARAVAN,The caravan is in the fork
+MISSION_SELECT_TWO_GATES,Two Gates
+MISSION_SELECT_TWO_GATES_ON,Two Gates: On  ·  +25% XP and drops
+MISSION_SELECT_TWO_GATES_OFF,Two Gates: Off
+MISSION_SELECT_TWO_GATES_LOCKED,Two Gates: clear %s first
+MISSION_SELECT_TWO_GATES_TOOLTIP,"The lane splits to two gates and you have to hold both: every monster that gets through weakens the gate it reaches. Before each wave a horn marks the gate that the bosses and most of the others will go for. Pays 25% more XP and drops. Can't be combined with Endless or Escort."
+GATE_EAST,East gate
+GATE_NORTH,North gate
+GATE_SOUTH,South gate
+HUD_GATE,%s: %d/%d
+HUD_TOAST_TWO_GATES,Two gates to hold! Watch for the mark of the main attack.
+HUD_TOAST_GATE_MARKED,The next main attack goes for the %s
+GATE_MARK,Main attack
+OUTCOME_GATE_LOST,The %s fell

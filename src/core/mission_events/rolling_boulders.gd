@@ -224,14 +224,7 @@ func _strike_hero(at: Vector2) -> void:
 
 
 func _default_lane() -> Array[Vector2i]:
-	var lane: Array[Vector2i] = []
-	var spawns: Array[Vector2i] = grid.get_spawn_cells()
-	if spawns.is_empty() or not GPathfindingSystem.is_templates_ready():
-		return lane
-	var spawn: Vector2i = spawns[_rng.randi_range(0, spawns.size() - 1)]
-	lane.append(spawn)
-	lane.append_array(GPathfindingSystem.find_path(spawn, 0))
-	return lane
+	return GPathfindingSystem.random_lane(_rng)
 
 
 func _on_mission_launched(mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:

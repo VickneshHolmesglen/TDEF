@@ -114,6 +114,8 @@ Mission Select subscribes to `mission_phase_changed` only to know when to clear 
 
 **Escort missions (added 2026-12-25, `design/quick-specs/escort-mission-2026-12-25.md`).** A third toggle with the same unlock rule. It adds `escort` to the `mission_launched` modifiers: a caravan travels up the lane, losing it means DEFEAT, and the mission pays 25 % more XP and material drops. Combines with Night, excludes Endless.
 
+**Two-gate missions (added 2026-12-26, `design/quick-specs/two-gates-2026-12-26.md`).** A fourth toggle with the same unlock rule. It adds `two_gates` to the `mission_launched` modifiers and asks `MapGenerator` for a second GOAL: each gate has its own strength, losing either means DEFEAT, and the mission pays 25 % more XP and material drops. Combines with Night, excludes Endless and Escort.
+
 ## Formulas
 
 ### Formula 1: Requested Wave Count Delta

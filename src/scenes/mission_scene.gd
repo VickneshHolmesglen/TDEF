@@ -80,6 +80,8 @@ const RUBBLE_CLEARED_TRAUMA: float = 0.25
 const LANE_SWITCH_TRAUMA: float = 0.15
 ## A blow on the caravan of an escort mission (2026-12-25).
 const CARAVAN_HIT_TRAUMA: float = 0.12
+## A monster getting through a gate of a two-gate mission (2026-12-26).
+const GATE_HIT_TRAUMA: float = 0.2
 ## Lava vents erupting (2026-12-25).
 const LAVA_ERUPT_TRAUMA: float = 0.35
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
@@ -145,6 +147,8 @@ var _night_overlay: NightOverlay = null
 ## Escort missions (2026-12-25): the caravan's rules and its wagon.
 var _escort_caravan: EscortCaravan = null
 var _caravan_visual: EscortCaravanVisual = null
+## Two-gate missions (2026-12-26): the gatehouse on each gate cell.
+var _gate_visuals: Dictionary[Vector2i, GateVisual] = {}
 var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
@@ -289,6 +293,11 @@ func _ready() -> void:
 	_escort_caravan.monster_manager = _monster_manager
 	_gameplay_root.add_child(_escort_caravan)
 	_lane_switch.blocked_source = _escort_caravan.is_in_fork
+	# Two-gate missions (2026-12-26): which gate each monster goes for, and how both hold.
+	var two_gates := TwoGates.new()
+	two_gates.name = "TwoGates"
+	two_gates.monster_manager = _monster_manager
+	_gameplay_root.add_child(two_gates)
 	# Repairing towers (2026-12-24): hold the key beside a damaged tower.
 	var hero_repair := HeroRepair.new()
 	hero_repair.name = "HeroRepair"
@@ -432,6 +441,10 @@ func _ready() -> void:
 	GEventBus.rubble_struck.connect(_on_rubble_struck)
 	GEventBus.rubble_cleared.connect(_on_rubble_cleared)
 	GEventBus.hero_rubble_target_changed.connect(_on_hero_rubble_target_changed)
+	GEventBus.gates_placed.connect(_on_gates_placed)
+	GEventBus.gate_marked.connect(_on_gate_marked)
+	GEventBus.gate_strength_changed.connect(_on_gate_strength_changed)
+	GEventBus.gate_lost.connect(_on_gate_lost)
 	GEventBus.caravan_set_out.connect(_on_caravan_set_out)
 	GEventBus.caravan_strength_changed.connect(_on_caravan_strength_changed)
 	GEventBus.caravan_lost.connect(_on_caravan_lost)
@@ -516,6 +529,10 @@ func _exit_tree() -> void:
 	GEventBus.rubble_struck.disconnect(_on_rubble_struck)
 	GEventBus.rubble_cleared.disconnect(_on_rubble_cleared)
 	GEventBus.hero_rubble_target_changed.disconnect(_on_hero_rubble_target_changed)
+	GEventBus.gates_placed.disconnect(_on_gates_placed)
+	GEventBus.gate_marked.disconnect(_on_gate_marked)
+	GEventBus.gate_strength_changed.disconnect(_on_gate_strength_changed)
+	GEventBus.gate_lost.disconnect(_on_gate_lost)
 	GEventBus.caravan_set_out.disconnect(_on_caravan_set_out)
 	GEventBus.caravan_strength_changed.disconnect(_on_caravan_strength_changed)
 	GEventBus.caravan_lost.disconnect(_on_caravan_lost)
@@ -650,7 +667,8 @@ func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, dif
 		_caravan_visual.queue_free()
 	_set_hero_placeholder_stats()
 	var reward_multiplier: float = DifficultyRewards.multiplier_for_tier(difficulty_tier) \
-			* NightLights.reward_mult_for(modifiers) * EscortCaravan.reward_mult_for(modifiers)
+			* NightLights.reward_mult_for(modifiers) * EscortCaravan.reward_mult_for(modifiers) \
+			* TwoGates.reward_mult_for(modifiers)
 	_hero.set_reward_multiplier(reward_multiplier)
 	_resource_economy.set_tier_reward_multiplier(reward_multiplier)
 	_tier_reward_multiplier = reward_multiplier
@@ -1352,6 +1370,38 @@ func _on_lane_switched(_fork: Vector2i, open_lane: int) -> void:
 func _on_lane_switch_denied(seconds_left: float) -> void:
 	TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, _lane_fork_visual.get_note_spot(),
 			tr("OVERCHARGE_NOTE_COOLING") % ceili(seconds_left) if seconds_left > 0.0 else tr("LANE_SWITCH_CARAVAN"))
+
+
+## Two-gate missions (2026-12-26): a gatehouse on each gate, red on the main lane.
+func _on_gates_placed(gates: Array[Vector2i], _strength: int) -> void:
+	for visual: GateVisual in _gate_visuals.values():
+		visual.queue_free()
+	_gate_visuals.clear()
+	for gate: Vector2i in gates:
+		var visual := GateVisual.new()
+		visual.name = "GateVisual%d" % _gate_visuals.size()
+		_dynamic_visuals_root.add_child(visual)
+		visual.setup(gate, not _gate_visuals.is_empty(), GGrid, _terrain_lift, _scenery if _terrain_showing() else null)
+		_gate_visuals[gate] = visual
+
+
+func _on_gate_marked(gate: Vector2i, _wave_number: int) -> void:
+	for each: Vector2i in _gate_visuals:
+		_gate_visuals[each].show_marked(each == gate)
+
+
+func _on_gate_strength_changed(gate: Vector2i, strength: int, max_strength: int, change: int) -> void:
+	if not _gate_visuals.has(gate):
+		return
+	_gate_visuals[gate].show_strength(strength, max_strength, change)
+	if change < 0:
+		_shake(GATE_HIT_TRAUMA)
+
+
+func _on_gate_lost(gate: Vector2i) -> void:
+	if _gate_visuals.has(gate):
+		_gate_visuals[gate].fall()
+	_shake(BOULDER_LAND_TRAUMA)
 
 
 ## Escort missions (2026-12-25): the wagon stands at the gate from the mission's start.

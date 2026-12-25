@@ -66,6 +66,8 @@ var _rows: int = 0
 var _cell: float = 64.0
 var _lane: Dictionary = {}        # Vector2i -> true: path cells plus off-map run-outs
 var _landmarks: Array[Vector2i] = []
+## GOAL cells of a two-gate mission: GateVisual builds gatehouses there, not ruins.
+var _gatehouses: Array[Vector2i] = []
 var _blocked: Array[Vector2i] = []
 var _rng := RandomNumberGenerator.new()
 ## Kit-model choices (variant, yaw) and the debris pass draw from their own
@@ -321,6 +323,9 @@ func _classify(cells: Dictionary) -> void:
 			_landmarks.append(c)
 		elif t == Grid.CellType.BLOCKED:
 			_blocked.append(c)
+	_gatehouses.assign(_landmarks.filter(func(c: Vector2i) -> bool: return cells[c] == Grid.CellType.GOAL))
+	if _gatehouses.size() < 2:
+		_gatehouses.clear()
 	# Run the road off the map past each landmark that sits on the grid edge,
 	# so monsters visibly arrive from (and leave into) the world beyond.
 	for lm: Vector2i in _landmarks:
@@ -1130,6 +1135,8 @@ func _build_ruins() -> void:
 	var brick: StandardMaterial3D = _std_material(profile.ruin_bricks, 0.035).duplicate()
 	brick.albedo_color = profile.ruin_tint
 	for lm: Vector2i in _landmarks:
+		if _gatehouses.has(lm):
+			continue
 		var centre: Vector2 = _cell_center(lm)
 		var inward := Vector2.ZERO
 		if lm.x == 0: inward = Vector2.RIGHT

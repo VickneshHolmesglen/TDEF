@@ -73,6 +73,8 @@ var _launched_mission_id: String = ""
 ## it started.
 var _endless: bool = false
 var _caravan_lost: bool = false
+## The gate that fell in a two-gate mission, or TwoGates.NO_GATE.
+var _lost_gate: Vector2i = TwoGates.NO_GATE
 var _endless_best_before: int = 0
 
 
@@ -123,6 +125,7 @@ func _ready() -> void:
 	GEventBus.ascension_shards_awarded.connect(_on_ascension_shards_awarded)
 	GEventBus.sanctuary_gold_changed.connect(_on_sanctuary_gold_changed)
 	GEventBus.caravan_lost.connect(_on_caravan_lost)
+	GEventBus.gate_lost.connect(_on_gate_lost)
 	_build_unlock_label()
 
 
@@ -197,6 +200,8 @@ func outcome_lines(mode: Mode) -> PackedStringArray:
 		lines.append_array(_endless_lines())
 	if _caravan_lost and mode == Mode.DEFEAT:
 		lines.append(tr("OUTCOME_CARAVAN_LOST"))
+	if _lost_gate != TwoGates.NO_GATE and mode == Mode.DEFEAT:
+		lines.append(tr("OUTCOME_GATE_LOST") % tr(TwoGates.name_key(_lost_gate, GGrid)))
 	if _gold_banked > 0:
 		lines.append(tr("OUTCOME_GOLD_BANKED") % _gold_banked)
 	return lines
@@ -205,6 +210,11 @@ func outcome_lines(mode: Mode) -> PackedStringArray:
 ## Escort missions: a defeat by the caravan says so.
 func _on_caravan_lost(_at: Vector2) -> void:
 	_caravan_lost = true
+
+
+## Two-gate missions: a defeat names the gate that fell.
+func _on_gate_lost(gate: Vector2i) -> void:
+	_lost_gate = gate
 
 
 ## How the endless run compares with the best, and the milestone shards it paid.
@@ -258,6 +268,8 @@ func _exit_tree() -> void:
 		GEventBus.sanctuary_gold_changed.disconnect(_on_sanctuary_gold_changed)
 	if GEventBus.caravan_lost.is_connected(_on_caravan_lost):
 		GEventBus.caravan_lost.disconnect(_on_caravan_lost)
+	if GEventBus.gate_lost.is_connected(_on_gate_lost):
+		GEventBus.gate_lost.disconnect(_on_gate_lost)
 	_cancel_pending_show()
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
@@ -364,6 +376,7 @@ func _on_mission_launched(id: String, modifiers: PackedStringArray, tier: int) -
 	_launched_mission_id = id
 	_endless = modifiers.has(EndlessWaves.MODIFIER_ID)
 	_caravan_lost = false
+	_lost_gate = TwoGates.NO_GATE
 	_endless_best_before = GMissionSelect.get_endless_best(id, tier)
 	_open_maps_at_launch = open_maps()
 	_open_tier_at_launch = GMissionSelect.get_highest_unlocked_tier(id)

@@ -302,9 +302,10 @@ func _default_lanes() -> Array:
 	if not GPathfindingSystem.is_templates_ready():
 		return lanes
 	for spawn: Vector2i in grid.get_spawn_cells():
-		var lane: Array[Vector2i] = [spawn]
-		lane.append_array(GPathfindingSystem.find_path(spawn, 0))
-		lanes.append(lane)
+		for goal: Vector2i in grid.get_goal_cells():
+			var lane: Array[Vector2i] = [spawn]
+			lane.append_array(GPathfindingSystem.find_path_to(spawn, goal))
+			lanes.append(lane)
 	return lanes
 
 

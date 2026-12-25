@@ -165,6 +165,9 @@ var hero_invulnerable_source: Callable = Callable()
 ## true when a detection tower reveals that spot (TowerSystem.is_detected).
 ## Unset = only the Hero reveals stealthed monsters.
 var stealth_detection_source: Callable = Callable()
+## Two-gate missions (TwoGates.choose_gate): func(leader: bool) -> Vector2i, the
+## gate a fresh wave spawn goes for, or TwoGates.NO_GATE for the nearest. Optional.
+var gate_source: Callable = Callable()
 ## Saboteurs (2026-12-07): func(source: Vector2, range_cells: float,
 ## duration: float) -> int jams the nearest free tower in reach and returns
 ## its id, or -1 when none is. Injected by MissionScene
@@ -1473,6 +1476,7 @@ func _advance_entity(entity: MonsterEntity, delta: float) -> void:
 					if entity.fleeing and entity.carried_gold > 0:
 						GEventBus.thief_escaped.emit(entity.entity_id, entity.carried_gold, entity.global_position)
 					entity.lifecycle_state = MonsterEntity.State.BREACHED
+					GEventBus.gate_reached.emit(entity.current_path.back(), entity.resource.tier)
 					GEventBus.monster_breached.emit(entity.entity_id,
 							entity.resource.monster_id, entity.resource.tier)
 					if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
@@ -2105,10 +2109,17 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		# A split child carries on along its parent's route from where it fell.
 		path = split_origin["path"] as Array[Vector2i]
 		start_step = split_origin["step"] as int
-	elif res.is_flying():
-		path = flight_path(spawn_cell, _grid.get_goal_cells())
 	else:
-		path = _pathfinding.find_path(spawn_cell, res.tier)
+		var gate: Vector2i = TwoGates.NO_GATE
+		if gate_source.is_valid():
+			gate = gate_source.call(is_captain or res.tier == 2)
+		if res.is_flying():
+			var gates: Array[Vector2i] = [gate]
+			path = flight_path(spawn_cell, gates if gate != TwoGates.NO_GATE else _grid.get_goal_cells())
+		elif gate != TwoGates.NO_GATE:
+			path = _pathfinding.find_path_to(spawn_cell, gate)
+		else:
+			path = _pathfinding.find_path(spawn_cell, res.tier)
 	if path.is_empty():
 		push_warning("[MonsterManager] No path for entity_id=%d at %s. Entity stays SPAWNING." % [
 				entity.entity_id, spawn_cell])
@@ -3245,7 +3256,10 @@ func drop_cargo(carrier: MonsterEntity) -> bool:
 	if cargo == null or _pathfinding == null:
 		return false
 	var spawn_cell: Vector2i = _grid.world_to_cell(carrier.route_origin)
-	var route: Array[Vector2i] = _pathfinding.find_path(spawn_cell, cargo.tier)
+	# The load heads for the gate its carrier was making for.
+	var route: Array[Vector2i] = _pathfinding.find_path_to(spawn_cell, carrier.current_path.back()) \
+			if gate_source.is_valid() and not carrier.current_path.is_empty() \
+			else _pathfinding.find_path(spawn_cell, cargo.tier)
 	if route.is_empty():
 		return false
 	var here: Vector2 = carrier.global_position

@@ -177,6 +177,8 @@ var _breach_counter_pulse_tween: Tween = null
 ## cell's position doesn't change mid-mission, so this is cached rather than
 ## recomputed per breach.
 var _goal_side_edge: StringName = &""
+## The goal cell the last monster got through at.
+var _breached_gate: Vector2i = TwoGates.NO_GATE
 
 ## Story 001's Rule 4 fields don't track current phase directly (each handler
 ## branches on the new_phase argument it receives) — Story 005 needs to know
@@ -299,6 +301,8 @@ func _ready() -> void:
 	GEventBus.rubble_placed.connect(_on_rubble_placed)
 	GEventBus.lane_fork_placed.connect(_on_lane_fork_placed)
 	GEventBus.swarm_released.connect(_on_swarm_released)
+	GEventBus.gate_reached.connect(_on_gate_reached)
+	GEventBus.gate_marked.connect(_on_gate_marked)
 	GEventBus.gold_stolen.connect(_on_gold_stolen)
 	GEventBus.monsters_raised.connect(_on_monsters_raised)
 	GEventBus.carrier_dropped.connect(_on_carrier_dropped)
@@ -406,6 +410,8 @@ func _exit_tree() -> void:
 	GEventBus.lane_fork_placed.disconnect(_on_lane_fork_placed)
 	if GEventBus.swarm_released.is_connected(_on_swarm_released):
 		GEventBus.swarm_released.disconnect(_on_swarm_released)
+	GEventBus.gate_reached.disconnect(_on_gate_reached)
+	GEventBus.gate_marked.disconnect(_on_gate_marked)
 	if GEventBus.gold_stolen.is_connected(_on_gold_stolen):
 		GEventBus.gold_stolen.disconnect(_on_gold_stolen)
 	if GEventBus.monsters_raised.is_connected(_on_monsters_raised):
@@ -428,9 +434,7 @@ func _exit_tree() -> void:
 ## Planning Cluster, if one already exists — see _spawn_planning_cluster()
 ## for the reverse case (route cached before any cluster exists yet).
 func _on_templates_ready(_spawn_count: int, _build_duration_ms: float) -> void:
-	_last_known_routes = []
-	for spawn_cell: Vector2i in GGrid.get_spawn_cells():
-		_last_known_routes.append(GPathfindingSystem.find_path(spawn_cell, 0))
+	_last_known_routes = GPathfindingSystem.get_all_routes()
 	if _planning_cluster != null:
 		_planning_cluster.render_route(_last_known_routes)
 	_announce_entrances()
@@ -462,6 +466,8 @@ func _on_mission_launched_show_combat_cluster(_mission_id: String, modifiers: Pa
 		_show_toast(tr("HUD_TOAST_NIGHT"))
 	if modifiers.has(EscortCaravan.MODIFIER_ID):
 		_show_toast(tr("HUD_TOAST_ESCORT"))
+	if modifiers.has(TwoGates.MODIFIER_ID):
+		_show_toast(tr("HUD_TOAST_TWO_GATES"))
 
 
 ## AC-2/AC-3: mount on IDLE->SCOUT (reset + become visible), unmount on entry
@@ -1315,8 +1321,8 @@ func _pulse_breach_counter() -> void:
 
 
 ## Determines which single screen edge is "goal-side" from GGrid's goal
-## cell(s), relative to grid center — cached after first computation since
-## the goal doesn't move mid-mission. Falls back to &"bottom" (this project's
+## cell(s), relative to grid center — cached until a monster gets through at a
+## goal cell (_on_gate_reached), which matters with two gates. Falls back to &"bottom" (this project's
 ## path generally runs top-to-bottom) if no goal cell is registered yet.
 func _get_goal_side_edge() -> StringName:
 	if _goal_side_edge != &"":
@@ -1326,7 +1332,7 @@ func _get_goal_side_edge() -> StringName:
 		return &"bottom"
 	var cols: int = GGrid.get_grid_cols()
 	var rows: int = GGrid.get_grid_rows()
-	var goal: Vector2i = goal_cells[0]
+	var goal: Vector2i = _breached_gate if goal_cells.has(_breached_gate) else goal_cells[0]
 	var dx: float = goal.x - (cols - 1) * 0.5
 	var dy: float = goal.y - (rows - 1) * 0.5
 	# Normalize by axis extent so a wide-but-shallow grid doesn't always
@@ -1544,6 +1550,9 @@ func _build_right_column() -> void:
 	var gate_line := EndlessGateLine.new()  # self-subscribing, Endless and escort missions only
 	chrome.add_child(gate_line)
 	chrome.move_child(gate_line, _wave_label.get_index() + 1)
+	var gate_lines := GateLines.new()  # self-subscribing, two-gate missions only
+	chrome.add_child(gate_lines)
+	chrome.move_child(gate_lines, gate_line.get_index() + 1)
 
 	# A thin divider between the "where are we" block and the hero/economy block.
 	var divider := ColorRect.new()
@@ -1825,6 +1834,20 @@ func _on_rubble_placed(cells: Array[Vector2i]) -> void:
 func _on_lane_fork_placed(fork: Vector2i) -> void:
 	if fork != GridConfig.NO_FORK:
 		_show_toast(tr("HUD_TOAST_LANE_FORK"))
+
+
+## Arrives right before monster_breached, whose edge flash it aims.
+func _on_gate_reached(cell: Vector2i, _tier: int) -> void:
+	if cell != _breached_gate:
+		_breached_gate = cell
+		_goal_side_edge = &""
+
+
+## Two-gate missions: names the next wave's gate. The first is on the map
+## while the opening toast explains the mission.
+func _on_gate_marked(gate: Vector2i, wave_number: int) -> void:
+	if wave_number > 1:
+		_show_toast(tr("HUD_TOAST_GATE_MARKED") % tr(TwoGates.name_key(gate, GGrid)))
 
 
 ## Swarm waves (2026-12-15): name the swarm pouring out of the spawn.

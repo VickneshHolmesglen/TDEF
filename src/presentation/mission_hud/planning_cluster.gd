@@ -440,9 +440,7 @@ func set_boss_telegraph_cell(cell: Vector2i) -> void:
 ## structurally cannot receive path_invalidated in that phase; PRE_WAVE is
 ## treated identically to INTERMISSION simply by having no special case for it.
 func _on_path_invalidated(_affected_cells: Array) -> void:
-	var routes: Array = []
-	for spawn_cell: Vector2i in GGrid.get_spawn_cells():
-		routes.append(GPathfindingSystem.find_path(spawn_cell, 0))
+	var routes: Array = GPathfindingSystem.get_all_routes()
 	render_route(routes)
 	route_updated.emit(routes)
 

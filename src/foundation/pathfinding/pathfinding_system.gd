@@ -43,6 +43,10 @@ var _astar_instances: Dictionary[Vector2i, PathfindingAStar2D] = {}
 # Built after all templates at SCOUT start and rebuilt after dirty rebuilds.
 var _spawn_assignment: Dictionary[Vector2i, Vector2i] = {}
 
+# Maps with several GOALs: routes to one of them, by (from.x, from.y, goal.x, goal.y).
+# Filled on demand, emptied by every rebuild.
+var _gate_routes: Dictionary[Vector4i, Array] = {}
+
 # Dirty-rebuild state.
 var _dirty_templates: Dictionary[Vector2i, bool] = {}
 var _rebuild_queued: bool = false
@@ -152,6 +156,59 @@ func find_path(from_cell: Vector2i, tier: int) -> Array[Vector2i]:
 
 	# from_cell not in template — monster drifted off-path; attempt fallback A*.
 	return _fallback_get_path(from_cell)
+
+
+## The route from `from_cell` (excluded) to `goal`, whichever GOAL is nearest.
+## With a single GOAL, or for a `goal` that is none, this is find_path().
+## Example: GPathfindingSystem.find_path_to(spawn_cell, second_gate)
+func find_path_to(from_cell: Vector2i, goal: Vector2i) -> Array[Vector2i]:
+	var all_goals: Array[Vector2i] = _grid.get_goal_cells()
+	if not _templates_built or all_goals.size() < 2 or not all_goals.has(goal):
+		return find_path(from_cell, STANDARD_TIER)
+	var key := Vector4i(from_cell.x, from_cell.y, goal.x, goal.y)
+	if not _gate_routes.has(key):
+		var grid_cols: int = _grid.get_grid_cols()
+		var super_goal_id: int = grid_cols * _grid.get_grid_rows()
+		var goals: Array[Vector2i] = [goal]
+		var astar := PathfindingAStar2D.new()
+		astar._super_goal_id = super_goal_id
+		astar._grid_cols = grid_cols
+		astar.goal_cells = goals
+		_populate_astar(astar, _grid.get_walkable_cell_map(), goals, super_goal_id, grid_cols)
+		var ids: PackedInt64Array = []
+		var from_id: int = from_cell.y * grid_cols + from_cell.x
+		if astar.has_point(from_id):
+			ids = astar.get_id_path(from_id, super_goal_id)
+		_gate_routes[key] = _ids_to_cells(ids, super_goal_id, grid_cols).slice(1)
+	var route: Array[Vector2i] = []
+	route.assign(_gate_routes[key])
+	return route
+
+
+## The routes of every SPAWN to every GOAL, SPAWN cells excluded.
+## Example: for route: Array in GPathfindingSystem.get_all_routes(): draw(route)
+func get_all_routes() -> Array:
+	var routes: Array = []
+	for spawn_cell: Vector2i in _grid.get_spawn_cells():
+		for goal: Vector2i in _grid.get_goal_cells():
+			routes.append(find_path_to(spawn_cell, goal))
+	return routes
+
+
+## One way from a random SPAWN (included) to a random GOAL, or [] before the
+## routes stand. `rng` is only asked about the GOAL when there are several.
+## Example: lane = GPathfindingSystem.random_lane(_rng)
+func random_lane(rng: RandomNumberGenerator) -> Array[Vector2i]:
+	var lane: Array[Vector2i] = []
+	var spawns: Array[Vector2i] = _grid.get_spawn_cells()
+	var goals: Array[Vector2i] = _grid.get_goal_cells()
+	if spawns.is_empty() or goals.is_empty() or not _templates_built:
+		return lane
+	var spawn: Vector2i = spawns[rng.randi_range(0, spawns.size() - 1)]
+	var goal: Vector2i = goals[0] if goals.size() == 1 else goals[rng.randi_range(0, goals.size() - 1)]
+	lane.append(spawn)
+	lane.append_array(find_path_to(spawn, goal))
+	return lane
 
 
 ## Returns true if marking cells non-walkable would disconnect any SPAWN from all GOALs.
@@ -387,6 +444,9 @@ func _mark_dirty_from_footprint(footprint_cells: Array[Vector2i]) -> void:
 			if tmpl.cell_index_map.has(cell):
 				_dirty_templates[spawn_cell] = true
 				break
+	for key: Vector4i in _gate_routes:
+		if footprint_cells.any(func(cell: Vector2i) -> bool: return _gate_routes[key].has(cell)):
+			_dirty_templates[Vector2i(key.x, key.y)] = true
 
 
 func _rebuild_dirty_templates() -> void:
@@ -438,6 +498,7 @@ func rerouted(route: Array[Vector2i], from_index: int, fork: Vector2i) -> Array[
 
 func _rebuild_dirty_now() -> void:
 	_rebuild_queued = false
+	_gate_routes.clear()
 
 	var grid_cols: int = _grid.get_grid_cols()
 	var grid_rows: int = _grid.get_grid_rows()
@@ -589,6 +650,7 @@ func _cells_from_footprint(top_left: Vector2i, size: Vector2i) -> Array[Vector2i
 
 func _clear_all_state() -> void:
 	_templates.clear()
+	_gate_routes.clear()
 	_astar_instances.clear()
 	_spawn_assignment.clear()
 	_dirty_templates.clear()

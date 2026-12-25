@@ -154,6 +154,9 @@ var _night: bool = false
 ## Escort missions (escort-mission spec 2026-12-25): the CURRENT selection sends
 ## a caravan along. Never together with Endless, which has no last camp.
 var _escort: bool = false
+## Two-gate missions (two-gates spec 2026-12-26). Never together with Endless
+## (it has a gate of its own) or Escort (its caravan needs one lane).
+var _two_gates: bool = false
 var _runtime_endless_best: int = 0
 var _endless_tuning: EndlessTuning = preload("res://assets/data/endless/endless_tuning.tres")
 
@@ -341,6 +344,7 @@ func is_endless_unlocked(mission_id: String, tier: int) -> bool:
 func set_endless(enabled: bool) -> void:
 	_endless = enabled and is_endless_unlocked(_current_mission_id, difficulty_tier)
 	_escort = _escort and not _endless
+	_two_gates = _two_gates and not _endless
 	_end_daily()
 
 
@@ -377,11 +381,32 @@ func is_escort_unlocked(mission_id: String, tier: int) -> bool:
 func set_escort(enabled: bool) -> void:
 	_escort = enabled and is_escort_unlocked(_current_mission_id, difficulty_tier)
 	_endless = _endless and not _escort
+	_two_gates = _two_gates and not _escort
 	_end_daily()
 
 
 func is_escort_selected() -> bool:
 	return _escort
+
+
+## Two Gates opens on a map and difficulty once that difficulty is cleared
+## there, the same rule as Endless, Night and Escort.
+## Example: is_two_gates_unlocked("the_gap", 1) is true once The Gap is cleared on Normal.
+func is_two_gates_unlocked(mission_id: String, tier: int) -> bool:
+	return is_endless_unlocked(mission_id, tier)
+
+
+## Turns Two Gates on or off for the current selection; ignored while it is
+## locked. Turning it on turns Endless and Escort off, and the other way round.
+func set_two_gates(enabled: bool) -> void:
+	_two_gates = enabled and is_two_gates_unlocked(_current_mission_id, difficulty_tier)
+	_endless = _endless and not _two_gates
+	_escort = _escort and not _two_gates
+	_end_daily()
+
+
+func is_two_gates_selected() -> bool:
+	return _two_gates
 
 
 ## Most waves survived in Endless on this map and difficulty, 0 if never played.
@@ -511,6 +536,7 @@ func select_mission(mission_id: String) -> void:
 	_endless = false
 	_night = false
 	_escort = false
+	_two_gates = false
 	_run_modifiers.clear()
 	var entry: MissionEntry = GGameDataRegistry.get_mission_entry(mission_id)
 	var recommended: int = entry.recommended_difficulty_tier if entry != null else 1
@@ -548,6 +574,7 @@ func set_difficulty_tier(tier: int) -> void:
 	_endless = _endless and is_endless_unlocked(_current_mission_id, tier)
 	_night = _night and is_night_unlocked(_current_mission_id, tier)
 	_escort = _escort and is_escort_unlocked(_current_mission_id, tier)
+	_two_gates = _two_gates and is_two_gates_unlocked(_current_mission_id, tier)
 	_end_daily()
 
 
@@ -617,6 +644,8 @@ func confirm_launch() -> void:
 		modifiers.append(NightLights.MODIFIER_ID)
 	if _escort:
 		modifiers.append(EscortCaravan.MODIFIER_ID)
+	if _two_gates:
+		modifiers.append(TwoGates.MODIFIER_ID)
 	for twist: StringName in _twists:
 		modifiers.append(twist)
 	state = State.LAUNCHED
@@ -638,9 +667,10 @@ func confirm_launch() -> void:
 	# plays the same board. Normal runs stay fresh per launch.
 	_runtime_daily_date = _daily_date
 	var map_rng: RandomNumberGenerator = DailyChallenge.rng_for(_daily_date) if not _daily_date.is_empty() else null
+	# Two gates: one entrance and no lane switch, the lane splits to the gates instead.
 	_runtime_grid_config = MapGenerator.generate(entry.grid_config.cols, entry.grid_config.rows, entry.grid_config.cell_size,
-			map_rng, entry.spawn_count, entry.path_winding, entry.terrain_profile,
-			entry.lane_fork) if entry != null else null
+			map_rng, 1 if _two_gates else entry.spawn_count, entry.path_winding, entry.terrain_profile,
+			entry.lane_fork and not _two_gates, _two_gates) if entry != null else null
 	_runtime_difficulty_tier = difficulty_tier
 	_runtime_modifiers = modifiers
 	_runtime_endless_best = get_endless_best(_runtime_mission_id, _runtime_difficulty_tier)
@@ -840,6 +870,7 @@ func reset_to_defaults() -> void:
 	_endless = false
 	_night = false
 	_escort = false
+	_two_gates = false
 	_endless_best.clear()
 	_runtime_endless_best = 0
 	_held_shards = 0

@@ -425,6 +425,24 @@ signal caravan_delivered(at: Vector2)
 ## Emitted by: HeroRepair. Key subscribers: MissionScene (key hint).
 signal hero_caravan_in_reach_changed(in_reach: bool)
 
+## Two-gate missions (two-gates spec 2026-12-26): the mission starts with these
+## gates (the main lane's first), each `strength` strong; empty in any other
+## mission. Emitted by: TwoGates. Key subscribers: MissionScene (gatehouses),
+## MissionHud (GateLines).
+signal gates_placed(gates: Array[Vector2i], strength: int)
+
+## The main attack of `wave_number` will go for `gate`.
+## Emitted by: TwoGates. Key subscribers: MissionScene (mark), MissionHud, audio.
+signal gate_marked(gate: Vector2i, wave_number: int)
+
+## `gate` lost (`change` < 0) or regained strength.
+## Emitted by: TwoGates. Key subscribers: MissionScene, MissionHud, audio.
+signal gate_strength_changed(gate: Vector2i, strength: int, max_strength: int, change: int)
+
+## The last strength of `gate` is gone. Emitted by: TwoGates. Key subscribers:
+## WaveManager (DEFEAT), MissionScene (collapse), Mission Outcome screen, audio.
+signal gate_lost(gate: Vector2i)
+
 ## Lane switch (2026-12-25): the mission starts with a forked lane; `fork` is
 ## where it splits, or GridConfig.NO_FORK on maps without one.
 ## Emitted by: LaneSwitch. Key subscribers: MissionScene (signpost), MissionHud (toast).
@@ -872,6 +890,11 @@ signal monsters_cleared
 ## tier == 2 triggers wave-clear in Wave Manager.
 ## Key subscribers: Wave Manager, Mission HUD.
 signal monster_breached(entity_id: int, monster_id: StringName, tier: int)
+
+## Right before monster_breached: a monster of `tier` got through at `cell`, the
+## end of its route. Emitted by: MonsterManager. Key subscribers: TwoGates (before
+## WaveManager counts the breach), MissionHud (which screen edge flashes).
+signal gate_reached(cell: Vector2i, tier: int)
 
 ## BOSS HP reaches 0, or BOSS breaches, or BOSS force-removed at wave_completed.
 ## cause values: "killed" / "breached" / "force_removed".
