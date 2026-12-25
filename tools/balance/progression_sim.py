@@ -922,6 +922,7 @@ def run(args) -> str:
             held_gold = max(0.0, mission_gold_income(missions[mid], gold_rules, args.early_call) - tower_gold)
             rate = gold_rules.base_rate + gold_rules.rate_per_tech * sum(1 for t in gold_rules.treasury_ids if t in owned)
             banked = float(math.floor(held_gold * rate))
+            banked += args.objective_gold
             sgold += banked
             earned["__sanctuary_gold__"] += banked
         rank_at[n] = max(best_rank.values(), default=0)
@@ -1139,6 +1140,8 @@ def main() -> None:
                     help="WHAT-IF ignore Sanctuary gold (materials-only shopping, as before 2026-11-05)")
     ap.add_argument("--craft-gold", type=int, help="WHAT-IF craft price per quality tier (game: SanctuaryGold.CRAFT_COST_BASE)")
     ap.add_argument("--gold-rate", type=float, help="WHAT-IF base conversion rate (game: SanctuaryGold.BASE_CONVERSION_RATE)")
+    ap.add_argument("--objective-gold", type=float, default=0.0,
+                    help="average Sanctuary gold per mission from bonus objectives (game: MissionObjectivesResource, 60 on Normal when met; default 0)")
     ap.add_argument("--no-rehome", action="store_true", help="WHAT-IF never spend gold on Menagerie Rehoming")
     ap.add_argument("--rehome-tier", type=int, default=2, choices=(1, 2, 3),
                     help="species tier the modelled player rehomes (cost REHOME_COST_BASE x tier; default 2)")

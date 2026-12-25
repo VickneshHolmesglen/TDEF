@@ -298,6 +298,10 @@ func _ready() -> void:
 	two_gates.name = "TwoGates"
 	two_gates.monster_manager = _monster_manager
 	_gameplay_root.add_child(two_gates)
+	# Bonus objective (2026-12-26): follows it and pays on a win.
+	var objectives := MissionObjectives.new()
+	objectives.name = "MissionObjectives"
+	_gameplay_root.add_child(objectives)
 	# Repairing towers (2026-12-24): hold the key beside a damaged tower.
 	var hero_repair := HeroRepair.new()
 	hero_repair.name = "HeroRepair"

@@ -88,6 +88,8 @@ var _best_time_label: Label
 ## Stars on the selected difficulty, with the rule that earns them.
 var _star_row: StarRow
 var _star_rule_label: Label
+## The bonus objective the map offers now (mission-objectives spec 2026-12-26).
+var _bonus_label: Label
 ## Endless mode toggle, under the run modifiers.
 var _endless_button: Button
 ## Night mission toggle, under Endless.
@@ -119,6 +121,7 @@ func _ready() -> void:
 	_ascension_button = _create_ascension_button()
 	_build_best_time_label()
 	_build_star_line()
+	_build_bonus_label()
 	for modifier_id: StringName in RUN_MODIFIER_STEPS.keys():
 		_modifier_buttons[modifier_id] = _create_modifier_button(modifier_id)
 
@@ -531,6 +534,32 @@ func _build_star_line() -> void:
 	_config_body.move_child(line, _best_time_label.get_index() + 1)
 
 
+func _build_bonus_label() -> void:
+	_bonus_label = Label.new()
+	_bonus_label.name = "BonusObjectiveLabel"
+	_bonus_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bonus_label.add_theme_color_override("font_color", ShellChromeStyle.UI_ACCENT)
+	_config_body.add_child(_bonus_label)
+	_config_body.move_child(_bonus_label, _star_row.get_parent().get_index() + 1)
+
+
+## Endless has no victory, so it has no bonus objective either.
+func _refresh_bonus_label() -> void:
+	var mission_id: String = mission_select.get_current_mission_id()
+	var numbers: MissionObjectivesResource = mission_select.get_objective_numbers()
+	var kind: StringName = mission_select.get_objective(mission_id)
+	_bonus_label.visible = not mission_select.is_endless_selected() and not kind.is_empty()
+	_bonus_label.text = tr("MISSION_SELECT_OBJECTIVE") % [
+			MissionObjectives.describe(kind, numbers.target_for(kind)), numbers.reward_for(mission_select.difficulty_tier)]
+	if mission_select.get_objectives_met(mission_id) > 0:
+		_bonus_label.text += "\n" + tr("MISSION_SELECT_OBJECTIVE_COUNT") % mission_select.get_objectives_met(mission_id)
+
+
+## Test/live-check accessor.
+func get_bonus_label() -> Label:
+	return _bonus_label
+
+
 ## Endless has no victory, so it can't be rated.
 func _refresh_star_line() -> void:
 	(_star_row.get_parent() as Control).visible = not mission_select.is_endless_selected()
@@ -755,6 +784,7 @@ func _refresh_tier_button_labels() -> void:
 	_refresh_ascension_button(highest_open)
 	_refresh_best_time_label()
 	_refresh_star_line()
+	_refresh_bonus_label()
 
 
 func _create_ascension_button() -> Button:

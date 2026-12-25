@@ -738,3 +738,19 @@ HUD_TOAST_TWO_GATES,Two gates to hold! Watch for the mark of the main attack.
 HUD_TOAST_GATE_MARKED,The next main attack goes for the %s
 GATE_MARK,Main attack
 OUTCOME_GATE_LOST,The %s fell
+OBJECTIVE_HERO_KILLS,Defeat %d monsters with your hero
+OBJECTIVE_NO_TOWER_LOST,Win without losing a tower
+OBJECTIVE_EARLY_CALLS,Call %d waves early
+OBJECTIVE_FEW_TOWERS,Win with at most %d towers standing
+OBJECTIVE_HERO_HEALTHY,Never let your hero drop below %d%% health
+OBJECTIVE_MIXED_TOWERS,Win with at most %d of the same tower
+HUD_OBJECTIVE,Bonus: %s
+HUD_OBJECTIVE_MET,Done
+HUD_OBJECTIVE_FAILED,Missed
+HUD_OBJECTIVE_OVER,%d/%d: sell some before the wave
+HUD_OBJECTIVE_LOWEST,Lowest so far: %d%%
+HUD_TOAST_OBJECTIVE_MET,Bonus objective done!
+HUD_TOAST_OBJECTIVE_FAILED,Bonus objective missed
+MISSION_SELECT_OBJECTIVE,Bonus objective: %s. Pays %d Sanctuary gold.
+MISSION_SELECT_OBJECTIVE_COUNT,Objectives done on this map: %d
+OUTCOME_OBJECTIVE,Bonus objective done: +%d Sanctuary gold

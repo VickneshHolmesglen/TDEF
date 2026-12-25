@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MissionObjectivesResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/mission_select/mission_objectives_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kinds = Array[StringName]([&"hero_kills", &"no_tower_lost", &"early_calls", &"few_towers", &"hero_healthy", &"mixed_towers"])
+targets = Dictionary[StringName, int]({
+&"early_calls": 3,
+&"few_towers": 5,
+&"hero_healthy": 50,
+&"hero_kills": 15,
+&"mixed_towers": 2,
+&"no_tower_lost": 0
+})
+reward_gold = 60
+reward_gold_per_tier = 30

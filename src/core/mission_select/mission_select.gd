@@ -164,6 +164,10 @@ var _runtime_leaks: int = 0
 var _runtime_boss_leaked: bool = false
 var _last_stars: int = 0
 var _rating: MissionRating = preload("res://assets/data/mission_rating/mission_rating.tres")
+## Bonus objectives (mission-objectives spec 2026-12-26): how many were met on
+## each map, saved. It decides which one the map offers next.
+var _objectives_met: Dictionary[String, int] = {}
+var _objective_numbers: MissionObjectivesResource = preload("res://assets/data/mission_objectives/mission_objectives.tres")
 var _endless_tuning: EndlessTuning = preload("res://assets/data/endless/endless_tuning.tres")
 
 ## Campaign unlocks (maps in campaign_order, tiers one at a time). Off = every
@@ -282,6 +286,28 @@ func get_best_stars(mission_id: String, tier: int) -> int:
 ## The rating rules, so screens can explain them.
 func get_rating() -> MissionRating:
 	return _rating
+
+
+## The bonus objective this map offers now (a MissionObjectives kind). It stays
+## until it is met, then the next one takes its place.
+func get_objective(mission_id: String) -> StringName:
+	var entry: MissionEntry = GGameDataRegistry.get_mission_entry(mission_id)
+	return _objective_numbers.kind_for(entry.campaign_order if entry != null else 1, get_objectives_met(mission_id))
+
+
+## How many bonus objectives were met on this map, on any difficulty.
+func get_objectives_met(mission_id: String) -> int:
+	return _objectives_met.get(mission_id, 0)
+
+
+## Counts a met bonus objective. Called by MissionObjectives on a victory.
+func record_objective(mission_id: String) -> void:
+	_objectives_met[mission_id] = get_objectives_met(mission_id) + 1
+
+
+## Targets and rewards of the objectives, so screens can name them.
+func get_objective_numbers() -> MissionObjectivesResource:
+	return _objective_numbers
 
 
 ## Ascension victories pay Ascendant Shards (AscensionRewards); emitted before
@@ -800,6 +826,7 @@ func get_save_data() -> Dictionary:
 			tier_waves[str(tier)] = _endless_best[mission_id][tier]
 		endless_data[mission_id] = tier_waves
 	return {"completion_ledger": ledger_data, "endless_best": endless_data, "held_shards": _held_shards,
+			"objectives_met": _objectives_met.duplicate(),
 			"daily": {"last_cleared": _daily_last_cleared, "streak": _daily_streak}}
 
 
@@ -877,6 +904,13 @@ func restore_save_data(data: Dictionary) -> bool:
 		_daily_last_cleared = last_raw as String if last_raw is String else ""
 		_daily_streak = maxi(0, int(streak_raw)) if (streak_raw is int or streak_raw is float) else 0
 	_restore_endless_best(data.get("endless_best", {}))
+	# Optional (added 2026-12-26): older saves have met no objectives.
+	_objectives_met.clear()
+	var met_raw: Variant = data.get("objectives_met", {})
+	if met_raw is Dictionary:
+		for mission_id: Variant in met_raw:
+			if mission_id is String and met_raw[mission_id] is int and met_raw[mission_id] > 0:
+				_objectives_met[mission_id as String] = met_raw[mission_id]
 	return true
 
 
@@ -919,6 +953,7 @@ func reset_to_defaults() -> void:
 	_escort = false
 	_two_gates = false
 	_endless_best.clear()
+	_objectives_met.clear()
 	_runtime_endless_best = 0
 	_reset_leaks()
 	_last_stars = 0

@@ -179,6 +179,7 @@ var _breach_counter_pulse_tween: Tween = null
 var _goal_side_edge: StringName = &""
 ## The goal cell the last monster got through at.
 var _breached_gate: Vector2i = TwoGates.NO_GATE
+var _objective_status: MissionObjectives.Status = MissionObjectives.Status.OPEN
 
 ## Story 001's Rule 4 fields don't track current phase directly (each handler
 ## branches on the new_phase argument it receives) — Story 005 needs to know
@@ -303,6 +304,7 @@ func _ready() -> void:
 	GEventBus.swarm_released.connect(_on_swarm_released)
 	GEventBus.gate_reached.connect(_on_gate_reached)
 	GEventBus.gate_marked.connect(_on_gate_marked)
+	GEventBus.mission_objective_changed.connect(_on_mission_objective_changed)
 	GEventBus.gold_stolen.connect(_on_gold_stolen)
 	GEventBus.monsters_raised.connect(_on_monsters_raised)
 	GEventBus.carrier_dropped.connect(_on_carrier_dropped)
@@ -412,6 +414,7 @@ func _exit_tree() -> void:
 		GEventBus.swarm_released.disconnect(_on_swarm_released)
 	GEventBus.gate_reached.disconnect(_on_gate_reached)
 	GEventBus.gate_marked.disconnect(_on_gate_marked)
+	GEventBus.mission_objective_changed.disconnect(_on_mission_objective_changed)
 	if GEventBus.gold_stolen.is_connected(_on_gold_stolen):
 		GEventBus.gold_stolen.disconnect(_on_gold_stolen)
 	if GEventBus.monsters_raised.is_connected(_on_monsters_raised):
@@ -1553,6 +1556,9 @@ func _build_right_column() -> void:
 	var gate_lines := GateLines.new()  # self-subscribing, two-gate missions only
 	chrome.add_child(gate_lines)
 	chrome.move_child(gate_lines, gate_line.get_index() + 1)
+	var objective_line := ObjectiveLine.new()  # self-subscribing
+	chrome.add_child(objective_line)
+	chrome.move_child(objective_line, gate_lines.get_index() + 1)
 
 	# A thin divider between the "where are we" block and the hero/economy block.
 	var divider := ColorRect.new()
@@ -1841,6 +1847,18 @@ func _on_gate_reached(cell: Vector2i, _tier: int) -> void:
 	if cell != _breached_gate:
 		_breached_gate = cell
 		_goal_side_edge = &""
+
+
+## Says it once when the bonus objective is met or out of reach; the line in the
+## status card keeps it.
+func _on_mission_objective_changed(_kind: StringName, _progress: int, _target: int, status: MissionObjectives.Status) -> void:
+	if status == _objective_status:
+		return
+	_objective_status = status
+	if status == MissionObjectives.Status.MET:
+		_show_toast(tr("HUD_TOAST_OBJECTIVE_MET"))
+	elif status == MissionObjectives.Status.FAILED:
+		_show_toast(tr("HUD_TOAST_OBJECTIVE_FAILED"))
 
 
 ## Two-gate missions: names the next wave's gate. The first is on the map

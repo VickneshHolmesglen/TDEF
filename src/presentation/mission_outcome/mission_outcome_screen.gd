@@ -64,6 +64,8 @@ var _stars_earned: int = 0
 ## Sanctuary gold banked from this attempt's held mission gold (SanctuaryGold), shown on
 ## both victory and defeat.
 var _gold_banked: int = 0
+## Sanctuary gold paid for the bonus objective (mission-objectives spec 2026-12-26).
+var _objective_gold: int = 0
 ## Snapshot at mission_launched of what was open, so a recorded win can be
 ## diffed into what it newly opened.
 var _open_maps_at_launch: PackedStringArray = PackedStringArray()
@@ -131,6 +133,7 @@ func _ready() -> void:
 	GEventBus.sanctuary_gold_changed.connect(_on_sanctuary_gold_changed)
 	GEventBus.caravan_lost.connect(_on_caravan_lost)
 	GEventBus.gate_lost.connect(_on_gate_lost)
+	GEventBus.mission_objective_paid.connect(_on_mission_objective_paid)
 	_build_unlock_label()
 	_star_row = StarRow.create(STAR_SIZE_PX)
 	_title_label.add_sibling(_star_row)
@@ -201,6 +204,10 @@ func _on_sanctuary_gold_changed(_balance: int, delta: int, source: StringName) -
 		_gold_banked += delta
 
 
+func _on_mission_objective_paid(gold: int) -> void:
+	_objective_gold = gold
+
+
 ## Lines under the title: victory unlocks/shards, then banked gold (any outcome).
 func outcome_lines(mode: Mode) -> PackedStringArray:
 	var lines: PackedStringArray = _unlock_lines.duplicate() if mode == Mode.VICTORY else PackedStringArray()
@@ -210,6 +217,8 @@ func outcome_lines(mode: Mode) -> PackedStringArray:
 		lines.append(tr("OUTCOME_CARAVAN_LOST"))
 	if _lost_gate != TwoGates.NO_GATE and mode == Mode.DEFEAT:
 		lines.append(tr("OUTCOME_GATE_LOST") % tr(TwoGates.name_key(_lost_gate, GGrid)))
+	if _objective_gold > 0 and mode == Mode.VICTORY:
+		lines.append(tr("OUTCOME_OBJECTIVE") % _objective_gold)
 	if _gold_banked > 0:
 		lines.append(tr("OUTCOME_GOLD_BANKED") % _gold_banked)
 	return lines
@@ -281,6 +290,8 @@ func _exit_tree() -> void:
 		GEventBus.sanctuary_gold_changed.disconnect(_on_sanctuary_gold_changed)
 	if GEventBus.caravan_lost.is_connected(_on_caravan_lost):
 		GEventBus.caravan_lost.disconnect(_on_caravan_lost)
+	if GEventBus.mission_objective_paid.is_connected(_on_mission_objective_paid):
+		GEventBus.mission_objective_paid.disconnect(_on_mission_objective_paid)
 	if GEventBus.gate_lost.is_connected(_on_gate_lost):
 		GEventBus.gate_lost.disconnect(_on_gate_lost)
 	_cancel_pending_show()
@@ -399,6 +410,7 @@ func _on_mission_launched(id: String, modifiers: PackedStringArray, tier: int) -
 	_shards_first_clear = false
 	_unlock_lines = PackedStringArray()
 	_gold_banked = 0
+	_objective_gold = 0
 	_stats.reset()
 	_reset_attempt_state()
 	_live = true

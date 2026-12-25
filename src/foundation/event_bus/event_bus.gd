@@ -443,6 +443,15 @@ signal gate_strength_changed(gate: Vector2i, strength: int, max_strength: int, c
 ## WaveManager (DEFEAT), MissionScene (collapse), Mission Outcome screen, audio.
 signal gate_lost(gate: Vector2i)
 
+## Bonus objective (mission-objectives spec 2026-12-26): how it stands. `kind` is
+## empty when the mission has none; `status` is a MissionObjectives.Status.
+## Emitted by: MissionObjectives. Key subscribers: MissionHud (line, toasts).
+signal mission_objective_changed(kind: StringName, progress: int, target: int, status: int)
+
+## The mission was won with its bonus objective met. Emitted by:
+## MissionObjectives, after paying. Key subscribers: Mission Outcome screen.
+signal mission_objective_paid(gold: int)
+
 ## Lane switch (2026-12-25): the mission starts with a forked lane; `fork` is
 ## where it splits, or GridConfig.NO_FORK on maps without one.
 ## Emitted by: LaneSwitch. Key subscribers: MissionScene (signpost), MissionHud (toast).
