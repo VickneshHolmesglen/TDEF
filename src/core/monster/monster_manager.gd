@@ -143,11 +143,19 @@ var _current_wave_index: int = -1
 ## Endless mode's extra HP factor (MonsterSpawnRequest.hp_mult) of the running
 ## wave; kept so summons and ambushers grow with it too.
 var _wave_hp_mult: float = 1.0
-## Daily Challenge twists (RunTwists) of this launch, neutral in normal runs.
+## Run rules (RunTwists) of this launch: the daily's twists or the map's Hard
+## and Nightmare rules. All neutral on Normal.
 var _twist_hp_mult: float = 1.0
 var _twist_speed_mult: float = 1.0
 var _twist_regen: float = 0.0
 var _twist_affix_chance: float = 0.0
+var _rule_rush: float = 0.0
+var _rule_rush_below: float = 0.0
+var _rule_rise_chance: float = 0.0
+var _rule_rise_hp: float = 0.0
+var _rule_ward_chance: float = 0.0
+var _rule_bond_heal: float = 0.0
+var _rule_bond_cells: float = 0.0
 var _is_wave_active: bool = false
 ## Hero-damage spec §4.2: the Hero's last known grid cell (from hero_position_changed) and
 ## whether it can be targeted. The cell is deliberately NOT cleared on wave/mission reset:
@@ -339,8 +347,8 @@ func _pass1_damage() -> void:
 			# Shardback: its crystals cut the hit, then grow (or shatter).
 			dealt = _apply_shard_hide(entity, dealt)
 		var ward_swallowed: bool = false
-		if entity.resource.is_warded():
-			# Runeling: an intact rune ward swallows the whole hit.
+		if entity.ward_remaining > 0 or entity.resource.is_warded():
+			# Runeling or the Rune Wards rule: an intact rune ward swallows the whole hit.
 			var before_ward: int = dealt
 			dealt = _apply_ward(entity, dealt)
 			ward_swallowed = before_ward > 0 and dealt == 0
@@ -418,7 +426,10 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 			"affix": AFFIX_SPLITLING,
 			"body_scale": AFFIX_SPLIT_BODY_SCALE,
 		})
-	_record_corpse(entity)
+	if kill_source != &"wave_end" and _rule_bond_heal > 0.0:
+		_bond_heal(entity)
+	if kill_source == &"wave_end" or not _try_rise(entity):
+		_record_corpse(entity)
 	if entity.is_captain() and kill_source != &"wave_end":
 		GEventBus.captain_slain.emit(entity.entity_id, entity.captain_name_key)
 	if entity.resource.tier == 2:
@@ -915,6 +926,8 @@ func _effective_speed(entity: MonsterEntity) -> float:
 		multiplier *= CHARGE_WINDUP_SPEED_MULT
 	if entity.haste_remaining > 0.0:
 		multiplier *= entity.haste_multiplier
+	if _is_rushing(entity):
+		multiplier *= 1.0 + _rule_rush
 	if entity.burrowed:
 		multiplier *= entity.resource.burrow_speed_multiplier
 	if entity.boss_phase >= 2:
@@ -2039,6 +2052,9 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		entity.blink_cooldown_remaining = res.blink_interval_seconds
 	if res.is_warded():
 		entity.ward_remaining = res.ward_hits
+	elif _rule_ward_chance > 0.0 and res.tier == 0 and split_origin.is_empty() and not swarmling \
+			and affix_rng.randf() < _rule_ward_chance:
+		entity.ward_remaining = 1  # Rune Wards: never re-forms (ward_regrow_seconds is 0)
 	if res.is_burrower():
 		entity.burrow_cooldown_remaining = res.burrow_interval_seconds
 	if res.is_saboteur():
@@ -2085,7 +2101,7 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		instance.set_body_scale(split_origin["body_scale"] as float, true)
 	if res.is_flying():
 		instance.set_flying(true)
-	if res.is_warded():
+	if entity.ward_remaining > 0:
 		instance.set_ward(entity.ward_remaining)
 	entity.monster_instance = instance
 	# Wave start: a wave spawn arrives at its lane's open portal: walkers step
@@ -2344,6 +2360,13 @@ func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, _di
 	_twist_speed_mult = 1.0 + twists.total(modifiers, &"monster_speed")
 	_twist_regen = twists.total(modifiers, &"monster_regen")
 	_twist_affix_chance = twists.total(modifiers, &"monster_affix_chance")
+	_rule_rush = twists.total(modifiers, &"monster_rush")
+	_rule_rush_below = twists.total(modifiers, &"monster_rush_below")
+	_rule_rise_chance = twists.total(modifiers, &"monster_rise_chance")
+	_rule_rise_hp = twists.total(modifiers, &"monster_rise_hp")
+	_rule_ward_chance = twists.total(modifiers, &"monster_ward_chance")
+	_rule_bond_heal = twists.total(modifiers, &"monster_bond_heal")
+	_rule_bond_cells = twists.total(modifiers, &"monster_bond_cells")
 	_pending_absorbed.clear()
 	_pending_damage.clear()
 	_pending_deaths.clear()
@@ -2511,6 +2534,8 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 		var regen: float = (_twist_regen if res.tier != 2 else 0.0) + (AFFIX_REGEN_FRACTION_PER_SECOND if entity.has_affix(&"regenerating") else 0.0)
 		if regen > 0.0 and entity.current_hp < entity.scaled_hp:
 			entity.current_hp = minf(entity.scaled_hp, entity.current_hp + entity.scaled_hp * regen * delta)
+		if _rule_rush > 0.0 and entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+			entity.monster_instance.set_rushing(_is_rushing(entity))
 		if res.tier == 2:
 			_tick_wrath(entity, delta)
 		if entity.wrath_remaining > 0.0:
@@ -3139,19 +3164,69 @@ func _spawn_pending_splits() -> void:
 					split["reward_scalar"] as float, origin)
 
 
-## Necromancer (2026-12-16): keeps a raisable snapshot of a killed monster.
-## Bosses, captains, necromancers, risen bodies, swarmlings and thieves on the run
-## leave none. The oldest body is dropped past MAX_CORPSES.
-func _record_corpse(entity: MonsterEntity) -> void:
+## Blood Rush: a monster under the rule's share of its HP. Never a boss.
+func _is_rushing(entity: MonsterEntity) -> bool:
+	return _rule_rush > 0.0 and entity.resource.tier != 2 \
+			and entity.current_hp < entity.scaled_hp * _rule_rush_below
+
+
+## Blood Bond: a death heals the living monsters close by. Never a boss, whose
+## escort dying around it would make the fight endless.
+func _bond_heal(dead: MonsterEntity) -> void:
+	for other: MonsterEntity in active_monsters:
+		if other == dead or not is_instance_valid(other) or other.lifecycle_state != MonsterEntity.State.ACTIVE:
+			continue
+		if other.resource.tier == 2 or other.current_hp >= other.scaled_hp:
+			continue
+		if not WorldRange.within(dead.global_position, other.global_position, _rule_bond_cells):
+			continue
+		other.current_hp = minf(other.scaled_hp, other.current_hp + other.scaled_hp * _rule_bond_heal)
+		if other.monster_instance != null and is_instance_valid(other.monster_instance):
+			other.monster_instance.play_heal_glow()
+		if other.is_captain():
+			GEventBus.boss_hp_changed.emit(other.entity_id, other.current_hp, other.scaled_hp)
+
+
+## Restless Dead: an ordinary monster may stand up again where it fell, as the
+## Risen body a necromancer raises (in this frame's Pass 4). Splitters already
+## leave their brood. True when it rises, so it leaves no body to raise twice.
+func _try_rise(entity: MonsterEntity) -> bool:
+	if _rule_rise_chance <= 0.0 or entity.resource.tier != 0 or entity.resource.is_splitter() \
+			or entity.affix == &"splitting" or not _leaves_corpse(entity):
+		return false
+	if affix_rng.randf() >= _rule_rise_chance:
+		return false
+	var body: Dictionary = _corpse_of(entity)
+	body["hp"] = entity.scaled_hp * _rule_rise_hp
+	body["affix"] = AFFIX_RISEN
+	body["body_scale"] = 1.0
+	_pending_splits.append(body)
+	return true
+
+
+## Bosses, captains, necromancers, risen bodies, swarmlings and thieves on the
+## run leave no body.
+func _leaves_corpse(entity: MonsterEntity) -> bool:
 	var res: MonsterResource = entity.resource
 	if res.tier == 2 or res.is_necromancer() or entity.fleeing or entity.current_path.is_empty():
-		return
-	if entity.affix == AFFIX_RISEN or entity.affix == AFFIX_SWARMLING or entity.is_captain():
+		return false
+	return entity.affix != AFFIX_RISEN and entity.affix != AFFIX_SWARMLING and not entity.is_captain()
+
+
+## Necromancer (2026-12-16): keeps a raisable snapshot of a killed monster (see
+## _leaves_corpse). The oldest body is dropped past MAX_CORPSES.
+func _record_corpse(entity: MonsterEntity) -> void:
+	if not _leaves_corpse(entity):
 		return
 	if _corpses.size() >= MAX_CORPSES:
 		_corpses.pop_front()
-	_corpses.append({
-		"monster_id": res.monster_id,
+	_corpses.append(_corpse_of(entity))
+
+
+## What raising `entity` later needs, since the entity is freed after its death.
+func _corpse_of(entity: MonsterEntity) -> Dictionary:
+	return {
+		"monster_id": entity.resource.monster_id,
 		"count": 1,
 		"position": entity.path_anchor,
 		"origin": entity.route_origin,
@@ -3162,7 +3237,7 @@ func _record_corpse(entity: MonsterEntity) -> void:
 		"max_hp": entity.scaled_hp,
 		"died_at": _corpse_clock,
 		"world": entity.global_position,
-	})
+	}
 
 
 ## Raise cycle: when the timer runs out the necromancer raises the bodies in

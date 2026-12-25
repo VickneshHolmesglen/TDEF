@@ -59,6 +59,11 @@ extends Resource
 ## The lane splits in two and meets again; the player opens one lane at a time
 ## (lane-switch spec 2026-12-25). Only for maps with one entrance.
 @export var lane_fork: bool = false
+## This map's own rules on harder runs (difficulty-rules spec 2026-12-26), ids
+## of RunTwists.difficulty: Hard plays under the first, Nightmare and Ascension
+## under both. &"" = none.
+@export var hard_rule: StringName = &""
+@export var nightmare_rule: StringName = &""
 ## design/gdd/mission-select.md "Mission list presentation": "a small flat
 ## environment-motif icon (silhouette-level, not a diorama render)" shown per
 ## card. Optional at load time (null renders as no icon, not an error) since
@@ -89,6 +94,18 @@ var _icon_loaded: bool = false
 ## Example: MissionEntry.events_enabled_for(GGameDataRegistry.get_mission_entry("the_gap")) == false
 static func events_enabled_for(entry: MissionEntry) -> bool:
 	return entry == null or entry.mission_events
+
+
+## The rules a run on `tier` plays under (1 Normal, 2 Hard, 3 Nightmare, 4+
+## Ascension), as RunTwists ids.
+## Example: entry.difficulty_rules(2) == [&"forced_march"] on The Gap.
+func difficulty_rules(tier: int) -> Array[StringName]:
+	var rules: Array[StringName] = []
+	if tier >= 2 and hard_rule != &"":
+		rules.append(hard_rule)
+	if tier >= DifficultyRewards.BRUTAL_TIER and nightmare_rule != &"":
+		rules.append(nightmare_rule)
+	return rules
 
 
 ## Localization key of `hazard_id`'s one-line warning.
@@ -122,4 +139,9 @@ func validate() -> Array[String]:
 		errors.append("path_winding must be in [0,1] (got %f)" % path_winding)
 	if recommended_difficulty_tier < 1 or recommended_difficulty_tier > 3:
 		errors.append("recommended_difficulty_tier must be in [1,3] (got %d)" % recommended_difficulty_tier)
+	for rule: StringName in [hard_rule, nightmare_rule]:
+		if rule != &"" and not RunTwists.load_default().difficulty.has(rule):
+			errors.append("unknown difficulty rule '%s'" % rule)
+	if hard_rule != &"" and hard_rule == nightmare_rule:
+		errors.append("hard_rule and nightmare_rule must differ (both '%s')" % hard_rule)
 	return errors

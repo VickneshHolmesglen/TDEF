@@ -362,6 +362,17 @@ func get_twists() -> Array[StringName]:
 	return _twists.duplicate()
 
 
+## Every rule the current selection plays under (RunTwists ids): the daily's
+## twists, or the map's own rules for the chosen difficulty. The daily keeps to
+## its twists, so its rules are the same for everyone that day.
+## Example: select_mission("the_gap"), set_difficulty_tier(2) -> [&"forced_march"]
+func get_run_rules() -> Array[StringName]:
+	if is_daily_selected():
+		return get_twists()
+	var entry: MissionEntry = GGameDataRegistry.get_mission_entry(_current_mission_id)
+	return entry.difficulty_rules(difficulty_tier) if entry != null else ([] as Array[StringName])
+
+
 ## A changed setup is no longer the daily, and loses its twists.
 func _end_daily() -> void:
 	_daily_date = ""
@@ -711,8 +722,8 @@ func confirm_launch() -> void:
 		modifiers.append(EscortCaravan.MODIFIER_ID)
 	if _two_gates:
 		modifiers.append(TwoGates.MODIFIER_ID)
-	for twist: StringName in _twists:
-		modifiers.append(twist)
+	for rule: StringName in get_run_rules():
+		modifiers.append(rule)
 	state = State.LAUNCHED
 	# MissionRuntimeState (Rule 10) — cache the exact GridConfig instance
 	# reference, never duplicated, so retry_current_mission() can later

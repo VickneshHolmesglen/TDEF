@@ -361,7 +361,7 @@ MISSION_SELECT_STARS_RULE,"3 stars: nothing gets through. 2 stars: at most %d do
 MISSION_SELECT_BEST_TIME_NONE,Not yet cleared on %s
 MISSION_SELECT_TIER_NORMAL,Normal
 MISSION_SELECT_TIER_HARD,Hard
-MISSION_SELECT_TIER_BRUTAL,Brutal
+MISSION_SELECT_TIER_BRUTAL,Nightmare
 MISSION_SELECT_TIER_GENERIC,Tier %d
 MISSION_SELECT_TIER_ASCENSION,Ascension %d
 MISSION_SELECT_TIER_LOCKED,%s (locked)
@@ -695,6 +695,16 @@ TWIST_HEROS_DAY_NAME,Hero's Day
 TWIST_HEROS_DAY_DESC,Your hero deals 75% more damage and moves 15% faster but towers deal 20% less damage
 TWIST_LONG_WATCH_NAME,Long Watch
 TWIST_LONG_WATCH_DESC,Towers reach 2 cells further but deal 15% less damage
+TWIST_BLOOD_BOND_NAME,Blood Bond
+TWIST_BLOOD_BOND_DESC,A dying monster heals those within 2 cells for 10% of their health. Monster health -10%
+TWIST_BLOOD_RUSH_NAME,Blood Rush
+TWIST_BLOOD_RUSH_DESC,Monsters below 40% health run 50% faster. Monster health -10%
+TWIST_FORCED_MARCH_NAME,Forced March
+TWIST_FORCED_MARCH_DESC,Monsters are 15% faster. Monster health -10%
+TWIST_RESTLESS_DEAD_NAME,Restless Dead
+TWIST_RESTLESS_DEAD_DESC,25% of ordinary monsters stand up again with 50% of their health. Monster health -10%
+TWIST_RUNE_WARDS_NAME,Rune Wards
+TWIST_RUNE_WARDS_DESC,30% of ordinary monsters shrug off the first hit. Monster health -10%
 HAZARD_BOULDERS,Hazard: boulders roll up the lane. They crush monsters and your hero alike.
 HUD_TOAST_BOULDER_ANNOUNCED,Rockslide! Stay clear of the marked lane.
 HAZARD_LAVA_VENTS,Hazard: vents on the lane erupt. Lava burns monsters and your hero alike.

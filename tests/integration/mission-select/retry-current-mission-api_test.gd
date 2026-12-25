@@ -48,7 +48,7 @@ func test_retry_reemits_mission_launched_with_identical_values() -> void:
 	assert_int(_spy.count("mission_launched")).is_equal(1)
 	var emission: Array = (_spy.emissions["mission_launched"] as Array)[0]
 	assert_str(emission[0] as String).is_equal("the_gap")
-	assert_array(emission[1] as PackedStringArray).contains_exactly([&"extend_waves"])
+	assert_array(emission[1] as PackedStringArray).contains_exactly([&"extend_waves", &"forced_march"])
 	assert_int(emission[2] as int).is_equal(2)
 	# Object identity, not merely equal field values — the SAME instance.
 	assert_bool(_mission_select._runtime_grid_config == original_grid_config).is_true()

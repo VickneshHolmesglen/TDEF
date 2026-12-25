@@ -295,6 +295,8 @@ const CHARGE_CHEVRON_HALF_WIDTH: float = 13.0
 const CHARGE_CHEVRON_WIDTH: float = 4.5
 const CHARGE_IDLE_COLOR: Color = Color(1.0, 0.85, 0.45)
 const CHARGE_HOT_COLOR: Color = Color(1.0, 0.22, 0.12)
+const CHARGE_STREAK_COLOR: Color = Color(1.0, 0.95, 0.85, 0.55)
+const RUSH_STREAK_COLOR: Color = Color(1.0, 0.3, 0.2, 0.8)
 const CHARGE_TREMBLE_PX: float = 2.5
 const CHARGE_STREAK_LENGTH: float = 30.0
 var _carried_gold: int = 0
@@ -316,6 +318,7 @@ var _golden_time: float = 0.0
 var _shield_fraction: float = 0.0
 var _body_scale: float = 1.0
 var _enraged: bool = false
+var _rushing: bool = false
 ## Curler (2026-12-20): rolled up into a stone ball (stone plates ring its feet).
 var _curled: bool = false
 ## Shardback (2026-12-20): crystals grown on its back, and the shatter burst
@@ -1380,7 +1383,7 @@ func advance_animation(delta: float, preparing: bool = false) -> void:
 	if _carried_gold > 0:
 		_sack_time += delta
 		queue_redraw()  # sack bob and glint
-	if _windup_t >= 0.0 or _sprinting:
+	if _windup_t >= 0.0 or _sprinting or _rushing:
 		_charge_time += delta
 		queue_redraw()  # arrow fill and sprint streaks
 	if _clips.is_empty() and _model == null:
@@ -1845,6 +1848,23 @@ func set_charge(windup_t: float, sprinting: bool) -> void:
 		queue_redraw()
 
 
+## Blood Rush (difficulty rule): red speed lines and a red flash while a badly
+## hurt monster runs. Called each tick by MonsterManager.
+## Example: set_rushing(true)
+func set_rushing(rushing: bool) -> void:
+	if rushing == _rushing:
+		return
+	_rushing = rushing
+	if rushing:
+		_play_body_tint(ENRAGE_COLOR, ENRAGE_FLASH_SECONDS)
+	queue_redraw()
+
+
+## True while Blood Rush drives this monster (for tests).
+func is_rushing() -> bool:
+	return _rushing
+
+
 ## Wind-up progress 0..1, or -1 when not winding up (for tests).
 func get_charge_progress() -> float:
 	return _windup_t
@@ -1895,8 +1915,8 @@ func _draw_charge_arrow() -> void:
 			draw_circle(p, 3.0 + 4.0 * ph, Color(0.62, 0.52, 0.38, 0.5 * (1.0 - ph)))
 
 
-## Sprint streaks: pale speed lines trailing behind a dashing monster.
-func _draw_sprint_streaks() -> void:
+## Speed lines trailing behind a dashing (pale) or rushing (red) monster.
+func _draw_sprint_streaks(color: Color) -> void:
 	var facing: Vector2 = _heading if _heading != Vector2.ZERO else Vector2.RIGHT
 	var side: Vector2 = facing.orthogonal()
 	var c: Vector2 = _sprite.position
@@ -1905,7 +1925,7 @@ func _draw_sprint_streaks() -> void:
 		var jig: float = 0.0 if ReduceMotion.enabled() else 6.0 * sin(_charge_time * 20.0 + float(i) * 1.7)
 		var a: Vector2 = c - facing * (_sprite_half_size.x * 0.7 + jig) + side * off
 		var b: Vector2 = a - facing * (CHARGE_STREAK_LENGTH * (0.7 + 0.3 * float(i % 2)))
-		draw_line(a, b, Color(1.0, 0.95, 0.85, 0.55), 2.5, true)
+		draw_line(a, b, color, 2.5, true)
 
 
 ## Loot sack marker: a burlap sack bulging with gold coins on a dark disc,
@@ -2046,7 +2066,9 @@ func _draw() -> void:
 		if _charge_lane.is_empty():  # a boss's red lane replaces the chevrons
 			_draw_charge_arrow()
 	elif _sprinting:
-		_draw_sprint_streaks()
+		_draw_sprint_streaks(CHARGE_STREAK_COLOR)
+	elif _rushing:
+		_draw_sprint_streaks(RUSH_STREAK_COLOR)
 	match _tier:
 		1:
 			if _captain_name != "":

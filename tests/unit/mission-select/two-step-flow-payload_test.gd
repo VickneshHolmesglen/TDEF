@@ -63,7 +63,8 @@ func test_select_mission_from_configuring_resets_modifiers_and_tier() -> void:
 	# only externally observable proof of the internal reset.
 	_mission_select.confirm_launch()
 	var launch_emission: Array = (_spy.emissions["mission_launched"] as Array)[0]
-	assert_array(launch_emission[1] as PackedStringArray).is_empty()
+	# Only the Narrows' own Hard rule: the stepper value did not carry over.
+	assert_that(launch_emission[1] as PackedStringArray).is_equal(PackedStringArray(["rune_wards"]))
 
 
 # ---------------------------------------------------------------------------
@@ -127,3 +128,21 @@ func test_confirm_launch_emits_correct_mission_id_and_difficulty_tier() -> void:
 	var emission: Array = (_spy.emissions["mission_launched"] as Array)[0]
 	assert_str(emission[0] as String).is_equal("the_narrows")
 	assert_int(emission[2] as int).is_equal(3)
+
+
+# Difficulty rules (difficulty-rules-2026-12-26.md): the map's own rules travel
+# as modifiers, the daily keeps to its twists.
+
+func test_confirm_launch_carries_the_maps_rules_for_the_difficulty() -> void:
+	_mission_select.select_mission("the_gap")
+	assert_array(_mission_select.get_run_rules()).is_empty()
+	_mission_select.set_difficulty_tier(3)
+	_mission_select.confirm_launch()
+	var emission: Array = (_spy.emissions["mission_launched"] as Array)[0]
+	assert_that(emission[1]).is_equal(PackedStringArray(["forced_march", "blood_bond"]))
+
+
+func test_daily_plays_under_its_twists_only() -> void:
+	_mission_select.select_daily()
+	_mission_select.difficulty_tier = 3
+	assert_array(_mission_select.get_run_rules()).is_equal(_mission_select.get_twists())

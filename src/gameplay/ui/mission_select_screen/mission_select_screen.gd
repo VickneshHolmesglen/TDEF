@@ -316,7 +316,8 @@ func _on_daily_pressed() -> void:
 	_refresh_config_panel()
 
 
-## The daily's rules under the objective (design/quick-specs/daily-twists-2026-12-24.md).
+## The run's rules under the objective: the daily's twists, or the map's own
+## rules on Hard and above (design/quick-specs/difficulty-rules-2026-12-26.md).
 func _build_twists_label() -> void:
 	_twists_label = Label.new()
 	_twists_label.name = "DailyTwists"
@@ -328,7 +329,7 @@ func _build_twists_label() -> void:
 
 func _refresh_twists_label() -> void:
 	var lines := PackedStringArray()
-	for twist: StringName in mission_select.get_twists():
+	for twist: StringName in mission_select.get_run_rules():
 		lines.append(tr("RUN_TWIST_LINE") % [tr(RunTwists.name_key(twist)), tr(RunTwists.desc_key(twist))])
 	_twists_label.text = "\n".join(lines)
 	_twists_label.visible = not lines.is_empty()

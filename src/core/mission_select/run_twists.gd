@@ -1,16 +1,21 @@
 class_name RunTwists
 extends Resource
 
-## Daily twists (design/quick-specs/daily-twists-2026-12-24.md): rules that
-## change a whole run, each with an upside and a downside. The Daily Challenge
-## rolls one `monster` twist and one `defence` twist per day; the ids travel in
-## mission_launched's `modifiers`, so a Retry keeps them. MonsterManager reads
+## Rules that change a whole run. The Daily Challenge rolls one `monster` twist
+## and one `defence` twist per day (design/quick-specs/daily-twists-2026-12-24.md);
+## each map names its own `difficulty` rules for Hard and Nightmare
+## (MissionEntry.difficulty_rules, design/quick-specs/difficulty-rules-2026-12-26.md).
+## The ids travel in mission_launched's `modifiers`, so a Retry keeps them. MonsterManager reads
 ## the monster effects, MissionBoons the tower, Hero and gold ones.
 ##
 ## Effects (shares are added to 1.0 unless noted):
 ##   monster_hp, monster_speed      share of every monster's HP / speed
 ##   monster_regen                  share of max HP regrown per second (never bosses)
 ##   monster_affix_chance           added chance for an ordinary monster to roll an affix
+##   monster_rush, monster_rush_below   speed share gained under that share of HP (never bosses)
+##   monster_rise_chance, monster_rise_hp   chance an ordinary monster stands up once more, with that share of its HP
+##   monster_ward_chance            chance an ordinary monster's first hit is swallowed
+##   monster_bond_heal, monster_bond_cells  share of max HP a death heals those within that many cells (never bosses)
 ##   everything else                the effect ids of BoonCatalog
 ##
 ## Example:
@@ -23,6 +28,8 @@ const PATH: String = "res://assets/data/run_twists/run_twists.tres"
 @export var monster: Dictionary[StringName, Dictionary] = {}
 ## twist id -> {effect id: value}. Twists that change towers, Hero or gold.
 @export var defence: Dictionary[StringName, Dictionary] = {}
+## rule id -> {effect id: value}. Rules of Hard and Nightmare, never rolled by the daily.
+@export var difficulty: Dictionary[StringName, Dictionary] = {}
 
 
 ## The shipped twists.
@@ -51,7 +58,7 @@ func ids_in(modifiers: PackedStringArray) -> Array[StringName]:
 	var out: Array[StringName] = []
 	for modifier: String in modifiers:
 		var id := StringName(modifier)
-		if monster.has(id) or defence.has(id):
+		if monster.has(id) or defence.has(id) or difficulty.has(id):
 			out.append(id)
 	return out
 
@@ -67,7 +74,7 @@ func total(modifiers: PackedStringArray, effect: StringName) -> float:
 func totals(modifiers: PackedStringArray) -> Dictionary[StringName, float]:
 	var out: Dictionary[StringName, float] = {}
 	for id: StringName in ids_in(modifiers):
-		var effects: Dictionary = monster.get(id, defence.get(id, {}))
+		var effects: Dictionary = monster.get(id, defence.get(id, difficulty.get(id, {})))
 		for effect: StringName in effects:
 			out[effect] = out.get(effect, 0.0) + (effects[effect] as float)
 	return out
