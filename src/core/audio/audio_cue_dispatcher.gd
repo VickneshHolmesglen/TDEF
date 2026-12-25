@@ -503,6 +503,8 @@ func _connect_all_events() -> void:
 				dispatch_cue(&"caravan_struck"))
 	_wire(GEventBus.caravan_camped, func(_a: Vector2) -> void: dispatch_cue(&"caravan_camped"))
 	_wire(GEventBus.caravan_lost, func(_a: Vector2) -> void: dispatch_cue(&"caravan_lost"))
+	_wire(GEventBus.sanctuary_building_pressed, func(building_id: StringName) -> void:
+			_dispatch_with_variant(StringName("town_building_%s" % building_id), &"ui_click"))
 	_wire(GEventBus.gate_marked, func(_a: Vector2i, _b: int) -> void: dispatch_cue(&"gate_marked"))
 	_wire(GEventBus.gate_strength_changed, func(gate: Vector2i, _b: int, _c: int, change: int) -> void:
 			if change < 0:

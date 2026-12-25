@@ -19,6 +19,10 @@ const PIP_GAP: float = 10.0
 const MIN_HEIGHT_FRACTION: float = 0.55  ## tier 1 block height; tier 5 fills the footprint
 const POP_SCALE: float = 1.12
 const POP_SECONDS: float = 0.18
+## Bounce when pressed: a squash into the ground, then a small stretch.
+const PRESS_SQUASH: Vector2 = Vector2(1.07, 0.9)
+const PRESS_STRETCH: Vector2 = Vector2(0.97, 1.05)
+const PRESS_SECONDS: float = 0.34
 ## Ground shadow width as a fraction of the visible art's width (ADR-0042):
 ## narrower than the art so eaves and banners don't cast past the walls.
 const SHADOW_WIDTH_FRACTION: float = 0.8
@@ -32,6 +36,7 @@ var score: float = 0.0
 
 var _art: TextureRect = null
 var _name_label: Label = null
+var _reaction: TownBuildingReaction = null
 var _pop_tween: Tween = null
 ## Visible (non-transparent) part of the current tier art, in local coords.
 ## Tier art shares one padded canvas per building so tiers keep their relative
@@ -48,6 +53,8 @@ func setup(res: SanctuaryBuildingResource) -> void:
 	add_theme_stylebox_override("focus", StyleBoxEmpty.new())  # _draw() owns the focus highlight
 	# Own scale pop on tier-up; keep the global hover/press scaling off it.
 	set_meta(ButtonFeedbackBinder.META_KEY, ButtonFeedbackBinder.KIND_NONE)
+	# Every building has a sound of its own (sanctuary_building_pressed).
+	set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_NONE)
 	size = res.footprint
 	custom_minimum_size = res.footprint
 	position = res.position - Vector2(res.footprint.x * 0.5, res.footprint.y)
@@ -71,6 +78,8 @@ func setup(res: SanctuaryBuildingResource) -> void:
 	_name_label.add_theme_constant_override("outline_size", 4)
 	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_name_label)
+	_reaction = TownBuildingReaction.new()
+	add_child(_reaction)
 	_apply_tier_visual()
 
 
@@ -99,12 +108,41 @@ func placeholder_height() -> float:
 func play_tier_up() -> void:
 	if ReduceMotion.enabled():
 		return
+	_restart_pop_tween()
+	_pop_tween.tween_property(self, "scale", Vector2.ONE * POP_SCALE, POP_SECONDS * 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_pop_tween.tween_property(self, "scale", Vector2.ONE, POP_SECONDS * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## The answer to a press: a squashy bounce and the building's own little show
+## (skipped under reduce-motion).
+func play_reaction() -> void:
+	if ReduceMotion.enabled():
+		return
+	_restart_pop_tween()
+	_pop_tween.tween_property(self, "scale", PRESS_SQUASH, PRESS_SECONDS * 0.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_pop_tween.tween_property(self, "scale", PRESS_STRETCH, PRESS_SECONDS * 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_pop_tween.tween_property(self, "scale", Vector2.ONE, PRESS_SECONDS * 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_reaction.play(building.building_id, _body_rect())
+
+
+## Ends a reaction at once (the town went out of sight).
+func stop_reaction() -> void:
+	if _pop_tween != null and _pop_tween.is_valid():
+		_pop_tween.kill()
+	scale = Vector2.ONE
+	_reaction.stop()
+
+
+## True while the building's show runs.
+func is_reacting() -> bool:
+	return _reaction.is_playing()
+
+
+func _restart_pop_tween() -> void:
 	if _pop_tween != null and _pop_tween.is_valid():
 		_pop_tween.kill()
 	scale = Vector2.ONE
 	_pop_tween = create_tween()
-	_pop_tween.tween_property(self, "scale", Vector2.ONE * POP_SCALE, POP_SECONDS * 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_pop_tween.tween_property(self, "scale", Vector2.ONE, POP_SECONDS * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _apply_tier_visual() -> void:
@@ -143,13 +181,18 @@ func _visible_art_rect() -> Rect2:
 ## art (or the placeholder block) plus the name label's text. The town hero
 ## (TownHeroWalker) keeps its figure out of these so the 2D art never cuts it.
 func occupied_rect() -> Rect2:
-	var body: Rect2 = _art_rect
-	if not has_tier_art():
-		var h: float = placeholder_height()
-		body = Rect2(Vector2(0.0, size.y - h), Vector2(size.x, h))
+	var body: Rect2 = _body_rect()
 	var text_w: float = minf(size.x, _name_label.get_minimum_size().x)
 	var label := Rect2(_name_label.position + Vector2((size.x - text_w) * 0.5, 0.0), Vector2(text_w, _name_label.size.y))
 	return Rect2(position + body.position, body.size).merge(Rect2(position + label.position, label.size))
+
+
+## The visible tier art, or the placeholder block, in local px.
+func _body_rect() -> Rect2:
+	if has_tier_art():
+		return _art_rect
+	var h: float = placeholder_height()
+	return Rect2(Vector2(0.0, size.y - h), Vector2(size.x, h))
 
 
 func _has_point(point: Vector2) -> bool:

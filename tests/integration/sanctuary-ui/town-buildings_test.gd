@@ -35,6 +35,11 @@ func _open_shell() -> void:
 	_shell = _runner.scene() as SanctuaryUI
 
 
+## A pressed building reacts for a beat before its room opens.
+func _wait_out_the_beat() -> void:
+	await get_tree().create_timer(0.5).timeout
+
+
 func _town_view(id: StringName) -> TownBuildingView:
 	return _shell.get_diorama().call("get_town_building", id) as TownBuildingView
 
@@ -160,8 +165,11 @@ func test_overview_shows_all_seven_buildings_and_no_old_castle_card() -> void:
 func test_clicking_a_building_opens_its_tab() -> void:
 	_open_shell()
 	_town_view(&"menagerie").pressed.emit()
+	await _wait_out_the_beat()
 	assert_that(_shell.get_active_state()).is_equal(&"ROOM_MENAGERIE")
+	_shell.set_active_state(&"OVERVIEW")
 	_town_view(&"keep").pressed.emit()
+	await _wait_out_the_beat()
 	assert_that(_shell.get_active_state()).is_equal(&"ROOM_DEFENSE_BUILDING")
 
 
@@ -170,11 +178,13 @@ func test_seers_tower_routes_to_loadout_and_castle_emits_nothing() -> void:
 	var emitted: Array[StringName] = []
 	_shell.get_diorama().connect(&"building_selected", func(t: StringName) -> void: emitted.append(t))
 	_town_view(&"castle").pressed.emit()
+	await _wait_out_the_beat()
 	assert_array(emitted).is_empty()
 	# Inspect the emitted target rather than letting it start the real
 	# Loadout scene transition inside a test.
 	_shell.get_diorama().disconnect(&"building_selected", _shell.get_tab_strip_for_test().select_target)
 	_town_view(&"seers_tower").pressed.emit()
+	await _wait_out_the_beat()
 	assert_array(emitted).contains_exactly([&"DEPARTING_TO_LOADOUT"])
 
 
@@ -209,3 +219,87 @@ func test_tier_art_hit_area_and_name_follow_the_visible_building() -> void:
 	assert_bool(view._has_point(Vector2(5, 5))).is_false()  # transparent sky above it
 	var label: Label = view.get_node("NameLabel")
 	assert_float(label.position.y).is_greater_equal(view.size.y)
+
+
+# ---------------------------------------------------------------------------
+# Building reactions (building-reactions-2026-12-26.md)
+# ---------------------------------------------------------------------------
+
+func test_pressed_building_reacts_first_and_opens_its_room_after_the_beat() -> void:
+	_open_shell()
+	_town_view(&"blacksmith").pressed.emit()
+	assert_bool(_town_view(&"blacksmith").is_reacting()).is_true()
+	assert_that(_shell.get_active_state()).is_equal(&"OVERVIEW")
+	await _wait_out_the_beat()
+	assert_that(_shell.get_active_state()).is_equal(&"ROOM_EQUIPMENT_FORGE")
+	assert_bool(_town_view(&"blacksmith").is_reacting()).is_false()
+	assert_vector(_town_view(&"blacksmith").scale).is_equal(Vector2.ONE)
+
+
+func test_second_press_during_the_beat_opens_the_room_at_once() -> void:
+	_open_shell()
+	_town_view(&"blacksmith").pressed.emit()
+	_town_view(&"blacksmith").pressed.emit()
+	assert_that(_shell.get_active_state()).is_equal(&"ROOM_EQUIPMENT_FORGE")
+
+
+func test_side_tab_during_the_beat_drops_the_waiting_room() -> void:
+	_open_shell()
+	_town_view(&"blacksmith").pressed.emit()
+	_shell.get_tab_strip_for_test().select_target(&"ROOM_MENAGERIE")
+	await _wait_out_the_beat()
+	assert_that(_shell.get_active_state()).is_equal(&"ROOM_MENAGERIE")
+
+
+func test_pressing_another_building_during_the_beat_opens_that_one() -> void:
+	_open_shell()
+	_town_view(&"blacksmith").pressed.emit()
+	_town_view(&"menagerie").pressed.emit()
+	await _wait_out_the_beat()
+	assert_that(_shell.get_active_state()).is_equal(&"ROOM_MENAGERIE")
+
+
+func test_castle_puts_on_its_show_and_stays_in_the_town() -> void:
+	_open_shell()
+	_town_view(&"castle").pressed.emit()
+	assert_bool(_town_view(&"castle").is_reacting()).is_true()
+	await _wait_out_the_beat()
+	assert_that(_shell.get_active_state()).is_equal(&"OVERVIEW")
+
+
+func test_reduced_motion_opens_at_once_without_a_show() -> void:
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, true)
+	_open_shell()
+	_town_view(&"blacksmith").pressed.emit()
+	var state: StringName = _shell.get_active_state()
+	var reacted: bool = _town_view(&"blacksmith").is_reacting()
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, false)
+	assert_that(state).is_equal(&"ROOM_EQUIPMENT_FORGE")
+	assert_bool(reacted).is_false()
+
+
+func test_every_building_has_a_show_that_ends_and_a_sound_of_its_own() -> void:
+	var map: AudioCueMap = load("res://assets/data/audio/audio_cue_map.tres")
+	var streams: Dictionary[StringName, AudioStream] = {}
+	for entry: AudioCueEntry in map.entries:
+		streams[entry.event_name] = entry.stream
+	var reaction: TownBuildingReaction = auto_free(TownBuildingReaction.new())
+	add_child(reaction)
+	var ids: Array[StringName] = SanctuaryProgress.BUILDING_IDS.duplicate()
+	ids.append(&"castle")
+	for id: StringName in ids:
+		assert_object(streams.get(StringName("town_building_%s" % id))) \
+			.override_failure_message("no sound for %s" % id).is_not_null()
+		reaction.play(id, Rect2(0, 0, 120, 120))
+		assert_float(reaction.length_s()).override_failure_message("bad show length for %s" % id).is_between(0.3, 2.5)
+		reaction._process(3.0)
+		assert_bool(reaction.is_playing()).is_false()
+
+
+func test_building_press_dispatches_its_cue_instead_of_the_generic_click() -> void:
+	var dispatcher: AudioCueDispatcher = auto_free(AudioCueDispatcher.new())
+	add_child(dispatcher)
+	GEventBus.sanctuary_building_pressed.emit(&"keep")
+	assert_that(dispatcher.get_last_played_event()).is_equal(&"town_building_keep")
+	var view := _make_view(_make_resource())
+	assert_that(UiAudioBinder.cue_for(view.get_meta(UiAudioBinder.META_KEY))).is_equal(&"")

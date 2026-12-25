@@ -452,6 +452,10 @@ signal mission_objective_changed(kind: StringName, progress: int, target: int, s
 ## MissionObjectives, after paying. Key subscribers: Mission Outcome screen.
 signal mission_objective_paid(gold: int)
 
+## Building reactions (2026-12-26): the player pressed a Sanctuary town
+## building. Emitted by: Diorama. Key subscribers: audio (each has its own cue).
+signal sanctuary_building_pressed(building_id: StringName)
+
 ## Lane switch (2026-12-25): the mission starts with a forked lane; `fork` is
 ## where it splits, or GridConfig.NO_FORK on maps without one.
 ## Emitted by: LaneSwitch. Key subscribers: MissionScene (signpost), MissionHud (toast).

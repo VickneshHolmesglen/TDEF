@@ -130,6 +130,14 @@ const TOWN_BUILDING_PATHS: Array[String] = [
 ## the tab strip so the room switch matches a side-panel click exactly.
 signal building_selected(target_state: StringName)
 
+## How long a pressed building reacts before its room opens: opening a room
+## hides the town, so without this beat the reaction would never be seen.
+const REACTION_BEAT_S: float = 0.32
+
+## The building whose room opens after the beat; &"" when none is waiting.
+var _opening_building: StringName = &""
+var _opening_tween: Tween = null
+
 var _town_views: Dictionary[StringName, TownBuildingView] = {}
 var _town_info_label: Label = null
 ## Progress events that can raise a building's tier (spec §4).
@@ -377,12 +385,49 @@ func _on_town_progress_event(_a: Variant = null, _b: Variant = null, _c: Variant
 func _on_town_visibility_changed() -> void:
 	if is_visible_in_tree():
 		refresh_town()
+		return
+	# Something else took over the screen (a side tab, a launch): a room still
+	# waiting for its beat must not open on top of it.
+	_cancel_opening()
+	for id: StringName in _town_views:
+		_town_views[id].stop_reaction()
 
 
+## The building reacts, and its room opens a beat later. Pressing it again
+## during the beat, or playing with reduced motion, opens the room at once.
+## The Castle has no room: the townsfolk cheer instead.
 func _on_town_building_pressed(building_id: StringName) -> void:
 	var view: TownBuildingView = _town_views.get(building_id)
-	if view != null and view.building.target_state != &"":
-		building_selected.emit(view.building.target_state)
+	if view == null:
+		return
+	if _opening_building == building_id:
+		_open_room(building_id)
+		return
+	_cancel_opening()
+	view.play_reaction()
+	GEventBus.sanctuary_building_pressed.emit(building_id)
+	if view.building.target_state == &"":
+		if _town_backdrop != null and _town_backdrop.get_villagers() != null:
+			_town_backdrop.get_villagers().cheer()
+	elif ReduceMotion.enabled():
+		_open_room(building_id)
+	else:
+		_opening_building = building_id
+		_opening_tween = create_tween()
+		_opening_tween.tween_interval(REACTION_BEAT_S)
+		_opening_tween.tween_callback(_open_room.bind(building_id))
+
+
+func _open_room(building_id: StringName) -> void:
+	_cancel_opening()
+	building_selected.emit(_town_views[building_id].building.target_state)
+
+
+func _cancel_opening() -> void:
+	_opening_building = &""
+	if _opening_tween != null and _opening_tween.is_valid():
+		_opening_tween.kill()
+	_opening_tween = null
 
 
 ## Town info strip geometry (diorama px): left inset, height, gap below it,
