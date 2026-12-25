@@ -119,7 +119,7 @@ Modes and maps
 - [x] Escort mission: protect a caravan walking the lane. Done 2026-12-25: an Escort button on Mission Select for cleared maps. A wagon travels from the gate up the lane, one leg per wave, so the place to defend moves toward the portal. Monsters beside it strike it, the hero can hammer it whole, and losing it loses the mission. Pays 25 % more XP and drops. Spec design/quick-specs/escort-mission-2026-12-25.md.
 - [x] Two-gate defence mission. Done 2026-12-26: a Two Gates button on Mission Select for cleared maps. The lane splits to two gates with a strength of their own; leaks wear them down and losing either loses the mission. Before each wave a horn and an arrow mark the gate that bosses and three in four monsters will go for. Pays 25 % more XP and drops. Spec design/quick-specs/two-gates-2026-12-26.md.
 - [x] Star rating per mission (e.g. 3 stars for no leaks), shown on Mission Select. Done 2026-12-26: 3 stars for no leaks, 2 for at most 5 and no boss, 1 for any other win; best kept per map and difficulty (mission-stars-2026-12-26.md).
-- [ ] Optional mission objectives (e.g. win with 5 towers or fewer) for bonus rewards.
+- [x] Optional mission objectives (e.g. win with 5 towers or fewer) for bonus rewards. Done 2026-12-26: each map offers one of six objectives at a time (few towers, no tower lost, early calls, hero kills, hero health, mixed towers); a win with it met pays 60 Sanctuary gold (+30 per difficulty) and brings up the next. Spec design/quick-specs/mission-objectives-2026-12-26.md.
 - [ ] Hard and Nightmare difficulty per map with modifiers.
 - [ ] Campaign map screen showing the route between missions.
 
@@ -300,6 +300,7 @@ Controls, comfort and accessibility
 - [ ] Night follow-ups: how much harder night is has not been measured, there is no night sound (an owl, crickets), a cleared night leaves no mark on Mission Select, fire shots and lava vents give no light, and hazard warnings are dim outside the light (found 2026-12-25).
 - [ ] Escort follow-ups: the difficulty is only roughly known (a driver with two cheap towers per wave and no gear lost the wagon on the last wave of The Foothills), the three sounds have not been listened to, the dotted way is hard to tell from the blue route line while scouting, hazards roll straight through the wagon, a cleared escort leaves no mark on Mission Select, and with Night the bonuses multiply to 50 % (found 2026-12-25).
 - [ ] Two-gate follow-ups: the difficulty is only roughly known, the three sounds have not been listened to, the boon picker covers a gate on the bottom edge while it is open, the "Main attack" sign is dim during a night wave (the mission panel still shows it), a cleared two-gate mission leaves no mark on Mission Select, and normal missions could use the new gatehouse model at their gate too (it would also serve the Queue item on leak feedback) (found 2026-12-26).
+- [ ] Bonus objective follow-ups: how hard each of the six is has only been seen on The Gap (a driver met "at most 5 towers" and "never below 50% health" there); no sound when one is met or missed; the Daily card and the launch recap don't name it.
 
 ## Needs user
 
