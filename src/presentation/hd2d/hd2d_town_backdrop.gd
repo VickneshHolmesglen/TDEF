@@ -27,6 +27,8 @@ var _scenery: Hd2dScenery
 var _hero_walker: TownHeroWalker
 ## Habitat creatures wandering near the Menagerie (2026-12-04).
 var _creature_roamer: TownCreatureRoamer
+## The townsfolk (2026-12-26); the diorama sets how many live here.
+var _villagers: TownVillagers
 var _built_size: Vector2i = Vector2i.ZERO
 
 
@@ -77,6 +79,14 @@ func setup(size_px: Vector2, buildings: Array[SanctuaryBuildingResource],
 		_creature_roamer.setup(_scenery, cells, CELL, hero_blockers, Vector2.ZERO, [])
 	else:
 		_creature_roamer.setup(_scenery, cells, CELL, hero_blockers, home, creature_species)
+	if _villagers == null:
+		_villagers = TownVillagers.new()
+		_villagers.name = "TownVillagers"
+		add_child(_villagers)
+	var doors: Array[Vector2] = []
+	for b: SanctuaryBuildingResource in buildings:
+		doors.append(b.position)
+	_villagers.setup(_scenery, cells, CELL, hero_blockers, doors, _hero_walker)
 	_built_size = target
 	return true
 
@@ -93,6 +103,11 @@ func get_hero_walker() -> TownHeroWalker:
 ## The creatures roaming near the Menagerie, or null before the first setup().
 func get_creature_roamer() -> TownCreatureRoamer:
 	return _creature_roamer
+
+
+## The townsfolk, or null before the first setup().
+func get_villagers() -> TownVillagers:
+	return _villagers
 
 
 ## Pure layout: Vector2i -> Grid.CellType for a cols x rows town.

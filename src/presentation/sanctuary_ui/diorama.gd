@@ -313,21 +313,37 @@ func _setup_hd2d_backdrop() -> void:
 	if _town_backdrop.setup(size, buildings, _town_hero_blockers(), TownCreatureRoamer.habitat_species()):
 		background.texture = _town_backdrop.get_texture()
 		background.stretch_mode = TextureRect.STRETCH_SCALE
+		_town_backdrop.get_villagers().set_count(_town_villager_count())
 
 
 ## Re-scores every building. With `animate`, a building whose tier rose plays
 ## its pop (first build and loads never pop -- spec §6).
 func refresh_town(animate: bool = true) -> void:
 	var scores: Dictionary[StringName, float] = SanctuaryProgress.scores(get_tree())
+	var grew: bool = false
 	for id: StringName in _town_views:
 		var rose: bool = _town_views[id].set_progress(scores.get(id, 0.0))
 		if rose and animate:
 			_town_views[id].play_tier_up()
+			grew = true
 	if _town_backdrop != null and _town_backdrop.get_hero_walker() != null:
 		_town_backdrop.get_hero_walker().set_blockers(_town_hero_blockers())
 	if _town_backdrop != null and _town_backdrop.get_creature_roamer() != null:
 		_town_backdrop.get_creature_roamer().set_blockers(_town_hero_blockers())
 		_town_backdrop.get_creature_roamer().set_species(TownCreatureRoamer.habitat_species())
+	if _town_backdrop != null and _town_backdrop.get_villagers() != null:
+		_town_backdrop.get_villagers().set_blockers(_town_hero_blockers())
+		_town_backdrop.get_villagers().set_count(_town_villager_count())
+		if grew:
+			_town_backdrop.get_villagers().cheer()
+
+
+## How many villagers the town has room for at its buildings' tiers.
+func _town_villager_count() -> int:
+	var tier_sum: int = 0
+	for id: StringName in _town_views:
+		tier_sum += _town_views[id].tier
+	return TownVillagers.count_for(tier_sum, _town_views.size())
 
 
 ## What each building covers on screen, plus the overlays drawn over the
