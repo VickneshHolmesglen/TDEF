@@ -124,7 +124,7 @@ Modes and maps
 - [x] Campaign map screen showing the route between missions. Done 2026-12-26: Mission Select's card grid is now a painted map with a road from the Sanctuary through all 12 missions, mist over the locked country, a pennant on the next map and a count of maps and stars (campaign-map-2026-12-26.md).
 
 Sanctuary and progression
-- [ ] Villagers walking around the Sanctuary town.
+- [x] Villagers walking around the Sanctuary town. Done 2026-12-26: eight townsfolk with their own 3D models (two farmers, two goodwives, smith, elder, boy, girl). 3 live there at first, one more per 3 building tiers. They run errands between buildings, chat in pairs, hop when the hero passes and cheer when a building grows (`TownVillagers`, models from `villagers.py`).
 - [ ] Building reactions: clicking a building plays a small animation and sound.
 - [ ] Bounty board: three rotating bounties with rewards.
 - [ ] Achievements with an in-game list.
@@ -186,6 +186,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Villager follow-ups: they are silent, clicking one does nothing (a short line of talk would fit), chats show no speech bubble, and they and the hero can walk through the logs and stumps lying on the grass (found 2026-12-26).
 - [ ] **Difficulty tiers never reach the monsters.** `WaveManager` stores the launched `difficulty_tier` but never uses it: every spawn sends the wave entry's own tier, which no wave file sets, so it is always 1. Hard, Brutal and all 15 Ascension ranks therefore have Normal monster HP while paying up to 1.7x and more in rewards. The GDD (monster.md, HP formula) says the player's tier should scale HP. The fix is small (send `_difficulty_tier` in `WaveManager._request_spawn`), but it makes every tier above Normal harder, so see Needs user (found 2026-12-24).
 - [ ] **The run modifiers do nothing.** `extend_waves` and `difficulty_growth_boost` are selected, shown and sent, but no system reads them (the Daily Challenge no longer rolls them, see daily twists). See Needs user (found 2026-12-24).
 - [ ] Star follow-ups: how often a real build earns 3 stars is unmeasured (5 leaks for 2 stars is a guess), the stars land silently, nothing during a mission says that a star is lost, stars pay nothing (a fit for "Optional mission objectives"), and the victory screen does not name a new best rating (found 2026-12-26).
