@@ -126,7 +126,7 @@ Modes and maps
 Sanctuary and progression
 - [x] Villagers walking around the Sanctuary town. Done 2026-12-26: eight townsfolk with their own 3D models (two farmers, two goodwives, smith, elder, boy, girl). 3 live there at first, one more per 3 building tiers. They run errands between buildings, chat in pairs, hop when the hero passes and cheer when a building grows (`TownVillagers`, models from `villagers.py`).
 - [x] Building reactions: clicking a building plays a small animation and sound. Done 2026-12-26: every building bounces and plays its own show and sound (sparks and anvil blows at the Blacksmith, confetti and a fanfare at the Castle, and so on); its room opens 0.32 s later so the show is seen, and pressing again skips the wait. Spec design/quick-specs/building-reactions-2026-12-26.md.
-- [ ] Bounty board: three rotating bounties with rewards.
+- [x] Bounty board: three rotating bounties with rewards. Done 2026-12-26: a notice board in the town with a hunt, a wanted boss and a feat (32 bounties in all). They fill up in any mission, won or lost, and pay 50 to 120 Sanctuary gold plus a material; one can be swapped after each mission. Spec design/quick-specs/bounty-board-2026-12-26.md.
 - [ ] Achievements with an in-game list.
 - [ ] Statistics screen: total kills, gold earned, favourite tower.
 - [ ] Trophy display in town for defeated bosses.
@@ -186,6 +186,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Bounty board follow-ups: how long each bounty takes in real play is a guess, it borrows the discovery and supply-cache sounds, Mission Select does not mark the map a Wanted boss is on, and Collect and Swap have not been tried with a gamepad (found 2026-12-26).
 - [ ] Building reaction follow-ups: the seven sounds have not been listened to, a building that grows a tier still only pops (it could play its show too), the Castle can be pressed again and again to keep the villagers hopping, and opening a room from a side tab stays silent apart from the click (found 2026-12-26).
 - [ ] Villager follow-ups: they are silent, clicking one does nothing (a short line of talk would fit), chats show no speech bubble, and they and the hero can walk through the logs and stumps lying on the grass (found 2026-12-26).
 - [ ] **Difficulty tiers never reach the monsters.** `WaveManager` stores the launched `difficulty_tier` but never uses it: every spawn sends the wave entry's own tier, which no wave file sets, so it is always 1. Hard, Brutal and all 15 Ascension ranks therefore have Normal monster HP while paying up to 1.7x and more in rewards. The GDD (monster.md, HP formula) says the player's tier should scale HP. The fix is small (send `_difficulty_tier` in `WaveManager._request_spawn`), but it makes every tier above Normal harder, so see Needs user (found 2026-12-24).
