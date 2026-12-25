@@ -357,6 +357,7 @@ MAIN_MENU_SLOT_SAVED_AT,saved %s
 MISSION_SELECT_NOT_CLEARED,Not yet cleared
 MISSION_SELECT_CLEARED,Cleared: %s
 MISSION_SELECT_BEST_TIME,Best time on %s: %s
+MISSION_SELECT_STARS_RULE,"3 stars: nothing gets through. 2 stars: at most %d do, and no boss."
 MISSION_SELECT_BEST_TIME_NONE,Not yet cleared on %s
 MISSION_SELECT_TIER_NORMAL,Normal
 MISSION_SELECT_TIER_HARD,Hard

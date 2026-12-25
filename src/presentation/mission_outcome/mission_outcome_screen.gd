@@ -12,6 +12,7 @@ const OUTCOME_LAYER: int = 20
 const DEFEAT_SHOW_DELAY_SECONDS: float = 1.5
 const VICTORY_SHOW_DELAY_SECONDS: float = 0.5
 const FADE_SECONDS: float = 0.25
+const STAR_SIZE_PX: float = 56.0
 const GROUP_NAME: StringName = &"mission_outcome_screen"
 const PHASE_DEFEAT: String = "DEFEAT"
 const PHASE_MISSION_COMPLETE: String = "MISSION_COMPLETE"
@@ -56,6 +57,10 @@ var _fade_tween: Tween = null
 ## lines for a victory, built in code above the buttons. Empty = hidden.
 var _unlock_label: Label
 var _unlock_lines: PackedStringArray = PackedStringArray()
+## Star rating under the title (mission-stars spec 2026-12-26). 0 = this attempt
+## has not been won and rated, and the row stays hidden.
+var _star_row: StarRow
+var _stars_earned: int = 0
 ## Sanctuary gold banked from this attempt's held mission gold (SanctuaryGold), shown on
 ## both victory and defeat.
 var _gold_banked: int = 0
@@ -127,6 +132,8 @@ func _ready() -> void:
 	GEventBus.caravan_lost.connect(_on_caravan_lost)
 	GEventBus.gate_lost.connect(_on_gate_lost)
 	_build_unlock_label()
+	_star_row = StarRow.create(STAR_SIZE_PX)
+	_title_label.add_sibling(_star_row)
 
 
 func _build_unlock_label() -> void:
@@ -178,6 +185,7 @@ static func tier_name(tier: int) -> String:
 func _on_mission_completion_recorded(mission_id: String, _tier: int) -> void:
 	if mission_id != _launched_mission_id:
 		return
+	_stars_earned = GMissionSelect.get_last_stars()
 	_unlock_lines = unlock_lines_since(_open_maps_at_launch, _open_tier_at_launch, mission_id)
 	_unlock_lines.append_array(tarot_unlock_lines_since(_ascension_rank_at_launch))
 	if _shards_awarded > 0 and _shards_first_clear:
@@ -253,6 +261,11 @@ static func tarot_unlock_lines_since(rank_before: int) -> PackedStringArray:
 	for card: TarotCardResource in unlocked:
 		lines.append(TranslationServer.translate("OUTCOME_UNLOCKED_TAROT") % TarotCardResource.display_name(card.card_id))
 	return lines
+
+
+## Test/live-check accessor.
+func get_star_row() -> StarRow:
+	return _star_row
 
 
 func get_unlock_lines() -> PackedStringArray:
@@ -381,6 +394,7 @@ func _on_mission_launched(id: String, modifiers: PackedStringArray, tier: int) -
 	_open_maps_at_launch = open_maps()
 	_open_tier_at_launch = GMissionSelect.get_highest_unlocked_tier(id)
 	_ascension_rank_at_launch = GMissionSelect.get_highest_ascension_rank()
+	_stars_earned = 0
 	_shards_awarded = 0
 	_shards_first_clear = false
 	_unlock_lines = PackedStringArray()
@@ -465,12 +479,16 @@ func _show(mode: Mode) -> void:
 	_slain_value.text = str(_stats.monsters_slain)
 	_breaches_value.text = str(_stats.breaches)
 	_time_value.text = MissionOutcomeStats.format_time(_stats.elapsed_seconds)
+	_star_row.stars = _stars_earned
+	_star_row.visible = mode == Mode.VICTORY and _stars_earned > 0
 	_unlock_label.text = "\n".join(outcome_lines(mode))
 	_unlock_label.visible = not _unlock_label.text.is_empty()
 	var buttons: Array[StringName] = buttons_for(mode)
 	_retry_button.visible = buttons.has(&"retry") and (not _retry_available.is_valid() or _retry_available.call())
 	_sanctuary_button.visible = buttons.has(&"sanctuary")
 	visible = true
+	if _star_row.visible:
+		_star_row.pop_in()
 	if _retry_button.visible:
 		_retry_button.grab_focus()
 	else:

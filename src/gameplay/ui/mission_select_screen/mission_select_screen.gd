@@ -66,6 +66,10 @@ const RUN_MODIFIER_STEPS: Dictionary[StringName, Array] = {
 ## column had no surface at all).
 const PANEL_SHADE: float = 0.25
 const MISSION_CARD_FONT_SIZE: int = 18
+## Star ratings (mission-stars spec 2026-12-26).
+const CARD_STAR_SIZE_PX: float = 18.0
+const CARD_STAR_MARGIN_PX: float = 12.0
+const CONFIG_STAR_SIZE_PX: float = 24.0
 const SECTION_HEADER_ALPHA: float = 0.7
 
 var _mission_buttons: Dictionary[String, Button] = {}
@@ -81,6 +85,9 @@ var _launch_armed: bool = false
 ## until Brutal is cleared there.
 var _ascension_button: Button
 var _best_time_label: Label
+## Stars on the selected difficulty, with the rule that earns them.
+var _star_row: StarRow
+var _star_rule_label: Label
 ## Endless mode toggle, under the run modifiers.
 var _endless_button: Button
 ## Night mission toggle, under Endless.
@@ -111,6 +118,7 @@ func _ready() -> void:
 		_tier_buttons[tier] = _create_tier_button(tier)
 	_ascension_button = _create_ascension_button()
 	_build_best_time_label()
+	_build_star_line()
 	for modifier_id: StringName in RUN_MODIFIER_STEPS.keys():
 		_modifier_buttons[modifier_id] = _create_modifier_button(modifier_id)
 
@@ -402,7 +410,19 @@ func _create_mission_button(entry: MissionEntry) -> Button:
 	frame.add_theme_stylebox_override("panel", _selection_frame_stylebox())
 	frame.visible = false
 	button.add_child(frame)
+	if not button.disabled:
+		button.add_child(_create_card_stars(entry.mission_id))
 	return button
+
+
+## Stars stacked beside the medallion in the card's top right corner, for the difficulty its status line
+## names (the highest one cleared).
+func _create_card_stars(mission_id: String) -> StarRow:
+	var row: StarRow = StarRow.create(CARD_STAR_SIZE_PX, true)
+	row.stars = mission_select.get_best_stars(mission_id, mission_select.get_highest_completed_tier(mission_id))
+	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, int(CARD_STAR_MARGIN_PX))
+	return row
 
 
 ## Gold rule with an outer glow -- the selected card's frame.
@@ -491,6 +511,35 @@ func _build_best_time_label() -> void:
 	_best_time_label.add_theme_color_override("font_color", Color(ShellChromeStyle.UI_PARCHMENT, 0.8))
 	_config_body.add_child(_best_time_label)
 	_config_body.move_child(_best_time_label, _tier_row.get_index() + 1)
+
+
+## Under the best time: the selected difficulty's stars and how to earn them.
+func _build_star_line() -> void:
+	var line := HBoxContainer.new()
+	line.name = "StarLine"
+	line.add_theme_constant_override("separation", 12)
+	_star_row = StarRow.create(CONFIG_STAR_SIZE_PX)
+	line.add_child(_star_row)
+	_star_rule_label = Label.new()
+	_star_rule_label.name = "StarRuleLabel"
+	_star_rule_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_star_rule_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_star_rule_label.add_theme_color_override("font_color", Color(ShellChromeStyle.UI_PARCHMENT, 0.8))
+	_star_rule_label.text = tr("MISSION_SELECT_STARS_RULE") % mission_select.get_rating().two_star_max_leaks
+	line.add_child(_star_rule_label)
+	_config_body.add_child(line)
+	_config_body.move_child(line, _best_time_label.get_index() + 1)
+
+
+## Endless has no victory, so it can't be rated.
+func _refresh_star_line() -> void:
+	(_star_row.get_parent() as Control).visible = not mission_select.is_endless_selected()
+	_star_row.stars = mission_select.get_best_stars(mission_select.get_current_mission_id(), mission_select.difficulty_tier)
+
+
+## Test/live-check accessor.
+func get_star_row() -> StarRow:
+	return _star_row
 
 
 ## Test/live-check accessor.
@@ -705,6 +754,7 @@ func _refresh_tier_button_labels() -> void:
 		button.add_theme_stylebox_override("hover", box)
 	_refresh_ascension_button(highest_open)
 	_refresh_best_time_label()
+	_refresh_star_line()
 
 
 func _create_ascension_button() -> Button:

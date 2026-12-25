@@ -13,3 +13,6 @@ var completed: bool = false
 ## -1.0 sentinel means "no record yet" — never a real completion time.
 ## Never compared as if it were a real time; see MissionSelect.record_completion().
 var best_time_seconds: float = -1.0
+## Best star rating (MissionRating), 1 to 3. 0 = not rated: a clear from before
+## ratings existed (2026-12-26).
+var best_stars: int = 0

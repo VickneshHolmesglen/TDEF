@@ -158,6 +158,12 @@ var _escort: bool = false
 ## (it has a gate of its own) or Escort (its caravan needs one lane).
 var _two_gates: bool = false
 var _runtime_endless_best: int = 0
+## Star ratings (mission-stars spec 2026-12-26): what got past the gate in the
+## running attempt, and the stars of the latest victory.
+var _runtime_leaks: int = 0
+var _runtime_boss_leaked: bool = false
+var _last_stars: int = 0
+var _rating: MissionRating = preload("res://assets/data/mission_rating/mission_rating.tres")
 var _endless_tuning: EndlessTuning = preload("res://assets/data/endless/endless_tuning.tres")
 
 ## Campaign unlocks (maps in campaign_order, tiers one at a time). Off = every
@@ -190,6 +196,7 @@ func _ready() -> void:
 	GEventBus.sanctuary_state_restored.connect(_on_sanctuary_state_restored)
 	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
 	GEventBus.wave_completed.connect(_on_wave_completed)
+	GEventBus.gate_reached.connect(_on_gate_reached)
 	GEventBus.item_removed.connect(_on_bag_space_maybe_freed)
 	GEventBus.slot_expansion_completed.connect(_on_bag_space_maybe_freed)
 	GSavePersistence.register(self, RESTORE_ORDER)
@@ -199,6 +206,7 @@ func _exit_tree() -> void:
 	GEventBus.sanctuary_state_restored.disconnect(_on_sanctuary_state_restored)
 	GEventBus.mission_phase_changed.disconnect(_on_mission_phase_changed)
 	GEventBus.wave_completed.disconnect(_on_wave_completed)
+	GEventBus.gate_reached.disconnect(_on_gate_reached)
 	GEventBus.item_removed.disconnect(_on_bag_space_maybe_freed)
 	GEventBus.slot_expansion_completed.disconnect(_on_bag_space_maybe_freed)
 	GSavePersistence.unregister(self)
@@ -240,9 +248,40 @@ func _record_runtime_completion() -> void:
 		return
 	var elapsed: float = maxf(0.0, Time.get_unix_time_from_system() - _runtime_launch_timestamp)
 	var first_clear: bool = not get_completion_record(_runtime_mission_id, _runtime_difficulty_tier).completed
-	record_completion(_runtime_mission_id, _runtime_difficulty_tier, elapsed)
+	_last_stars = _rating.stars_for(_runtime_leaks, _runtime_boss_leaked)
+	record_completion(_runtime_mission_id, _runtime_difficulty_tier, elapsed, _last_stars)
 	_award_ascension_shards(_runtime_difficulty_tier, first_clear)
 	GEventBus.mission_completion_recorded.emit(_runtime_mission_id, _runtime_difficulty_tier)
+
+
+## Counts leaks for the star rating. Listens to gate_reached, not
+## monster_breached: WaveManager can win the mission on the last breach before
+## this system would hear of it.
+func _on_gate_reached(_gate: Vector2i, tier: int) -> void:
+	if state != State.LAUNCHED:
+		return
+	_runtime_leaks += 1
+	_runtime_boss_leaked = _runtime_boss_leaked or tier == MissionRating.BOSS_TIER
+
+
+func _reset_leaks() -> void:
+	_runtime_leaks = 0
+	_runtime_boss_leaked = false
+
+
+## Stars of the latest victory, for the outcome screen.
+func get_last_stars() -> int:
+	return _last_stars
+
+
+## Best stars on this map and difficulty; 0 if never cleared or never rated.
+func get_best_stars(mission_id: String, tier: int) -> int:
+	return get_completion_record(mission_id, tier).best_stars
+
+
+## The rating rules, so screens can explain them.
+func get_rating() -> MissionRating:
+	return _rating
 
 
 ## Ascension victories pay Ascendant Shards (AscensionRewards); emitted before
@@ -675,6 +714,7 @@ func confirm_launch() -> void:
 	_runtime_modifiers = modifiers
 	_runtime_endless_best = get_endless_best(_runtime_mission_id, _runtime_difficulty_tier)
 	_runtime_launch_timestamp = Time.get_unix_time_from_system()
+	_reset_leaks()
 	if _runtime_grid_config != null:
 		GGrid.initialize(_runtime_grid_config)
 	GEventBus.mission_launched.emit(_current_mission_id, modifiers, difficulty_tier)
@@ -694,6 +734,7 @@ func retry_current_mission() -> void:
 		push_error("MissionSelect.retry_current_mission() called with no armed MissionRuntimeState.")
 		return
 	_runtime_launch_timestamp = Time.get_unix_time_from_system()
+	_reset_leaks()
 	_runtime_endless_best = get_endless_best(_runtime_mission_id, _runtime_difficulty_tier)
 	GGrid.initialize(_runtime_grid_config)
 	state = State.LAUNCHED
@@ -713,8 +754,9 @@ func get_completion_record(mission_id: String, tier: int) -> MissionCompletionRe
 ## tracked independently (AC-6) — completing tier 1 never touches tier 2/3's
 ## records for the same mission_id. best_time_seconds is monotonically
 ## non-increasing: a slower or first-ever attempt only ever improves or
-## initializes the record, never regresses it (AC-7/AC-8).
-func record_completion(mission_id: String, tier: int, completion_time_seconds: float) -> void:
+## initializes the record, never regresses it (AC-7/AC-8). The best star rating
+## is kept the same way, on its own: the fastest win need not be the cleanest.
+func record_completion(mission_id: String, tier: int, completion_time_seconds: float, stars: int = 0) -> void:
 	if not _completion_ledger.has(mission_id):
 		_completion_ledger[mission_id] = {}
 	var by_tier: Dictionary = _completion_ledger[mission_id]
@@ -723,6 +765,7 @@ func record_completion(mission_id: String, tier: int, completion_time_seconds: f
 		record = MissionCompletionRecord.new()
 		by_tier[tier] = record
 	record.completed = true
+	record.best_stars = maxi(record.best_stars, stars)
 	# Formula 3: keep the existing time only if a real prior record exists
 	# (best_time_seconds >= 0.0, i.e. not the -1.0 sentinel) AND it is
 	# already faster-or-equal; otherwise adopt the new attempt's time.
@@ -747,6 +790,7 @@ func get_save_data() -> Dictionary:
 			tier_data[str(tier)] = {
 				"completed": record.completed,
 				"best_time_seconds": record.best_time_seconds,
+				"best_stars": record.best_stars,
 			}
 		ledger_data[mission_id] = tier_data
 	var endless_data: Dictionary = {}
@@ -779,6 +823,9 @@ func _parse_completion_record(record_raw: Variant) -> MissionCompletionRecord:
 	var record: MissionCompletionRecord = MissionCompletionRecord.new()
 	record.completed = completed_raw as bool
 	record.best_time_seconds = float(best_time_raw)
+	# Optional (added 2026-12-26): older saves have no ratings.
+	var stars_raw: Variant = record_dict.get("best_stars", 0)
+	record.best_stars = clampi(int(stars_raw), 0, MissionRating.MAX_STARS) if (stars_raw is int or stars_raw is float) else 0
 	return record
 
 
@@ -873,6 +920,8 @@ func reset_to_defaults() -> void:
 	_two_gates = false
 	_endless_best.clear()
 	_runtime_endless_best = 0
+	_reset_leaks()
+	_last_stars = 0
 	_held_shards = 0
 	_end_daily()
 	_runtime_daily_date = ""
