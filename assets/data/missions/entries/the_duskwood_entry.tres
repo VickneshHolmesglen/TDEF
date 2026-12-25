@@ -216,6 +216,7 @@ wave_config_path = "res://assets/data/waves/the_duskwood_waves.tres"
 base_wave_count = 10
 recommended_difficulty_tier = 3
 campaign_order = 8
+map_position = Vector2(0.335, 0.46)
 rubble_piles = 3
 lane_fork = true
 icon_path = "res://assets/art/ui/mission_card_the_duskwood.png"

@@ -11,10 +11,9 @@ extends Control
 ## Governing ADR: docs/architecture/adr-0028-mission-select-runtime-state.md
 ##
 ## Scope, honestly bounded:
-## - Mission cards show each MissionEntry.icon (painted mission_card art) in a
-##   2-column grid (2026-10-10 relayout). No completion mini-table rendering
-##   (checkmark/dash/lock per tier) — completion state is plain text on the
-##   card (best time or "—" per tier).
+## - Missions are stops on a painted campaign map, joined by a road in campaign
+##   order (campaign-map spec 2026-12-26; card grid before that). A stop shows
+##   the medallion, name, one status line and its stars; no per-tier mini-table.
 ## - Shoulder-button mission-category cycling is not implemented — the GDD
 ##   itself notes this only applies "if the catalogue is large enough to
 ##   warrant grouping" (Open Questions), and the Alpha-scope catalogue (2
@@ -41,7 +40,7 @@ const RUN_MODIFIER_STEPS: Dictionary[StringName, Array] = {
 @onready var _input_mode_tracker: InputModeTracker = $InputModeTracker
 @onready var _header_label: Label = $MainLayout/HeaderLabel
 @onready var _mission_list_panel: PanelContainer = $MainLayout/TopRow/MissionListPanel
-@onready var _mission_list: GridContainer = $MainLayout/TopRow/MissionListPanel/MissionList
+@onready var _mission_list: VBoxContainer = $MainLayout/TopRow/MissionListPanel/MissionList
 @onready var _right_panel: PanelContainer = $MainLayout/TopRow/RightPanel
 @onready var _browse_hint: Label = $MainLayout/TopRow/RightPanel/BrowseHint
 @onready var _config_panel: Control = $MainLayout/TopRow/RightPanel/ConfigPanel
@@ -65,14 +64,15 @@ const RUN_MODIFIER_STEPS: Dictionary[StringName, Array] = {
 ## fix.PNG -- the old list panel used Godot's default panel, the config
 ## column had no surface at all).
 const PANEL_SHADE: float = 0.25
-const MISSION_CARD_FONT_SIZE: int = 18
+const DAILY_FONT_SIZE: int = 16
 ## Star ratings (mission-stars spec 2026-12-26).
-const CARD_STAR_SIZE_PX: float = 18.0
-const CARD_STAR_MARGIN_PX: float = 12.0
+const CARD_STAR_SIZE_PX: float = 15.0
 const CONFIG_STAR_SIZE_PX: float = 24.0
 const SECTION_HEADER_ALPHA: float = 0.7
 
-var _mission_buttons: Dictionary[String, Button] = {}
+var _mission_buttons: Dictionary[String, CampaignStop] = {}
+var _campaign_map: CampaignMap
+var _progress_label: Label
 ## Daily Challenge card, first in the mission grid (rebuilt with the list).
 var _daily_button: Button = null
 ## The daily's two rules in the config panel; hidden for a normal run.
@@ -134,6 +134,7 @@ func _ready() -> void:
 	GEventBus.run_modifier_selected.connect(_on_run_modifier_selected)
 
 	_build_dev_unlock_tag()
+	_build_progress_label()
 	_rebuild_mission_list()
 	_refresh_config_panel()
 
@@ -228,12 +229,8 @@ func _on_run_modifier_selected(_modifier_id: String, _modifier_value: float) -> 
 # Mission list (primary/left region, always visible)
 # ---------------------------------------------------------------------------
 
-## One card per mission in a 2-column grid that fills the whole left panel
-## (2026-10-10 relayout -- the old one-line text rows left ~75% of the panel
-## blank and showed the painted mission_card art only as a 32 px icon). The
-## card IS the Button (art as its expand_icon, name + status as its text), so
-## _mission_buttons/get_mission_button() and press/focus wiring are unchanged.
-## entry.icon == null renders a text-only card, not an error -- matches
+## The daily strip, then the campaign map with one stop per mission in campaign
+## order. entry.icon == null gives a stop without art, not an error -- matches
 ## MissionEntry.icon's own doc comment.
 func _rebuild_mission_list() -> void:
 	for child: Node in _mission_list.get_children():
@@ -241,6 +238,10 @@ func _rebuild_mission_list() -> void:
 	_mission_buttons.clear()
 	_daily_button = _create_daily_button()
 	_mission_list.add_child(_daily_button)
+	_campaign_map = CampaignMap.new()
+	_campaign_map.name = "CampaignMap"
+	_campaign_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_mission_list.add_child(_campaign_map)
 
 	var entries: Dictionary[String, MissionEntry] = GGameDataRegistry.get_all_mission_entries()
 	var mission_ids: Array = entries.keys()
@@ -250,15 +251,46 @@ func _rebuild_mission_list() -> void:
 		var ob: int = entries[b].campaign_order if entries[b].campaign_order > 0 else 1 << 30
 		return oa < ob if oa != ob else a < b)
 
+	var cleared: int = 0
+	var stars: int = 0
 	for mission_id: String in mission_ids:
 		var entry: MissionEntry = entries[mission_id]
-		var button: Button = _create_mission_button(entry)
-		_mission_list.add_child(button)
-		_mission_buttons[mission_id] = button
+		var stop: CampaignStop = _create_mission_stop(entry)
+		var highest: int = mission_select.get_highest_completed_tier(mission_id)
+		_campaign_map.add_stop(stop, entry.map_position, not stop.disabled, highest > 0)
+		_mission_buttons[mission_id] = stop
+		cleared += 1 if highest > 0 else 0
+		var best: int = 0
+		for tier: int in range(1, highest + 1):
+			best = maxi(best, mission_select.get_best_stars(mission_id, tier))
+		stars += best
+	_progress_label.text = tr("MISSION_SELECT_PROGRESS") % [cleared, mission_ids.size(), stars, mission_ids.size() * MissionRating.MAX_STARS]
+	_campaign_map.arrive()
+
+
+## How far the campaign has come, at the right end of the title line.
+func _build_progress_label() -> void:
+	_progress_label = Label.new()
+	_progress_label.name = "ProgressLabel"
+	_progress_label.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
+	_progress_label.add_theme_font_size_override("font_size", 18)
+	_progress_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_header_label.add_child(_progress_label)
+	_progress_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE)
+
+
+## Test/live-check accessor.
+func get_progress_label() -> Label:
+	return _progress_label
+
+
+## Test/live-check accessor.
+func get_campaign_map() -> CampaignMap:
+	return _campaign_map
 
 
 ## Daily Challenge card (design/quick-specs/daily-challenge-2026-11-04.md):
-## first card in the grid, same chrome as a mission card, no medallion art.
+## a strip above the campaign map.
 ## Shows today's rolled map and tier, the first-clear reward (or that today
 ## is already cleared) and the streak. Pressing it selects the daily setup.
 func _create_daily_button() -> Button:
@@ -268,13 +300,12 @@ func _create_daily_button() -> Button:
 	button.toggle_mode = true
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", MISSION_CARD_FONT_SIZE)
+	button.add_theme_font_size_override("font_size", DAILY_FONT_SIZE)
 	button.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
 	button.add_theme_color_override("font_pressed_color", ShellChromeStyle.UI_PARCHMENT)
 	button.add_theme_color_override("font_hover_pressed_color", ShellChromeStyle.UI_PARCHMENT)
-	var selected_box: StyleBox = _mission_card_stylebox(true)
-	button.add_theme_stylebox_override("normal", _mission_card_stylebox(false))
+	var selected_box: StyleBox = _daily_stylebox(true)
+	button.add_theme_stylebox_override("normal", _daily_stylebox(false))
 	button.add_theme_stylebox_override("hover", ShellChromeStyle.skin_button(&"hover"))
 	button.add_theme_stylebox_override("pressed", selected_box)
 	button.add_theme_stylebox_override("hover_pressed", selected_box)
@@ -294,21 +325,22 @@ func _daily_card_text(setup: Dictionary) -> String:
 		return tr("MISSION_SELECT_DAILY_TITLE")
 	var entry: MissionEntry = GGameDataRegistry.get_mission_entry(mission_id)
 	var map_name: String = entry.display_name if entry != null else mission_id
-	var lines: Array[String] = [tr("MISSION_SELECT_DAILY_TITLE"),
+	var title: String = "%s:  %s" % [tr("MISSION_SELECT_DAILY_TITLE"),
 			tr("MISSION_SELECT_DAILY_INFO") % [map_name, _tier_display_name(setup["tier"])]]
+	var parts := PackedStringArray()
 	var names := PackedStringArray()
 	for twist: StringName in setup["twists"]:
 		names.append(tr(RunTwists.name_key(twist)))
-	lines.append(" + ".join(names))
+	parts.append(" + ".join(names))
 	var streak: int = mission_select.get_daily_streak()
 	if mission_select.has_cleared_daily(setup["date"]):
-		lines.append(tr("MISSION_SELECT_DAILY_CLEARED"))
+		parts.append(tr("MISSION_SELECT_DAILY_CLEARED"))
 	else:
 		var next: int = DailyChallenge.next_streak(setup["date"], mission_select.get_daily_last_cleared(), streak)
-		lines.append(tr("MISSION_SELECT_DAILY_REWARD") % DailyChallenge.clear_shards(next))
+		parts.append(tr("MISSION_SELECT_DAILY_REWARD") % DailyChallenge.clear_shards(next))
 	if streak > 0:
-		lines.append(tr("MISSION_SELECT_DAILY_STREAK") % streak)
-	return "\n".join(lines)
+		parts.append(tr("MISSION_SELECT_DAILY_STREAK") % streak)
+	return "%s\n%s" % [title, "  ·  ".join(parts)]
 
 
 func _on_daily_pressed() -> void:
@@ -373,87 +405,50 @@ func get_daily_button() -> Button:
 	return _daily_button
 
 
-func _create_mission_button(entry: MissionEntry) -> Button:
-	var button := Button.new()
-	button.name = "Mission_%s" % entry.mission_id
-	button.focus_mode = Control.FOCUS_ALL
-	button.toggle_mode = true  # pressed state marks the selected mission
-	button.text = _mission_entry_text(entry)
-	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+func _create_mission_stop(entry: MissionEntry) -> CampaignStop:
+	var stop := CampaignStop.new()
+	stop.name = "Mission_%s" % entry.mission_id
+	stop.text = _mission_entry_text(entry)
 	# Ascension reward (2026-11-03): bronze/silver/gold rim at best rank 5/10/15.
-	var best_rank: int = DifficultyRewards.ascension_rank(mission_select.get_highest_completed_tier(entry.mission_id))
-	button.icon = MedallionRim.apply(entry.icon, AscensionRewards.rim_level(best_rank))
-	button.set_meta(&"rim_level", AscensionRewards.rim_level(best_rank))
-	button.expand_icon = true
-	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", MISSION_CARD_FONT_SIZE)
-	button.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
-	button.add_theme_color_override("font_pressed_color", ShellChromeStyle.UI_PARCHMENT)
-	button.add_theme_color_override("font_hover_pressed_color", ShellChromeStyle.UI_PARCHMENT)
-	# Selected: the raised "hover" frame plus a gold glow frame (SelectionFrame,
-	# toggled in _refresh_selection_visuals()), not an amber flood fill that
-	# drowned the medallion art (2026-10-25 AAA UI pass).
-	var selected_box: StyleBox = _mission_card_stylebox(true)
-	button.add_theme_stylebox_override("normal", _mission_card_stylebox(false))
-	button.add_theme_stylebox_override("hover", ShellChromeStyle.skin_button(&"hover"))
-	button.add_theme_stylebox_override("pressed", selected_box)
-	button.add_theme_stylebox_override("hover_pressed", selected_box)
-	button.add_theme_stylebox_override("focus", ShellChromeStyle.skin_focus())
-	button.pressed.connect(_on_mission_pressed.bind(entry.mission_id))
-	_wire_focus_ring(button)
+	var rim: int = AscensionRewards.rim_level(DifficultyRewards.ascension_rank(mission_select.get_highest_completed_tier(entry.mission_id)))
+	stop.set_medallion(MedallionRim.apply(entry.icon, rim))
+	stop.set_meta(&"rim_level", rim)
+	stop.pressed.connect(_on_mission_pressed.bind(entry.mission_id))
+	_wire_focus_ring(stop)
 	# Campaign lock (2026-11-03): a locked map stays visible (so the road ahead
-	# reads) but cannot be picked; its card says which map opens it.
-	button.disabled = not mission_select.is_mission_unlocked(entry.mission_id)
-	var frame := Panel.new()
-	frame.name = "SelectionFrame"
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	frame.add_theme_stylebox_override("panel", _selection_frame_stylebox())
-	frame.visible = false
-	button.add_child(frame)
-	if not button.disabled:
-		button.add_child(_create_card_stars(entry.mission_id))
-	return button
+	# reads) but cannot be picked; its tooltip says which map opens it.
+	var prerequisite: String = mission_select.get_unlock_prerequisite(entry.mission_id)
+	if prerequisite.is_empty():
+		if mission_select.get_highest_completed_tier(entry.mission_id) > 0:
+			stop.add_child(_create_card_stars(entry.mission_id))
+		return stop
+	var prerequisite_entry: MissionEntry = GGameDataRegistry.get_mission_entry(prerequisite)
+	stop.disabled = true
+	stop.tooltip_text = tr("MISSION_SELECT_LOCKED") % (prerequisite_entry.display_name if prerequisite_entry != null else prerequisite)
+	stop.add_lock()
+	return stop
 
 
-## Stars stacked beside the medallion in the card's top right corner, for the difficulty its status line
+## Stars stacked beside the medallion, for the difficulty the stop's status line
 ## names (the highest one cleared).
 func _create_card_stars(mission_id: String) -> StarRow:
 	var row: StarRow = StarRow.create(CARD_STAR_SIZE_PX, true)
 	row.stars = mission_select.get_best_stars(mission_id, mission_select.get_highest_completed_tier(mission_id))
-	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, int(CARD_STAR_MARGIN_PX))
+	row.position = CampaignStop.MEDALLION_CENTER + Vector2(CampaignStop.MEDALLION_PX * 0.5 + 5.0, -row.get_combined_minimum_size().y * 0.5)
 	return row
 
 
-## Gold rule with an outer glow -- the selected card's frame.
-static func _selection_frame_stylebox() -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.draw_center = false
-	box.set_border_width_all(3)
-	box.border_color = ShellChromeStyle.UI_ACCENT
-	box.shadow_color = Color(ShellChromeStyle.UI_ACCENT, 0.45)
-	box.shadow_size = 14
-	return box
-
-
-## Selected card lit and framed; the rest step back so the choice reads at a
+## Selected stop lit and ringed; the rest step back so the choice reads at a
 ## glance. Nothing dims while just browsing.
 func _refresh_selection_visuals(current_id: String) -> void:
 	for mission_id: String in _mission_buttons:
-		var button: Button = _mission_buttons[mission_id]
-		var selected: bool = mission_id == current_id
-		var frame: Panel = button.get_node_or_null(^"SelectionFrame") as Panel
-		if frame != null:
-			frame.visible = selected
-		var target: Color = Color.WHITE if (selected or current_id.is_empty()) else UNSELECTED_CARD_TINT
-		if ReduceMotion.enabled() or not button.is_inside_tree():
-			button.modulate = target
+		var stop: CampaignStop = _mission_buttons[mission_id]
+		stop.selected = mission_id == current_id
+		var target: Color = Color.WHITE if (stop.selected or current_id.is_empty()) else UNSELECTED_CARD_TINT
+		if ReduceMotion.enabled() or not stop.is_inside_tree():
+			stop.modulate = target
 		else:
-			button.create_tween().tween_property(button, "modulate", target, ShellChromeStyle.MOTION_SETTLE_SEC)
+			stop.create_tween().tween_property(stop, "modulate", target, ShellChromeStyle.MOTION_SETTLE_SEC)
 
 
 ## Outlined chrome button with side padding so left-aligned text doesn't sit
@@ -465,23 +460,19 @@ static func _padded_outline_stylebox() -> StyleBox:
 ## Selected = warm amber fill with a lit gold rule, idle = navy with a bronze
 ## rule -- a fill change, not colour of a line alone (filled-vs-outline
 ## convention). HD-2D skin frames since 2026-10-12.
-static func _mission_card_stylebox(selected: bool) -> StyleBox:
+static func _daily_stylebox(selected: bool) -> StyleBox:
 	var box: StyleBoxTexture = ShellChromeStyle.skin_button(&"hover" if selected else &"normal")
 	box.set_content_margin_all(10.0)
 	return box
 
 
 ## Card text: the map name, then one status line -- "Not yet cleared",
-## "Cleared: <highest tier>" (e.g. "Cleared: Ascension 2"), or which map
-## unlocks it. Amended 2026-11-03: per-tier best times used to sit here and
+## "Cleared: <highest tier>" (e.g. "Cleared: Ascension 2") or "Locked". Amended 2026-11-03: per-tier best times used to sit here and
 ## wrapped a fully cleared card to five lines under the medallion; they now
 ## show in the config panel for the selected difficulty (_best_time_label).
 func _mission_entry_text(entry: MissionEntry) -> String:
-	var prerequisite: String = mission_select.get_unlock_prerequisite(entry.mission_id)
-	if not prerequisite.is_empty():
-		var prerequisite_entry: MissionEntry = GGameDataRegistry.get_mission_entry(prerequisite)
-		var prerequisite_name: String = prerequisite_entry.display_name if prerequisite_entry != null else prerequisite
-		return "%s\n%s" % [entry.display_name, tr("MISSION_SELECT_LOCKED") % prerequisite_name]
+	if not mission_select.is_mission_unlocked(entry.mission_id):
+		return "%s\n%s" % [entry.display_name, tr("MISSION_SELECT_LOCKED_SHORT")]
 	var highest: int = mission_select.get_highest_completed_tier(entry.mission_id)
 	# Non-breaking spaces inside the tier name: the narrow card wrapped
 	# "Cleared: Ascension 2" with the "2" alone on its own line (live check).

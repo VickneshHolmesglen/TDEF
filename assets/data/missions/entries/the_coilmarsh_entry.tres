@@ -216,6 +216,7 @@ wave_config_path = "res://assets/data/waves/the_coilmarsh_waves.tres"
 base_wave_count = 10
 recommended_difficulty_tier = 3
 campaign_order = 10
+map_position = Vector2(0.25, 0.155)
 rubble_piles = 3
 lane_fork = true
 spawn_count = 1

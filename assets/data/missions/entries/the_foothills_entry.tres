@@ -207,6 +207,7 @@ mission_id = "the_foothills"
 display_name = "The Foothills"
 grid_config = SubResource("Resource_grid_foothills")
 campaign_order = 2
+map_position = Vector2(0.405, 0.82)
 hard_rule = &"blood_rush"
 nightmare_rule = &"rune_wards"
 wave_config_path = "res://assets/data/waves/the_foothills_waves.tres"

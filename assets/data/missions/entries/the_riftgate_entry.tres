@@ -216,6 +216,7 @@ wave_config_path = "res://assets/data/waves/the_riftgate_waves.tres"
 base_wave_count = 11
 recommended_difficulty_tier = 3
 campaign_order = 12
+map_position = Vector2(0.8, 0.15)
 spawn_count = 2
 path_winding = 0.7
 icon_path = "res://assets/art/ui/mission_card_the_riftgate.png"

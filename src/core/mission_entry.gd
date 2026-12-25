@@ -36,6 +36,10 @@ extends Resource
 ## order, ties broken by mission_id. 0 = unordered (sorts last). Added
 ## 2026-11-02 when the catalogue grew from 4 to 8 missions.
 @export var campaign_order: int = 0
+## Where the map sits on the campaign map (campaign-map spec 2026-12-26), as a
+## share of the map's width and height. tools/asset-pipeline/campaign_map.py
+## paints the country around it, so rerun that after a change.
+@export var map_position: Vector2 = Vector2(0.5, 0.5)
 ## Generated-path character (2026-11-03): every launch builds a new layout
 ## with MapGenerator; these shape it. spawn_count 1 or 2 (a second entrance
 ## whose lane merges into the main one); path_winding 0 (nearly straight) to
@@ -135,6 +139,8 @@ func validate() -> Array[String]:
 		errors.append("lane_fork needs spawn_count 1 (got %d)" % spawn_count)
 	if rubble_piles < 0:
 		errors.append("rubble_piles must be >= 0 (got %d)" % rubble_piles)
+	if not Rect2(0.0, 0.0, 1.0, 1.0).has_point(map_position):
+		errors.append("map_position must be in [0,1) (got %s)" % map_position)
 	if path_winding < 0.0 or path_winding > 1.0:
 		errors.append("path_winding must be in [0,1] (got %f)" % path_winding)
 	if recommended_difficulty_tier < 1 or recommended_difficulty_tier > 3:

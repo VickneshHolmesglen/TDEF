@@ -207,6 +207,7 @@ mission_id = "the_gap"
 display_name = "The Gap"
 grid_config = SubResource("Resource_grid_gap")
 campaign_order = 1
+map_position = Vector2(0.225, 0.77)
 hard_rule = &"forced_march"
 nightmare_rule = &"blood_bond"
 wave_config_path = "res://assets/data/waves/the_gap_waves.tres"

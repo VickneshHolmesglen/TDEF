@@ -207,6 +207,7 @@ mission_id = "the_hollow"
 display_name = "The Hollow"
 grid_config = SubResource("Resource_grid_hollow")
 campaign_order = 4
+map_position = Vector2(0.775, 0.82)
 hard_rule = &"restless_dead"
 nightmare_rule = &"blood_rush"
 wave_config_path = "res://assets/data/waves/the_hollow_waves.tres"

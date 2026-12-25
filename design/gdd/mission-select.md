@@ -238,6 +238,9 @@ forces.
 
 **Mission list presentation**
 
+> Superseded 2026-12-26: missions are stops on a painted campaign map
+> (`design/quick-specs/campaign-map-2026-12-26.md`). The list below is history.
+
 - Missions render as a vertical list of cards (not a diorama grid). Each card
   shows: mission name, a small flat environment-motif icon (silhouette-level,
   not a diorama render — e.g. a simplified tree-line glyph for a forest

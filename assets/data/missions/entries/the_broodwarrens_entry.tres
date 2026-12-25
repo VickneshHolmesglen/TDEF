@@ -216,6 +216,7 @@ wave_config_path = "res://assets/data/waves/the_broodwarrens_waves.tres"
 base_wave_count = 9
 recommended_difficulty_tier = 3
 campaign_order = 7
+map_position = Vector2(0.525, 0.51)
 rubble_piles = 3
 lane_fork = true
 icon_path = "res://assets/art/ui/mission_card_the_broodwarrens.png"

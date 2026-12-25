@@ -20,6 +20,7 @@ const RIM_TEXTURES: Array[Texture2D] = [
 ]
 
 static var _cache: Dictionary = {}
+static var _rects: Dictionary[int, Rect2] = {}
 
 
 ## `icon` with the rim for `level` (1 bronze, 2 silver, 3 gold) drawn on top;
@@ -50,6 +51,17 @@ static func apply(icon: Texture2D, level: int) -> Texture2D:
 	var texture: ImageTexture = ImageTexture.create_from_image(image)
 	_cache[key] = texture
 	return texture
+
+
+## Where the medallion sits on `icon`'s canvas (its visible area).
+static func medallion_rect(icon: Texture2D) -> Rect2:
+	var key: int = icon.get_rid().get_id()
+	if not _rects.has(key):
+		var image: Image = _rgba(icon.get_image())
+		var whole := Rect2(Vector2.ZERO, icon.get_size())
+		var used: Rect2 = Rect2(image.get_used_rect()).intersection(whole) if image != null else whole
+		_rects[key] = used if used.has_area() else whole
+	return _rects[key]
 
 
 ## A decompressed RGBA8 copy (card art is VRAM-compressed on import).

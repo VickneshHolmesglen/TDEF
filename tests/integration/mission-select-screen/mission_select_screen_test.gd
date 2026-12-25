@@ -43,7 +43,8 @@ func test_campaign_locked_map_card_is_disabled_and_names_its_prerequisite() -> v
 
 	var foothills: Button = _screen.call("get_mission_button", "the_foothills")
 	assert_bool(foothills.disabled).is_true()
-	assert_str(foothills.text).contains(tr("MISSION_SELECT_LOCKED") % "The Gap")
+	assert_str(foothills.text).contains(tr("MISSION_SELECT_LOCKED_SHORT"))
+	assert_str(foothills.tooltip_text).is_equal(tr("MISSION_SELECT_LOCKED") % "The Gap")
 	assert_bool((_screen.call("get_mission_button", "the_gap") as Button).disabled).is_false()
 
 
@@ -300,3 +301,76 @@ func test_daily_card_is_first_and_selects_todays_setup() -> void:
 		assert_str(rules.text).contains(tr(RunTwists.desc_key(twist)))
 	assert_bool(daily.button_pressed).is_true()
 	assert_bool((_screen.call("get_mission_button", MISSION_THE_GAP) as Button).button_pressed).is_false()
+
+
+# Campaign map (design/quick-specs/campaign-map-2026-12-26.md)
+func test_campaign_map_road_reaches_the_newest_open_map() -> void:
+	_rebuild_with_locks([[MISSION_THE_GAP, 1], ["the_foothills", 2]])
+
+	var map: CampaignMap = _screen.call("get_campaign_map")
+	assert_int(map.get_open_count()).is_equal(3)
+	assert_object(map.get_next_stop()).is_same(_screen.call("get_mission_button", "the_narrows"))
+
+
+func test_campaign_map_progress_counts_each_map_once_with_its_best_stars() -> void:
+	GMissionSelect.record_completion("the_foothills", 1, 100.0, 2)
+	GMissionSelect.record_completion(MISSION_THE_GAP, 1, 100.0, 3)
+	GMissionSelect.record_completion(MISSION_THE_GAP, 2, 100.0, 1)
+	_rebuild_with_locks([])
+
+	var label: Label = _screen.call("get_progress_label")
+	assert_str(label.text).is_equal(tr("MISSION_SELECT_PROGRESS") % [2, 12, 5, 36])
+
+
+func test_campaign_map_stops_stay_on_the_map_and_never_overlap() -> void:
+	_screen.size = Vector2(1280.0, 720.0)
+	await _runner.simulate_frames(3)
+
+	var map: CampaignMap = _screen.call("get_campaign_map")
+	var rects: Array[Rect2] = []
+	for mission_id: String in GGameDataRegistry.get_all_mission_entries():
+		rects.append((_screen.call("get_mission_button", mission_id) as Control).get_rect())
+	for i: int in rects.size():
+		assert_bool(Rect2(Vector2.ZERO, map.size).encloses(rects[i])).is_true()
+		for j: int in i:
+			assert_bool(rects[i].intersects(rects[j])).override_failure_message("%s overlaps %s" % [rects[i], rects[j]]).is_false()
+
+
+func test_campaign_map_stop_keeps_its_size_with_the_longest_status() -> void:
+	_rebuild_with_locks([[MISSION_THE_GAP, DifficultyRewards.MAX_TIER]])
+	await _runner.simulate_frames(2)
+
+	assert_vector((_screen.call("get_mission_button", MISSION_THE_GAP) as Control).size).is_equal(CampaignStop.STOP_SIZE)
+
+
+func test_campaign_map_arrow_keys_step_to_the_neighbouring_stop() -> void:
+	_screen.size = Vector2(1280.0, 720.0)
+	await _runner.simulate_frames(3)
+
+	var neighbour: Callable = func(mission_id: String, side: Side) -> StringName:
+		var stop: Control = _screen.call("get_mission_button", mission_id)
+		return stop.get_node(stop.get_focus_neighbor(side)).name
+	assert_str(neighbour.call("the_gap", SIDE_RIGHT)).is_equal("Mission_the_foothills")
+	assert_str(neighbour.call("the_foothills", SIDE_LEFT)).is_equal("Mission_the_gap")
+	assert_str(neighbour.call("the_hollow", SIDE_TOP)).is_equal("Mission_the_mirefen")
+	assert_str(neighbour.call("the_broodwarrens", SIDE_TOP)).is_equal("Mission_the_shardplain")
+	assert_str(neighbour.call("the_ashfields", SIDE_BOTTOM)).is_equal("Mission_the_hollow")
+
+
+func test_campaign_map_uncleared_stop_shows_no_stars() -> void:
+	_rebuild_with_locks([[MISSION_THE_GAP, 1]])
+
+	var stars_on: Callable = func(mission_id: String) -> int:
+		return (_screen.call("get_mission_button", mission_id) as Control).find_children("*", "StarRow", true, false).size()
+	assert_int(stars_on.call(MISSION_THE_GAP)).is_equal(1)
+	assert_int(stars_on.call("the_foothills")).is_equal(0)
+
+
+func test_campaign_map_road_passes_through_every_stop() -> void:
+	var points := PackedVector2Array([Vector2(0, 0), Vector2(100, 40), Vector2(200, 0)])
+
+	var road: PackedVector2Array = CampaignMap.road_through(points)
+
+	assert_int(road.size()).is_equal(2 * CampaignMap.STEPS_PER_LEG + 1)
+	for i: int in points.size():
+		assert_vector(road[i * CampaignMap.STEPS_PER_LEG]).is_equal_approx(points[i], Vector2(0.01, 0.01))
