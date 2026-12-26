@@ -134,7 +134,7 @@ Sanctuary and progression
   - [x] 1. The system, Headsman's Axe (Goblin Warlord) and Ogre's Maul (Cairn Ogre). Done 2026-12-27.
   - [x] 2. Boulderback (the_narrows): Rockslide Ramp. Hollowbark Elder (the_hollow): Wraithwood. Done 2026-12-27.
   - [x] 3. Pyrewing (the_ashfields): Emberwing Roost. Mire Matriarch (the_mirefen): Mire Maw. Done 2026-12-27.
-  - [ ] 4. Warren Queen (the_broodwarrens) and Gloamhart (the_duskwood).
+  - [x] 4. Warren Queen (the_broodwarrens): Brood Nest. Gloamhart (the_duskwood): Duskbinder. Done 2026-12-27.
   - [ ] 5. Twinhead Warden (the_twinpass) and Sporemaw (the_coilmarsh).
   - [ ] 6. Prismhorn (the_shardplain) and Rift Sentinel (the_riftgate).
 - [ ] Rune and socket glow effects on equipment.
@@ -193,6 +193,7 @@ Controls, comfort and accessibility
 ## Found
 
 - [ ] Emberwing Roost and Mire Maw follow-ups: their strength next to the older towers is unmeasured, the tongue and spit sounds are quieter copies of monster sounds and have not been listened to, the moth's bite has no sound of its own, the Wide Wings and Strong Acid branches have not been seen live, no gamepad try.
+- [ ] Brood Nest and Duskbinder follow-ups: their strength next to the older towers is unmeasured (the Duskbinder adds up to 60% to every other tower's hits on four monsters, so check it first), both sounds are quieter copies of existing ones and have not been listened to, the tower card doesn't show how many eggs are waiting, the wave's own skitterlings look alike apart from the amber ring, Early Hatch has not been seen live, no gamepad or Reduce Motion try.
 - [ ] A killed boss is announced twice: `MonsterManager._on_wave_completed` still finds it in `active_monsters` and sends `boss_died` "force_removed" and `monster_died` "wave_end" just before the real kill. Listeners skip "wave_end", so nothing visible is known to break. Other monsters killed in the same tick as the boss are only announced as "wave_end", so their kills are not credited.
 - [ ] Seen once, when a test driver ended a wave during a boss entrance: the dotted route was offset from the ground. Not reproduced in normal play.
 - [ ] Rockslide Ramp and Wraithwood follow-ups: their strength next to the older towers is unmeasured, their two sounds are quieter copies of the map boulder and a rune chime and have not been listened to, the spirit count is not shown on the tower card, and their four upgrade branches were not looked at in a mission (found 2026-12-27).
