@@ -1190,3 +1190,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: the first live run wrote to them by mistake (it overwrote slot 2 and added a checkpoint to slot 0). Both were undone from the backup taken just before, and all three slots match it. Driver deleted.
 - Commit: 08fec2fc
 - Follow-ups: Found: achievement follow-ups (marks unmeasured, borrowed sounds, gamepad untried).
+
+## 2026-12-27 05:18 done — Records tab in the Hall of Deeds
+- Item: Queue, Sanctuary and progression: "Statistics screen: total kills, gold earned, favourite tower". The Hero respawn item above it is still `needs-user`.
+- Change: the Castle's Hall of Deeds has a fifth tab, Records. It shows your favourite tower (turning slowly), most hunted monster (walking) and favourite map, over ten lifetime numbers: time in battle, missions fought and won, waves, gold earned, monsters slain, hero kills, bosses, monsters that got past you and towers built. Counted in achievements.gd, drawn by the new records_page.gd; TowerPlacedEvent now carries the blueprint id. Spec design/quick-specs/records-2026-12-27.md.
+- Design call: it is a tab in the hall instead of a screen of its own, because the hall already keeps lifetime totals. Undone towers, starting gold and refunds do not count, and a mission counts from its first wave.
+- Balance effect: none.
+- Saves: same format, with new entries among the achievement totals. On an older save monsters, waves, bosses and hero kills go on from what the achievements counted; the other numbers and the favourites start at 0.
+- Proof: import pass run. 8 new test cases. Achievements, Sanctuary UI, localization, tower and both mission scene folders: 488 cases, 0 errors / 0 failures. Live in a real window at 1280x720: part of a mission on The Gap with five towers placed and one undone counted four built, credited the kills to the right tower, and the clock stood still while paused. Mouse clicks then opened the hall and the tab. Screenshots checked for that run, an empty page, very large numbers and a flying monster; they led to smoother 3D pictures and a "?" on empty cards. No errors in the log. Not tried live: a win, a real older save, a tower the player assembled, a gamepad, Reduce Motion, other window sizes.
+- Real saves: the live runs used the test folder, not the real saves, which match their backup. Driver deleted.
+- Commit: 40cf401f
+- Follow-ups: Found: records follow-ups (older saves start at 0 without saying so, small monster picture, no hero favourite, gamepad untried).
