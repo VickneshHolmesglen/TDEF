@@ -140,10 +140,13 @@ func _exit_tree() -> void:
 ##   35            | Encyclopedia        | src/core/encyclopedia/encyclopedia.gd
 ##   36            | Tower Assembly      | src/core/tower_assembly/tower_assembly.gd
 ##   37            | Hero Skill Tree     | src/core/hero_skill_tree/hero_skill_tree.gd
+##   38            | Sanctuary Gold      | src/core/resource_economy/sanctuary_gold.gd
+##   39            | Bounty Board        | src/core/bounties/bounty_board.gd
+##   40            | Achievements        | src/core/achievements/achievements.gd
 ##
-## All 15 values are distinct and fall within the Core band (10-49) — no
+## All 18 values are distinct and fall within the Core band (10-49) — no
 ## collisions, confirmed by direct grep of every `RESTORE_ORDER` constant in
-## `src/` (2026-09-02). This is real, ascending, cross-system verification of
+## `src/` (2026-12-27). This is real, ascending, cross-system verification of
 ## ADR-0003's ordering claim, not just Inventory-before-Hero's original
 ## 2-system case — see
 ## tests/unit/save_persistence/save_persistence_restore_test.gd's ordering

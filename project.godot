@@ -38,6 +38,7 @@ GEncyclopedia="*res://src/core/encyclopedia/encyclopedia.gd"
 GTarot="*res://src/core/tarot/tarot.gd"
 GSanctuaryGold="*res://src/core/resource_economy/sanctuary_gold.gd"
 GBountyBoard="*res://src/core/bounties/bounty_board.gd"
+GAchievements="*res://src/core/achievements/achievements.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [debug]

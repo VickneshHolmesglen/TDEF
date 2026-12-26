@@ -4,7 +4,7 @@ SANCTUARY_GOLD_TOOLTIP,"Sanctuary gold: banked from mission gold, spent at the E
 SANCTUARY_BUILDING_PROMPT,"Your sanctuary grows with you. Hover or select a building to see its progress, click to go there."
 SANCTUARY_BUILDING_INFO,%s · Tier %d/5 · %d%% · %s
 SANCTUARY_BUILDING_CASTLE,Castle
-SANCTUARY_BUILDING_CASTLE_HINT,grows with everything you build
+SANCTUARY_BUILDING_CASTLE_HINT,grows with everything you build and keeps your medals in the Hall of Deeds
 SANCTUARY_BUILDING_ARMOURY,Armoury
 SANCTUARY_BUILDING_ARMOURY_HINT,grows with inventory expansions and recipes discovered
 SANCTUARY_BUILDING_MENAGERIE,Menagerie
@@ -828,3 +828,67 @@ BOUNTY_CLOSE,Close
 HUD_TOAST_BOUNTY_DONE,Bounty finished: %s
 OUTCOME_BOUNTY,"Bounty finished: %s. Collect it at the Bounty Board."
 PAUSE_BOUNTIES,Open bounties
+ACHV_MONSTER_SLAYER_TITLE,Monster Slayer
+ACHV_MONSTER_SLAYER_TASK,Defeat %d monsters
+ACHV_GIANT_KILLER_TITLE,Giant Killer
+ACHV_GIANT_KILLER_TASK,Defeat %d bosses
+ACHV_CAPTAINS_BANE_TITLE,Captain's Bane
+ACHV_CAPTAINS_BANE_TASK,Defeat %d captains
+ACHV_ALCHEMIST_TITLE,Alchemist
+ACHV_ALCHEMIST_TASK,Set off %d elemental reactions
+ACHV_OLD_GUARD_TITLE,The Old Guard
+ACHV_OLD_GUARD_TASK,Raise %d towers to the highest veteran rank
+ACHV_HOLD_THE_LINE_TITLE,Hold the Line
+ACHV_HOLD_THE_LINE_TASK,Clear %d waves
+ACHV_OWN_TWO_HANDS_TITLE,Own Two Hands
+ACHV_OWN_TWO_HANDS_TASK,Defeat %d monsters with your hero
+ACHV_UNTOUCHABLE_TITLE,Untouchable
+ACHV_UNTOUCHABLE_TASK,Roll through %d blows
+ACHV_FULL_POWER_TITLE,Full Power
+ACHV_FULL_POWER_TASK,Unleash your Ultimate %d times
+ACHV_BIG_BANG_TITLE,Big Bang
+ACHV_BIG_BANG_TASK,"Hit three or more monsters with one bomb, %d times"
+ACHV_NOT_TODAY_TITLE,Not Today
+ACHV_NOT_TODAY_TASK,Boss Wraths broken off: %d
+ACHV_SEASONED_TITLE,Seasoned
+ACHV_SEASONED_TASK,Reach hero level %d
+ACHV_PATHFINDER_TITLE,Pathfinder
+ACHV_PATHFINDER_TASK,Clear %d maps
+ACHV_STARGAZER_TITLE,Stargazer
+ACHV_STARGAZER_TASK,Earn %d stars
+ACHV_HARD_ROAD_TITLE,The Hard Road
+ACHV_HARD_ROAD_TASK,Maps cleared on Hard or above: %d
+ACHV_NIGHTMARE_WALKER_TITLE,Nightmare Walker
+ACHV_NIGHTMARE_WALKER_TASK,Maps cleared on Nightmare or above: %d
+ACHV_NO_END_IN_SIGHT_TITLE,No End in Sight
+ACHV_NO_END_IN_SIGHT_TASK,Reach wave %d in an Endless run
+ACHV_SPECIAL_ORDERS_TITLE,Special Orders
+ACHV_SPECIAL_ORDERS_TASK,"Night, Escort or Two Gates missions won: %d"
+ACHV_BOUNTY_HUNTER_TITLE,Bounty Hunter
+ACHV_BOUNTY_HUNTER_TASK,Collect %d bounties
+ACHV_BEYOND_THE_CALL_TITLE,Beyond the Call
+ACHV_BEYOND_THE_CALL_TASK,Meet %d bonus objectives
+ACHV_MASTER_SMITH_TITLE,Master Smith
+ACHV_MASTER_SMITH_TASK,Craft %d tower parts or pieces of gear
+ACHV_CREATURE_KEEPER_TITLE,Creature Keeper
+ACHV_CREATURE_KEEPER_TASK,Welcome %d kinds of creature to the Menagerie
+ACHV_MASTER_BUILDER_TITLE,Master Builder
+ACHV_MASTER_BUILDER_TASK,Finish %d techs and structures in the Keep
+ACHV_CURIOUS_MIND_TITLE,Curious Mind
+ACHV_CURIOUS_MIND_TASK,Make %d discoveries
+ACHV_HALL_NAME,Hall of Deeds
+ACHV_TAB_BATTLE,Battle
+ACHV_TAB_HERO,Hero
+ACHV_TAB_CAMPAIGN,Campaign
+ACHV_TAB_SANCTUARY,Sanctuary
+ACHV_MEDAL_BRONZE,Bronze medal
+ACHV_MEDAL_SILVER,Silver medal
+ACHV_MEDAL_GOLD,Gold medal
+ACHV_MEDAL_LINE,%s: %s
+ACHV_MEDAL_TOTAL,%d / %d medals
+ACHV_COLLECT,Collect %d gold
+ACHV_MEDAL_PAY,"Medals pay %d gold for bronze, %d for silver and %d for gold."
+ACHV_COMPLETE,Complete
+OUTCOME_ACHIEVEMENT,Collect at the Castle: %s
+OUTCOME_ACHIEVEMENTS,%d medals won. Collect them at the Castle.
+SANCTUARY_CASTLE_INFO_MEDALS,Castle · Medals waiting in the Hall of Deeds: %d. Go in to collect them.

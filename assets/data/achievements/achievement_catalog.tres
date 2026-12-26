@@ -1,0 +1,201 @@
+[gd_resource type="Resource" script_class="AchievementCatalog" load_steps=27 format=3]
+
+[ext_resource type="Script" path="res://src/core/achievements/achievement_catalog.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/achievements/achievement_resource.gd" id="2"]
+
+[sub_resource type="Resource" id="monster_slayer"]
+script = ExtResource("2")
+achievement_id = &"monster_slayer"
+category = 0
+counts = &"kills"
+targets = PackedInt32Array(250, 2500, 10000)
+icon_path = "res://assets/art/items/steel_greatsword.png"
+
+[sub_resource type="Resource" id="giant_killer"]
+script = ExtResource("2")
+achievement_id = &"giant_killer"
+category = 0
+counts = &"boss_kills"
+targets = PackedInt32Array(3, 25, 100)
+icon_path = "res://assets/art/items/warlord_emblem.png"
+
+[sub_resource type="Resource" id="captains_bane"]
+script = ExtResource("2")
+achievement_id = &"captains_bane"
+category = 0
+counts = &"captains"
+targets = PackedInt32Array(3, 20, 60)
+icon_path = "res://assets/art/items/sup_warlords_banner.png"
+
+[sub_resource type="Resource" id="alchemist"]
+script = ExtResource("2")
+achievement_id = &"alchemist"
+category = 0
+counts = &"reactions"
+targets = PackedInt32Array(50, 500, 2500)
+icon_path = "res://assets/art/items/elem_firestorm.png"
+
+[sub_resource type="Resource" id="old_guard"]
+script = ExtResource("2")
+achievement_id = &"old_guard"
+category = 0
+counts = &"veterans"
+targets = PackedInt32Array(5, 40, 150)
+icon_path = "res://assets/art/towers3d/icons/rank_2.png"
+
+[sub_resource type="Resource" id="hold_the_line"]
+script = ExtResource("2")
+achievement_id = &"hold_the_line"
+category = 0
+counts = &"waves"
+targets = PackedInt32Array(50, 500, 1500)
+icon_path = "res://assets/art/items/phys_bulwark.png"
+
+[sub_resource type="Resource" id="own_two_hands"]
+script = ExtResource("2")
+achievement_id = &"own_two_hands"
+category = 1
+counts = &"hero_kills"
+targets = PackedInt32Array(100, 1000, 4000)
+icon_path = "res://assets/art/items/phys_siegebreaker.png"
+
+[sub_resource type="Resource" id="untouchable"]
+script = ExtResource("2")
+achievement_id = &"untouchable"
+category = 1
+counts = &"dodges"
+targets = PackedInt32Array(10, 75, 300)
+icon_path = "res://assets/art/items/traveler_boots.png"
+
+[sub_resource type="Resource" id="full_power"]
+script = ExtResource("2")
+achievement_id = &"full_power"
+category = 1
+counts = &"ultimates"
+targets = PackedInt32Array(5, 50, 250)
+icon_path = "res://assets/art/items/elem_arcane.png"
+
+[sub_resource type="Resource" id="big_bang"]
+script = ExtResource("2")
+achievement_id = &"big_bang"
+category = 1
+counts = &"big_blasts"
+targets = PackedInt32Array(5, 30, 100)
+icon_path = "res://assets/art/items/rng_explosive_shot.png"
+
+[sub_resource type="Resource" id="not_today"]
+script = ExtResource("2")
+achievement_id = &"not_today"
+category = 1
+counts = &"wraths_broken"
+targets = PackedInt32Array(1, 10, 40)
+icon_path = "res://assets/art/items/phys_last_stand.png"
+
+[sub_resource type="Resource" id="seasoned"]
+script = ExtResource("2")
+achievement_id = &"seasoned"
+category = 1
+counts = &"hero_level"
+targets = PackedInt32Array(10, 25, 50)
+icon_path = "res://assets/art/items/ascendant_crown.png"
+
+[sub_resource type="Resource" id="pathfinder"]
+script = ExtResource("2")
+achievement_id = &"pathfinder"
+category = 2
+counts = &"maps"
+targets = PackedInt32Array(3, 8, 12)
+icon_path = "res://assets/art/items/travelers_bedroll.png"
+
+[sub_resource type="Resource" id="stargazer"]
+script = ExtResource("2")
+achievement_id = &"stargazer"
+category = 2
+counts = &"stars"
+targets = PackedInt32Array(9, 36, 90)
+icon_path = "res://assets/art/items/ascendant_pendant.png"
+
+[sub_resource type="Resource" id="hard_road"]
+script = ExtResource("2")
+achievement_id = &"hard_road"
+category = 2
+counts = &"hard_maps"
+targets = PackedInt32Array(1, 6, 12)
+icon_path = "res://assets/art/items/warlords_greaves.png"
+
+[sub_resource type="Resource" id="nightmare_walker"]
+script = ExtResource("2")
+achievement_id = &"nightmare_walker"
+category = 2
+counts = &"nightmare_maps"
+targets = PackedInt32Array(1, 6, 12)
+icon_path = "res://assets/art/items/rift_fang.png"
+
+[sub_resource type="Resource" id="no_end_in_sight"]
+script = ExtResource("2")
+achievement_id = &"no_end_in_sight"
+category = 2
+counts = &"endless_wave"
+targets = PackedInt32Array(15, 25, 40)
+icon_path = "res://assets/art/items/elem_static_field.png"
+
+[sub_resource type="Resource" id="special_orders"]
+script = ExtResource("2")
+achievement_id = &"special_orders"
+category = 2
+counts = &"special_wins"
+targets = PackedInt32Array(1, 10, 30)
+icon_path = "res://assets/art/items/sup_rally.png"
+
+[sub_resource type="Resource" id="bounty_hunter"]
+script = ExtResource("2")
+achievement_id = &"bounty_hunter"
+category = 3
+counts = &"bounties"
+targets = PackedInt32Array(3, 20, 75)
+icon_path = "res://assets/art/items/rng_hunters_mark_shot.png"
+
+[sub_resource type="Resource" id="beyond_the_call"]
+script = ExtResource("2")
+achievement_id = &"beyond_the_call"
+category = 3
+counts = &"objectives"
+targets = PackedInt32Array(3, 15, 40)
+icon_path = "res://assets/art/items/lucky_charm_trinket.png"
+
+[sub_resource type="Resource" id="master_smith"]
+script = ExtResource("2")
+achievement_id = &"master_smith"
+category = 3
+counts = &"crafted"
+targets = PackedInt32Array(3, 25, 75)
+icon_path = "res://assets/art/items/steelwrought_helm.png"
+
+[sub_resource type="Resource" id="creature_keeper"]
+script = ExtResource("2")
+achievement_id = &"creature_keeper"
+category = 3
+counts = &"species"
+targets = PackedInt32Array(2, 4, 5)
+icon_path = "res://assets/art/items/menagerie_lure.png"
+
+[sub_resource type="Resource" id="master_builder"]
+script = ExtResource("2")
+achievement_id = &"master_builder"
+category = 3
+counts = &"keep_works"
+targets = PackedInt32Array(3, 8, 14)
+icon_path = "res://assets/art/items/iron_foundation_component.png"
+
+[sub_resource type="Resource" id="curious_mind"]
+script = ExtResource("2")
+achievement_id = &"curious_mind"
+category = 3
+counts = &"discoveries"
+targets = PackedInt32Array(10, 30, 60)
+icon_path = "res://assets/art/items/refined_essence.png"
+
+[resource]
+script = ExtResource("1")
+achievements = Array[ExtResource("2")]([SubResource("monster_slayer"), SubResource("giant_killer"), SubResource("captains_bane"), SubResource("alchemist"), SubResource("old_guard"), SubResource("hold_the_line"), SubResource("own_two_hands"), SubResource("untouchable"), SubResource("full_power"), SubResource("big_bang"), SubResource("not_today"), SubResource("seasoned"), SubResource("pathfinder"), SubResource("stargazer"), SubResource("hard_road"), SubResource("nightmare_walker"), SubResource("no_end_in_sight"), SubResource("special_orders"), SubResource("bounty_hunter"), SubResource("beyond_the_call"), SubResource("master_smith"), SubResource("creature_keeper"), SubResource("master_builder"), SubResource("curious_mind")])
+medal_gold = PackedInt32Array(15, 40, 100)

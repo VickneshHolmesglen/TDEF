@@ -461,6 +461,16 @@ signal bounty_completed(bounty_id: StringName)
 ## subscribers: audio.
 signal bounty_collected(bounty_id: StringName)
 
+## Achievements (achievements spec 2026-12-26): a medal was won and waits in the
+## Castle. `medal`: 0 bronze, 1 silver, 2 gold. Emitted by: Achievements, not for
+## medals an older save already deserves on load. Key subscribers: MissionHud
+## (toast), Mission Outcome screen, audio, Diorama (badge).
+signal achievement_medal_won(achievement_id: StringName, medal: int)
+
+## Every waiting medal was paid out in the Hall of Deeds. Emitted by:
+## Achievements. Key subscribers: audio.
+signal achievements_collected(gold: int)
+
 ## Building reactions (2026-12-26): the player pressed a Sanctuary town
 ## building. Emitted by: Diorama. Key subscribers: audio (each has its own cue).
 signal sanctuary_building_pressed(building_id: StringName)

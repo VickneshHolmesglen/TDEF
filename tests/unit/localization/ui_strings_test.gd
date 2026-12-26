@@ -72,6 +72,13 @@ const EXPECTED_PLACEHOLDERS: Dictionary = {
 	"MISSION_SELECT_OBJECTIVE_COUNT": 1,
 	"BOUNTY_BOARD_INFO_DONE": 1,
 	"HUD_TOAST_BOUNTY_DONE": 1,
+	"ACHV_MEDAL_LINE": 2,
+	"ACHV_MEDAL_TOTAL": 2,
+	"ACHV_MEDAL_PAY": 3,
+	"ACHV_COLLECT": 1,
+	"OUTCOME_ACHIEVEMENT": 1,
+	"OUTCOME_ACHIEVEMENTS": 1,
+	"SANCTUARY_CASTLE_INFO_MEDALS": 1,
 	"MISSION_SELECT_TIER_NORMAL": 0,
 	"MISSION_SELECT_TIER_HARD": 0,
 	"MISSION_SELECT_TIER_BRUTAL": 0,
@@ -89,6 +96,10 @@ const EXPECTED_PLACEHOLDERS: Dictionary = {
 
 ## file -> old literals that must no longer appear.
 const REMOVED_LITERALS: Dictionary = {
+	# Added 2026-12-26 for their keys; they never held literals.
+	"res://src/core/achievements/achievements.gd": [],
+	"res://src/presentation/sanctuary_ui/hall_of_deeds_panel.gd": [],
+	"res://src/presentation/mission_outcome/mission_outcome_screen.gd": [],
 	"res://src/presentation/mission_hud/mission_hud.gd": [
 		"\"Tower %d: %d/%d\"", "\"Hero HP: %d/%d\"", "\"BOSS %s: %d/%d\"", "\"Breaches: %d\"",
 		"\"Wave: %d/%d\"", "\"Wave incoming: %ds\"", "\"Could not pick up", "\"Skill Learned: %s\"",

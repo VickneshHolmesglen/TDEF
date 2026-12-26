@@ -144,6 +144,8 @@ var _town_info_label: Label = null
 ## no progress of its own: it opens a panel over the town.
 var _bounty_view: BountyBoardView = null
 var _bounty_panel: BountyPanel = null
+## What the Castle opens instead of a room: the achievements (2026-12-26).
+var _hall_panel: HallOfDeedsPanel = null
 ## Progress events that can raise a building's tier (spec §4).
 var _town_refresh_signals: Array[Signal] = []
 
@@ -183,6 +185,7 @@ func _exit_tree() -> void:
 		if sig.is_connected(_on_town_progress_event):
 			sig.disconnect(_on_town_progress_event)
 	GEventBus.sanctuary_state_restored.disconnect(_on_sanctuary_state_restored)
+	GEventBus.achievement_medal_won.disconnect(_on_achievement_medal_won)
 	GEventBus.sanctuary_structure_built.disconnect(_on_sanctuary_structure_built)
 	GEventBus.creature_acquired.disconnect(_on_habitat_composition_changed)
 	GEventBus.creature_happiness_changed.disconnect(_on_creature_happiness_changed)
@@ -341,7 +344,7 @@ func refresh_town(animate: bool = true) -> void:
 		if rose and animate:
 			_town_views[id].play_tier_up()
 			grew = true
-	_bounty_view.set_waiting(GBountyBoard.done_count())
+	_refresh_badges()
 	if _town_backdrop != null and _town_backdrop.get_hero_walker() != null:
 		_town_backdrop.get_hero_walker().set_blockers(_town_hero_blockers())
 	if _town_backdrop != null and _town_backdrop.get_creature_roamer() != null:
@@ -405,7 +408,7 @@ func _on_town_visibility_changed() -> void:
 
 ## The building reacts, and its room opens a beat later. Pressing it again
 ## during the beat, or playing with reduced motion, opens the room at once.
-## The Castle has no room: the townsfolk cheer instead.
+## The townsfolk cheer for the Castle, which opens the Hall of Deeds.
 func _on_town_building_pressed(building_id: StringName) -> void:
 	var view: TownBuildingView = _town_views.get(building_id)
 	if view == null:
@@ -419,7 +422,7 @@ func _on_town_building_pressed(building_id: StringName) -> void:
 	if view.building.target_state == &"":
 		if _town_backdrop != null and _town_backdrop.get_villagers() != null:
 			_town_backdrop.get_villagers().cheer()
-	elif ReduceMotion.enabled():
+	if ReduceMotion.enabled():
 		_open_room(building_id)
 	else:
 		_opening_building = building_id
@@ -438,8 +441,12 @@ func _build_bounty_board(town: Node2D) -> void:
 	_bounty_view.focus_exited.connect(_show_town_prompt)
 	town.add_child(_bounty_view)
 	_bounty_panel = BountyPanel.new()
-	_bounty_panel.closed.connect(_on_bounty_panel_closed)
+	_bounty_panel.closed.connect(_on_panel_closed.bind(_bounty_view))
 	add_child(_bounty_panel)
+	_hall_panel = HallOfDeedsPanel.new()
+	_hall_panel.closed.connect(_on_panel_closed.bind(_town_views[&"castle"]))
+	add_child(_hall_panel)
+	GEventBus.achievement_medal_won.connect(_on_achievement_medal_won)
 	GEventBus.sanctuary_state_restored.connect(_on_sanctuary_state_restored)
 
 
@@ -447,21 +454,35 @@ func _on_bounty_board_pressed() -> void:
 	_cancel_opening()
 	_bounty_view.play_reaction()
 	GEventBus.sanctuary_building_pressed.emit(_bounty_view.building.building_id)
+	_open_panel(_bounty_panel)
+
+
+func _open_panel(panel: TownPanel) -> void:
 	_set_town_focusable(false)
-	_bounty_panel.move_to_front()
-	_bounty_panel.open()
+	panel.move_to_front()
+	panel.open()
 
 
-func _on_bounty_panel_closed() -> void:
+func _on_panel_closed(from: TownBuildingView) -> void:
 	_set_town_focusable(true)
-	_bounty_view.set_waiting(GBountyBoard.done_count())
+	_refresh_badges()
 	if is_visible_in_tree():
-		_bounty_view.grab_focus()
+		from.grab_focus()
 
 
-## A loaded save brings its own bounties.
-func _on_sanctuary_state_restored(_save_slot: int) -> void:
+## How much waits to be collected at the board and in the Castle.
+func _refresh_badges() -> void:
 	_bounty_view.set_waiting(GBountyBoard.done_count())
+	_town_views[&"castle"].set_waiting(GAchievements.waiting_count())
+
+
+func _on_achievement_medal_won(_achievement_id: StringName, _medal: int) -> void:
+	_refresh_badges()
+
+
+## A loaded save brings its own bounties and medals.
+func _on_sanctuary_state_restored(_save_slot: int) -> void:
+	_refresh_badges()
 
 
 ## Keyboard and gamepad focus stays off the town while the panel covers it.
@@ -484,8 +505,15 @@ func get_bounty_panel() -> BountyPanel:
 	return _bounty_panel
 
 
+func get_hall_panel() -> HallOfDeedsPanel:
+	return _hall_panel
+
+
 func _open_room(building_id: StringName) -> void:
 	_cancel_opening()
+	if _town_views[building_id].building.target_state == &"":
+		_open_panel(_hall_panel)
+		return
 	building_selected.emit(_town_views[building_id].building.target_state)
 
 
@@ -541,6 +569,9 @@ func _build_town_info_strip() -> PanelContainer:
 func _show_town_info(building_id: StringName) -> void:
 	var view: TownBuildingView = _town_views.get(building_id)
 	if view == null or _town_info_label == null:
+		return
+	if view.get_waiting() > 0:
+		_town_info_label.text = tr("SANCTUARY_CASTLE_INFO_MEDALS") % view.get_waiting()
 		return
 	_town_info_label.text = tr("SANCTUARY_BUILDING_INFO") % [tr(view.building.name_key), view.tier,
 		roundi(view.score * 100.0), tr(view.building.hint_key)]

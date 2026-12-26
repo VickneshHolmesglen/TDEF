@@ -1,0 +1,180 @@
+## Achievements (design/quick-specs/achievements-2026-12-26.md): what each total
+## counts, winning medals, paying them once, older saves, and saving.
+extends GdUnitTestSuite
+
+var _select: MissionSelect
+var _gold: SanctuaryGold
+var _book: Encyclopedia
+var _keep: DefenseBuilding
+var _achv: Achievements
+var _won: Array[String] = []
+
+
+## Not in the tree: nodes stay off the real save system and event bus.
+func before_test() -> void:
+	_select = auto_free(MissionSelect.new())
+	_gold = auto_free(SanctuaryGold.new())
+	_book = auto_free(Encyclopedia.new())
+	_keep = auto_free(DefenseBuilding.new())
+	_achv = _make()
+	_won.clear()
+	GEventBus.achievement_medal_won.connect(_on_won)
+
+
+func after_test() -> void:
+	GEventBus.achievement_medal_won.disconnect(_on_won)
+
+
+func _on_won(id: StringName, medal: int) -> void:
+	_won.append("%s %d" % [id, medal])
+
+
+func _make() -> Achievements:
+	var achv: Achievements = auto_free(Achievements.new())
+	achv.mission_select = _select
+	achv.sanctuary_gold = _gold
+	achv.encyclopedia = _book
+	achv.defense_building = _keep
+	return achv
+
+
+func _find(id: StringName) -> AchievementResource:
+	return _achv.get_catalog().find(id)
+
+
+func _death(source: String, tier: int = 0) -> MonsterDiedEvent:
+	var event := MonsterDiedEvent.new()
+	event.monster_id = &"goblin_runner"
+	event.kill_source = source
+	event.tier = tier
+	return event
+
+
+func test_achievements_catalog_is_valid_and_every_text_exists() -> void:
+	var catalog: AchievementCatalog = _achv.get_catalog()
+	var seen: Dictionary[StringName, bool] = {}
+	assert_int(catalog.medal_gold.size()).is_equal(Achievements.MEDAL_COUNT)
+	for achievement: AchievementResource in catalog.achievements:
+		assert_array(Array(achievement.validate())).is_empty()
+		assert_bool(seen.has(achievement.achievement_id)).is_false()
+		seen[achievement.achievement_id] = true
+		assert_bool(Achievements.STATS.has(achievement.counts)).override_failure_message("unknown stat %s" % achievement.counts).is_true()
+		assert_str(achievement.title()).is_not_empty().not_contains("ACHV_")
+		for medals: int in Achievements.MEDAL_COUNT + 1:
+			assert_str(achievement.task(medals)).not_contains("ACHV_").not_contains("%") \
+				.contains(str(achievement.targets[mini(medals, 2)]))
+	for category: int in AchievementResource.Category.values():
+		assert_int(catalog.in_category(category).size()).is_equal(6)
+
+
+func test_achievements_marks_fit_what_the_game_holds() -> void:
+	var maps: int = GGameDataRegistry.get_all_mission_entries().size()
+	for id: StringName in [&"pathfinder", &"hard_road", &"nightmare_walker"]:
+		assert_int(_find(id).targets[2]).is_equal(maps)
+	assert_int(_find(&"stargazer").targets[2]).is_less_equal(maps * 9)
+	assert_int(_find(&"creature_keeper").targets[2]).is_equal(GGameDataRegistry.get_all_species().size())
+	assert_int(_find(&"master_builder").targets[2]) \
+		.is_equal(GGameDataRegistry.get_all_tech_nodes().size() + GGameDataRegistry.get_all_structures().size())
+	assert_int(_find(&"seasoned").targets[2]).is_equal(Hero.LEVEL_CAP)
+	assert_int(_find(&"curious_mind").targets[2]).is_less_equal(
+			GGameDataRegistry.get_all_recipes().size() + GGameDataRegistry.get_all_species().size()
+			+ GGameDataRegistry.get_all_tech_nodes().size() + GGameDataRegistry.get_all_skill_definitions().size())
+
+
+func test_achievements_kills_count_by_source_and_tier_but_not_the_wave_end_sweep() -> void:
+	_achv._on_monster_died(_death("tower"))
+	_achv._on_monster_died(_death("hero", 2))
+	_achv._on_monster_died(_death("wave_end", 2))
+	_achv._on_monsters_died_batch([_death("hero"), _death("trap")] as Array[MonsterDiedEvent])
+	assert_int(_achv.get_total(Achievements.KILLS)).is_equal(4)
+	assert_int(_achv.get_total(Achievements.HERO_KILLS)).is_equal(2)
+	assert_int(_achv.get_total(Achievements.BOSS_KILLS)).is_equal(1)
+
+
+func test_achievements_other_deeds_count_only_when_earned() -> void:
+	_achv._on_tower_ranked_up(1, 2)
+	_achv._on_tower_ranked_up(1, 3)
+	assert_int(_achv.get_total(Achievements.VETERANS)).is_equal(1)
+	_achv._on_hero_bomb_exploded(Vector2.ZERO, 50.0, 2)
+	_achv._on_hero_bomb_exploded(Vector2.ZERO, 50.0, 3)
+	assert_int(_achv.get_total(Achievements.BIG_BLASTS)).is_equal(1)
+	_achv._on_boss_wrath_ended(1, false)
+	_achv._on_boss_wrath_ended(1, true)
+	assert_int(_achv.get_total(Achievements.WRATHS_BROKEN)).is_equal(1)
+	_achv._on_wave_completed(1, 0, true)
+	_achv._on_wave_completed(2, 0, false)
+	assert_int(_achv.get_total(Achievements.WAVES)).is_equal(1)
+	_achv._on_mission_launched("the_gap", PackedStringArray(["extend_waves"]), 1)
+	_achv._on_mission_completion_recorded("the_gap", 1)
+	assert_int(_achv.get_total(Achievements.SPECIAL_WINS)).is_equal(0)
+	for mode: StringName in Achievements.SPECIAL_MODES:
+		_achv._on_mission_launched("the_gap", PackedStringArray([mode]), 1)
+		_achv._on_mission_completion_recorded("the_gap", 1)
+	assert_int(_achv.get_total(Achievements.SPECIAL_WINS)).is_equal(3)
+
+
+## The deeds counted by a one-line listener are wired on the real autoload.
+func test_achievements_autoload_hears_the_event_bus() -> void:
+	for event: Signal in [GEventBus.captain_slain, GEventBus.elemental_reaction, GEventBus.hero_dodged_blow,
+			GEventBus.hero_ultimate_unleashed, GEventBus.hero_xp_progress_changed, GEventBus.bounty_collected,
+			GEventBus.component_crafted, GEventBus.hero_equipment_crafted, GEventBus.mission_launched]:
+		var heard: bool = event.get_connections().any(func(link: Dictionary) -> bool:
+				return (link["callable"] as Callable).get_object() == GAchievements)
+		assert_bool(heard).override_failure_message(String(event.get_name())).is_true()
+
+
+func test_achievements_medal_is_announced_once_when_its_mark_is_passed() -> void:
+	_achv._totals[Achievements.BOSS_KILLS] = 2
+	_achv._on_monster_died(_death("tower", 2))
+	_achv._on_monster_died(_death("tower", 2))
+	assert_array(_won).is_equal(["giant_killer 0"])
+	assert_int(_achv.get_medals(_find(&"giant_killer"))).is_equal(1)
+	assert_int(_achv.waiting_count()).is_equal(1)
+	assert_int(_achv.waiting_count(AchievementResource.Category.HERO)).is_equal(0)
+
+
+func test_achievements_collect_pays_every_waiting_medal_once() -> void:
+	_achv._totals[Achievements.BOSS_KILLS] = 30
+	_achv._totals[Achievements.DODGES] = 10
+	assert_int(_achv.waiting_gold()).is_equal(15 + 40 + 15)
+	assert_int(_achv.collect_all()).is_equal(70)
+	assert_int(_gold.get_balance()).is_equal(70)
+	assert_int(_achv.collect_all()).is_equal(0)
+	assert_int(_gold.get_balance()).is_equal(70)
+	assert_int(_achv.medal_count()).is_equal(3)
+	_achv._totals[Achievements.BOSS_KILLS] = 100
+	assert_int(_achv.waiting_gold()).is_equal(100)
+
+
+func test_achievements_older_save_finds_its_medals_waiting_without_a_word() -> void:
+	for mission_id: String in ["the_gap", "the_foothills", "the_mirefen"]:
+		_select.record_completion(mission_id, 1, 60.0, 3)
+	_select.record_completion("the_gap", 2, 60.0, 2)
+	_achv._read_standing(false)
+	assert_int(_achv.get_total(Achievements.MAPS)).is_equal(3)
+	assert_int(_achv.get_total(Achievements.HARD_MAPS)).is_equal(1)
+	assert_int(_achv.get_total(Achievements.STARS)).is_equal(11)
+	assert_int(_achv.waiting_count(AchievementResource.Category.CAMPAIGN)).is_equal(3)
+	assert_array(_won).is_empty()
+
+
+func test_achievements_best_value_is_kept() -> void:
+	_achv._raise(Achievements.HERO_LEVEL, 26)
+	_achv._raise(Achievements.HERO_LEVEL, 1)
+	assert_int(_achv.get_total(Achievements.HERO_LEVEL)).is_equal(26)
+	assert_array(_won).is_equal(["seasoned 0", "seasoned 1"])
+
+
+func test_achievements_save_round_trips_and_malformed_data_is_refused() -> void:
+	_achv._totals[Achievements.BOSS_KILLS] = 30
+	_achv.collect_all()
+	var copy: Achievements = _make()
+	assert_bool(copy.restore_save_data(_achv.get_save_data())).is_true()
+	assert_int(copy.get_total(Achievements.BOSS_KILLS)).is_equal(30)
+	assert_int(copy.waiting_count()).is_equal(0)
+	assert_int(copy.medal_count()).is_equal(2)
+	for bad: Dictionary in [{"totals": {}}, {"totals": [], "collected": {}}, {"totals": {"kills": "9"}, "collected": {}},
+			{"totals": {"kills": -1}, "collected": {}}]:
+		assert_bool(copy.restore_save_data(bad)).is_false()
+	copy.reset_to_defaults()
+	assert_int(copy.medal_count()).is_equal(0)

@@ -29,6 +29,10 @@ const SHADOW_WIDTH_FRACTION: float = 0.8
 ## Painted 3D tier art (ADR-0045) stands on its own stone/dirt pad, so the
 ## contact shadow only needs to ground the pad: lighter than the old 1.9.
 const SHADOW_DARKNESS: float = 0.8
+## The gold badge over the roof (set_waiting).
+const BADGE_RADIUS: float = 13.0
+const BADGE_BOB_PX: float = 4.0
+const BADGE_BOB_SECONDS: float = 0.7
 
 var building: SanctuaryBuildingResource = null
 var tier: int = 1
@@ -38,6 +42,9 @@ var _art: TextureRect = null
 var _name_label: Label = null
 var _reaction: TownBuildingReaction = null
 var _pop_tween: Tween = null
+## Holds the bobbing badge over the roof; null until something waits.
+var _badge_mount: Control = null
+var _badge: Label = null
 ## Visible (non-transparent) part of the current tier art, in local coords.
 ## Tier art shares one padded canvas per building so tiers keep their relative
 ## size; low tiers leave most of the footprint empty, so hover, clicks and
@@ -59,8 +66,7 @@ func setup(res: SanctuaryBuildingResource) -> void:
 	custom_minimum_size = res.footprint
 	position = res.position - Vector2(res.footprint.x * 0.5, res.footprint.y)
 	pivot_offset = Vector2(res.footprint.x * 0.5, res.footprint.y)  # pops grow from the ground up
-	if res.target_state == &"":
-		mouse_default_cursor_shape = Control.CURSOR_ARROW
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_art = TextureRect.new()
 	_art.name = "Art"
 	_art.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -91,6 +97,56 @@ func set_progress(new_score: float) -> bool:
 	tier = new_tier
 	_apply_tier_visual()
 	return rose
+
+
+## Shows a gold badge over the roof with how many things wait inside to be
+## collected; no badge for none.
+func set_waiting(count: int) -> void:
+	if _badge == null:
+		if count <= 0:
+			return
+		_build_badge()
+	_badge.visible = count > 0
+	_badge.text = str(count)
+	_place_badge()
+
+
+## The badge's number, 0 while it is hidden.
+func get_waiting() -> int:
+	return int(_badge.text) if _badge != null and _badge.visible else 0
+
+
+func _build_badge() -> void:
+	_badge_mount = Control.new()
+	_badge_mount.name = "BadgeMount"
+	_badge_mount.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_badge_mount)
+	_badge = Label.new()
+	_badge.name = "Badge"
+	_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_badge.size = Vector2.ONE * BADGE_RADIUS * 2.0
+	_badge.position = -_badge.size * 0.5
+	_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_badge.add_theme_font_size_override("font_size", 15)
+	_badge.add_theme_color_override("font_color", Color(0.22, 0.13, 0.05))
+	var coin := StyleBoxFlat.new()
+	coin.bg_color = Color(1.0, 0.8, 0.32)
+	coin.border_color = Color(0.45, 0.27, 0.1)
+	coin.set_border_width_all(2)
+	coin.set_corner_radius_all(int(BADGE_RADIUS))
+	_badge.add_theme_stylebox_override("normal", coin)
+	_badge_mount.add_child(_badge)
+	if not ReduceMotion.enabled():
+		var bob: Tween = _badge.create_tween().set_loops()
+		bob.tween_property(_badge, "position:y", _badge.position.y - BADGE_BOB_PX, BADGE_BOB_SECONDS).set_trans(Tween.TRANS_SINE)
+		bob.tween_property(_badge, "position:y", _badge.position.y, BADGE_BOB_SECONDS).set_trans(Tween.TRANS_SINE)
+
+
+func _place_badge() -> void:
+	if _badge_mount != null:
+		var body: Rect2 = _body_rect()
+		_badge_mount.position = Vector2(body.get_center().x, body.position.y - BADGE_RADIUS * 1.4)
 
 
 ## True when the current tier shows real art rather than the placeholder.
@@ -158,6 +214,7 @@ func _apply_tier_visual() -> void:
 	else:
 		# Just under the placeholder's top so it never floats in empty air.
 		_name_label.position = Vector2(0.0, size.y - placeholder_height() + 4.0)
+	_place_badge()
 	queue_redraw()
 
 
