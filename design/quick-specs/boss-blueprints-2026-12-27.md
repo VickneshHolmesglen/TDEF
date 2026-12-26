@@ -1,6 +1,6 @@
 # Boss blueprints
 
-Status: slices 1 to 3 built 2026-12-27 (system + six towers). Six bosses to go.
+Status: slices 1 to 4 built 2026-12-27 (system + eight towers). Four bosses to go.
 
 ## What and why
 Beating a boss for the first time wins the blueprint of a tower no other way of
@@ -29,6 +29,8 @@ new ones, each with a rule no other tower has.
 | Hollowbark Elder (The Hollow) | Wraithwood | 27 | 12 | 0.9 | 4 | A monster that falls in its range, to anyone, joins it as a spirit (up to 4) until the wave ends. Each spirit throws a wisp of half its damage with every shot, at other monsters first. Reaches flyers. |
 | Pyrewing (The Ashfields) | Emberwing Roost | 30 | 11 | 0.8 | 5 | An ember moth hunts from monster to monster. A lone monster is bitten at attack speed, in a crowd it bites up to every 0.35 s. 35% of bites set alight (6% over 3 s). Reaches flyers. |
 | Mire Matriarch (The Mirefen) | Mire Maw | 30 | 34 | 0.5 | 3 | Swallows a ground monster for about 2 s, then spits it 3 cells back up the road and the hit lands. Once per monster. Bosses and monsters it has had only get the hit. Misses flyers. |
+| Warren Queen (The Broodwarrens) | Brood Nest | 30 | 18 | 0.8 eggs | 5 | Lays eggs all the time, wave or not, up to 6. When a ground monster comes in range they hatch one after another, run at it and bite once. When enough are after one monster to kill it, the next picks another. Out of prey, a hatchling runs home and is an egg again. Misses flyers. |
+| Gloamhart (The Duskwood) | Duskbinder | 30 | 14 | 0.5 | 4 | Each hit ties its target to the 3 nearest monsters within 2.5 cells for 4 s. 20% of the health one of them loses to any tower's or the Hero's hit, the others lose too, past armour, wards and shields. Echoes aren't passed on again, burns and poison aren't shared. A monster is in one bond at a time. Reaches flyers. |
 
 Upgrade branches:
 - Axe: Keen Edge (finishes at 30%) or Twin Axes (+40% attack speed, -10% damage).
@@ -37,6 +39,8 @@ Upgrade branches:
 - Wraithwood: Deep Hollow (holds 2 more spirits) or Restless Dead (+30% attack speed).
 - Roost: Second Moth (two moths, -30% damage each) or Wide Wings (+2 range, +20% damage).
 - Maw: Second Stomach (two monsters at once) or Strong Acid (+50% damage, ignores half of armour).
+- Nest: Fat Clutch (holds 4 more eggs) or Early Hatch (lays 40% faster).
+- Duskbinder: Long Shadows (ties 6 monsters) or Deep Dusk (30% is passed on).
 
 Why these two: the ramp is the answer to a long column and wants a spot where the
 road behind the target is straight and full. The Wraithwood starts weak (17 damage
@@ -46,8 +50,12 @@ The roost is the tower for a dense wave and is poor against one big monster. The
 buys time instead of damage: it takes one runner out of the line and makes it walk
 past the other towers again.
 
+The nest is strongest at the first moment of a wave (six bites, 173 damage) and
+weak in a long fight (23 a second), so it rewards a spot that gets breaks. The
+Duskbinder does little alone (11 a second): with four monsters tied it adds up to
+60% to what every other tower deals, so it belongs next to the strongest one.
+
 ## Next slices (campaign order, one or two bosses each)
-Warren Queen, Gloamhart,
 Twinhead Warden, Sporemaw, Prismhorn, Rift Sentinel. Each needs its own rule, a
 crown in `boss_towers.py`, two branches and a `.tres`.
 
@@ -63,6 +71,10 @@ crown in `boss_towers.py`, two branches and a `.tres`.
   `TowerSystem`, read by `tower_moth_visual.gd`).
 - Swallowing: projectile type `SWALLOW`, `WeaponComponent.belly_size`,
   `MonsterManager.swallow`, `tower_tongue_visual.gd`.
+- Brood: projectile type `BROOD`, `WeaponComponent.clutch_size`, `TowerHatchling` (moved by
+  `TowerSystem`, read by `tower_hatchling_visual.gd`), `TowerModel3D.show_parts` (the eggs).
+- Tied shadows: `WeaponComponent.bind_count` and `bind_share` on a `BEAM` weapon,
+  `ShadowBond`, `MonsterManager.bind_shadows` and `_echo_along`, `shadow_bond_visual.gd`.
 - Look: `tools/asset-pipeline/blender/boss_towers.py`, `tower_quake_effect.gd`,
   `finish_slash_vfx.gd`, `tower_boulder_visual.gd`, `tower_spirits.gd`, `blueprint_reveal.gd`.
 - Tests: `tests/unit/tower/boss_blueprints_test.gd`,

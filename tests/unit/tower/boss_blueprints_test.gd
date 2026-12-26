@@ -9,6 +9,8 @@ const RAMP: StringName = &"rockslide_ramp"
 const TREE: StringName = &"wraithwood"
 const ROOST: StringName = &"emberwing_roost"
 const MAW: StringName = &"mire_maw"
+const NEST: StringName = &"brood_nest"
+const BINDER: StringName = &"duskbinder"
 const ORIGIN: Vector2 = Vector2(1000.0, 1000.0)
 
 var _select: MissionSelect
@@ -116,7 +118,7 @@ func test_every_boss_blueprint_names_a_real_boss_has_a_model_and_its_own_branche
 		for path: StringName in TowerSpecialization.paths_for_style(TowerSpecialization.style_of(_state(blueprint.tower_id))):
 			assert_bool(TowerBranchEmblem.GLYPHS.has(path) and TowerSpecialization.PATH_COLORS.has(path)).is_true()
 			assert_str(TowerSpecialization.description(path)).not_contains("TOWER_SPEC")
-	assert_int(held.size()).is_greater_equal(6)
+	assert_int(held.size()).is_greater_equal(8)
 
 
 func test_quake_hits_everything_on_the_ground_in_range_at_full_strength() -> void:
@@ -409,3 +411,156 @@ func test_swallowed_monster_is_out_of_reach_then_back_up_the_road() -> void:
 	assert_vector(entity.path_anchor).is_equal_approx(GGrid.cell_to_world(Vector2i(2, 0)), Vector2.ONE)
 	entity.resource.tier = 2
 	assert_bool(manager.swallow(7, 9, 1.0, 3.0)).is_false()
+
+
+func test_nest_saves_up_eggs_between_waves_and_empties_on_a_monster() -> void:
+	var state: TowerMissionState = _state(NEST)
+	_ts._current_phase = TowerSystem.Phase.INTERMISSION
+	_monster(1, 1.0, {"hp": 10000.0})
+	_monster(2, 0.5, {"is_flying": true})
+	_hunt(2.6)
+	assert_int(state.eggs).is_equal(2)  # 0.8 a second
+	_hunt(20.0)
+	assert_int(state.eggs).is_equal(6)
+	assert_array(_ts._hatchlings).is_empty()
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	_hunt(2.0)
+	assert_int(state.shots_fired).is_greater_equal(6)
+	await get_tree().process_frame
+	assert_array(_hits.keys()).is_equal([1])
+	assert_float(_hits[1]).is_equal_approx(18.0 * 1.6, 0.01)
+
+
+func test_hatchlings_spread_out_once_the_first_monster_is_spoken_for() -> void:
+	var state: TowerMissionState = _state(NEST)
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	state.eggs = 4
+	_monster(3, 1.5, {"hp": 50.0})  # furthest on: two bites of 28.8 are enough
+	_monster(1, 1.4, {"hp": 1000.0})
+	_hunt(0.55)
+	var prey: Array[int] = []
+	for hatchling: TowerHatchling in _ts._hatchlings:
+		prey.append(hatchling.target_id)
+	assert_array(prey).is_equal([3, 3, 1, 1])
+
+
+func test_hatchlings_run_home_and_are_eggs_again_after_the_wave() -> void:
+	var state: TowerMissionState = _state(NEST)
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	state.eggs = 3
+	_monster(1, 1.9, {"hp": 10000.0})
+	_hunt(0.4)
+	assert_int(_ts._hatchlings.size()).is_equal(3)
+	assert_int(state.eggs).is_equal(0)
+	var first: TowerHatchling = _ts._hatchlings[0]
+	_ts._monster_cache.clear()
+	_ts._current_phase = TowerSystem.Phase.INTERMISSION
+	_hunt(0.6)
+	assert_bool(first.gone).is_true()
+	assert_array(_ts._hatchlings).is_empty()
+	assert_int(state.eggs).is_greater_equal(3)
+	assert_dict(_hits).is_empty()
+	_ts._hatchlings.append(TowerHatchling.new(9, ORIGIN))
+	_ts.placed_towers.clear()
+	_hunt(0.1)
+	assert_array(_ts._hatchlings).is_empty()
+
+
+func test_duskbinder_ties_its_target_to_the_nearest_monsters() -> void:
+	var state: TowerMissionState = _state(BINDER)
+	var bonds: Array = []
+	_ts.shadow_bind_sink = func(ids: Array[int], tower: int, share: float, seconds: float) -> bool:
+		bonds.append([ids, tower, share, seconds])
+		return true
+	for id: int in [1, 2, 3, 4, 5]:
+		_monster(id, 0.2 * id)
+	_monster(6, -0.9, {"path_step_index": 0})
+	_ts._try_attack(state)
+	assert_array(bonds).is_equal([[[5, 4, 3, 2], 9, 0.2, 4.0]])
+	TowerSpecialization.apply(state, &"long_shadows")
+	TowerSpecialization.apply(state, &"deep_dusk")
+	_ts._try_attack(state)
+	assert_array(bonds[1][0]).is_equal([5, 4, 3, 2, 1])  # the sixth is too far from the target
+	assert_float(bonds[1][2]).is_equal_approx(0.3, 0.001)
+	_ts._on_shadow_echoed(9, 4, 7.0)
+	assert_float(state.damage_dealt).is_equal_approx(2.0 * 14.0 * 1.6 + 7.0, 0.01)
+
+
+## A manager with `count` ground monsters of 100 health, ids from 1.
+func _pack(count: int) -> MonsterManager:
+	var manager: MonsterManager = auto_free(MonsterManager.new())
+	for id: int in range(1, count + 1):
+		var entity: MonsterEntity = auto_free(MonsterEntity.new())
+		entity.entity_id = id
+		entity.resource = MonsterResource.new()
+		entity.lifecycle_state = MonsterEntity.State.ACTIVE
+		entity.scaled_hp = 100.0
+		entity.current_hp = 100.0
+		manager._entity_lookup[id] = entity
+		manager.active_monsters.append(entity)
+	return manager
+
+
+func _strike(manager: MonsterManager, id: int, amount: int, tower: int = 5) -> void:
+	var hit := MonsterDamageTaken.new()
+	hit.entity_id = id
+	hit.amount = amount
+	hit.source_type = 0
+	hit.source_tower_id = tower
+	manager._pending_damage.append(hit)
+	manager._pass1_damage()
+
+
+func _hp(manager: MonsterManager, id: int) -> float:
+	return (manager._entity_lookup[id] as MonsterEntity).current_hp
+
+
+func test_tied_monsters_lose_a_share_of_every_hit_and_echoes_stop_there() -> void:
+	var manager: MonsterManager = _pack(4)
+	assert_bool(manager.bind_shadows([1], 9, 0.2, 4.0)).is_false()
+	assert_bool(manager.bind_shadows([1, 2, 3], 9, 0.2, 4.0)).is_true()
+	_strike(manager, 1, 50)
+	assert_array([_hp(manager, 1), _hp(manager, 2), _hp(manager, 3), _hp(manager, 4)]).is_equal([50.0, 90.0, 90.0, 100.0])
+	# Only what the hit really cost is passed on, and the kill of the echo is the binder's.
+	(manager._entity_lookup[2] as MonsterEntity).current_hp = 5.0
+	_strike(manager, 1, 500)
+	assert_float(_hp(manager, 3)).is_equal(80.0)
+	assert_int(manager._pending_deaths.size()).is_equal(2)
+	assert_int(manager._pending_deaths[0].killer_tower_id).is_equal(5)
+	assert_int(manager._pending_deaths[1].killer_tower_id).is_equal(9)
+	# One left: the bond is over.
+	var bond: ShadowBond = (manager._entity_lookup[3] as MonsterEntity).bond
+	manager._tick_bonds(0.1)
+	assert_bool(bond.broken).is_true()
+	assert_object((manager._entity_lookup[3] as MonsterEntity).bond).is_null()
+
+
+func test_bond_runs_out_is_renewed_and_gives_way_to_a_newer_one() -> void:
+	var manager: MonsterManager = _pack(4)
+	manager.bind_shadows([1, 2], 9, 0.2, 1.0)
+	var bond: ShadowBond = manager._bonds[0]
+	manager._tick_bonds(0.9)
+	manager.bind_shadows([2, 1], 9, 0.2, 1.0)
+	manager._tick_bonds(0.9)
+	assert_bool(bond.broken).is_false()
+	assert_int(manager._bonds.size()).is_equal(1)
+	manager.bind_shadows([2, 3, 4], 8, 0.2, 1.0)
+	_strike(manager, 1, 10)
+	assert_float(_hp(manager, 2)).is_equal(100.0)
+	manager._tick_bonds(0.5)
+	assert_bool(bond.broken).is_true()
+	manager._tick_bonds(0.6)
+	assert_array(manager._bonds).is_empty()
+	_strike(manager, 2, 10)
+	assert_float(_hp(manager, 3)).is_equal(100.0)
+
+
+func test_nest_shows_as_many_eggs_as_it_holds() -> void:
+	var model: TowerModel3D = auto_free(TowerModel3D.new())
+	add_child(model)
+	model.build(&"stonemound", &"broodnest", 2, 1.0, 1)
+	model.show_parts("Egg", 3)
+	var shown: int = 0
+	for egg: int in 10:
+		shown += int((model.find_child("Egg%d" % egg, true, false) as Node3D).visible)
+	assert_int(shown).is_equal(3)

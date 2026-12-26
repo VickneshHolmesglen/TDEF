@@ -10,7 +10,7 @@ extends Resource
 
 @export var weapon_damage: float = 10.0     # [8.0, 120.0]
 @export var attack_speed: float = 1.0       # [0.5, 4.0]
-@export var projectile_type: String = "BALLISTIC"  # HOMING | BALLISTIC | BEAM | AURA | QUAKE (hits all in range) | ROLL (TowerBoulder) | HUNT (TowerMoth) | SWALLOW
+@export var projectile_type: String = "BALLISTIC"  # HOMING | BALLISTIC | BEAM | AURA | QUAKE (hits all in range) | ROLL (TowerBoulder) | HUNT (TowerMoth) | SWALLOW | BROOD (TowerHatchling)
 ## Elemental archetype — "" | fire | frost | poison | lightning | arcane
 ## (design/gdd/tower.md "Elemental sub-type color language"). Drives
 ## ProjectileVisual's VFX color AND, as of the Tower Stats System Phase 1
@@ -70,6 +70,14 @@ extends Resource
 ## Mire Maw (boss-blueprints spec 2026-12-27), SWALLOW only: how many monsters it
 ## takes in at once.
 @export var belly_size: int = 0             # [0, 3]
+## Brood Nest (boss-blueprints spec 2026-12-27), BROOD only: how many eggs the
+## nest holds. attack_speed is how many it lays per second, wave or not.
+@export var clutch_size: int = 0            # [0, 10]
+## Duskbinder (boss-blueprints spec 2026-12-27), BEAM only: each hit ties the
+## shadows of this many monsters together, 0 = none, and this share of the health
+## one of them loses to a hit the others lose too.
+@export var bind_count: int = 0             # 0 or [2, 8]
+@export var bind_share: float = 0.0         # [0.0, 0.5]
 @export var damaged: bool = false
 
 
@@ -114,6 +122,15 @@ func validate() -> bool:
 	if belly_size < 0 or belly_size > 3 or (projectile_type == "SWALLOW") != (belly_size > 0):
 		push_error("[WeaponComponent] belly_size %d outside [0, 3], or not on a SWALLOW weapon only" % belly_size)
 		valid = false
+	if clutch_size < 0 or clutch_size > 10 or (projectile_type == "BROOD") != (clutch_size > 0):
+		push_error("[WeaponComponent] clutch_size %d outside [0, 10], or not on a BROOD weapon only" % clutch_size)
+		valid = false
+	if bind_count != 0 and (bind_count < 2 or bind_count > 8 or projectile_type != "BEAM"):
+		push_error("[WeaponComponent] bind_count %d outside [2, 8], or not on a BEAM weapon" % bind_count)
+		valid = false
+	if bind_share < 0.0 or bind_share > 0.5 or (bind_share > 0.0) != (bind_count > 0):
+		push_error("[WeaponComponent] bind_share %.2f outside [0.0, 0.5], or without a bind_count" % bind_share)
+		valid = false
 	return valid
 
 
@@ -132,6 +149,10 @@ func rule_summary() -> String:
 		return TranslationServer.translate(&"TOWER_RULE_HUNT")
 	if projectile_type == "SWALLOW":
 		return TranslationServer.translate(&"TOWER_RULE_SWALLOW") % TowerSystem.SPIT_CELLS
+	if projectile_type == "BROOD":
+		return TranslationServer.translate(&"TOWER_RULE_BROOD") % clutch_size
+	if bind_count > 0:
+		return TranslationServer.translate(&"TOWER_RULE_BIND") % [bind_count, roundi(bind_share * 100.0)]
 	return ""
 
 

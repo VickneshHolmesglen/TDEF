@@ -104,6 +104,11 @@ var idle_ticks: int = 0
 ## Fallen monsters that stay with this tower (WeaponComponent.spirit_cap) until
 ## the wave ends.
 var spirits: int = 0
+## Eggs in this tower's nest (WeaponComponent.clutch_size), -1 before the first
+## look; the share of the next one that is laid, and seconds until another hatches.
+var eggs: int = -1
+var egg_progress: float = 0.0
+var hatch_wait: float = 0.0
 ## Ember moths this tower has hatched (WeaponComponent.moth_count).
 var moths_hatched: int = 0
 ## Support/AURA only -- number of tower_aura_pulse emissions this wave.

@@ -260,6 +260,21 @@ func take_load() -> float:
 	return (_crown_foot.y + _crown.position.y + _load.position.y) * PX_PER_UNIT
 
 
+## Shows the first `count` of the crown's nodes named `prefix`0, `prefix`1 and so
+## on, and hides the rest. One that was hidden swells up.
+## Example: model.show_parts("Egg", 3)
+func show_parts(prefix: String, count: int) -> void:
+	var index: int = 0
+	var part: Node3D = find_child(prefix + "0", true, false) as Node3D
+	while part != null:
+		if index < count and not part.visible:
+			part.scale = Vector3.ONE * 0.05
+			create_tween().tween_property(part, "scale", Vector3.ONE, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		part.visible = index < count
+		index += 1
+		part = find_child(prefix + str(index), true, false) as Node3D
+
+
 ## Brief white flash over the whole tower when it takes damage.
 func play_hit_flash() -> void:
 	if _flash_overlay == null:

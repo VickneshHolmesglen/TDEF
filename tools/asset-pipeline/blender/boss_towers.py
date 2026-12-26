@@ -9,7 +9,8 @@ Built with tower_kit.py's palette, scale and rules: a `Crown` pivot facing -Y
 and `Tier2`..`Tier4` detail groups. The gltfs use the kit's shared textures.
 A crown may also hold a `Slam` node, which TowerModel3D lifts and drops on
 every blow (TowerCrownMotion.slam_node), or a `Load` node, which is gone after a
-shot and grows back (TowerCrownMotion.load_node).
+shot and grows back (TowerCrownMotion.load_node), or `Egg0`.. nodes, which
+TowerModel3D.show_parts shows one by one.
 """
 import json
 import math
@@ -28,14 +29,21 @@ PREVIEW_DIR = ARGS[0] if ARGS else tempfile.mkdtemp()
 
 exec(open(f"{ROOT}/tools/asset-pipeline/blender/tower_kit.py").read())
 TEX_DIR = f"{PREVIEW_DIR}/textures"
-CONTAINER_NAMES = CONTAINER_NAMES + ("Slam", "Load", "WingL", "WingR", "Body")
+CONTAINER_NAMES = CONTAINER_NAMES + ("Slam", "Load", "WingL", "WingR", "Body") + tuple(f"Egg{k}" for k in range(10))
 # Colours only the boss towers use; export() ships their textures.
 PALETTE.update({
     "slime":      ((0.36, 0.56, 0.20), 0.05, 0.0, 0.35, 0.0),
     "slime_lite": ((0.62, 0.78, 0.36), 0.05, 0.0, 0.35, 0.0),
     "ember":      ((0.98, 0.42, 0.10), 0.05, 0.0, 0.5, 0.0),
+    "chitin":     ((0.40, 0.20, 0.31), 0.06, 0.0, 0.45, 0.0),
+    "brood":      ((0.74, 0.42, 0.54), 0.05, 0.0, 0.4, 0.0),
+    "egg":        ((1.00, 0.72, 0.62), 0.04, 0.0, 0.4, 0.0),
+    "shadow":     ((0.36, 0.30, 0.58), 0.05, 0.0, 0.8, 0.0),
+    "bone":       ((0.86, 0.80, 0.66), 0.04, 0.0, 0.7, 0.0),
+    "gloam":      ((0.55, 0.97, 0.86), 0.03, 0.0, 0.4, 0.0),
 })
-EMISSIVE["ember"] = 1.2
+EMISSIVE.update({"ember": 1.2, "egg": 0.7, "gloam": 2.2})
+OWN_TEXTURES = ("slime", "slime_lite", "ember", "chitin", "brood", "egg", "shadow", "gloam", "bone")
 
 
 def plate(name, outline, thickness, mat, parent, loc=(0, 0, 0), tilt=0.0):
@@ -383,6 +391,100 @@ def build_weapon_miremaw(x=0.0):
     return root
 
 
+def build_weapon_broodnest(x=0.0):
+    """A clutch of the Warren Queen: ten egg places in a bowl of chitin claws."""
+    root = _root("weapon_broodnest")
+    crown = empty("Crown", root)
+    rng = random.Random(17)
+    n, r = 10, 0.5
+    prism("rim", n, r * 1.03, 0.0, 0.05, "stone_dark", crown)
+    prism("deck", n, r, 0.04, 0.05, "stone", crown)
+    lump("bed", (0, 0, 0.13), 0.38, "brood", crown, rng, 0.05, 0.32)
+    for k in range(16):  # the padded lip of the bowl
+        a = k * math.tau / 16
+        lump(f"lip{k}", (math.cos(a) * 0.37, math.sin(a) * 0.37, 0.19), rng.uniform(0.085, 0.1), "brood", crown, rng, 0.08, 0.85)
+    # Claws grip the bowl from outside, low in front so the eggs stay in view.
+    for k in range(9):
+        a = -math.pi / 2 + (k + 0.5) * math.tau / 9
+        back = (math.sin(a) + 1) / 2
+        out = Vector((math.cos(a), math.sin(a), 0))
+        tall = 0.12 + 0.34 * back
+        foot, knee = out * 0.47 + Vector((0, 0, 0.07)), out * 0.52 + Vector((0, 0, 0.16 + tall * 0.55))
+        limb(f"claw{k}a", foot, knee, 0.06, 0.048, "chitin", crown)
+        limb(f"claw{k}b", knee, out * 0.35 + Vector((0, 0, 0.2 + tall)), 0.05, 0.006, "chitin", crown)
+        lump(f"knuckle{k}", tuple(knee), 0.055, "chitin", crown, rng, 0.05)
+    # Her hood behind: overlapping plates and the crown of bone horns.
+    for k, (wide, z, y) in enumerate(((0.3, 0.3, 0.42), (0.25, 0.46, 0.44), (0.18, 0.6, 0.43))):
+        plate(f"hood{k}", [(-wide, -0.08), (wide, -0.08), (wide * 0.92, 0.07), (0.0, 0.15), (-wide * 0.92, 0.07)], 0.06, "chitin",
+              crown, (0, y, z), -0.2)
+    for side in (-1, 1):
+        for k, (out, tall) in enumerate(((0.05, 0.27), (0.14, 0.22), (0.22, 0.15))):
+            foot = Vector((side * out, 0.42, 0.66 - 0.07 * k))
+            limb(f"horn{side}{k}", foot, foot + Vector((side * out * 0.9, 0.02, tall)), 0.035, 0.003, "stone_lite", crown, verts=6)
+        for k, (dx, z) in enumerate(((0.075, 0.52), (0.13, 0.45))):  # her four eyes, watching over them
+            lump(f"eye{side}{k}", (side * dx, 0.365 + 0.01 * k, z), 0.034 - 0.006 * k, "flame", crown, rng, 0.0)
+        lump(f"cap{side}", (side * 0.4, -0.3, 0.23), 0.075, "pennant", crown, rng, 0.05, 0.5)  # rust-capped fungus
+        limb(f"stem{side}", (side * 0.4, -0.3, 0.09), (side * 0.4, -0.3, 0.22), 0.026, 0.022, "stone_lite", crown, verts=6)
+    # Six eggs lie in the bowl; four more (Fat Clutch) are stacked on them.
+    places = [(0.0, 0.0, 0.29)] + [(math.cos(a) * 0.205, math.sin(a) * 0.205, 0.27) for a in (k * math.tau / 5 - math.pi / 2 for k in range(5))]
+    places += [(math.cos(a) * 0.115, math.sin(a) * 0.115, 0.45) for a in (k * math.tau / 3 + math.pi / 2 for k in range(3))] + [(0, 0, 0.58)]
+    for k, at in enumerate(places):
+        egg = empty(f"Egg{k}", crown, at)
+        lump(f"egg{k}", (0, 0, 0), 0.098, "egg", egg, rng, 0.02, 1.3)
+        for j in range(4):  # spots
+            a, z = rng.uniform(0, math.tau), rng.uniform(-0.02, 0.08)
+            wide = 0.093 * math.sqrt(max(0.05, 1 - (z / 0.127) ** 2))
+            lump(f"spot{k}{j}", (math.cos(a) * wide, math.sin(a) * wide, z), 0.02, "chitin", egg, rng, 0.1)
+    _weapon_tiers(crown, n, r, 0.09)
+    root.location.x = x
+    return root
+
+
+def build_weapon_gloamhart(x=0.0):
+    """The Gloamhart's shade: a stag's skull on a neck of shadow, lights caught in its antlers."""
+    root = _root("weapon_gloamhart")
+    crown = empty("Crown", root)
+    rng = random.Random(8)
+    n, r = 8, 0.48
+    prism("rim", n, r * 1.04, 0.0, 0.05, "stone_dark", crown)
+    prism("deck", n, r, 0.04, 0.06, "stone", crown)
+    for k in range(9):  # shadow wells up around it
+        a = k * math.tau / 9
+        lump(f"pool{k}", (math.cos(a) * 0.25, 0.08 + math.sin(a) * 0.22, 0.1), rng.uniform(0.08, 0.12), "shadow", crown, rng, 0.12, 0.5)
+    joints = [Vector(p) for p in ((0, 0.2, 0.08), (0, 0.18, 0.32), (0, 0.1, 0.54), (0, 0.0, 0.68))]
+    for k in range(3):
+        limb(f"neck{k}", joints[k], joints[k + 1], (0.25, 0.19, 0.15)[k], (0.19, 0.15, 0.12)[k], "shadow", crown, verts=9)
+    lump("heart", (0, -0.03, 0.27), 0.085, "gloam", crown, rng, 0.04, 1.35)  # the hollow chest glows
+    for k in range(6):  # a ragged mane fans out behind the skull
+        t = k / 5
+        at = joints[3].lerp(joints[1], t) + Vector((0, 0.07, 0.03))
+        for side in (-1, 1):
+            limb(f"mane{k}{side}", at, at + Vector((side * (0.24 + 0.08 * t), 0.06, 0.12 - 0.2 * t)), 0.07, 0.004, "shadow", crown, verts=5)
+    # The skull looks down over the edge, so the high camera sees its brow and muzzle.
+    lump("skull", (0, -0.08, 0.72), 0.17, "bone", crown, rng, 0.03, 0.85)
+    limb("muzzle", (0, -0.13, 0.7), (0, -0.42, 0.47), 0.135, 0.07, "bone", crown)
+    lump("nose", (0, -0.41, 0.48), 0.07, "stone_dark", crown, rng, 0.05, 0.9)
+    limb("ridge", (0, -0.17, 0.84), (0, -0.37, 0.58), 0.03, 0.02, "stone_lite", crown, verts=5)
+    for side in (-1, 1):
+        lump(f"socket{side}", (side * 0.115, -0.2, 0.735), 0.066, "stone_dark", crown, rng, 0.04)
+        lump(f"eye{side}", (side * 0.122, -0.242, 0.752), 0.045, "gloam", crown, rng, 0.0)
+        limb(f"ear{side}", (side * 0.13, 0.0, 0.76), (side * 0.36, 0.03, 0.72), 0.06, 0.004, "shadow", crown, verts=6)
+        beam = [Vector((side * a, b, c)) for a, b, c in ((0.08, -0.03, 0.84), (0.25, 0.04, 0.97), (0.43, 0.08, 1.13), (0.45, 0.06, 1.36))]
+        for k in range(3):
+            limb(f"antler{side}{k}", beam[k], beam[k + 1], 0.056 - 0.011 * k, 0.046 - 0.011 * k, "bone", crown, verts=6)
+            lump(f"joint{side}{k}", tuple(beam[k + 1]), 0.044 - 0.01 * k, "bone", crown, rng, 0.0)
+        tines = [(beam[3], beam[3])]
+        for a, b in ((beam[1], (-0.03, -0.04, 0.27)), (beam[1].lerp(beam[2], 0.7), (0.24, -0.03, 0.06)), (beam[2], (0.2, 0.0, 0.16))):
+            tines.append((a, a + Vector((side * b[0], b[1], b[2]))))
+        for k, (a, b) in enumerate(tines):
+            if k:
+                limb(f"tine{side}{k}", a, b, 0.034, 0.012, "bone", crown, verts=5)
+            lump(f"wisp{side}{k}", tuple(b), 0.056, "gloam", crown, rng, 0.0)
+    _weapon_tiers(crown, n, r, 0.1)
+    root.location.x = x
+    return root
+
+
 def export(root):
     name = root.name
     for group in root.children_recursive:  # preview the tier the towers ship at
@@ -397,7 +499,7 @@ def export(root):
     export_gltf_shared(root, path)
     doc = json.load(open(path))
     for image in doc.get("images", []):
-        if os.path.splitext(os.path.basename(image["uri"]))[0] in ("slime", "slime_lite", "ember"):
+        if os.path.splitext(os.path.basename(image["uri"]))[0] in OWN_TEXTURES:
             shutil.copyfile(f"{PREVIEW_DIR}/{image['uri']}", f"{OUT_DIR}/{image['uri']}")
         assert os.path.exists(f"{OUT_DIR}/{image['uri']}"), image["uri"]
     shutil.copyfile(path, f"{OUT_DIR}/{name}.gltf")
@@ -406,7 +508,8 @@ def export(root):
 
 
 for builder in (build_weapon_headsman, build_weapon_maul, build_weapon_rockslide, build_weapon_wraithwood,
-                build_weapon_emberwing, build_ember_moth, build_weapon_miremaw):
+                build_weapon_emberwing, build_ember_moth, build_weapon_miremaw, build_weapon_broodnest,
+                build_weapon_gloamhart):
     if ARGS[1:] and builder.__name__.rsplit("_", 1)[1] not in ARGS[1:]:
         continue
     clear_scene_objects()

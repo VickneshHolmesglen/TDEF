@@ -54,6 +54,8 @@ const MUZZLE_HEIGHT_FRACTION: float = 0.7
 ## monster its tongue sticks (screen px).
 const MAW_HEIGHT: float = 58.0
 const MOUTHFUL_PX: float = 12.0
+## Brood Nest: how high over the tower's foot the hatchlings jump out (world units).
+const NEST_HEIGHT: float = 58.0
 ## Colour of the "Rank N!" note over a tower that ranked up (veterancy gold).
 const VETERANCY_NOTE_COLOR: Color = Color(1.0, 0.84, 0.32)
 ## Elemental reaction name note: world px above the burst; shake trauma per burst.
@@ -267,6 +269,7 @@ func _ready() -> void:
 	_tower_system.monster_health_source = _monster_manager.get_monster_health_share
 	_tower_system.monster_trail_source = _monster_manager.get_monster_trail
 	_tower_system.monster_swallow_sink = _monster_manager.swallow
+	_tower_system.shadow_bind_sink = _monster_manager.bind_shadows
 	# Between-wave boons (wave-boons spec 2026-12-07): towers read the picks;
 	# the HUD's BoonPickPanel finds it via MissionBoons.GROUP_NAME.
 	var mission_boons := MissionBoons.new()
@@ -413,6 +416,10 @@ func _ready() -> void:
 	GEventBus.tower_moth_bit.connect(_on_tower_moth_bit)
 	GEventBus.tower_tongue_lashed.connect(_on_tower_tongue_lashed)
 	GEventBus.monster_spat.connect(_on_monster_spat)
+	GEventBus.tower_eggs_changed.connect(_on_tower_eggs_changed)
+	GEventBus.tower_hatchling_sent.connect(_on_tower_hatchling_sent)
+	GEventBus.tower_hatchling_bit.connect(_on_tower_hatchling_bit)
+	GEventBus.shadows_bound.connect(_on_shadows_bound)
 	GEventBus.monster_finished.connect(_on_monster_finished)
 	GEventBus.elemental_reaction.connect(_on_elemental_reaction)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
@@ -510,6 +517,10 @@ func _exit_tree() -> void:
 	GEventBus.tower_moth_bit.disconnect(_on_tower_moth_bit)
 	GEventBus.tower_tongue_lashed.disconnect(_on_tower_tongue_lashed)
 	GEventBus.monster_spat.disconnect(_on_monster_spat)
+	GEventBus.tower_eggs_changed.disconnect(_on_tower_eggs_changed)
+	GEventBus.tower_hatchling_sent.disconnect(_on_tower_hatchling_sent)
+	GEventBus.tower_hatchling_bit.disconnect(_on_tower_hatchling_bit)
+	GEventBus.shadows_bound.disconnect(_on_shadows_bound)
 	GEventBus.monster_finished.disconnect(_on_monster_finished)
 	GEventBus.elemental_reaction.disconnect(_on_elemental_reaction)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
@@ -1050,6 +1061,46 @@ func _on_monster_spat(entity_id: int, tower_id: int, landed: bool) -> void:
 	var monster: MonsterEntity = _monster_manager._entity_lookup.get(entity_id) as MonsterEntity
 	if monster != null and is_instance_valid(monster):
 		_spawn_impact(AttackStyle.TONGUE, monster.global_position, "SlimeSplash")
+
+
+## Boss towers (2026-12-27): the nest shows as many eggs as it holds.
+func _on_tower_eggs_changed(tower_id: int, count: int) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis != null and tower_vis.get_model_3d() != null:
+		tower_vis.get_model_3d().show_parts("Egg", count)
+
+
+## Boss towers (2026-12-27): a hatchling hops out and runs for its prey.
+func _on_tower_hatchling_sent(tower_id: int, hatchling: RefCounted) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null:
+		return
+	tower_vis.play_attack_punch(AttackStyle.params(AttackStyle.BROOD)["flash"])
+	var fx := TowerHatchlingVisual.new()
+	fx.name = "TowerHatchling"
+	_dynamic_visuals_root.add_child(fx)
+	fx.setup(hatchling as TowerHatchling, NEST_HEIGHT, _terrain_lift, _scenery if _terrain_showing() else null)
+
+
+## Boss towers (2026-12-27): it bites and bursts.
+func _on_tower_hatchling_bit(_tower_id: int, entity_id: int) -> void:
+	var target: MonsterEntity = _monster_manager._entity_lookup.get(entity_id) as MonsterEntity
+	if target != null and is_instance_valid(target):
+		_spawn_impact(AttackStyle.BROOD, target.global_position, "HatchlingBite")
+
+
+## Boss towers (2026-12-27): dark ropes between the monsters a Duskbinder tied.
+func _on_shadows_bound(bond: RefCounted) -> void:
+	var fx := ShadowBondVisual.new()
+	fx.name = "ShadowBond"
+	_dynamic_visuals_root.add_child(fx)
+	fx.setup(bond as ShadowBond, _monster_foot_on_screen)
+
+
+## Where a monster's feet are drawn on the map, Vector2.INF when it is gone.
+func _monster_foot_on_screen(entity_id: int) -> Vector2:
+	var at: Vector2 = _monster_manager.get_monster_world_position(entity_id)
+	return at if at == Vector2.INF else at - Vector2(0.0, _terrain_lift(at))
 
 
 ## An impact burst of `style` at a point on the map.

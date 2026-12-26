@@ -176,6 +176,8 @@ var stealth_detection_source: Callable = Callable()
 ## Boss towers (2026-12-27): finish_below_source(tower_id) -> float, the health
 ## share at or below which that tower's hit kills (TowerSystem.finish_below).
 var finish_below_source: Callable = Callable()
+## Shadows a Duskbinder has tied together (bind_shadows).
+var _bonds: Array[ShadowBond] = []
 ## Two-gate missions (TwoGates.choose_gate): func(leader: bool) -> Vector2i, the
 ## gate a fresh wave spawn goes for, or TwoGates.NO_GATE for the nearest. Optional.
 var gate_source: Callable = Callable()
@@ -358,6 +360,7 @@ func _pass1_damage() -> void:
 		entity.current_hp -= _absorb_with_shield(entity, float(dealt) * _vulnerability_multiplier(entity))
 		if dmg.source_type == 0 and dealt > 0:
 			_try_finish(entity, dmg.source_tower_id)
+		var lost: float = pre_hit_hp - maxf(entity.current_hp, 0.0)
 		if entity.current_hp > 0.0 and entity.resource.is_curler():
 			_note_curl_damage(entity, float(dealt))
 		entity.last_hit_source = &"hero" if dmg.source_type == 1 else &"tower"
@@ -390,7 +393,77 @@ func _pass1_damage() -> void:
 			_after_hp_drop(entity)
 			var absorbed: float = minf(float(dealt), pre_hit_hp)
 			_pending_absorbed[entity.entity_id] = (_pending_absorbed.get(entity.entity_id, 0.0) as float) + absorbed
+		if entity.bond != null and lost > 0.0:
+			_echo_along(entity.bond, entity.entity_id, lost)
 	_pending_damage.clear()
+
+
+# ---------------------------------------------------------------------------
+# Tied shadows (Duskbinder, boss-blueprints spec 2026-12-27)
+# ---------------------------------------------------------------------------
+
+## Ties the shadows of these monsters together for `seconds`: `share` of the
+## health one loses to a tower's or the Hero's hit, the others lose too. A monster
+## is in one bond at a time, the newest; the same tower tying the same monsters
+## again only renews theirs. Emits shadows_bound. False with fewer than two that
+## can be reached.
+## Example: manager.bind_shadows([4, 7, 9], tower_id, 0.2, 4.0)
+func bind_shadows(entity_ids: Array[int], tower_id: int, share: float, seconds: float) -> bool:
+	var tied: Array[int] = []
+	for entity_id: int in entity_ids:
+		var entity: MonsterEntity = _live_entity(entity_id)
+		if entity != null and entity.lifecycle_state == MonsterEntity.State.ACTIVE and not entity.burrowed:
+			tied.append(entity_id)
+	if tied.size() < 2:
+		return false
+	var old: ShadowBond = (_entity_lookup[tied[0]] as MonsterEntity).bond
+	if old != null and old.tower_id == tower_id and old.ids.size() == tied.size() \
+			and tied.all(func(id: int) -> bool: return (_entity_lookup[id] as MonsterEntity).bond == old):
+		old.share = share
+		old.remaining = seconds
+		return true
+	var bond := ShadowBond.new(tied, tower_id, share, seconds)
+	for entity_id: int in tied:
+		(_entity_lookup[entity_id] as MonsterEntity).bond = bond
+	_bonds.append(bond)
+	GEventBus.shadows_bound.emit(bond)
+	return true
+
+
+## Passes a hit on to the monsters tied to the one it landed on. It goes past
+## armour, wards and shields, and an echo is not passed on again.
+func _echo_along(bond: ShadowBond, hit_id: int, lost: float) -> void:
+	bond.echoes += 1
+	bond.last_hit_id = hit_id
+	var amount: float = lost * bond.share
+	for entity_id: int in bond.ids.duplicate():
+		var other: MonsterEntity = _live_entity(entity_id)
+		if entity_id == hit_id or other == null or other.bond != bond or other.burrowed:
+			continue
+		other.last_hit_tower_id = bond.tower_id
+		GEventBus.shadow_echoed.emit(bond.tower_id, entity_id, minf(amount, other.current_hp))
+		if roundi(amount) > 0:
+			GEventBus.monster_damage_number_requested.emit(entity_id, other.global_position, roundi(amount), false)
+		_apply_status_damage(other, amount, &"tower")
+
+
+## Bonds run out, and break when fewer than two of their monsters are left.
+func _tick_bonds(delta: float) -> void:
+	for i: int in range(_bonds.size() - 1, -1, -1):
+		var bond: ShadowBond = _bonds[i]
+		bond.remaining -= delta
+		var left: Array[int] = []
+		for entity_id: int in bond.ids:
+			var entity: MonsterEntity = _live_entity(entity_id)
+			if entity != null and entity.bond == bond:
+				left.append(entity_id)
+		bond.ids = left
+		if left.size() >= 2 and bond.remaining > 0.0:
+			continue
+		bond.broken = true
+		for entity_id: int in left:
+			(_entity_lookup[entity_id] as MonsterEntity).bond = null
+		_bonds.remove_at(i)
 
 
 ## An executioner tower's hit (boss-blueprints spec 2026-12-27) kills a monster
@@ -1022,6 +1095,7 @@ func _effective_speed(entity: MonsterEntity) -> float:
 ## separate "reapply" step is needed here. Iterates both arrays back-to-front
 ## so remove_at() during the loop is safe without a second filter pass.
 func _pass1b_status_effects(delta: float) -> void:
+	_tick_bonds(delta)
 	for entity in active_monsters:
 		# Live-caught 2026-08-26 (gdUnit4 full regression sweep): an entity
 		# killed via a manually-invoked pass (e.g. a test calling
@@ -2434,6 +2508,9 @@ func clear_all_entities() -> void:
 		_release_entity(entity)
 	spawning_entities.clear()
 	_entity_lookup.clear()
+	for bond: ShadowBond in _bonds:
+		bond.broken = true
+	_bonds.clear()
 	GEventBus.monsters_cleared.emit()
 
 

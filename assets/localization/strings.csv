@@ -957,3 +957,13 @@ TOWER_SPEC_SECOND_STOMACH,Second Stomach
 TOWER_SPEC_SECOND_STOMACH_DESC,Swallows two monsters at once
 TOWER_SPEC_STRONG_ACID,Strong Acid
 TOWER_SPEC_STRONG_ACID_DESC,"+50% dmg, ignores half of armour"
+TOWER_RULE_BROOD,"Lays eggs, wave or not, up to %d. The hatchlings rush the first ground monster in reach and bite"
+TOWER_RULE_BIND,"Ties %d monsters' shadows together. When one is hit, the others lose %d%% of it too"
+TOWER_SPEC_FAT_CLUTCH,Fat Clutch
+TOWER_SPEC_FAT_CLUTCH_DESC,Holds 4 more eggs
+TOWER_SPEC_EARLY_HATCH,Early Hatch
+TOWER_SPEC_EARLY_HATCH_DESC,Lays eggs 40% faster
+TOWER_SPEC_LONG_SHADOWS,Long Shadows
+TOWER_SPEC_LONG_SHADOWS_DESC,Ties 2 more monsters
+TOWER_SPEC_DEEP_DUSK,Deep Dusk
+TOWER_SPEC_DEEP_DUSK_DESC,"The others lose 30%, not 20%"

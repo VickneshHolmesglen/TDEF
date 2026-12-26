@@ -82,7 +82,7 @@ const CHAIN_RANGE_CELLS: int = 2
 const CHAIN_DAMAGE_FALLOFF: float = 0.65
 
 ## Projectile types that never reach a flying monster.
-const GROUND_ONLY_TYPES: Array[String] = ["BALLISTIC", "QUAKE", "ROLL", "SWALLOW"]
+const GROUND_ONLY_TYPES: Array[String] = ["BALLISTIC", "QUAKE", "ROLL", "SWALLOW", "BROOD"]
 
 ## Boss towers (boss-blueprints spec 2026-12-27): how far from its middle a rolling
 ## boulder hits (px; the lane is a cell wide), and the share of the tower's hit
@@ -95,6 +95,11 @@ const SPIT_CELLS: int = 3
 const MOTH_PERCH_GAP_PX: float = 34.0  ## a second moth sits this far beside the first
 const SWALLOW_SHARE: float = 0.95
 const MIN_SWALLOW_SECONDS: float = 0.9
+## Hatchlings of a Brood Nest leave one after another, this many seconds apart.
+const HATCH_GAP: float = 0.16
+## A Duskbinder ties its target to monsters up to this far from it, for this long.
+const BIND_REACH_PX: float = 2.5 * WorldRange.CELL_PX
+const BIND_SECONDS: float = 4.0
 
 ## Anti-air (backlog 2026-12-15): the FoundationComponent.bonus_damage_vs_tags
 ## key every flying monster matches, whatever its archetype tag.
@@ -165,6 +170,13 @@ var monster_swallow_sink: Callable = Callable()
 
 var _moths: Array[TowerMoth] = []
 
+## Hatchlings on the run.
+var _hatchlings: Array[TowerHatchling] = []
+
+## MonsterManager.bind_shadows: (entity_ids, tower_id, share, seconds) -> bool.
+## Injected by MissionScene; without it a Duskbinder only strikes.
+var shadow_bind_sink: Callable = Callable()
+
 ## DI seams — untyped so RefCounted stubs work in unit tests.
 var _grid = null
 var _pathfinding = null
@@ -227,6 +239,7 @@ func _ready() -> void:
 	GEventBus.grid_initialized.connect(_on_grid_initialized)
 	GEventBus.hero_towers_rallied.connect(rally_towers)
 	GEventBus.monster_spat.connect(_on_monster_spat)
+	GEventBus.shadow_echoed.connect(_on_shadow_echoed)
 
 
 func _exit_tree() -> void:
@@ -249,12 +262,15 @@ func _exit_tree() -> void:
 	GEventBus.grid_initialized.disconnect(_on_grid_initialized)
 	GEventBus.hero_towers_rallied.disconnect(rally_towers)
 	GEventBus.monster_spat.disconnect(_on_monster_spat)
+	GEventBus.shadow_echoed.disconnect(_on_shadow_echoed)
 
 
 ## Combat tick. Called by engine each physics frame. Public for test injection.
 func _tick_combat(delta: float) -> void:
 	_tick_boulders(delta)
 	_tick_moths(delta)
+	_tick_nests(delta)
+	_tick_hatchlings(delta)
 	if _current_phase != Phase.WAVE_ACTIVE:
 		return
 	for id: int in placed_towers:
@@ -287,8 +303,8 @@ func _tick_combat(delta: float) -> void:
 		if state.sabotaged_remaining > 0.0:
 			state.sabotaged_remaining = maxf(0.0, state.sabotaged_remaining - delta)
 			continue
-		if state.weapon.projectile_type == "HUNT":
-			continue  # its moths attack (_tick_moths)
+		if state.weapon.projectile_type in ["HUNT", "BROOD"]:
+			continue  # its moths or hatchlings attack
 		state.attack_timer_remaining -= delta
 		if state.attack_timer_remaining <= 0.0:
 			_try_attack(state)
@@ -1114,6 +1130,7 @@ func _try_attack(state: TowerMissionState) -> void:
 			effect_type, effect_value, effect_duration, state.weapon.armor_penetration, is_crit)
 	_record_shot(state, target_id, damage)
 	_apply_chain(state, target_id, damage, is_siege, is_crit)
+	_bind_shadows(state, target_id)
 
 
 func _rolls_crit(state: TowerMissionState) -> bool:
@@ -1290,6 +1307,130 @@ func _moth_bites(moth: TowerMoth, state: TowerMissionState, entry: Dictionary) -
 	GEventBus.tower_moth_bit.emit(state.tower_id, moth.target_id)
 	moth.last_bitten = moth.target_id
 	moth.since_bite = 0.0
+
+
+## Every nest lays eggs until it is full, wave or not, and sends its hatchlings
+## out one after another once there is something to bite. A jammed nest rests.
+func _tick_nests(delta: float) -> void:
+	for id: int in placed_towers:
+		var state: TowerMissionState = placed_towers[id] as TowerMissionState
+		if state.weapon.clutch_size <= 0 or state.sabotaged_remaining > 0.0:
+			continue
+		if state.eggs < 0:
+			_set_eggs(state, 0)
+		if state.eggs < state.weapon.clutch_size:
+			state.egg_progress += state.weapon.attack_speed * _haste_of(state) * delta
+			if state.egg_progress >= 1.0:
+				state.egg_progress -= 1.0
+				_set_eggs(state, state.eggs + 1)
+		state.hatch_wait -= delta
+		if state.eggs == 0 or state.hatch_wait > 0.0 or _current_phase != Phase.WAVE_ACTIVE:
+			continue
+		var hatchling := TowerHatchling.new(id, _tower_center(state))
+		hatchling.target_id = _next_bite(hatchling, state)
+		if hatchling.target_id == -1:
+			continue
+		state.hatch_wait = HATCH_GAP
+		_hatchlings.append(hatchling)
+		_set_eggs(state, state.eggs - 1)
+		GEventBus.tower_hatchling_sent.emit(id, hatchling)
+
+
+func _set_eggs(state: TowerMissionState, count: int) -> void:
+	state.eggs = count
+	GEventBus.tower_eggs_changed.emit(state.tower_id, count)
+
+
+## Moves the hatchlings. One whose prey is gone turns to another; with none left,
+## or after the wave, it runs home and is an egg again if the nest has room.
+func _tick_hatchlings(delta: float) -> void:
+	for i: int in range(_hatchlings.size() - 1, -1, -1):
+		var hatchling: TowerHatchling = _hatchlings[i]
+		var state: TowerMissionState = placed_towers.get(hatchling.tower_id) as TowerMissionState
+		if state == null:
+			hatchling.gone = true
+		elif _current_phase != Phase.WAVE_ACTIVE:
+			hatchling.target_id = -1
+		elif hatchling.target_id == -1 or not _is_prey(state, hatchling.target_id):
+			hatchling.target_id = _next_bite(hatchling, state)
+		if hatchling.gone:
+			pass
+		elif hatchling.target_id == -1:
+			if hatchling.run_to(hatchling.nest, delta):
+				hatchling.gone = true
+				if state.eggs < state.weapon.clutch_size:
+					_set_eggs(state, state.eggs + 1)
+		elif hatchling.run_to(_monster_position(hatchling.target_id), delta):
+			hatchling.gone = true
+			_hatchling_bites(hatchling, state)
+		if hatchling.gone:
+			_hatchlings.remove_at(i)
+
+
+## The monster the tower's aim setting picks, unless the hatchlings already after
+## it are enough to kill it: then the nearest one that isn't spoken for. -1 with
+## nothing in reach.
+func _next_bite(hatchling: TowerHatchling, state: TowerMissionState) -> int:
+	var wanted: int = _find_target(state)
+	if wanted == -1:
+		return -1
+	var after: Dictionary[int, int] = {}
+	for other: TowerHatchling in _hatchlings:
+		if other != hatchling and other.tower_id == hatchling.tower_id:
+			after[other.target_id] = after.get(other.target_id, 0) + 1
+	if not _is_spoken_for(state, wanted, after):
+		return wanted
+	var best_id: int = wanted
+	var best_distance: float = INF
+	for entity_id: int in _candidates_in_range(state):
+		var distance: float = hatchling.at.distance_to(_monster_position(entity_id))
+		if distance < best_distance and not _is_spoken_for(state, entity_id, after):
+			best_distance = distance
+			best_id = entity_id
+	return best_id
+
+
+func _is_spoken_for(state: TowerMissionState, entity_id: int, after: Dictionary[int, int]) -> bool:
+	if not after.has(entity_id):
+		return false
+	var entry: Dictionary = _monster_cache[entity_id] as Dictionary
+	var share: float = monster_health_source.call(entity_id) if monster_health_source.is_valid() else 1.0
+	return after[entity_id] * _hit_damage(state, entry, false) >= (entry["hp"] as float) * share
+
+
+func _hatchling_bites(hatchling: TowerHatchling, state: TowerMissionState) -> void:
+	var entry: Dictionary = _monster_cache[hatchling.target_id] as Dictionary
+	var is_crit: bool = _rolls_crit(state)
+	var damage: float = _hit_damage(state, entry, is_crit)
+	GEventBus.tower_attacked.emit.call_deferred(state.tower_id, hatchling.target_id, damage, state.foundation.tier == 4,
+			entry["is_armored"] as bool, "", 0.0, 0.0, state.weapon.armor_penetration, is_crit)
+	_record_shot(state, hatchling.target_id, damage)
+	GEventBus.tower_hatchling_bit.emit(state.tower_id, hatchling.target_id)
+
+
+## A Duskbinder's hit ties its target to the monsters nearest to it
+## (MonsterManager.bind_shadows). The hit lands after that, so it is shared too.
+func _bind_shadows(state: TowerMissionState, target_id: int) -> void:
+	if state.weapon.bind_count < 2 or not shadow_bind_sink.is_valid():
+		return
+	var middle: Vector2 = _monster_position(target_id)
+	var near: Array[int] = []
+	for entity_id: int in _monster_cache:
+		if entity_id != target_id and middle.distance_to(_monster_position(entity_id)) <= BIND_REACH_PX \
+				and can_target(state, _monster_cache[entity_id] as Dictionary, entity_id):
+			near.append(entity_id)
+	near.sort_custom(func(a: int, b: int) -> bool:
+		return middle.distance_squared_to(_monster_position(a)) < middle.distance_squared_to(_monster_position(b)))
+	var tied: Array[int] = [target_id]
+	tied.append_array(near.slice(0, state.weapon.bind_count - 1))
+	shadow_bind_sink.call(tied, state.tower_id, state.weapon.bind_share, BIND_SECONDS)
+
+
+## What tied shadows pass on counts as the Duskbinder's damage.
+func _on_shadow_echoed(tower_id: int, _entity_id: int, amount: float) -> void:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	if state != null:
+		state.damage_dealt += amount
 
 
 ## A SWALLOW attack (boss-blueprints spec 2026-12-27): the tongue pulls in up to
@@ -1692,7 +1833,7 @@ static func prefers_flyers(foundation: FoundationComponent) -> bool:
 
 ## Archetype counters (2026-11-02, enemy-variety pass), applied to every
 ## targeting mode through _candidates_in_range():
-##   * BALLISTIC (lobbed), QUAKE, ROLL and SWALLOW weapons cannot hit flying monsters; HOMING/BEAM/HUNT can.
+##   * BALLISTIC (lobbed), QUAKE, ROLL, SWALLOW and BROOD weapons cannot hit flying monsters; HOMING/BEAM/HUNT can.
 ##   * A stealthed monster is only targetable while the Hero is within its
 ##     reveal radius (MonsterManager.is_revealed, the same rule the sprite fade uses)
 ##     or inside a detection tower's circle (is_detected).

@@ -36,6 +36,8 @@ const STYLE_PATHS: Dictionary[StringName, Array] = {
 	AttackStyle.SPIRIT: [&"deep_hollow", &"restless_dead"],
 	AttackStyle.MOTH: [&"second_moth", &"wide_wings"],
 	AttackStyle.TONGUE: [&"second_stomach", &"strong_acid"],
+	AttackStyle.BROOD: [&"fat_clutch", &"early_hatch"],
+	AttackStyle.SHADOW: [&"long_shadows", &"deep_dusk"],
 }
 
 ## path -> edits. Names and descriptions: TOWER_SPEC_<ID> / TOWER_SPEC_<ID>_DESC.
@@ -75,6 +77,12 @@ const PATH_EDITS: Dictionary[StringName, Array] = {
 	# Maw: room for two, or one that comes out in a worse state.
 	&"second_stomach": [{"stat": "belly_size", "add": 1, "max": 3}],
 	&"strong_acid": [{"stat": "weapon_damage", "mul": 1.5}, {"stat": "armor_penetration", "add": 0.5, "max": 1.0}],
+	# Brood: more eggs saved up, or laid quicker.
+	&"fat_clutch": [{"stat": "clutch_size", "add": 4, "max": 10}],
+	&"early_hatch": [{"stat": "attack_speed", "mul": 1.4}],
+	# Shadows: more monsters tied, or more of each hit passed on.
+	&"long_shadows": [{"stat": "bind_count", "add": 2, "max": 8}],
+	&"deep_dusk": [{"stat": "bind_share", "add": 0.1, "max": 0.5}],
 }
 
 
@@ -92,6 +100,8 @@ const PATH_COLORS: Dictionary[StringName, Color] = {
 	&"deep_hollow": Color(0.26, 0.6, 0.46), &"restless_dead": Color(0.64, 0.9, 0.5),
 	&"second_moth": Color(0.96, 0.44, 0.16), &"wide_wings": Color(0.98, 0.72, 0.24),
 	&"second_stomach": Color(0.44, 0.66, 0.28), &"strong_acid": Color(0.74, 0.86, 0.2),
+	&"fat_clutch": Color(0.98, 0.7, 0.6), &"early_hatch": Color(0.72, 0.34, 0.54),
+	&"long_shadows": Color(0.42, 0.36, 0.78), &"deep_dusk": Color(0.42, 0.88, 0.78),
 }
 
 ## The style a placed tower specialises under: SUPPORT for AURA weapons,

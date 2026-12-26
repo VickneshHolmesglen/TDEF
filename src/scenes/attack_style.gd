@@ -26,8 +26,13 @@ const SPIRIT: StringName = &"spirit"
 ## (TowerTongueVisual). Neither has a shot.
 const MOTH: StringName = &"moth"
 const TONGUE: StringName = &"tongue"
+## Hatchlings on the run (TowerHatchlingVisual, no shot), and a dark beam that
+## ties shadows (ShadowBondVisual).
+const BROOD: StringName = &"brood"
+const SHADOW: StringName = &"shadow"
 const BOSS_FAMILIES: Dictionary[String, StringName] = {
 	"headsman": AXE, "maul": QUAKE, "rockslide": ROLL, "wraithwood": SPIRIT, "emberwing": MOTH, "miremaw": TONGUE,
+	"broodnest": BROOD, "gloamhart": SHADOW,
 }
 
 ## Physical weapon families that loose arrows rather than shot. Weapon ids
@@ -91,6 +96,16 @@ const PARAMS: Dictionary[StringName, Dictionary] = {
 		"lob": 0.0, "head": 0.0, "trail_width": 0.0, "trail_color": Color.WHITE,
 		"muzzle": 0.0, "impact": 28.0, "debris": 9, "smoke": 0, "life": 0.4,
 		"flash": Color(0.62, 0.82, 0.34),
+	},
+	BROOD: {
+		"lob": 0.0, "head": 0.0, "trail_width": 0.0, "trail_color": Color.WHITE,
+		"muzzle": 0.0, "impact": 24.0, "debris": 8, "smoke": 0, "life": 0.35,
+		"flash": Color(1.0, 0.66, 0.58),
+	},
+	SHADOW: {
+		"lob": 0.0, "head": 0.0, "trail_width": 6.0, "trail_color": Color(0.3, 0.24, 0.55, 0.9),
+		"muzzle": 16.0, "impact": 24.0, "debris": 5, "smoke": 2, "life": 0.4,
+		"flash": Color(0.62, 0.98, 0.88),
 	},
 }
 

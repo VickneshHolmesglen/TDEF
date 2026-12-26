@@ -63,6 +63,10 @@ const GLYPHS: Dictionary[StringName, Array] = {
 	&"second_stomach": [{"ring": [Vector2(-0.45, -0.3), 0.55]}, {"ring": [Vector2(0.45, 0.45), 0.55]}],
 	&"strong_acid": [{"line": [Vector2(0, -1.1), Vector2(-0.62, 0.2), Vector2(-0.4, 0.8), Vector2(0.4, 0.8), Vector2(0.62, 0.2), Vector2(0, -1.1)]},
 			{"dot": [Vector2(0, 0.3), 0.24]}],
+	&"fat_clutch": [{"dot": [Vector2(-0.55, 0.45), 0.4]}, {"dot": [Vector2(0.55, 0.45), 0.4]}, {"dot": [Vector2(0, -0.45), 0.4]}],
+	&"early_hatch": [{"ring": [Vector2(0, 0.1), 0.95]}, {"line": [Vector2(-0.9, 0.0), Vector2(-0.4, -0.3), Vector2(-0.05, 0.25), Vector2(0.4, -0.25), Vector2(0.9, 0.1)]}],
+	&"long_shadows": [{"dot": [Vector2(0, -0.75), 0.26]}, {"line": [Vector2(-0.95, 0.8), Vector2(0, -0.75), Vector2(0.95, 0.8)]}, {"line": [Vector2(0, -0.75), Vector2(0, 0.95)]}],
+	&"deep_dusk": [{"dot": [Vector2(0, 0.1), 0.5]}, {"ring": [Vector2(0, 0.1), 1.0]}, {"line": [Vector2(-0.6, -1.1), Vector2(0.6, -1.1)]}],
 }
 
 ## The branch this emblem shows.

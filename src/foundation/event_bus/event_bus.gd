@@ -895,6 +895,27 @@ signal tower_tongue_lashed(tower_id: int, entity_id: int, swallowed: bool)
 ## TowerSystem (the hit on landing), Mission Scene (slime), audio.
 signal monster_spat(entity_id: int, tower_id: int, landed: bool)
 
+## Boss towers: a Brood Nest now holds `count` eggs. Emitted by: TowerSystem. Key
+## subscribers: Mission Scene (the eggs on the tower).
+signal tower_eggs_changed(tower_id: int, count: int)
+
+## Boss towers: an egg hatched and `hatchling` (a TowerHatchling; read only) runs
+## off. Emitted by: TowerSystem. Key subscribers: Mission Scene (its body), audio.
+signal tower_hatchling_sent(tower_id: int, hatchling: RefCounted)
+
+## Boss towers: a hatchling bit a monster and burst. Its tower_attacked follows.
+## Emitted by: TowerSystem. Key subscribers: Mission Scene (the splash).
+signal tower_hatchling_bit(tower_id: int, entity_id: int)
+
+## Boss towers: a Duskbinder tied monsters together in `bond` (a ShadowBond; read
+## only). Emitted by: MonsterManager. Key subscribers: Mission Scene (the
+## strands), audio.
+signal shadows_bound(bond: RefCounted)
+
+## Boss towers: a hit on one tied monster cost this other one `amount` health.
+## Emitted by: MonsterManager. Key subscribers: TowerSystem (damage tally).
+signal shadow_echoed(tower_id: int, entity_id: int, amount: float)
+
 ## An executioner tower's hit killed a weakened monster outright. The monster
 ## dies in the same frame. Emitted by: MonsterManager. Key subscribers: Mission
 ## Scene (slash and "Finished!").

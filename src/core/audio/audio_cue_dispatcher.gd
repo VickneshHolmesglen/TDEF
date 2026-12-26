@@ -554,6 +554,9 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.monster_spat, func(_a: int, _b: int, landed: bool) -> void:
 			if not landed:
 				dispatch_cue(&"monster_spat"))
+	# A hatchling chirps with a quiet scurrier's voice; a bite sounds through tower_attacked.
+	_wire(GEventBus.tower_hatchling_sent, func(_a: int, _b: RefCounted) -> void: dispatch_cue(&"tower_hatchling_sent"))
+	_wire(GEventBus.shadows_bound, func(_a: RefCounted) -> void: dispatch_cue(&"shadows_bound"))
 	_wire(GEventBus.tower_specialized, func(tower_id: int, _b: StringName) -> void:
 			_dispatch_spatial(&"tower_specialized", _tower_cells.get(tower_id, _hero_cell)))
 	_wire(GEventBus.tower_repaired, func(tower_id: int, _b: float, current_hp: float, max_hp: float) -> void:

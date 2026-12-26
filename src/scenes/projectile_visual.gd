@@ -121,6 +121,8 @@ const PATH_LOOKS: Dictionary[StringName, Dictionary] = {
 	&"twin_axes": {"head": 0.85, "extra_axes": 1},
 	&"deep_hollow": {"head": 1.25, "burst": 1.25},
 	&"restless_dead": {"head": 0.85, "motes": 2},
+	&"long_shadows": {"burst": 1.1},
+	&"deep_dusk": {"burst": 1.4},
 }
 const AXE_SPIN: float = 24.0      ## radians per second of a thrown axe
 const VOLLEY_SPREAD: float = 6.0   ## px between fanned volley arrows, sideways
