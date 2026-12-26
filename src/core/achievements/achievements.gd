@@ -10,10 +10,14 @@ extends Node
 ## other systems, so an older save finds the medals for its maps, creatures and
 ## buildings waiting; kills and other events count from the first mission after.
 ##
+## It also keeps the numbers no medal follows, for the hall's Records tab
+## (records spec 2026-12-27), and tallies per tower, monster and map.
+##
 ## Usage:
 ## [codeblock]
 ## GAchievements.get_medals(achievement)   # 0 to 3
 ## GAchievements.collect_all()             # pays every waiting medal, returns the gold
+## GAchievements.favourite(Achievements.TOWER_KILLS)   # e.g. &"storm_turret"
 ## [/codeblock]
 
 const CATALOG_PATH: String = "res://assets/data/achievements/achievement_catalog.tres"
@@ -49,11 +53,31 @@ const OBJECTIVES: StringName = &"objectives"        ## Bonus objectives met.
 const SPECIES: StringName = &"species"
 const KEEP_WORKS: StringName = &"keep_works"        ## Techs and structures of the Keep.
 const DISCOVERIES: StringName = &"discoveries"      ## Encyclopedia entries.
+## Shown on the Records tab only.
+const BATTLE_SECONDS: StringName = &"battle_seconds"  ## From the first wave to the end, pauses left out.
+const MISSIONS: StringName = &"missions"            ## Missions that got as far as their first wave.
+const WINS: StringName = &"wins"
+const GOLD_EARNED: StringName = &"gold_earned"      ## In missions; see GOLD_NOT_EARNED.
+const TOWERS_BUILT: StringName = &"towers_built"    ## Placed and still standing when a wave began.
+const LEAKS: StringName = &"leaks"                  ## Monsters that got through a gate.
+
+## Tallies: one total per tower, monster or map, kept as "<tally>:<id>".
+const TOWER_KILLS: StringName = &"tower_kills"      ## By blueprint id.
+const TOWER_BUILDS: StringName = &"tower_builds"
+const FOE_KILLS: StringName = &"foe_kills"          ## By monster id.
+const MAP_MISSIONS: StringName = &"map_missions"    ## By mission id.
+const MAP_WINS: StringName = &"map_wins"
 
 const STATS: Array[StringName] = [
 	KILLS, BOSS_KILLS, CAPTAINS, REACTIONS, VETERANS, WAVES, HERO_KILLS, DODGES, ULTIMATES, BIG_BLASTS,
 	WRATHS_BROKEN, SPECIAL_WINS, BOUNTIES, CRAFTED, HERO_LEVEL, MAPS, HARD_MAPS, NIGHTMARE_MAPS, STARS,
-	ENDLESS_WAVE, OBJECTIVES, SPECIES, KEEP_WORKS, DISCOVERIES,
+	ENDLESS_WAVE, OBJECTIVES, SPECIES, KEEP_WORKS, DISCOVERIES, BATTLE_SECONDS, MISSIONS, WINS, GOLD_EARNED,
+	TOWERS_BUILT, LEAKS,
+]
+
+## Gold the player starts with or gets back rather than earns.
+const GOLD_NOT_EARNED: Array[StringName] = [
+	ResourceEconomy.SCOUT_GRANT_SOURCE, TowerSystem.SOLD_SOURCE, MonsterManager.THIEF_RECOVERED_SOURCE,
 ]
 
 const BIG_BLAST_HITS: int = 3
@@ -73,6 +97,14 @@ var _totals: Dictionary[StringName, int] = {}
 ## Medals already paid per achievement id.
 var _collected: Dictionary[StringName, int] = {}
 var _special_run: bool = false
+var _mission_id: String = ""
+## Blueprint id of every tower placed this mission; a sold one can still win a
+## kill with its last shot.
+var _tower_blueprints: Dictionary[int, StringName] = {}
+## Placed since the last wave began: a full refund can still take them back.
+var _new_towers: Array[int] = []
+## Seconds of battle not yet added to the total; only runs in a mission.
+var _clock: float = 0.0
 
 
 func _ready() -> void:
@@ -89,10 +121,20 @@ func _ready() -> void:
 			push_error("[Achievements] %s" % error)
 	GSavePersistence.register(self, RESTORE_ORDER)
 	_connect_events()
+	set_process(false)
 
 
 func _exit_tree() -> void:
 	GSavePersistence.unregister(self)
+
+
+## The battle clock. The tree pauses it with the game.
+func _process(delta: float) -> void:
+	_clock += delta
+	if _clock >= 1.0:
+		var seconds: int = floori(_clock)
+		_clock -= seconds
+		_count(BATTLE_SECONDS, seconds)
 
 
 ## Godot drops these connections with the node.
@@ -102,7 +144,14 @@ func _connect_events() -> void:
 	GEventBus.captain_slain.connect(func(_id: int, _name: StringName) -> void: _count(CAPTAINS))
 	GEventBus.elemental_reaction.connect(func(_kind: StringName, _at: Vector2, _id: int) -> void: _count(REACTIONS))
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
+	GEventBus.wave_started.connect(_on_wave_started)
 	GEventBus.wave_completed.connect(_on_wave_completed)
+	GEventBus.tower_placed.connect(_on_tower_placed)
+	GEventBus.tower_removed.connect(_on_tower_removed)
+	GEventBus.monster_breached.connect(func(_id: int, _monster: StringName, _tier: int) -> void: _count(LEAKS))
+	GEventBus.resources_changed.connect(_on_resources_changed)
+	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
+	GEventBus.scene_transition_started.connect(func(_target: String, _mission: String) -> void: set_process(false))
 	GEventBus.hero_dodged_blow.connect(func(_id: int) -> void: _count(DODGES))
 	GEventBus.hero_ultimate_unleashed.connect(func(_id: StringName, _at: Vector2, _radius: float) -> void: _count(ULTIMATES))
 	GEventBus.hero_bomb_exploded.connect(_on_hero_bomb_exploded)
@@ -126,6 +175,30 @@ func get_catalog() -> AchievementCatalog:
 ## The lifetime total of a stat (a constant above).
 func get_total(stat: StringName) -> int:
 	return _totals.get(stat, 0)
+
+
+## The lifetime tally of one tower, monster or map.
+## Example: get_tally(FOE_KILLS, &"goblin_runner")
+func get_tally(tally: StringName, id: StringName) -> int:
+	return get_total(_tally_key(tally, id))
+
+
+## The id with the highest tally, or &"" when nothing was counted. `exists` can
+## skip ids that no longer mean anything (a tower the player took apart). A tie
+## goes to the one counted first.
+func favourite(tally: StringName, exists: Callable = Callable()) -> StringName:
+	var prefix: String = "%s:" % tally
+	var best: StringName = &""
+	var best_count: int = 0
+	for key: StringName in _totals:
+		if _totals[key] <= best_count or not key.begins_with(prefix):
+			continue
+		var id := StringName(key.trim_prefix(prefix))
+		if exists.is_valid() and not exists.call(id):
+			continue
+		best = id
+		best_count = _totals[key]
+	return best
 
 
 ## Medals won so far, 0 to 3. Never below what was already paid, should a
@@ -183,8 +256,17 @@ func _sum(of: Callable, category: int = -1) -> int:
 	return total
 
 
-func _count(stat: StringName) -> void:
-	_set_total(stat, get_total(stat) + 1)
+func _count(stat: StringName, amount: int = 1) -> void:
+	_set_total(stat, get_total(stat) + amount)
+
+
+func _count_tally(tally: StringName, id: StringName) -> void:
+	if id != &"":
+		_count(_tally_key(tally, id))
+
+
+static func _tally_key(tally: StringName, id: StringName) -> StringName:
+	return StringName("%s:%s" % [tally, id])
 
 
 ## Keeps the best value seen: selling or losing something takes no medal back.
@@ -247,6 +329,8 @@ func _on_monster_died(payload: MonsterDiedEvent) -> void:
 		_count(BOSS_KILLS)
 	if payload.kill_source == "hero":
 		_count(HERO_KILLS)
+	_count_tally(FOE_KILLS, payload.monster_id)
+	_count_tally(TOWER_KILLS, _tower_blueprints.get(payload.killer_tower_id, &""))
 
 
 ## More than a handful of deaths in one frame come only this way.
@@ -258,6 +342,36 @@ func _on_monsters_died_batch(payloads: Array[MonsterDiedEvent]) -> void:
 func _on_tower_ranked_up(_tower_id: int, rank: int) -> void:
 	if rank == TowerSystem.VETERANCY_KILL_THRESHOLDS.size():
 		_count(VETERANS)
+
+
+func _on_tower_placed(payload: TowerPlacedEvent) -> void:
+	_tower_blueprints[payload.tower_id] = payload.blueprint_id
+	_new_towers.append(payload.tower_id)
+
+
+func _on_tower_removed(tower_id: int, _cell: Vector2i, _archetype: String, _tag: String) -> void:
+	_new_towers.erase(tower_id)
+
+
+func _on_wave_started(wave: int, _total_waves: int, _difficulty: float) -> void:
+	set_process(true)
+	if wave == 1:
+		_count(MISSIONS)
+		_count_tally(MAP_MISSIONS, StringName(_mission_id))
+	for tower_id: int in _new_towers:
+		_count(TOWERS_BUILT)
+		_count_tally(TOWER_BUILDS, _tower_blueprints[tower_id])
+	_new_towers.clear()
+
+
+func _on_resources_changed(gold: int, source: StringName) -> void:
+	if gold > 0 and not GOLD_NOT_EARNED.has(source):
+		_count(GOLD_EARNED, gold)
+
+
+func _on_mission_phase_changed(_previous: String, phase: String, _timestamp: float) -> void:
+	if phase == "MISSION_COMPLETE" or phase == "DEFEAT":
+		set_process(false)
 
 
 ## A wave that ended because the boss got through is not cleared.
@@ -277,11 +391,15 @@ func _on_boss_wrath_ended(_entity_id: int, broken: bool) -> void:
 		_count(WRATHS_BROKEN)
 
 
-func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, _tier: int) -> void:
+func _on_mission_launched(mission_id: String, modifiers: PackedStringArray, _tier: int) -> void:
+	_mission_id = mission_id
+	_forget_mission()
 	_special_run = SPECIAL_MODES.any(func(mode: StringName) -> bool: return modifiers.has(mode))
 
 
-func _on_mission_completion_recorded(_mission_id: String, _tier: int) -> void:
+func _on_mission_completion_recorded(mission_id: String, _tier: int) -> void:
+	_count(WINS)
+	_count_tally(MAP_WINS, StringName(mission_id))
 	if _special_run:
 		_count(SPECIAL_WINS)
 	_read_standing()
@@ -317,6 +435,15 @@ func reset_to_defaults() -> void:
 	_totals.clear()
 	_collected.clear()
 	_special_run = false
+	_forget_mission()
+
+
+## Tower ids start again with every mission.
+func _forget_mission() -> void:
+	set_process(false)
+	_clock = 0.0
+	_tower_blueprints.clear()
+	_new_towers.clear()
 
 
 func _to_plain(from: Dictionary[StringName, int]) -> Dictionary:

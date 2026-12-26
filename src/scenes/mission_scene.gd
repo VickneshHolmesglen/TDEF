@@ -778,7 +778,7 @@ func _on_tower_removed(tower_id: int, _grid_position: Vector2i, _archetype: Stri
 ## &"tower_sold") right before tower_removed; the refund is held for the coin
 ## burst. Removals without it (mission reset) get no coins.
 func _on_resources_changed_for_sell(gold: int, source: StringName) -> void:
-	if source == &"tower_sold":
+	if source == TowerSystem.SOLD_SOURCE:
 		_pending_sell_refund = gold
 
 

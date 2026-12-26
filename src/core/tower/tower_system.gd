@@ -27,6 +27,8 @@ enum Phase { UNKNOWN, SCOUT, INTERMISSION, WAVE_ACTIVE, MISSION_COMPLETE, DEFEAT
 ## tower_assembly.gd already use for the reverse direction (a scene-instanced
 ## system finding another shell-owned instance).
 const GROUP_NAME: StringName = &"tower_system"
+## resources_changed source of a sale or undo refund.
+const SOLD_SOURCE: StringName = &"tower_sold"
 
 ## Formula 1c (design/gdd/tower.md) — splash damage fraction at the outer edge
 ## of a BALLISTIC weapon's aoe_radius_cells. 1.0 at distance 0 (the primary
@@ -654,6 +656,7 @@ func place_tower_at(blueprint_id: StringName, center: Vector2) -> bool:
 	payload.focus_component_id = state.focus.component_id
 	payload.power_component_id = state.power.component_id
 	payload.display_name = data.display_name
+	payload.blueprint_id = data.tower_id
 	payload.terrain_level = level
 	GEventBus.tower_placed.emit(payload)
 	# Real bug fixed here (2026-08-13, found while implementing the
@@ -780,7 +783,7 @@ func sell_tower(tower_id: int) -> bool:
 	_grid.remove_tower(tower_id)
 	placed_towers.erase(tower_id)
 	_undo_ids.erase(tower_id)
-	GEventBus.resources_changed.emit(refund, &"tower_sold")
+	GEventBus.resources_changed.emit(refund, SOLD_SOURCE)
 	GEventBus.tower_removed.emit(tower_id, state.grid_position,
 			String(state.foundation.archetype), state.power.constellation_eligibility_tag)
 	_emit_undo_changed()

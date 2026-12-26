@@ -75,3 +75,43 @@ func test_every_tab_shows_its_six_and_fits_beside_the_launch_button() -> void:
 		assert_int(_cards().size()).is_equal(6)
 		var frame: Control = _panel().find_child("Frame", true, false)
 		assert_bool(_panel().get_global_rect().encloses(frame.get_global_rect())).is_true()
+
+
+func _text(node_name: String, label: String) -> String:
+	return (_panel().find_child(node_name, true, false).find_child(label, true, false) as Label).text
+
+
+func test_records_tab_names_favourites_and_keeps_the_panel_its_size() -> void:
+	_castle().pressed.emit()
+	_castle().pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var frame: Control = _panel().find_child("Frame", true, false)
+	var before: Vector2 = frame.size
+	_panel().show_category(HallOfDeedsPanel.RECORDS_TAB)
+	assert_str(_text("Plate_TOWER", "Title")).is_equal("None yet")
+	var tower_id: StringName = GGameDataRegistry.get_all_tower_blueprints().keys()[0]
+	GAchievements._count_tally(Achievements.TOWER_KILLS, tower_id)
+	GAchievements._count_tally(Achievements.FOE_KILLS, &"goblin_runner")
+	GAchievements._count_tally(Achievements.MAP_MISSIONS, &"the_gap")
+	GAchievements._count(Achievements.GOLD_EARNED, 12345)
+	_panel().show_category(HallOfDeedsPanel.RECORDS_TAB)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_int(_cards().size()).is_equal(0)
+	assert_str(_text("Plate_TOWER", "Title")).is_equal(GGameDataRegistry.get_tower_blueprint(tower_id).display_name)
+	assert_str(_text("Plate_FOE", "Detail")).is_equal("Defeated: 1")
+	assert_str(_text("Plate_MAP", "Title")).is_equal(GGameDataRegistry.get_mission_entry("the_gap").display_name)
+	assert_str(_text("Stat_GOLD", "Value")).is_equal("12,345")
+	assert_vector(frame.size).is_equal_approx(before, Vector2(2, 2))
+	_panel().show_category(AchievementResource.Category.HERO)
+	assert_int(_cards().size()).is_equal(6)
+	assert_object(_panel().find_child("Plate_TOWER", true, false)).is_null()
+
+
+func test_records_numbers_read_well() -> void:
+	assert_str(RecordsPage.grouped(0)).is_equal("0")
+	assert_str(RecordsPage.grouped(999)).is_equal("999")
+	assert_str(RecordsPage.grouped(1234567)).is_equal("1,234,567")
+	assert_str(RecordsPage.play_time(59 * 60 + 59)).is_equal("59 min")
+	assert_str(RecordsPage.play_time(7500)).is_equal("2h 05m")

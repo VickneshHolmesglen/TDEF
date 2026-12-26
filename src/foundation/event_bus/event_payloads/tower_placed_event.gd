@@ -36,6 +36,9 @@ extends Resource
 ## The blueprint's display_name, for player-facing lists (wave report, 2026-11-05).
 ## Empty when a caller builds the payload without one.
 @export var display_name: String = ""
+## The blueprint it was built from (TowerBlueprintData.tower_id), for lifetime
+## records. Empty when a caller builds the payload without one.
+@export var blueprint_id: StringName = &""
 ## Hill level the tower stands on (spec 2026-11-07-3d-terrain §4.2).
 @export var terrain_level: int = 0
 

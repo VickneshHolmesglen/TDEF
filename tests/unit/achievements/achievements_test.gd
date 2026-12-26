@@ -178,3 +178,98 @@ func test_achievements_save_round_trips_and_malformed_data_is_refused() -> void:
 		assert_bool(copy.restore_save_data(bad)).is_false()
 	copy.reset_to_defaults()
 	assert_int(copy.medal_count()).is_equal(0)
+
+
+# ---------------------------------------------------------------------------
+# Records (records spec 2026-12-27)
+# ---------------------------------------------------------------------------
+
+func _place(tower_id: int, blueprint_id: StringName) -> void:
+	var event := TowerPlacedEvent.new()
+	event.tower_id = tower_id
+	event.blueprint_id = blueprint_id
+	_achv._on_tower_placed(event)
+
+
+func _tower_kill(tower_id: int, monster_id: StringName = &"goblin_runner") -> void:
+	var event: MonsterDiedEvent = _death("tower")
+	event.killer_tower_id = tower_id
+	event.monster_id = monster_id
+	_achv._on_monster_died(event)
+
+
+func test_records_kills_are_credited_to_the_blueprint_and_the_monster() -> void:
+	_place(1, &"storm_turret")
+	_place(2, &"archer")
+	_place(3, &"archer")
+	for tower_id: int in [1, 1, 2, 3, 3]:
+		_tower_kill(tower_id)
+	_achv._on_monster_died(_death("hero"))
+	_tower_kill(2, &"bog_slime")
+	assert_int(_achv.get_tally(Achievements.TOWER_KILLS, &"storm_turret")).is_equal(2)
+	assert_int(_achv.get_tally(Achievements.TOWER_KILLS, &"archer")).is_equal(4)
+	assert_str(String(_achv.favourite(Achievements.TOWER_KILLS))).is_equal("archer")
+	assert_str(String(_achv.favourite(Achievements.TOWER_KILLS,
+			func(id: StringName) -> bool: return id != &"archer"))).is_equal("storm_turret")
+	assert_int(_achv.get_tally(Achievements.FOE_KILLS, &"goblin_runner")).is_equal(6)
+	assert_str(String(_achv.favourite(Achievements.MAP_WINS))).is_empty()
+
+
+func test_records_a_tower_counts_as_built_once_it_stands_when_a_wave_begins() -> void:
+	_achv._on_mission_launched("the_gap", PackedStringArray(), 1)
+	_place(1, &"archer")
+	_place(2, &"archer")
+	_achv._on_tower_removed(2, Vector2i.ZERO, "", "")
+	assert_int(_achv.get_total(Achievements.TOWERS_BUILT)).is_equal(0)
+	_achv._on_wave_started(1, 5, 1.0)
+	_achv._on_wave_started(2, 5, 1.0)
+	assert_int(_achv.get_total(Achievements.TOWERS_BUILT)).is_equal(1)
+	assert_int(_achv.get_tally(Achievements.TOWER_BUILDS, &"archer")).is_equal(1)
+
+
+func test_records_missions_count_from_their_first_wave_and_tower_ids_are_forgotten() -> void:
+	_achv._on_mission_launched("the_gap", PackedStringArray(), 1)
+	_place(1, &"archer")
+	assert_int(_achv.get_total(Achievements.MISSIONS)).is_equal(0)
+	_achv._on_wave_started(1, 5, 1.0)
+	_achv._on_wave_started(2, 5, 1.0)
+	_achv._on_mission_completion_recorded("the_gap", 1)
+	_achv._on_mission_launched("the_mirefen", PackedStringArray(), 1)
+	_tower_kill(1)
+	assert_int(_achv.get_total(Achievements.MISSIONS)).is_equal(1)
+	assert_int(_achv.get_total(Achievements.WINS)).is_equal(1)
+	assert_int(_achv.get_tally(Achievements.MAP_MISSIONS, &"the_gap")).is_equal(1)
+	assert_int(_achv.get_tally(Achievements.MAP_WINS, &"the_gap")).is_equal(1)
+	assert_int(_achv.get_tally(Achievements.TOWER_KILLS, &"archer")).is_equal(0)
+
+
+func test_records_gold_leaves_out_starting_gold_refunds_and_spending() -> void:
+	_achv._on_resources_changed(150, ResourceEconomy.SCOUT_GRANT_SOURCE)
+	_achv._on_resources_changed(40, TowerSystem.SOLD_SOURCE)
+	_achv._on_resources_changed(15, MonsterManager.THIEF_RECOVERED_SOURCE)
+	_achv._on_resources_changed(-60, &"tower_placed")
+	_achv._on_resources_changed(25, ResourceEconomy.WAVE_COMPLETION_GRANT_SOURCE)
+	_achv._on_resources_changed(10, SupplyCaches.GOLD_SOURCE)
+	assert_int(_achv.get_total(Achievements.GOLD_EARNED)).is_equal(35)
+
+
+func test_records_battle_clock_runs_from_the_first_wave_to_the_end() -> void:
+	_achv._on_mission_launched("the_gap", PackedStringArray(), 1)
+	assert_bool(_achv.is_processing()).is_false()
+	_achv._on_wave_started(1, 5, 1.0)
+	assert_bool(_achv.is_processing()).is_true()
+	for i: int in 5:
+		_achv._process(0.5)
+	assert_int(_achv.get_total(Achievements.BATTLE_SECONDS)).is_equal(2)
+	_achv._on_mission_phase_changed("WAVE_ACTIVE", "INTERMISSION", 0.0)
+	assert_bool(_achv.is_processing()).is_true()
+	_achv._on_mission_phase_changed("WAVE_ACTIVE", "DEFEAT", 0.0)
+	assert_bool(_achv.is_processing()).is_false()
+
+
+func test_records_tallies_survive_a_save() -> void:
+	_place(1, &"archer")
+	_tower_kill(1)
+	var copy: Achievements = _make()
+	assert_bool(copy.restore_save_data(_achv.get_save_data())).is_true()
+	assert_int(copy.get_tally(Achievements.TOWER_KILLS, &"archer")).is_equal(1)

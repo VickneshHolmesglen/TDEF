@@ -892,3 +892,28 @@ ACHV_COMPLETE,Complete
 OUTCOME_ACHIEVEMENT,Collect at the Castle: %s
 OUTCOME_ACHIEVEMENTS,%d medals won. Collect them at the Castle.
 SANCTUARY_CASTLE_INFO_MEDALS,Castle · Medals waiting in the Hall of Deeds: %d. Go in to collect them.
+RECORDS_TAB,Records
+RECORDS_HINT,"Everything you have done in this Sanctuary, won or lost."
+RECORDS_FAVOURITE_TOWER,Favourite tower
+RECORDS_FAVOURITE_FOE,Most hunted
+RECORDS_FAVOURITE_MAP,Favourite map
+RECORDS_TOWER,Kills: %s · Built: %s
+RECORDS_FOE,Defeated: %s
+RECORDS_MAP,Fought: %s · Won: %s
+RECORDS_NONE,None yet
+RECORDS_NONE_TOWER,Win a kill with a tower
+RECORDS_NONE_FOE,Defeat a monster
+RECORDS_NONE_MAP,Start a mission
+RECORDS_HOURS,%dh %02dm
+RECORDS_MINUTES,%d min
+RECORDS_WINS_SHARE,%s (%d%%)
+RECORDS_STAT_TIME,Time in battle
+RECORDS_STAT_MISSIONS,Missions fought
+RECORDS_STAT_WINS,Missions won
+RECORDS_STAT_WAVES,Waves cleared
+RECORDS_STAT_GOLD,Gold earned
+RECORDS_STAT_KILLS,Monsters slain
+RECORDS_STAT_HERO_KILLS,Slain by your hero
+RECORDS_STAT_BOSSES,Bosses beaten
+RECORDS_STAT_LEAKS,Got past you
+RECORDS_STAT_TOWERS,Towers built
