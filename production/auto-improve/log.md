@@ -1233,3 +1233,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 81ceac2a
 - Follow-ups: backlog slices 3 to 6; Found: Rockslide Ramp and Wraithwood follow-ups (strength unmeasured, borrowed sounds, spirit count not on the tower card, branches not seen live).
+
+## 2026-12-27 07:08 done — Tower blueprints as boss drops (slice 3 of 6)
+- Item: Queue, Sanctuary and progression: "Tower blueprints as boss drops", slice 3. The Hero respawn item above it is still `needs-user`.
+- Change: two more bosses give a tower on their first defeat. Pyrewing gives the Emberwing Roost (30 gold): an ember moth flits from monster to monster, sets some of them alight and bites faster in a crowd. The Mire Matriarch gives the Mire Maw (30 gold): it swallows a ground monster and spits it out 3 cells back up the road, once each; bosses only take the hit. Each has its own 3D top, effects and two upgrade branches. Rules in tower_system.gd, the new tower_moth.gd and `MonsterManager.swallow`, looks in tower_moth_visual.gd and tower_tongue_visual.gd, models from boss_towers.py. Spec design/quick-specs/boss-blueprints-2026-12-27.md.
+- Bug fixed on the way: a boss finished off by an elemental reaction or a bleed rupture lost its kill, drops and blueprint, because the wave ended before the kill was handed out. Fixed in monster_manager.gd; the new test fails without the fix.
+- Balance effect: older towers keep their numbers. The new towers' strength is a guess and was not measured against them. progression_sim.py was not run; it leaves boss towers out.
+- Saves: same format, nothing new stored. A save that has already cleared The Ashfields or The Mirefen has that tower straight away.
+- Proof: import pass run. 5 new test cases in boss_blueprints_test.gd and one in elemental_reactions_test.gd. 20 affected test folders run (1,983 cases): one failure, damage_number_pop_test, already known as flaky; its file passes on its own. Live in a real window at 1280x720 on The Ashfields and The Mirefen, with towers, monsters and bosses placed by the driver: screenshots show both towers fighting, the moth's ember trail, the tongue catching a goblin and the goblin flying back out, and both blueprint cards after the towers finished a boss whose health the driver had cut. The cards' text ran over the edge at first; shortened and checked again. Second Moth and Second Stomach worked live. No errors in the output. Not tried live: Wide Wings, Strong Acid, Reduce Motion, a gamepad, a boss killed by a reaction (test only). The two sounds have not been listened to.
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: 71b986d3
+- Follow-ups: backlog slices 4 to 6; Found: follow-ups for the two towers, a killed boss is announced twice, and a route overlay seen out of place once.

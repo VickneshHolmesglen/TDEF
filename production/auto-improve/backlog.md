@@ -133,7 +133,7 @@ Sanctuary and progression
 - [ ] Tower blueprints as boss drops. Spec: design/quick-specs/boss-blueprints-2026-12-27.md. The 22 older towers stay open to everyone; each boss gives a new one. Slices:
   - [x] 1. The system, Headsman's Axe (Goblin Warlord) and Ogre's Maul (Cairn Ogre). Done 2026-12-27.
   - [x] 2. Boulderback (the_narrows): Rockslide Ramp. Hollowbark Elder (the_hollow): Wraithwood. Done 2026-12-27.
-  - [ ] 3. Pyrewing (the_ashfields) and Mire Matriarch (the_mirefen).
+  - [x] 3. Pyrewing (the_ashfields): Emberwing Roost. Mire Matriarch (the_mirefen): Mire Maw. Done 2026-12-27.
   - [ ] 4. Warren Queen (the_broodwarrens) and Gloamhart (the_duskwood).
   - [ ] 5. Twinhead Warden (the_twinpass) and Sporemaw (the_coilmarsh).
   - [ ] 6. Prismhorn (the_shardplain) and Rift Sentinel (the_riftgate).
@@ -192,6 +192,9 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Emberwing Roost and Mire Maw follow-ups: their strength next to the older towers is unmeasured, the tongue and spit sounds are quieter copies of monster sounds and have not been listened to, the moth's bite has no sound of its own, the Wide Wings and Strong Acid branches have not been seen live, no gamepad try.
+- [ ] A killed boss is announced twice: `MonsterManager._on_wave_completed` still finds it in `active_monsters` and sends `boss_died` "force_removed" and `monster_died` "wave_end" just before the real kill. Listeners skip "wave_end", so nothing visible is known to break. Other monsters killed in the same tick as the boss are only announced as "wave_end", so their kills are not credited.
+- [ ] Seen once, when a test driver ended a wave during a boss entrance: the dotted route was offset from the ground. Not reproduced in normal play.
 - [ ] Rockslide Ramp and Wraithwood follow-ups: their strength next to the older towers is unmeasured, their two sounds are quieter copies of the map boulder and a rune chime and have not been listened to, the spirit count is not shown on the tower card, and their four upgrade branches were not looked at in a mission (found 2026-12-27).
 - [ ] Boss tower follow-ups: how strong the two are next to the older towers is unmeasured, the maul's blow borrows the tower-landing thud and "Finished!" has no sound, neither has been listened to, the build list with them has not been tried with a gamepad, and Mission Select does not say that a boss holds a blueprint (found 2026-12-27).
 - [ ] Towers set to aim at the weakest or strongest monster go by its full health, not what it has left: `TowerSystem._monster_cache["hp"]` is set at spawn and never updated. `monster_health_source` (new) could supply it. Changes how existing towers play, so check the balance (found 2026-12-27).
