@@ -261,6 +261,7 @@ func _ready() -> void:
 	# Boss towers (2026-12-27): the executioner's axe picks and finishes the weak.
 	_monster_manager.finish_below_source = _tower_system.finish_below
 	_tower_system.monster_health_source = _monster_manager.get_monster_health_share
+	_tower_system.monster_trail_source = _monster_manager.get_monster_trail
 	# Between-wave boons (wave-boons spec 2026-12-07): towers read the picks;
 	# the HUD's BoonPickPanel finds it via MissionBoons.GROUP_NAME.
 	var mission_boons := MissionBoons.new()
@@ -400,6 +401,9 @@ func _ready() -> void:
 	GEventBus.tower_projectile_fired.connect(_on_tower_projectile_fired)
 	GEventBus.tower_chain_arced.connect(_on_tower_chain_arced)
 	GEventBus.tower_quaked.connect(_on_tower_quaked)
+	GEventBus.tower_boulder_thrown.connect(_on_tower_boulder_thrown)
+	GEventBus.tower_spirits_changed.connect(_on_tower_spirits_changed)
+	GEventBus.tower_spirits_loosed.connect(_on_tower_spirits_loosed)
 	GEventBus.monster_finished.connect(_on_monster_finished)
 	GEventBus.elemental_reaction.connect(_on_elemental_reaction)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
@@ -490,6 +494,9 @@ func _exit_tree() -> void:
 	GEventBus.tower_projectile_fired.disconnect(_on_tower_projectile_fired)
 	GEventBus.tower_chain_arced.disconnect(_on_tower_chain_arced)
 	GEventBus.tower_quaked.disconnect(_on_tower_quaked)
+	GEventBus.tower_boulder_thrown.disconnect(_on_tower_boulder_thrown)
+	GEventBus.tower_spirits_changed.disconnect(_on_tower_spirits_changed)
+	GEventBus.tower_spirits_loosed.disconnect(_on_tower_spirits_loosed)
 	GEventBus.monster_finished.disconnect(_on_monster_finished)
 	GEventBus.elemental_reaction.disconnect(_on_elemental_reaction)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
@@ -861,8 +868,7 @@ func _on_tower_projectile_fired(tower_id: int, target_monster_id: int, is_armore
 	# (upper part of the tower's on-screen bounds) with a style muzzle flash.
 	var style: StringName = AttackStyle.resolve(state.foundation.archetype, state.foundation.tier,
 			state.weapon.component_id)
-	var muzzle: Vector2 = tower_vis.global_position + Vector2(0.0,
-			tower_vis.get_layered_visual_bounds().position.y * MUZZLE_HEIGHT_FRACTION * tower_vis.scale.y)
+	var muzzle: Vector2 = tower_vis.global_position - Vector2(0.0, _muzzle_height(tower_vis))
 	var projectile: ProjectileVisual = ProjectileVisualScene.instantiate()
 	_dynamic_visuals_root.add_child(projectile)
 	var aoe_radius_world: float = WorldRange.radius_px(state.weapon.aoe_radius_cells) if state.weapon.aoe_radius_cells > 0 else 0.0
@@ -919,6 +925,62 @@ func _on_tower_quaked(tower_id: int, radius: float) -> void:
 	_dynamic_visuals_root.add_child(fx)
 	fx.position = tower_vis.position
 	fx.setup(radius)
+
+
+## How far over its foot a tower's shots leave it (screen px).
+func _muzzle_height(tower_vis: TowerInstance) -> float:
+	return -tower_vis.get_layered_visual_bounds().position.y * MUZZLE_HEIGHT_FRACTION * tower_vis.scale.y
+
+
+## Boss towers (2026-12-27): the ramp turns to the road and lets its stone go.
+func _on_tower_boulder_thrown(tower_id: int, boulder: RefCounted) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	var state: TowerMissionState = _tower_system.placed_towers.get(tower_id) as TowerMissionState
+	if tower_vis == null or state == null:
+		return
+	var stone: TowerBoulder = boulder as TowerBoulder
+	var color: Color = AttackStyle.params(AttackStyle.ROLL)["flash"]
+	tower_vis.play_targeting_orientation(stone.position(), color, 1.0 / state.weapon.attack_speed)
+	tower_vis.play_attack_punch(color)
+	var fx := TowerBoulderVisual.new()
+	fx.name = "TowerBoulder"
+	_dynamic_visuals_root.add_child(fx)
+	fx.setup(stone, state.world_position, _muzzle_height(tower_vis), _terrain_lift, _scenery if _terrain_showing() else null)
+
+
+## Boss towers (2026-12-27): a fallen monster's spirit joins the Wraithwood, or
+## they all leave at the end of the wave.
+func _on_tower_spirits_changed(tower_id: int, count: int, from: Vector2) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null:
+		return
+	var spirits: TowerSpirits = tower_vis.get_node_or_null(^"Spirits") as TowerSpirits
+	if spirits == null:
+		spirits = TowerSpirits.new()
+		spirits.name = "Spirits"
+		tower_vis.add_child(spirits)
+		spirits.position = Vector2(0.0, -_muzzle_height(tower_vis) / tower_vis.scale.y)
+	if count > 0:
+		spirits.gather(from - Vector2(0.0, _terrain_lift(from)))
+	else:
+		spirits.release()
+
+
+## Boss towers (2026-12-27): each spirit's wisp flies from where that spirit is.
+func _on_tower_spirits_loosed(tower_id: int, target_ids: PackedInt32Array) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	var spirits: TowerSpirits = tower_vis.get_node_or_null(^"Spirits") as TowerSpirits if tower_vis != null else null
+	if spirits == null:
+		return
+	spirits.flare()
+	for i: int in target_ids.size():
+		var target: MonsterEntity = _monster_manager._entity_lookup.get(target_ids[i]) as MonsterEntity
+		if target == null or not is_instance_valid(target):
+			continue
+		var wisp: ProjectileVisual = ProjectileVisualScene.instantiate()
+		_dynamic_visuals_root.add_child(wisp)
+		wisp.configure("elemental", "HOMING", spirits.wisp_position(i), target, 0.0, "", false, AttackStyle.SPIRIT)
+		wisp.scale = Vector2.ONE * 0.75
 
 
 ## Boss towers (2026-12-27): the slash that finished a weakened monster.

@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="TowerBlueprintData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/core/tower/tower_blueprint_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/tower/foundation_component.gd" id="2"]
+[ext_resource type="Script" path="res://src/core/tower/weapon_component.gd" id="3"]
+[ext_resource type="Script" path="res://src/core/tower/focus_component.gd" id="4"]
+[ext_resource type="Script" path="res://src/core/tower/power_component.gd" id="5"]
+
+[sub_resource type="Resource" id="Foundation"]
+script = ExtResource("2")
+component_id = "found_rockslide_t2"
+archetype = "physical"
+hp_base = 150.0
+tier = 2
+tier_multiplier = 1.5
+tier_dps_multiplier = 1.6
+tier_cost_factor = 1.5
+base_cost = 20
+
+[sub_resource type="Resource" id="Weapon"]
+script = ExtResource("3")
+component_id = "weap_rockslide_t2"
+weapon_damage = 26.0
+attack_speed = 0.5
+projectile_type = "ROLL"
+roll_cells = 5
+
+[sub_resource type="Resource" id="Focus"]
+script = ExtResource("4")
+component_id = "focus_rockslide_t2"
+targeting_mode = "CLOSEST_TO_GOAL"
+attack_range_cells = 4
+
+[sub_resource type="Resource" id="Power"]
+script = ExtResource("5")
+component_id = "power_none"
+
+[resource]
+script = ExtResource("1")
+tower_id = &"rockslide_ramp"
+display_name = "Rockslide Ramp"
+placement_cost = 30
+dropped_by = &"boulderback_boss"
+foundation = SubResource("Foundation")
+weapon = SubResource("Weapon")
+focus = SubResource("Focus")
+power = SubResource("Power")

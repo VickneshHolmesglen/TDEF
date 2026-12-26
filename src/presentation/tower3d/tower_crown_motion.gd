@@ -24,6 +24,9 @@ const DATA_DIR: String = "res://assets/data/tower3d/crown_motion/"
 ## Child node of the crown that hangs SLAM_LIFT up and drops on every blow
 ## instead of the usual punch (the Ogre's Maul).
 @export var slam_node: StringName = &""
+## Child node of the crown that is gone after a shot and grows back (the stone on
+## the Rockslide Ramp).
+@export var load_node: StringName = &""
 
 
 ## Returns the authored motion for crown_key, or a fresh default instance.

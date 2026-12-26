@@ -1301,6 +1301,29 @@ func get_monster_health_share(entity_id: int) -> float:
 	return entity.current_hp / entity.scaled_hp if entity != null and entity.scaled_hp > 0.0 else 1.0
 
 
+## The last `distance_px` of road a live monster walked, along the middle of the
+## lane from where it stands back towards its spawn; empty for an unknown id.
+## TowerSystem gets this as monster_trail_source.
+## Example: 2 cells into a straight lane, 320.0 -> [its spot, ..., the spawn]
+func get_monster_trail(entity_id: int, distance_px: float) -> PackedVector2Array:
+	var entity: MonsterEntity = _live_entity(entity_id)
+	var points := PackedVector2Array()
+	if entity == null:
+		return points
+	points.append(entity.path_anchor)
+	var left: float = distance_px
+	for i: int in range(mini(entity.path_step_index, entity.current_path.size()) - 1, -2, -1):
+		var next: Vector2 = _route_point(entity, i)
+		var stretch: float = points[-1].distance_to(next)
+		if stretch <= 0.0:
+			continue
+		points.append(points[-1].move_toward(next, left))
+		left -= stretch
+		if left <= 0.0:
+			break
+	return points
+
+
 ## Where a live monster will be `seconds` from now if it keeps walking its
 ## route at its current effective speed (slows, stuns, haste and wading
 ## included), or Vector2.INF when the id is unknown or freed. Walks the route

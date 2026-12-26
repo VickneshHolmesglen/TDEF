@@ -937,3 +937,13 @@ BLUEPRINT_REVEAL_TITLE,NEW TOWER BLUEPRINT
 OUTCOME_BLUEPRINT,New tower to build: %s
 TROPHY_INFO_HOLDS_BLUEPRINT,It guards a tower blueprint.
 TROPHY_INFO_BLUEPRINT, · Gave up: %s
+TOWER_RULE_ROLL,"Its boulder rolls %d cells back up the road and hits everything on it, except flyers"
+TOWER_RULE_SPIRITS,Monsters that fall in its range join it as spirits (up to %d) and fight along until the wave ends
+TOWER_SPEC_LONG_SLIDE,Long Slide
+TOWER_SPEC_LONG_SLIDE_DESC,The boulder rolls 3 cells farther
+TOWER_SPEC_SPIKED_STONE,Spiked Stone
+TOWER_SPEC_SPIKED_STONE_DESC,"+20% dmg, ignores half of armour"
+TOWER_SPEC_DEEP_HOLLOW,Deep Hollow
+TOWER_SPEC_DEEP_HOLLOW_DESC,Holds 2 more spirits
+TOWER_SPEC_RESTLESS_DEAD,Restless Dead
+TOWER_SPEC_RESTLESS_DEAD_DESC,"+30% speed, spirits too"

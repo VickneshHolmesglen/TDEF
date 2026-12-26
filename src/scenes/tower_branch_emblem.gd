@@ -50,6 +50,12 @@ const GLYPHS: Dictionary[StringName, Array] = {
 	&"aftershock": [{"dot": [Vector2.ZERO, 0.3]}, {"ring": [Vector2.ZERO, 1.05]}, {"ring": [Vector2.ZERO, 0.65]}],
 	&"heavy_head": [{"line": [Vector2(0, 1.1), Vector2(0, -0.4)]},
 			{"line": [Vector2(-0.8, -0.4), Vector2(-0.8, -1.0), Vector2(0.8, -1.0), Vector2(0.8, -0.4), Vector2(-0.8, -0.4)]}],
+	&"long_slide": [{"dot": [Vector2(-0.65, -0.55), 0.42]}, {"line": [Vector2(-1.0, 0.1), Vector2(1.0, 0.95)]},
+			{"line": [Vector2(0.35, 1.05), Vector2(1.0, 0.95), Vector2(0.75, 0.35)]}],
+	&"spiked_stone": [{"dot": [Vector2.ZERO, 0.55]}, {"line": [Vector2(0, -1.1), Vector2(0, 1.1)]},
+			{"line": [Vector2(-0.95, -0.55), Vector2(0.95, 0.55)]}, {"line": [Vector2(-0.95, 0.55), Vector2(0.95, -0.55)]}],
+	&"deep_hollow": [{"ring": [Vector2(0, 0.1), 1.0]}, {"dot": [Vector2(-0.38, 0.1), 0.26]}, {"dot": [Vector2(0.38, 0.1), 0.26]}],
+	&"restless_dead": [{"dot": [Vector2(-0.5, 0.5), 0.42]}, {"line": [Vector2(-0.3, 0.2), Vector2(0.3, -0.2), Vector2(0.2, -0.7), Vector2(0.8, -1.1)]}],
 }
 
 ## The branch this emblem shows.

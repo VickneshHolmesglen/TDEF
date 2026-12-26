@@ -19,7 +19,12 @@ const SIEGE: StringName = &"siege"
 ## (TowerQuakeEffect draws that one; it has no shot).
 const AXE: StringName = &"axe"
 const QUAKE: StringName = &"quake"
-const BOSS_FAMILIES: Dictionary[String, StringName] = {"headsman": AXE, "maul": QUAKE}
+## A boulder that rolls (TowerBoulderVisual; no shot either), and pale wisps.
+const ROLL: StringName = &"roll"
+const SPIRIT: StringName = &"spirit"
+const BOSS_FAMILIES: Dictionary[String, StringName] = {
+	"headsman": AXE, "maul": QUAKE, "rockslide": ROLL, "wraithwood": SPIRIT,
+}
 
 ## Physical weapon families that loose arrows rather than shot. Weapon ids
 ## look like "weap_<family>_t<tier>" (e.g. "weap_archer_t1").
@@ -62,6 +67,16 @@ const PARAMS: Dictionary[StringName, Dictionary] = {
 		"lob": 0.0, "head": 0.0, "trail_width": 0.0, "trail_color": Color.WHITE,
 		"muzzle": 0.0, "impact": 0.0, "debris": 0, "smoke": 0, "life": 0.3,
 		"flash": Color(0.93, 0.85, 0.68),
+	},
+	ROLL: {
+		"lob": 0.0, "head": 0.0, "trail_width": 0.0, "trail_color": Color.WHITE,
+		"muzzle": 0.0, "impact": 30.0, "debris": 7, "smoke": 3, "life": 0.4,
+		"flash": Color(0.86, 0.78, 0.64),
+	},
+	SPIRIT: {
+		"lob": 0.0, "head": 8.0, "trail_width": 7.0, "trail_color": Color(0.5, 0.95, 0.68, 0.4),
+		"muzzle": 12.0, "impact": 18.0, "debris": 4, "smoke": 0, "life": 0.3,
+		"flash": Color(0.6, 1.0, 0.76),
 	},
 }
 

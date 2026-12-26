@@ -82,7 +82,13 @@ const CHAIN_RANGE_CELLS: int = 2
 const CHAIN_DAMAGE_FALLOFF: float = 0.65
 
 ## Projectile types that never reach a flying monster.
-const GROUND_ONLY_TYPES: Array[String] = ["BALLISTIC", "QUAKE"]
+const GROUND_ONLY_TYPES: Array[String] = ["BALLISTIC", "QUAKE", "ROLL"]
+
+## Boss towers (boss-blueprints spec 2026-12-27): how far from its middle a rolling
+## boulder hits (px; the lane is a cell wide), and the share of the tower's hit
+## that the wisp of one spirit deals.
+const BOULDER_REACH_PX: float = 40.0
+const SPIRIT_DAMAGE_SHARE: float = 0.5
 
 ## Anti-air (backlog 2026-12-15): the FoundationComponent.bonus_damage_vs_tags
 ## key every flying monster matches, whatever its archetype tag.
@@ -141,6 +147,11 @@ var hero_position_source: Callable = Callable()
 ## of its health a monster has left. An executioner tower goes for those it can
 ## finish. Injected by MissionScene; unset = no preference.
 var monster_health_source: Callable = Callable()
+## Boss towers: monster_trail_source(entity_id, distance_px) -> PackedVector2Array,
+## the road behind a monster, nearest point first. A boulder rolls back along it.
+var monster_trail_source: Callable = Callable()
+## Boulders in the air or rolling.
+var _boulders: Array[TowerBoulder] = []
 
 ## DI seams — untyped so RefCounted stubs work in unit tests.
 var _grid = null
@@ -228,6 +239,7 @@ func _exit_tree() -> void:
 
 ## Combat tick. Called by engine each physics frame. Public for test injection.
 func _tick_combat(delta: float) -> void:
+	_tick_boulders(delta)
 	if _current_phase != Phase.WAVE_ACTIVE:
 		return
 	for id: int in placed_towers:
@@ -1028,6 +1040,9 @@ func _try_attack(state: TowerMissionState) -> void:
 	if state.weapon.projectile_type == "QUAKE":
 		_strike_around(state, target_id, is_siege, is_crit)
 		return
+	if state.weapon.projectile_type == "ROLL":
+		_roll_boulder(state, target_id, is_crit)
+		return
 	var damage: float = _hit_damage(state, entry, is_crit)
 
 	var effect_type: String = state.power.effect_type
@@ -1068,6 +1083,7 @@ func _try_attack(state: TowerMissionState) -> void:
 		if not fired:
 			return  # pool exhausted -- shot silently dropped, per ADR-0019's graceful-degradation contract
 		_record_shot(state, target_id, damage)
+		_loose_spirits(state, target_id)
 		return
 
 	# BEAM (the only remaining projectile_type here) — unchanged: immediate,
@@ -1117,6 +1133,81 @@ func _strike_around(state: TowerMissionState, target_id: int, is_siege: bool, is
 		else:
 			state.damage_dealt += damage
 	GEventBus.tower_quaked.emit(state.tower_id, WorldRange.radius_px(effective_range_of(state)))
+
+
+## A ROLL shot (boss-blueprints spec 2026-12-27): a boulder lands ahead of the
+## target and rolls back along the road it came by. Emits tower_boulder_thrown.
+func _roll_boulder(state: TowerMissionState, target_id: int, is_crit: bool) -> void:
+	var landing: Vector2 = _monster_lead_position(target_id, TowerBoulder.AIR_SECONDS)
+	var route := PackedVector2Array([landing])
+	if monster_trail_source.is_valid():
+		route.append_array(monster_trail_source.call(target_id, state.weapon.roll_cells * WorldRange.CELL_PX))
+	if route.size() < 2:
+		route.append(landing)  # nothing behind it: the stone only lands
+	var boulder := TowerBoulder.new(state.tower_id, route, is_crit)
+	_boulders.append(boulder)
+	_record_shot(state, target_id, 0.0)  # the damage is counted as it hits
+	GEventBus.tower_boulder_thrown.emit(state.tower_id, boulder)
+
+
+## Moves the boulders. Each monster one touches takes a full hit, once. A boulder
+## goes with its tower, and one still rolling after the wave rolls out.
+func _tick_boulders(delta: float) -> void:
+	for i: int in range(_boulders.size() - 1, -1, -1):
+		var boulder: TowerBoulder = _boulders[i]
+		var state: TowerMissionState = placed_towers.get(boulder.tower_id) as TowerMissionState
+		if state == null:
+			boulder.stop()
+		boulder.advance(delta)
+		if state != null and boulder.age >= TowerBoulder.AIR_SECONDS:
+			_crush_under(boulder, state)
+		if boulder.is_done():
+			_boulders.remove_at(i)
+
+
+func _crush_under(boulder: TowerBoulder, state: TowerMissionState) -> void:
+	for entity_id: int in _monster_cache:
+		var entry: Dictionary = _monster_cache[entity_id] as Dictionary
+		if boulder.struck.has(entity_id) or boulder.position().distance_to(_monster_position(entity_id)) > BOULDER_REACH_PX \
+				or not can_target(state, entry, entity_id):
+			continue
+		boulder.struck[entity_id] = true
+		var damage: float = _hit_damage(state, entry, boulder.is_crit)
+		GEventBus.tower_attacked.emit.call_deferred(state.tower_id, entity_id, damage, state.foundation.tier == 4,
+				entry["is_armored"] as bool, "", 0.0, 0.0, state.weapon.armor_penetration, boulder.is_crit)
+		state.damage_dealt += damage
+
+
+## Every spirit of the tower throws a wisp along with its shot: each at another
+## monster in range, the shot's own target last, then round again. Emits
+## tower_spirits_loosed with the target of each.
+func _loose_spirits(state: TowerMissionState, target_id: int) -> void:
+	if state.spirits <= 0:
+		return
+	var targets: Array[int] = _candidates_in_range(state)
+	targets.erase(target_id)
+	targets.append(target_id)
+	var loosed := PackedInt32Array()
+	for i: int in state.spirits:
+		var id: int = targets[i % targets.size()]
+		var damage: float = _hit_damage(state, _monster_cache[id] as Dictionary, false) * SPIRIT_DAMAGE_SHARE
+		var payload: Dictionary = {"damage": damage, "is_siege": false, "effect_type": "", "effect_value": 0.0,
+				"effect_duration": 0.0, "armor_penetration": state.weapon.armor_penetration, "is_crit": false,
+				"aoe_radius_cells": 0}
+		if _projectile_manager.fire(state.tower_id, &"HOMING", _tower_center(state), id, _monster_position(id), payload):
+			state.damage_dealt += damage
+			loosed.append(id)
+	GEventBus.tower_spirits_loosed.emit(state.tower_id, loosed)
+
+
+## A monster fell at `at`: every tower with room for its spirit and in range of
+## the spot takes it in. Emits tower_spirits_changed.
+func _gather_spirit(at: Vector2) -> void:
+	for id: int in placed_towers:
+		var state: TowerMissionState = placed_towers[id] as TowerMissionState
+		if state.spirits < state.weapon.spirit_cap and WorldRange.within(_tower_center(state), at, effective_range_of(state)):
+			state.spirits += 1
+			GEventBus.tower_spirits_changed.emit(id, state.spirits, at)
 
 
 ## tower.md Rule 23 (TowerWaveSummary): records one confirmed successful
@@ -1439,7 +1530,7 @@ static func prefers_flyers(foundation: FoundationComponent) -> bool:
 
 ## Archetype counters (2026-11-02, enemy-variety pass), applied to every
 ## targeting mode through _candidates_in_range():
-##   * BALLISTIC (lobbed) and QUAKE weapons cannot hit flying monsters; HOMING/BEAM can.
+##   * BALLISTIC (lobbed), QUAKE and ROLL weapons cannot hit flying monsters; HOMING/BEAM can.
 ##   * A stealthed monster is only targetable while the Hero is within its
 ##     reveal radius (MonsterManager.is_revealed, the same rule the sprite fade uses)
 ##     or inside a detection tower's circle (is_detected).
@@ -1775,6 +1866,9 @@ func _on_monster_cell_entered(entity_id: int, grid_cell: Vector2i, path_step_ind
 func _on_monster_died(payload: MonsterDiedEvent) -> void:
 	_monster_cache.erase(payload.entity_id)
 	_credit_kill(payload.killer_tower_id)
+	# The wave's last kill can end the wave before this runs: no spirit from it.
+	if payload.kill_source != "wave_end" and _current_phase == Phase.WAVE_ACTIVE:
+		_gather_spirit(payload.world_position)
 
 
 ## ADR-0033: MonsterManager emits one batch instead of N monster_died on
@@ -1887,6 +1981,9 @@ func _on_wave_completed(_wave_number: int, _enemies_remaining: int, _was_boss_br
 	for id: int in placed_towers:
 		var state: TowerMissionState = placed_towers[id] as TowerMissionState
 		state.current_hp = state.max_hp
+		if state.spirits > 0:
+			state.spirits = 0
+			GEventBus.tower_spirits_changed.emit(id, 0, Vector2.INF)
 		state.sabotaged_remaining = 0.0
 		state.overcharge_remaining = 0.0
 		state.rally_haste_remaining = 0.0

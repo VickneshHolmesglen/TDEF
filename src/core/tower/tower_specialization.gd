@@ -32,6 +32,8 @@ const STYLE_PATHS: Dictionary[StringName, Array] = {
 	SUPPORT: [&"wide_aura", &"strong_aura"],
 	AttackStyle.AXE: [&"keen_edge", &"twin_axes"],
 	AttackStyle.QUAKE: [&"aftershock", &"heavy_head"],
+	AttackStyle.ROLL: [&"long_slide", &"spiked_stone"],
+	AttackStyle.SPIRIT: [&"deep_hollow", &"restless_dead"],
 }
 
 ## path -> edits. Names and descriptions: TOWER_SPEC_<ID> / TOWER_SPEC_<ID>_DESC.
@@ -59,6 +61,12 @@ const PATH_EDITS: Dictionary[StringName, Array] = {
 	# Quake: a wider circle, or a harder blow.
 	&"aftershock": [{"stat": "range", "add": 1}, {"stat": "weapon_damage", "mul": 0.9}],
 	&"heavy_head": [{"stat": "weapon_damage", "mul": 1.5}, {"stat": "attack_speed", "mul": 0.85}],
+	# Rockslide: rolls farther, or crushes armour.
+	&"long_slide": [{"stat": "roll_cells", "add": 3, "max": 10}],
+	&"spiked_stone": [{"stat": "armor_penetration", "add": 0.5, "max": 1.0}, {"stat": "weapon_damage", "mul": 1.2}],
+	# Spirits: room for more of them, or a quicker hand.
+	&"deep_hollow": [{"stat": "spirit_cap", "add": 2, "max": 8}],
+	&"restless_dead": [{"stat": "attack_speed", "mul": 1.3}],
 }
 
 
@@ -72,6 +80,8 @@ const PATH_COLORS: Dictionary[StringName, Color] = {
 	&"wide_aura": Color(0.3, 0.78, 0.68), &"strong_aura": Color(1.0, 0.84, 0.36),
 	&"keen_edge": Color(0.86, 0.26, 0.24), &"twin_axes": Color(0.96, 0.66, 0.3),
 	&"aftershock": Color(0.5, 0.66, 0.8), &"heavy_head": Color(0.62, 0.5, 0.38),
+	&"long_slide": Color(0.86, 0.62, 0.32), &"spiked_stone": Color(0.52, 0.56, 0.64),
+	&"deep_hollow": Color(0.26, 0.6, 0.46), &"restless_dead": Color(0.64, 0.9, 0.5),
 }
 
 ## The style a placed tower specialises under: SUPPORT for AURA weapons,

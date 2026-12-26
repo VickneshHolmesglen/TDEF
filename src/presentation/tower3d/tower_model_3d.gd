@@ -25,6 +25,9 @@ const SLAM_LIFT: float = 0.26
 const SLAM_DROP_SECONDS: float = 0.06
 const SLAM_REST_SECONDS: float = 0.14
 const SLAM_HAUL_SECONDS: float = 0.55
+## TowerCrownMotion.load_node: seconds it stays away, and takes to grow back.
+const LOAD_WAIT_SECONDS: float = 0.5
+const LOAD_GROW_SECONDS: float = 0.35
 ## Overlay colour of a jammed tower: the jinx smoke's grey-violet, half strength.
 const JAM_TINT: Color = Color(0.42, 0.3, 0.55, 0.5)
 ## Build animation (2026-12-10): base, shaft and crown drop in one by one,
@@ -60,6 +63,8 @@ var _build_tween: Tween = null
 var _squash_tween: Tween = null
 var _spin: Node3D = null
 var _slam: Node3D = null
+var _load: Node3D = null
+var _load_tween: Tween = null
 var _motion: TowerCrownMotion = null
 var _aim: TowerAim = null
 var _flash_overlay: StandardMaterial3D = null
@@ -140,6 +145,7 @@ func build_parts(base_shape: StringName, shaft_shape: StringName, crown_key: Str
 	_slam = _crown.find_child(String(_motion.slam_node), true, false) as Node3D if _motion.slam_node != &"" else null
 	if _slam != null:
 		_slam.position.y = SLAM_LIFT
+	_load = _crown.find_child(String(_motion.load_node), true, false) as Node3D if _motion.load_node != &"" else null
 	var rng := RandomNumberGenerator.new()
 	rng.seed = rng_seed
 	var idle_speed: float = _motion.idle_speed_deg * (1.0 + rng.randf_range(-IDLE_SPEED_VARIATION, IDLE_SPEED_VARIATION))
@@ -219,6 +225,7 @@ func play_punch() -> void:
 		return
 	if _punch_tween != null and _punch_tween.is_valid():
 		_punch_tween.kill()
+	_send_load()
 	if _slam != null:
 		_punch_tween = create_tween()
 		_punch_tween.tween_property(_slam, "position:y", 0.0, SLAM_DROP_SECONDS).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
@@ -229,6 +236,18 @@ func play_punch() -> void:
 	_punch_tween = create_tween()
 	_punch_tween.tween_property(_crown, "scale", Vector3.ONE * PUNCH_SCALE, PUNCH_DURATION * 0.4)
 	_punch_tween.tween_property(_crown, "scale", Vector3.ONE, PUNCH_DURATION * 0.6)
+
+
+## Hides the load_node, if the crown has one, and grows it back.
+func _send_load() -> void:
+	if _load == null:
+		return
+	if _load_tween != null and _load_tween.is_valid():
+		_load_tween.kill()
+	_load.scale = Vector3.ONE * 0.01
+	_load_tween = create_tween()
+	_load_tween.tween_property(_load, "scale", Vector3.ONE, LOAD_GROW_SECONDS).set_delay(LOAD_WAIT_SECONDS) \
+			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
 
 ## Brief white flash over the whole tower when it takes damage.

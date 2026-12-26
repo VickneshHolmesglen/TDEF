@@ -5,6 +5,8 @@ extends GdUnitTestSuite
 const WARLORD: StringName = &"goblin_warlord_boss"
 const AXE: StringName = &"headsmans_axe"
 const MAUL: StringName = &"ogres_maul"
+const RAMP: StringName = &"rockslide_ramp"
+const TREE: StringName = &"wraithwood"
 const ORIGIN: Vector2 = Vector2(1000.0, 1000.0)
 
 var _select: MissionSelect
@@ -112,7 +114,7 @@ func test_every_boss_blueprint_names_a_real_boss_has_a_model_and_its_own_branche
 		for path: StringName in TowerSpecialization.paths_for_style(TowerSpecialization.style_of(_state(blueprint.tower_id))):
 			assert_bool(TowerBranchEmblem.GLYPHS.has(path) and TowerSpecialization.PATH_COLORS.has(path)).is_true()
 			assert_str(TowerSpecialization.description(path)).not_contains("TOWER_SPEC")
-	assert_int(held.size()).is_greater_equal(2)
+	assert_int(held.size()).is_greater_equal(4)
 
 
 func test_quake_hits_everything_on_the_ground_in_range_at_full_strength() -> void:
@@ -166,3 +168,124 @@ func test_finishing_blow_kills_the_weak_and_spares_bosses_and_the_healthy() -> v
 		entity.current_hp = case[0]
 		manager._try_finish(entity, 9)
 		assert_float(entity.current_hp).is_equal(case[2])
+
+
+## The road runs left to right; the target stands at ORIGIN + (100, 0).
+func test_boulder_rolls_back_up_the_road_and_hits_each_ground_monster_once() -> void:
+	var state: TowerMissionState = _state(RAMP)
+	var asked: Array[float] = []
+	_ts.monster_trail_source = func(id: int, distance: float) -> PackedVector2Array:
+		asked.append(distance)
+		return PackedVector2Array([_positions[id], _positions[id] - Vector2(distance, 0.0)])
+	_monster(1, 0.0)
+	_monster(2, 0.0)
+	_monster(3, 0.0, {"is_flying": true})
+	_monster(4, 0.0)
+	_positions[1] = ORIGIN + Vector2(100.0, 0.0)
+	_positions[2] = ORIGIN + Vector2(-60.0, 10.0)
+	_positions[3] = ORIGIN + Vector2(-60.0, 0.0)
+	_positions[4] = ORIGIN + Vector2(0.0, TowerSystem.BOULDER_REACH_PX + 5.0)
+	_ts._monster_cache[1]["path_step_index"] = 9
+	_ts._try_attack(state)
+	assert_array(asked).is_equal([5.0 * 64.0])
+	assert_int(state.shots_fired).is_equal(1)
+	_ts._tick_boulders(TowerBoulder.AIR_SECONDS - 0.05)
+	await get_tree().process_frame
+	assert_dict(_hits).is_empty()  # still in the air
+	for _i: int in 120:
+		_ts._tick_boulders(1.0 / 60.0)
+	await get_tree().process_frame
+	assert_array(_hits.keys()).contains_exactly_in_any_order([1, 2])
+	assert_float(_hits[2]).is_equal_approx(26.0 * 1.6, 0.01)
+	assert_float(state.damage_dealt).is_equal_approx(26.0 * 1.6 * 2.0, 0.01)
+	assert_array(_ts._boulders).is_empty()
+
+
+func test_boulder_goes_with_its_tower() -> void:
+	var state: TowerMissionState = _state(RAMP)
+	_monster(1, 0.5)
+	_ts._try_attack(state)
+	var boulder: TowerBoulder = _ts._boulders[0]
+	_ts.placed_towers.clear()
+	_ts._tick_boulders(0.6)
+	await get_tree().process_frame
+	assert_bool(boulder.is_done()).is_true()
+	assert_dict(_hits).is_empty()
+
+
+func test_boulder_follows_the_bends_of_its_route() -> void:
+	var boulder := TowerBoulder.new(1, PackedVector2Array([Vector2.ZERO, Vector2(100, 0), Vector2(100, 100)]))
+	assert_vector(boulder.position()).is_equal(Vector2.ZERO)
+	boulder.advance(TowerBoulder.AIR_SECONDS + 150.0 / TowerBoulder.SPEED)
+	assert_vector(boulder.position()).is_equal_approx(Vector2(100, 50), Vector2.ONE * 0.01)
+	assert_bool(boulder.is_rolling()).is_true()
+	boulder.advance(1.0)
+	assert_vector(boulder.position()).is_equal(Vector2(100, 100))
+	assert_bool(boulder.is_done()).is_true()
+
+
+func _fall(at: Vector2, source: String = "hero") -> void:
+	var event := MonsterDiedEvent.new()
+	event.world_position = at
+	event.kill_source = source
+	_ts._on_monster_died(event)
+
+
+func test_wraithwood_takes_in_the_fallen_nearby_up_to_its_cap_until_the_wave_ends() -> void:
+	var state: TowerMissionState = _state(TREE)
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	_fall(ORIGIN + Vector2(WorldRange.radius_px(4) * 1.1, 0.0))
+	_fall(ORIGIN, "wave_end")
+	assert_int(state.spirits).is_equal(0)
+	for _i: int in 6:
+		_fall(ORIGIN + Vector2(80.0, 0.0))
+	assert_int(state.spirits).is_equal(4)
+	TowerSpecialization.apply(state, &"deep_hollow")
+	_fall(ORIGIN)
+	assert_int(state.spirits).is_equal(5)
+	_ts._on_wave_completed(1, 0, false)
+	assert_int(state.spirits).is_equal(0)
+	# The kill that ended the wave is heard of after the wave is over.
+	_ts._current_phase = TowerSystem.Phase.INTERMISSION
+	_fall(ORIGIN)
+	assert_int(state.spirits).is_equal(0)
+
+
+func test_each_spirit_throws_a_wisp_at_another_monster_first() -> void:
+	var state: TowerMissionState = _state(TREE)
+	var shots: ProjectileManager = auto_free(ProjectileManager.new())
+	_ts._projectile_manager = shots
+	shots._tower_system = _ts
+	add_child(shots)
+	var loosed: Array[int] = []
+	var note: Callable = func(_tower: int, ids: PackedInt32Array) -> void: loosed.append_array(ids)
+	GEventBus.tower_spirits_loosed.connect(note)
+	for id: int in [1, 2, 3]:
+		_monster(id, 0.4)
+	_ts._try_attack(state)
+	assert_array(loosed).is_empty()
+	state.spirits = 4
+	_ts._try_attack(state)
+	GEventBus.tower_spirits_loosed.disconnect(note)
+	assert_array(loosed).contains_exactly([1, 2, 3, 1])  # 3 is the tower's own target
+	assert_int(state.shots_fired).is_equal(2)
+	var hit: float = 12.0 * 1.6
+	assert_float(state.damage_dealt).is_equal_approx(hit * 2.0 + hit * TowerSystem.SPIRIT_DAMAGE_SHARE * 4.0, 0.01)
+
+
+func test_monster_trail_runs_back_along_the_road_and_ends_at_the_spawn() -> void:
+	var manager: MonsterManager = auto_free(MonsterManager.new())
+	manager._grid = GGrid
+	var entity: MonsterEntity = auto_free(MonsterEntity.new())
+	entity.current_path.assign([Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1)])
+	entity.path_step_index = 2
+	entity.route_origin = GGrid.cell_to_world(Vector2i(0, 0))
+	entity.path_anchor = GGrid.cell_to_world(Vector2i(2, 0)) + Vector2(0.0, 20.0)
+	manager._entity_lookup[7] = entity
+	var road: PackedVector2Array = manager.get_monster_trail(7, 1000.0)
+	assert_vector(road[0]).is_equal(entity.path_anchor)
+	assert_vector(road[1]).is_equal(GGrid.cell_to_world(Vector2i(2, 0)))
+	assert_vector(road[-1]).is_equal(entity.route_origin)
+	assert_vector(manager.get_monster_trail(7, 30.0)[-1]).is_equal_approx(
+			GGrid.cell_to_world(Vector2i(2, 0)) - Vector2(10.0, 0.0), Vector2.ONE * 0.01)
+	assert_array(manager.get_monster_trail(8, 30.0)).is_empty()

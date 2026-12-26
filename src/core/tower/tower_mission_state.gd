@@ -101,6 +101,9 @@ var damage_dealt: float = 0.0
 var kills: int = 0
 var rank: int = 0
 var idle_ticks: int = 0
+## Fallen monsters that stay with this tower (WeaponComponent.spirit_cap) until
+## the wave ends.
+var spirits: int = 0
 ## Support/AURA only -- number of tower_aura_pulse emissions this wave.
 ## Always 0 for non-Support archetypes (this tower's weapon never takes the
 ## AURA branch in _try_attack(), so this field is simply never incremented).

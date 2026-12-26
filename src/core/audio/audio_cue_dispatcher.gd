@@ -544,6 +544,11 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.tower_piece_landed, func(_a: int) -> void: dispatch_cue(&"tower_piece_landed"))
 	# The Ogre's Maul borrows the thud of a tower piece.
 	_wire(GEventBus.tower_quaked, func(_a: int, _b: float) -> void: dispatch_cue(&"tower_piece_landed"))
+	# Quieter takes on the map boulder and the statue waking.
+	_wire(GEventBus.tower_boulder_thrown, func(_a: int, _b: RefCounted) -> void: dispatch_cue(&"tower_boulder_thrown"))
+	_wire(GEventBus.tower_spirits_changed, func(_a: int, count: int, _c: Vector2) -> void:
+			if count > 0:
+				dispatch_cue(&"tower_spirit_gathered"))
 	_wire(GEventBus.tower_specialized, func(tower_id: int, _b: StringName) -> void:
 			_dispatch_spatial(&"tower_specialized", _tower_cells.get(tower_id, _hero_cell)))
 	_wire(GEventBus.tower_repaired, func(tower_id: int, _b: float, current_hp: float, max_hp: float) -> void:

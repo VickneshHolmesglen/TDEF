@@ -864,6 +864,19 @@ signal tower_chain_arced(tower_id: int, entity_ids: PackedInt32Array)
 ## TowerSystem. Key subscribers: Mission Scene (cracks, ring, maul drop), audio.
 signal tower_quaked(tower_id: int, radius: float)
 
+## Boss towers: a Rockslide Ramp sent off `boulder` (a TowerBoulder; read only).
+## Emitted by: TowerSystem. Key subscribers: Mission Scene (the stone), audio.
+signal tower_boulder_thrown(tower_id: int, boulder: RefCounted)
+
+## Boss towers: a Wraithwood now holds `count` spirits. `from` is where the newest
+## monster fell, Vector2.INF when they left at the end of the wave. Emitted by:
+## TowerSystem. Key subscribers: Mission Scene (TowerSpirits), audio.
+signal tower_spirits_changed(tower_id: int, count: int, from: Vector2)
+
+## Boss towers: the spirits of a Wraithwood threw a wisp each, at these monsters.
+## Emitted by: TowerSystem. Key subscribers: Mission Scene (the wisps).
+signal tower_spirits_loosed(tower_id: int, target_ids: PackedInt32Array)
+
 ## An executioner tower's hit killed a weakened monster outright. The monster
 ## dies in the same frame. Emitted by: MonsterManager. Key subscribers: Mission
 ## Scene (slash and "Finished!").

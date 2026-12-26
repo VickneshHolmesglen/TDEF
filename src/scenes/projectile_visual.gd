@@ -119,6 +119,8 @@ const PATH_LOOKS: Dictionary[StringName, Dictionary] = {
 	&"breacher": {"head": 1.1, "crack": true},
 	&"keen_edge": {"head": 1.3, "burst": 1.3},
 	&"twin_axes": {"head": 0.85, "extra_axes": 1},
+	&"deep_hollow": {"head": 1.25, "burst": 1.25},
+	&"restless_dead": {"head": 0.85, "motes": 2},
 }
 const AXE_SPIN: float = 24.0      ## radians per second of a thrown axe
 const VOLLEY_SPREAD: float = 6.0   ## px between fanned volley arrows, sideways
@@ -282,6 +284,10 @@ func _draw() -> void:
 				var at: Vector2 = Vector2.from_angle(angle) * MOTE_ORBIT
 				draw_circle(at, 2.2, Color(1.0, 1.0, 1.0, 0.9))
 				draw_circle(at, 3.6, Color(_color, 0.45))
+		AttackStyle.SPIRIT:
+			TowerSpirits.draw_wisp(self, Vector2.ZERO, size, -_heading, 1.0)
+			for i: int in range(_look.get("motes", 0) as int):
+				draw_circle(Vector2.from_angle(_elapsed * 14.0 + PI * i) * MOTE_ORBIT, 2.2, TowerSpirits.CORE)
 		AttackStyle.AXE:
 			_draw_axe(Vector2.ZERO, size, _elapsed * AXE_SPIN)
 			for i: int in range(_look.get("extra_axes", 0) as int):

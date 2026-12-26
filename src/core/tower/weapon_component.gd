@@ -10,7 +10,7 @@ extends Resource
 
 @export var weapon_damage: float = 10.0     # [8.0, 120.0]
 @export var attack_speed: float = 1.0       # [0.5, 4.0]
-@export var projectile_type: String = "BALLISTIC"  # HOMING | BALLISTIC | BEAM | AURA | QUAKE (hits all in range)
+@export var projectile_type: String = "BALLISTIC"  # HOMING | BALLISTIC | BEAM | AURA | QUAKE (hits all in range) | ROLL (TowerBoulder)
 ## Elemental archetype — "" | fire | frost | poison | lightning | arcane
 ## (design/gdd/tower.md "Elemental sub-type color language"). Drives
 ## ProjectileVisual's VFX color AND, as of the Tower Stats System Phase 1
@@ -57,6 +57,13 @@ extends Resource
 ## left at or below this share of its health by this weapon's hit dies at once.
 ## 0 = no finishing blow.
 @export var finish_below: float = 0.0       # [0.0, 0.5]
+## Rockslide (boss-blueprints spec 2026-12-27), ROLL only: how many cells of road
+## the boulder rolls back along from where it lands.
+@export var roll_cells: int = 0             # [0, 10]
+## Spirits (boss-blueprints spec 2026-12-27): how many monsters that fall in range
+## stay with the tower as spirits until the wave ends. Each throws a wisp of its
+## own with every shot (TowerSystem.SPIRIT_DAMAGE_SHARE). HOMING only, 0 = none.
+@export var spirit_cap: int = 0             # [0, 8]
 @export var damaged: bool = false
 
 
@@ -89,6 +96,12 @@ func validate() -> bool:
 	if finish_below < 0.0 or finish_below > 0.5:
 		push_error("[WeaponComponent] finish_below %.2f outside [0.0, 0.5]" % finish_below)
 		valid = false
+	if roll_cells < 0 or roll_cells > 10 or (projectile_type == "ROLL" and roll_cells == 0):
+		push_error("[WeaponComponent] roll_cells %d outside [0, 10], or 0 on a ROLL weapon" % roll_cells)
+		valid = false
+	if spirit_cap < 0 or spirit_cap > 8:
+		push_error("[WeaponComponent] spirit_cap %d outside [0, 8]" % spirit_cap)
+		valid = false
 	return valid
 
 
@@ -99,6 +112,10 @@ func rule_summary() -> String:
 		return TranslationServer.translate(&"TOWER_RULE_FINISH") % roundi(finish_below * 100.0)
 	if projectile_type == "QUAKE":
 		return TranslationServer.translate(&"TOWER_RULE_QUAKE")
+	if projectile_type == "ROLL":
+		return TranslationServer.translate(&"TOWER_RULE_ROLL") % roll_cells
+	if spirit_cap > 0:
+		return TranslationServer.translate(&"TOWER_RULE_SPIRITS") % spirit_cap
 	return ""
 
 
