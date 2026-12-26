@@ -130,7 +130,13 @@ Sanctuary and progression
 - [x] Achievements with an in-game list. Done 2026-12-27: 24 achievements with bronze, silver and gold medals (72), shown in the Hall of Deeds that opens when the Castle is pressed. Medals wait there and pay 15, 40 or 100 Sanctuary gold. Older saves find the medals for their maps, stars and creatures waiting. Spec design/quick-specs/achievements-2026-12-26.md.
 - [x] Statistics screen: total kills, gold earned, favourite tower. Done 2026-12-27: the Records tab in the Castle's Hall of Deeds, with favourite tower, monster and map and ten lifetime numbers (design/quick-specs/records-2026-12-27.md).
 - [x] Trophy display in town for defeated bosses. (Done 2026-12-27: the Trophy Court, trophy-court-2026-12-27.md)
-- [ ] Tower blueprints as boss drops.
+- [ ] Tower blueprints as boss drops. Spec: design/quick-specs/boss-blueprints-2026-12-27.md. The 22 older towers stay open to everyone; each boss gives a new one. Slices:
+  - [x] 1. The system, Headsman's Axe (Goblin Warlord) and Ogre's Maul (Cairn Ogre). Done 2026-12-27.
+  - [ ] 2. Boulderback (the_narrows) and Hollowbark Elder (the_hollow).
+  - [ ] 3. Pyrewing (the_ashfields) and Mire Matriarch (the_mirefen).
+  - [ ] 4. Warren Queen (the_broodwarrens) and Gloamhart (the_duskwood).
+  - [ ] 5. Twinhead Warden (the_twinpass) and Sporemaw (the_coilmarsh).
+  - [ ] 6. Prismhorn (the_shardplain) and Rift Sentinel (the_riftgate).
 - [ ] Rune and socket glow effects on equipment.
 - [ ] Cosmetic tower skins unlocked through Mastery.
 - [ ] Menagerie interactions: feed and pet creatures, with reactions.
@@ -186,6 +192,8 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Boss tower follow-ups: how strong the two are next to the older towers is unmeasured, the maul's blow borrows the tower-landing thud and "Finished!" has no sound, neither has been listened to, the build list with them has not been tried with a gamepad, and Mission Select does not say that a boss holds a blueprint (found 2026-12-27).
+- [ ] Towers set to aim at the weakest or strongest monster go by its full health, not what it has left: `TowerSystem._monster_cache["hp"]` is set at spawn and never updated. `monster_health_source` (new) could supply it. Changes how existing towers play, so check the balance (found 2026-12-27).
 - [ ] Trophy Court follow-ups: the marks (1, 3, 8 defeats) are guesses, its two sounds have not been listened to, the plinths have not been tried with a gamepad or keyboard (twelve more stops between the buildings), the victory screen does not say that a statue waits in town, and the old Watchtower and Habitat pictures only appear in the visit in which they are built (found 2026-12-27).
 - [ ] Records follow-ups: on an older save, most numbers and all favourites start at 0 and the tab does not say so; the monster picture is a little small on its card; the hero has no favourite of his own (skill, stance or Ultimate); the tab has not been tried with a gamepad (found 2026-12-27).
 - [ ] Achievement follow-ups: the marks are guesses (how long gold takes in real play is unmeasured), kills made before this update are not known and start at 0, medals borrow the discovery and supply-cache sounds, a tab keeps the focus frame when another is shown from code, and the hall has not been tried with a gamepad (found 2026-12-27).
