@@ -505,6 +505,8 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.caravan_lost, func(_a: Vector2) -> void: dispatch_cue(&"caravan_lost"))
 	_wire(GEventBus.sanctuary_building_pressed, func(building_id: StringName) -> void:
 			_dispatch_with_variant(StringName("town_building_%s" % building_id), &"ui_click"))
+	_wire(GEventBus.trophy_raised, func(_a: StringName, _b: int) -> void: dispatch_cue(&"town_trophy_raised"))
+	_wire(GEventBus.trophy_woken, func(_a: StringName) -> void: dispatch_cue(&"town_trophy_woken"))
 	# Bounties (2026-12-26) reuse the discovery chime and the coins.
 	_wire(GEventBus.bounty_completed, func(_a: StringName) -> void: dispatch_cue(&"recipe_discovered"))
 	_wire(GEventBus.bounty_collected, func(_a: StringName) -> void: dispatch_cue(&"supply_cache_opened"))

@@ -76,6 +76,10 @@ const EXPECTED_PLACEHOLDERS: Dictionary = {
 	"ACHV_MEDAL_TOTAL": 2,
 	"ACHV_MEDAL_PAY": 3,
 	"ACHV_COLLECT": 1,
+	"TROPHY_INFO_NONE": 1,
+	"TROPHY_INFO_BRONZE": 3,
+	"TROPHY_INFO_SILVER": 3,
+	"TROPHY_INFO_GOLD": 2,
 	"RECORDS_TOWER": 2,
 	"RECORDS_FOE": 1,
 	"RECORDS_MAP": 2,
@@ -104,6 +108,7 @@ const REMOVED_LITERALS: Dictionary = {
 	"res://src/core/achievements/achievements.gd": [],
 	"res://src/presentation/sanctuary_ui/hall_of_deeds_panel.gd": [],
 	"res://src/presentation/sanctuary_ui/records_page.gd": [],
+	"res://src/core/achievements/boss_trophies.gd": [],
 	"res://src/presentation/mission_outcome/mission_outcome_screen.gd": [],
 	"res://src/presentation/mission_hud/mission_hud.gd": [
 		"\"Tower %d: %d/%d\"", "\"Hero HP: %d/%d\"", "\"BOSS %s: %d/%d\"", "\"Breaches: %d\"",

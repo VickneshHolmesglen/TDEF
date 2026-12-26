@@ -4,6 +4,8 @@ One short sound per building, town_building_<id>.wav:
 castle (brass fanfare), seers_tower (chimes), armoury (rattling steel),
 blacksmith (three anvil blows), training_hall (sword clash), menagerie
 (chirps, wings and a small growl), keep (a stone block thudding home).
+And two for the Trophy Court (2026-12-27): town_trophy_raised (a statue lands
+on its plinth and rings) and town_trophy_woken (metal cracks and a beast roars).
 
 Output: 44.1 kHz mono 16-bit wav, levelled by synth_supply_cache.finish.
 
@@ -119,6 +121,29 @@ def keep(rng: np.random.Generator) -> np.ndarray:
     return out + 0.25 * hiss(t, 0.05, 1500, 5000, 0.25, rng)
 
 
+def raised(rng: np.random.Generator) -> np.ndarray:
+    t = timeline(1.4)
+    out = 1.4 * knock(t, 0.0, 150, 42, 0.18, rng) + 0.7 * hiss(t, 0.0, 200, 1500, 0.08, rng)
+    return out + 0.45 * metal(t, 0.01, 311.0, 0.7) + 0.2 * metal(t, 0.01, 415.0, 0.5)
+
+
+def woken(rng: np.random.Generator) -> np.ndarray:
+    t = timeline(1.3)
+    out = 0.35 * metal(t, 0.0, 520.0, 0.12)
+    for start in np.sort(rng.uniform(0.0, 0.22, 7)):  # the metal skin cracking
+        out += 0.4 * knock(t, start, rng.uniform(900, 1800), rng.uniform(400, 700), 0.012, rng)
+    # The roar: a rough throat rising, then falling away.
+    span = np.clip((t - 0.12) / 0.85, 0.0, 1.0)
+    pitch = 78.0 + 55.0 * np.sin(np.pi * span ** 0.6) + 5.0 * np.sin(2 * np.pi * 31.0 * t)
+    throat = 2 * np.pi * np.cumsum(pitch) / SR
+    roar = sum(np.sin(n * throat) / n ** 0.55 for n in range(1, 16))
+    swell = np.sin(np.pi * span ** 0.7)
+    out += 0.42 * roar * swell * (0.7 + 0.3 * np.sin(2 * np.pi * 24.0 * t))
+    return out + 0.8 * band(rng.standard_normal(t.size), 300, 1800) * swell ** 2
+
+
 if __name__ == "__main__":
     for index, build in enumerate((castle, seers_tower, armoury, blacksmith, training_hall, menagerie, keep)):
         finish(build(np.random.default_rng(20261226 + index)), f"{OUT_DIR}/town_building_{build.__name__}.wav")
+    for index, build in enumerate((raised, woken)):
+        finish(build(np.random.default_rng(20261234 + index)), f"{OUT_DIR}/town_trophy_{build.__name__}.wav")

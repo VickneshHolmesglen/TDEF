@@ -67,6 +67,8 @@ const TOWER_BUILDS: StringName = &"tower_builds"
 const FOE_KILLS: StringName = &"foe_kills"          ## By monster id.
 const MAP_MISSIONS: StringName = &"map_missions"    ## By mission id.
 const MAP_WINS: StringName = &"map_wins"
+## By boss id: the metal of the statue last seen in the Trophy Court (BossTrophies).
+const TROPHY_SHOWN: StringName = &"trophy_shown"
 
 const STATS: Array[StringName] = [
 	KILLS, BOSS_KILLS, CAPTAINS, REACTIONS, VETERANS, WAVES, HERO_KILLS, DODGES, ULTIMATES, BIG_BLASTS,
@@ -181,6 +183,11 @@ func get_total(stat: StringName) -> int:
 ## Example: get_tally(FOE_KILLS, &"goblin_runner")
 func get_tally(tally: StringName, id: StringName) -> int:
 	return get_total(_tally_key(tally, id))
+
+
+## The Trophy Court now shows this boss in `metal` (1 bronze to 3 gold).
+func note_trophy_shown(boss: StringName, metal: int) -> void:
+	_raise(_tally_key(TROPHY_SHOWN, boss), metal)
 
 
 ## The id with the highest tally, or &"" when nothing was counted. `exists` can

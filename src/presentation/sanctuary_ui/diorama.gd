@@ -46,8 +46,8 @@ extends Control
 ## = closer to the viewer" matches this diorama's own existing Y-ordering
 ## convention (structures further "back" render smaller/higher).
 const STRUCTURE_POSITIONS: Dictionary[String, Vector2] = {
-	"watchtower": Vector2(120, 150),
-	"habitat_expansion": Vector2(320, 150),
+	"watchtower": Vector2(120, 82),
+	"habitat_expansion": Vector2(320, 82),
 }
 
 const STRUCTURE_SIZE: Vector2 = Vector2(64, 64)
@@ -144,6 +144,8 @@ var _town_info_label: Label = null
 ## no progress of its own: it opens a panel over the town.
 var _bounty_view: BountyBoardView = null
 var _bounty_panel: BountyPanel = null
+## A plinth per boss, with statues of the beaten ones (2026-12-27).
+var _trophy_court: TrophyCourt = null
 ## What the Castle opens instead of a room: the achievements (2026-12-26).
 var _hall_panel: HallOfDeedsPanel = null
 ## Progress events that can raise a building's tier (spec §4).
@@ -186,6 +188,7 @@ func _exit_tree() -> void:
 			sig.disconnect(_on_town_progress_event)
 	GEventBus.sanctuary_state_restored.disconnect(_on_sanctuary_state_restored)
 	GEventBus.achievement_medal_won.disconnect(_on_achievement_medal_won)
+	GEventBus.trophy_raised.disconnect(_on_trophy_raised)
 	GEventBus.sanctuary_structure_built.disconnect(_on_sanctuary_structure_built)
 	GEventBus.creature_acquired.disconnect(_on_habitat_composition_changed)
 	GEventBus.creature_happiness_changed.disconnect(_on_creature_happiness_changed)
@@ -276,6 +279,9 @@ func _build_town() -> void:
 	town.name = "Town"
 	_world.add_child(town)
 	_world.move_child(town, 0)  # beneath every built-structure sprite/shadow
+	_trophy_court = TrophyCourt.new()
+	_trophy_court.info_changed.connect(_on_trophy_info_changed)
+	town.add_child(_trophy_court)  # first, so the Castle draws over it
 	for path: String in TOWN_BUILDING_PATHS:
 		var res: SanctuaryBuildingResource = load(path) as SanctuaryBuildingResource
 		if res == null:
@@ -332,6 +338,7 @@ func _setup_hd2d_backdrop() -> void:
 		background.texture = _town_backdrop.get_texture()
 		background.stretch_mode = TextureRect.STRETCH_SCALE
 		_town_backdrop.get_villagers().set_count(_town_villager_count())
+		_trophy_court.show_in(_town_backdrop.get_scenery())
 
 
 ## Re-scores every building. With `animate`, a building whose tier rose plays
@@ -373,6 +380,7 @@ func _town_hero_blockers() -> Array[Rect2]:
 	for id: StringName in _town_views:
 		rects.append(_town_views[id].occupied_rect())
 	rects.append(_bounty_view.occupied_rect())
+	rects.append(TownTrophies.AREA)
 	rects.append_array(town_overlay_rects(size))
 	return rects
 
@@ -447,6 +455,7 @@ func _build_bounty_board(town: Node2D) -> void:
 	_hall_panel.closed.connect(_on_panel_closed.bind(_town_views[&"castle"]))
 	add_child(_hall_panel)
 	GEventBus.achievement_medal_won.connect(_on_achievement_medal_won)
+	GEventBus.trophy_raised.connect(_on_trophy_raised)
 	GEventBus.sanctuary_state_restored.connect(_on_sanctuary_state_restored)
 
 
@@ -476,19 +485,34 @@ func _refresh_badges() -> void:
 	_town_views[&"castle"].set_waiting(GAchievements.waiting_count())
 
 
+func _on_trophy_raised(_boss_id: StringName, _metal: int) -> void:
+	if _town_backdrop != null and _town_backdrop.get_villagers() != null:
+		_town_backdrop.get_villagers().cheer()
+
+
+## `text` is empty when no plinth is pointed at any more.
+func _on_trophy_info_changed(text: String) -> void:
+	if text.is_empty():
+		_show_town_prompt()
+	else:
+		_town_info_label.text = text
+
+
 func _on_achievement_medal_won(_achievement_id: StringName, _medal: int) -> void:
 	_refresh_badges()
 
 
-## A loaded save brings its own bounties and medals.
+## A loaded save brings its own bounties, medals and trophies.
 func _on_sanctuary_state_restored(_save_slot: int) -> void:
 	_refresh_badges()
+	_trophy_court.refresh()
 
 
 ## Keyboard and gamepad focus stays off the town while the panel covers it.
 func _set_town_focusable(focusable: bool) -> void:
 	for view: TownBuildingView in _town_views.values() + [_bounty_view]:
 		view.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
+	_trophy_court.set_focusable(focusable)
 
 
 func _show_bounty_info() -> void:
@@ -503,6 +527,10 @@ func get_bounty_view() -> BountyBoardView:
 
 func get_bounty_panel() -> BountyPanel:
 	return _bounty_panel
+
+
+func get_trophy_court() -> TrophyCourt:
+	return _trophy_court
 
 
 func get_hall_panel() -> HallOfDeedsPanel:

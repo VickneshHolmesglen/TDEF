@@ -134,3 +134,5 @@ CC0 by default; a CC-BY source also needs its attribution in `LICENSE.txt`.
 | monster_hurt_scurry (monster_hurt_scurry_v1..v3.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_monster_vocals.py: high squeal; 44.1 kHz mono, peak -4 dBFS |
 | monster_hurt_flutter (monster_hurt_flutter_v1..v3.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_monster_vocals.py: startled raspy squawk; 44.1 kHz mono, peak -4 dBFS |
 | monster_footstep_stomp (monster_footstep_stomp_v1..v3.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_monster_footsteps.py: low sub thump dropping 95 -> 38 Hz, earthy knock and a gravel crunch; 44.1 kHz mono, peak -4 dBFS |
+| town_trophy_raised (town_trophy_raised.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_town_buildings.py: heavy thud with a long bronze ring; 44.1 kHz mono |
+| town_trophy_woken (town_trophy_woken.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_town_buildings.py: metal cracking, then a rough beast's roar; 44.1 kHz mono |

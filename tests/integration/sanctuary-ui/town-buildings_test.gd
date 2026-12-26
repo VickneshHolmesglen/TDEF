@@ -159,7 +159,7 @@ func test_overview_shows_all_seven_buildings_and_no_old_castle_card() -> void:
 	for id: StringName in ids:
 		assert_object(_town_view(id)).override_failure_message("no view for %s" % id).is_not_null()
 	var town: Node = _shell.get_diorama().find_child("Town", true, false)
-	assert_int(town.get_child_count()).is_equal(8)  # and the bounty board
+	assert_int(town.get_child_count()).is_equal(9)  # and the bounty board and the Trophy Court
 
 
 func test_clicking_a_building_opens_its_tab() -> void:

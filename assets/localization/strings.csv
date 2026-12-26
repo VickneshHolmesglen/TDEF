@@ -917,3 +917,7 @@ RECORDS_STAT_HERO_KILLS,Slain by your hero
 RECORDS_STAT_BOSSES,Bosses beaten
 RECORDS_STAT_LEAKS,Got past you
 RECORDS_STAT_TOWERS,Towers built
+TROPHY_INFO_NONE,Empty plinth · Beat the boss of %s to raise its statue.
+TROPHY_INFO_BRONZE,%s · Bronze statue · Defeated: %d · Silver at %d
+TROPHY_INFO_SILVER,%s · Silver statue · Defeated: %d · Gold at %d
+TROPHY_INFO_GOLD,%s · Gold statue · Defeated: %d

@@ -59,6 +59,7 @@ func setup(size_px: Vector2, buildings: Array[SanctuaryBuildingResource],
 	var cols: int = ceili(target.x / CELL)
 	var rows: int = ceili(target.y / CELL)
 	_scenery.keep_out = building_keep_out(buildings)
+	_scenery.keep_out.append(TownTrophies.AREA)
 	var cells: Dictionary = town_cells(cols, rows, CELL, buildings)
 	_scenery.build(cols, rows, CELL, cells)
 	_scenery.frame_rect(Rect2(Vector2.ZERO, Vector2(target)))

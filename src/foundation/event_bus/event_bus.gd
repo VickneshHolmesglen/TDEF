@@ -475,6 +475,15 @@ signal achievements_collected(gold: int)
 ## building. Emitted by: Diorama. Key subscribers: audio (each has its own cue).
 signal sanctuary_building_pressed(building_id: StringName)
 
+## Trophy Court (2026-12-27): a boss's statue landed on its plinth, new or in a
+## better metal (1 bronze to 3 gold). Emitted by: TrophyCourt. Key subscribers:
+## audio, Diorama (the villagers cheer).
+signal trophy_raised(boss_id: StringName, metal: int)
+
+## The player pressed a boss's statue and it came to life for a moment.
+## Emitted by: TrophyCourt. Key subscribers: audio.
+signal trophy_woken(boss_id: StringName)
+
 ## Lane switch (2026-12-25): the mission starts with a forked lane; `fork` is
 ## where it splits, or GridConfig.NO_FORK on maps without one.
 ## Emitted by: LaneSwitch. Key subscribers: MissionScene (signpost), MissionHud (toast).
