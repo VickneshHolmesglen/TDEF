@@ -44,6 +44,12 @@ const GLYPHS: Dictionary[StringName, Array] = {
 			{"line": [Vector2(-0.2, 1.1), Vector2(1.1, -0.2)]}],
 	&"wide_aura": [{"ring": [Vector2.ZERO, 1.0]}, {"ring": [Vector2.ZERO, 0.45]}],
 	&"strong_aura": [{"line": [Vector2(0, -1.0), Vector2(0, 1.0)]}, {"line": [Vector2(-1.0, 0), Vector2(1.0, 0)]}],
+	&"keen_edge": [{"line": [Vector2(-0.8, 1.0), Vector2(0.5, -0.9)]},
+			{"line": [Vector2(0.0, -1.1), Vector2(0.9, -0.9), Vector2(0.95, 0.05)]}],
+	&"twin_axes": [{"line": [Vector2(-0.8, 1.0), Vector2(0.8, -1.0)]}, {"line": [Vector2(0.8, 1.0), Vector2(-0.8, -1.0)]}],
+	&"aftershock": [{"dot": [Vector2.ZERO, 0.3]}, {"ring": [Vector2.ZERO, 1.05]}, {"ring": [Vector2.ZERO, 0.65]}],
+	&"heavy_head": [{"line": [Vector2(0, 1.1), Vector2(0, -0.4)]},
+			{"line": [Vector2(-0.8, -0.4), Vector2(-0.8, -1.0), Vector2(0.8, -1.0), Vector2(0.8, -0.4), Vector2(-0.8, -0.4)]}],
 }
 
 ## The branch this emblem shows.

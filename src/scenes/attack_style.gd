@@ -15,6 +15,11 @@ const ARROW: StringName = &"arrow"
 const CANNON: StringName = &"cannon"
 const MAGIC: StringName = &"magic"
 const SIEGE: StringName = &"siege"
+## Boss towers (2026-12-27): a thrown, spinning axe, and a blow on the ground
+## (TowerQuakeEffect draws that one; it has no shot).
+const AXE: StringName = &"axe"
+const QUAKE: StringName = &"quake"
+const BOSS_FAMILIES: Dictionary[String, StringName] = {"headsman": AXE, "maul": QUAKE}
 
 ## Physical weapon families that loose arrows rather than shot. Weapon ids
 ## look like "weap_<family>_t<tier>" (e.g. "weap_archer_t1").
@@ -48,6 +53,16 @@ const PARAMS: Dictionary[StringName, Dictionary] = {
 		"muzzle": 28.0, "impact": 38.0, "debris": 9, "smoke": 5, "life": 0.55,
 		"flash": Color(1.0, 0.7, 0.3),
 	},
+	AXE: {
+		"lob": 0.0, "head": 17.0, "trail_width": 4.0, "trail_color": Color(0.92, 0.9, 0.85, 0.45),
+		"muzzle": 12.0, "impact": 24.0, "debris": 5, "smoke": 0, "life": 0.3,
+		"flash": Color(1.0, 0.86, 0.74),
+	},
+	QUAKE: {
+		"lob": 0.0, "head": 0.0, "trail_width": 0.0, "trail_color": Color.WHITE,
+		"muzzle": 0.0, "impact": 0.0, "debris": 0, "smoke": 0, "life": 0.3,
+		"flash": Color(0.93, 0.85, 0.68),
+	},
 }
 
 
@@ -57,6 +72,8 @@ const PARAMS: Dictionary[StringName, Dictionary] = {
 ## fires cannon shot.
 ## Example: AttackStyle.resolve("physical", 2, "weap_bulwark_t2") -> &"cannon"
 static func resolve(archetype: String, tier: int, weapon_id: String = "") -> StringName:
+	if BOSS_FAMILIES.has(_family(weapon_id)):
+		return BOSS_FAMILIES[_family(weapon_id)]
 	if archetype == "elemental":
 		return MAGIC
 	if tier >= 4 or _family(weapon_id) == "siege":

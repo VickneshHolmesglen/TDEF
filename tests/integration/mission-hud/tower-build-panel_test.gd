@@ -46,8 +46,24 @@ func _cluster() -> PlanningCluster:
 # List population
 # ---------------------------------------------------------------------------
 
+## Boss towers appear only once their boss was beaten (boss-blueprints spec 2026-12-27).
+func test_boss_tower_joins_the_list_once_its_boss_was_beaten() -> void:
+	assert_bool(_cluster()._build_buttons.has(&"headsmans_axe")).is_false()
+	var key: StringName = Achievements._tally_key(Achievements.FOE_KILLS, &"goblin_warlord_boss")
+	GAchievements._totals[key] = 1
+	_hud._on_mission_phase_changed("SCOUT", "WAVE_ACTIVE", 0.0)
+	_hud._on_mission_phase_changed("WAVE_ACTIVE", "INTERMISSION", 0.0)
+	GAchievements._totals.erase(key)
+	assert_bool(_cluster()._build_buttons.has(&"headsmans_axe")).is_true()
+	assert_bool(_cluster()._build_buttons.has(&"ogres_maul")).is_false()
+	assert_object((_cluster()._build_buttons[&"headsmans_axe"] as Button).get_node_or_null(^"NewTag")).is_not_null()
+
+
 func test_build_list_has_one_entry_per_real_blueprint() -> void:
 	var blueprints: Dictionary = GGameDataRegistry.get_all_tower_blueprints()
+	for tower_id: StringName in blueprints.keys():
+		if (blueprints[tower_id] as TowerBlueprintData).dropped_by != &"":
+			blueprints.erase(tower_id)
 	@warning_ignore("unsafe_property_access")
 	var build_buttons: Dictionary = _cluster().get("_build_buttons")
 	assert_int(build_buttons.size()).is_equal(blueprints.size())
@@ -99,7 +115,7 @@ func test_build_panel_icon_is_render_of_placed_3d_model() -> void:
 	var blueprints: Dictionary = GGameDataRegistry.get_all_tower_blueprints()
 	@warning_ignore("unsafe_property_access")
 	var build_buttons: Dictionary = _cluster().get("_build_buttons")
-	for blueprint_id: StringName in blueprints:
+	for blueprint_id: StringName in build_buttons:
 		var data: TowerBlueprintData = blueprints[blueprint_id]
 		var keys: Array[StringName] = TowerInstance.model_keys(data.foundation.archetype,
 				data.foundation.component_id, data.weapon.component_id if data.weapon != null else "")

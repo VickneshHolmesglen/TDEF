@@ -921,3 +921,19 @@ TROPHY_INFO_NONE,Empty plinth · Beat the boss of %s to raise its statue.
 TROPHY_INFO_BRONZE,%s · Bronze statue · Defeated: %d · Silver at %d
 TROPHY_INFO_SILVER,%s · Silver statue · Defeated: %d · Gold at %d
 TROPHY_INFO_GOLD,%s · Gold statue · Defeated: %d
+TOWER_RULE_FINISH,Kills monsters at %d%% health or less (not bosses)
+TOWER_RULE_QUAKE,"Each blow hits everything around it, except flyers"
+TOWER_FINISHED,Finished!
+TOWER_SPEC_KEEN_EDGE,Keen Edge
+TOWER_SPEC_KEEN_EDGE_DESC,Kills at 30% health instead of 20%
+TOWER_SPEC_TWIN_AXES,Twin Axes
+TOWER_SPEC_TWIN_AXES_DESC,"+40% speed, -10% dmg"
+TOWER_SPEC_AFTERSHOCK,Aftershock
+TOWER_SPEC_AFTERSHOCK_DESC,"+1 range, -10% dmg"
+TOWER_SPEC_HEAVY_HEAD,Heavy Head
+TOWER_SPEC_HEAVY_HEAD_DESC,"+50% dmg, -15% speed"
+BUILD_TILE_NEW,NEW
+BLUEPRINT_REVEAL_TITLE,NEW TOWER BLUEPRINT
+OUTCOME_BLUEPRINT,New tower to build: %s
+TROPHY_INFO_HOLDS_BLUEPRINT,It guards a tower blueprint.
+TROPHY_INFO_BLUEPRINT, · Gave up: %s

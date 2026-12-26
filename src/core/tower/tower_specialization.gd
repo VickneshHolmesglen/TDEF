@@ -30,6 +30,8 @@ const STYLE_PATHS: Dictionary[StringName, Array] = {
 	AttackStyle.MAGIC: [&"arcane_focus", &"spellweaver"],
 	AttackStyle.SIEGE: [&"earthshaker", &"breacher"],
 	SUPPORT: [&"wide_aura", &"strong_aura"],
+	AttackStyle.AXE: [&"keen_edge", &"twin_axes"],
+	AttackStyle.QUAKE: [&"aftershock", &"heavy_head"],
 }
 
 ## path -> edits. Names and descriptions: TOWER_SPEC_<ID> / TOWER_SPEC_<ID>_DESC.
@@ -51,6 +53,12 @@ const PATH_EDITS: Dictionary[StringName, Array] = {
 	# Support: a bigger aura, or a stronger one.
 	&"wide_aura": [{"stat": "aura_radius_cells", "add": 1}],
 	&"strong_aura": [{"stat": "aura_effect_value", "mul": 1.5}],
+	# Axe: finishes monsters earlier, or throws more axes.
+	&"keen_edge": [{"stat": "finish_below", "add": 0.1, "max": 0.5}],
+	&"twin_axes": [{"stat": "attack_speed", "mul": 1.4}, {"stat": "weapon_damage", "mul": 0.9}],
+	# Quake: a wider circle, or a harder blow.
+	&"aftershock": [{"stat": "range", "add": 1}, {"stat": "weapon_damage", "mul": 0.9}],
+	&"heavy_head": [{"stat": "weapon_damage", "mul": 1.5}, {"stat": "attack_speed", "mul": 0.85}],
 }
 
 
@@ -62,6 +70,8 @@ const PATH_COLORS: Dictionary[StringName, Color] = {
 	&"arcane_focus": Color(0.66, 0.4, 0.95), &"spellweaver": Color(0.3, 0.8, 0.92),
 	&"earthshaker": Color(0.74, 0.54, 0.3), &"breacher": Color(0.85, 0.3, 0.36),
 	&"wide_aura": Color(0.3, 0.78, 0.68), &"strong_aura": Color(1.0, 0.84, 0.36),
+	&"keen_edge": Color(0.86, 0.26, 0.24), &"twin_axes": Color(0.96, 0.66, 0.3),
+	&"aftershock": Color(0.5, 0.66, 0.8), &"heavy_head": Color(0.62, 0.5, 0.38),
 }
 
 ## The style a placed tower specialises under: SUPPORT for AURA weapons,

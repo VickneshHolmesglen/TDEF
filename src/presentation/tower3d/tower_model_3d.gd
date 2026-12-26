@@ -19,6 +19,12 @@ const IDLE_SPEED_VARIATION: float = 0.2
 const PUNCH_SCALE: float = 1.12
 const PUNCH_DURATION: float = 0.15
 const HIT_FLASH_DURATION: float = 0.18
+## TowerCrownMotion.slam_node: height it hangs at (kit units), and the seconds it
+## takes to drop, lie and be hauled up again.
+const SLAM_LIFT: float = 0.26
+const SLAM_DROP_SECONDS: float = 0.06
+const SLAM_REST_SECONDS: float = 0.14
+const SLAM_HAUL_SECONDS: float = 0.55
 ## Overlay colour of a jammed tower: the jinx smoke's grey-violet, half strength.
 const JAM_TINT: Color = Color(0.42, 0.3, 0.55, 0.5)
 ## Build animation (2026-12-10): base, shaft and crown drop in one by one,
@@ -53,6 +59,7 @@ var _piece_rest: Array[Vector3] = []
 var _build_tween: Tween = null
 var _squash_tween: Tween = null
 var _spin: Node3D = null
+var _slam: Node3D = null
 var _motion: TowerCrownMotion = null
 var _aim: TowerAim = null
 var _flash_overlay: StandardMaterial3D = null
@@ -130,12 +137,17 @@ func build_parts(base_shape: StringName, shaft_shape: StringName, crown_key: Str
 		_crown = crown_root
 	_motion = TowerCrownMotion.for_crown(crown_key)
 	_spin = _crown.find_child(String(_motion.spin_node), true, false) as Node3D if _motion.spin_node != &"" else null
+	_slam = _crown.find_child(String(_motion.slam_node), true, false) as Node3D if _motion.slam_node != &"" else null
+	if _slam != null:
+		_slam.position.y = SLAM_LIFT
 	var rng := RandomNumberGenerator.new()
 	rng.seed = rng_seed
 	var idle_speed: float = _motion.idle_speed_deg * (1.0 + rng.randf_range(-IDLE_SPEED_VARIATION, IDLE_SPEED_VARIATION))
 	if _motion.idle_mode == TowerCrownMotion.IdleMode.NONE:
 		idle_speed = 0.0
-	_aim = TowerAim.new(rng.randf_range(-PI, PI), idle_speed, _motion.track_speed_deg, _motion.aims)
+	# A crown that never turns keeps its front to the player.
+	var turns: bool = _motion.aims or _motion.idle_mode != TowerCrownMotion.IdleMode.NONE
+	_aim = TowerAim.new(rng.randf_range(-PI, PI) if turns else 0.0, idle_speed, _motion.track_speed_deg, _motion.aims)
 	_aim.z_stretch = z_stretch
 	_apply_layers(self)
 	set_tier(tier)
@@ -201,12 +213,18 @@ func _apply_yaw(delta: float) -> void:
 		_crown.rotation.y = yaw
 
 
-## Short scale pulse on the crown when the tower fires.
+## Short scale pulse on the crown when the tower fires; a slam_node drops instead.
 func play_punch() -> void:
 	if _crown == null:
 		return
 	if _punch_tween != null and _punch_tween.is_valid():
 		_punch_tween.kill()
+	if _slam != null:
+		_punch_tween = create_tween()
+		_punch_tween.tween_property(_slam, "position:y", 0.0, SLAM_DROP_SECONDS).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		_punch_tween.tween_property(_slam, "position:y", SLAM_LIFT, SLAM_HAUL_SECONDS).set_delay(SLAM_REST_SECONDS) \
+				.set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+		return
 	_crown.scale = Vector3.ONE
 	_punch_tween = create_tween()
 	_punch_tween.tween_property(_crown, "scale", Vector3.ONE * PUNCH_SCALE, PUNCH_DURATION * 0.4)

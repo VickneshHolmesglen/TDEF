@@ -332,12 +332,16 @@ func _on_monster_died(payload: MonsterDiedEvent) -> void:
 	if payload.kill_source == "wave_end":
 		return  # swept away, not killed
 	_count(KILLS)
+	var won_blueprint: StringName = &""
 	if payload.tier == BOSS_TIER:
 		_count(BOSS_KILLS)
+		won_blueprint = BossBlueprints.won_by_beating(payload.monster_id, self, mission_select)
 	if payload.kill_source == "hero":
 		_count(HERO_KILLS)
 	_count_tally(FOE_KILLS, payload.monster_id)
 	_count_tally(TOWER_KILLS, _tower_blueprints.get(payload.killer_tower_id, &""))
+	if won_blueprint != &"":
+		GEventBus.boss_blueprint_won.emit(won_blueprint)
 
 
 ## More than a handful of deaths in one frame come only this way.

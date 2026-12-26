@@ -516,7 +516,8 @@ def load_gold_rules() -> GoldRules:
     costs = []
     for f in sorted((DATA / "towers/blueprints").glob("*.tres")):
         r, _ = parse_tres(f)
-        if r.get("placement_cost"):
+        # Towers won from bosses are extras, not part of the usual mix.
+        if r.get("placement_cost") and not r.get("dropped_by"):
             costs.append(n_val(r.get("placement_cost")))
     if costs:
         g.avg_tower_cost = sum(costs) / len(costs)

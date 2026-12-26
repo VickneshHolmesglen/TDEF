@@ -16,6 +16,9 @@ extends Resource
 @export var tower_id: StringName = &""
 @export var display_name: String = ""
 @export var placement_cost: int = 10
+## The boss that gives this blueprint up when first beaten (BossBlueprints);
+## &"" = every player has it from the start.
+@export var dropped_by: StringName = &""
 
 @export_group("Components")
 @export var foundation: FoundationComponent

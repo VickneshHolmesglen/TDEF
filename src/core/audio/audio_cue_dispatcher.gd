@@ -542,6 +542,8 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.boss_chest_opened, func(_a: Vector2) -> void: dispatch_cue(&"boss_chest_opened"))
 	_wire(GEventBus.loot_picked_up, func(_a: StringName) -> void: dispatch_cue(&"loot_picked_up"))
 	_wire(GEventBus.tower_piece_landed, func(_a: int) -> void: dispatch_cue(&"tower_piece_landed"))
+	# The Ogre's Maul borrows the thud of a tower piece.
+	_wire(GEventBus.tower_quaked, func(_a: int, _b: float) -> void: dispatch_cue(&"tower_piece_landed"))
 	_wire(GEventBus.tower_specialized, func(tower_id: int, _b: StringName) -> void:
 			_dispatch_spatial(&"tower_specialized", _tower_cells.get(tower_id, _hero_cell)))
 	_wire(GEventBus.tower_repaired, func(tower_id: int, _b: float, current_hp: float, max_hp: float) -> void:

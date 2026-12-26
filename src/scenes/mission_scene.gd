@@ -258,6 +258,9 @@ func _ready() -> void:
 	_monster_manager.tower_smash_sink = _tower_system.smash_towers
 	# Detection towers (2026-12-18): the Seer's Lantern reveals stealthed monsters.
 	_monster_manager.stealth_detection_source = _tower_system.is_detected
+	# Boss towers (2026-12-27): the executioner's axe picks and finishes the weak.
+	_monster_manager.finish_below_source = _tower_system.finish_below
+	_tower_system.monster_health_source = _monster_manager.get_monster_health_share
 	# Between-wave boons (wave-boons spec 2026-12-07): towers read the picks;
 	# the HUD's BoonPickPanel finds it via MissionBoons.GROUP_NAME.
 	var mission_boons := MissionBoons.new()
@@ -396,6 +399,8 @@ func _ready() -> void:
 	GEventBus.tower_destroyed.connect(_on_tower_destroyed)
 	GEventBus.tower_projectile_fired.connect(_on_tower_projectile_fired)
 	GEventBus.tower_chain_arced.connect(_on_tower_chain_arced)
+	GEventBus.tower_quaked.connect(_on_tower_quaked)
+	GEventBus.monster_finished.connect(_on_monster_finished)
 	GEventBus.elemental_reaction.connect(_on_elemental_reaction)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
 	GEventBus.tower_repaired.connect(_on_tower_repaired)
@@ -484,6 +489,8 @@ func _exit_tree() -> void:
 	GEventBus.tower_destroyed.disconnect(_on_tower_destroyed)
 	GEventBus.tower_projectile_fired.disconnect(_on_tower_projectile_fired)
 	GEventBus.tower_chain_arced.disconnect(_on_tower_chain_arced)
+	GEventBus.tower_quaked.disconnect(_on_tower_quaked)
+	GEventBus.monster_finished.disconnect(_on_monster_finished)
 	GEventBus.elemental_reaction.disconnect(_on_elemental_reaction)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
 	GEventBus.tower_repaired.disconnect(_on_tower_repaired)
@@ -899,6 +906,30 @@ func _on_tower_chain_arced(tower_id: int, entity_ids: PackedInt32Array) -> void:
 		if monster != null and is_instance_valid(monster):
 			points.append(fx.to_local(monster.global_position))
 	fx.setup(points, _resolve_tower_color(state.foundation.archetype, state.weapon.element))
+
+
+## Boss towers (2026-12-27): the maul drops and the ground cracks open around it.
+func _on_tower_quaked(tower_id: int, radius: float) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null:
+		return
+	tower_vis.play_attack_punch(TowerQuakeEffect.RING_COLOR)
+	var fx := TowerQuakeEffect.new()
+	fx.name = "TowerQuakeEffect"
+	_dynamic_visuals_root.add_child(fx)
+	fx.position = tower_vis.position
+	fx.setup(radius)
+
+
+## Boss towers (2026-12-27): the slash that finished a weakened monster.
+func _on_monster_finished(_entity_id: int, world_position: Vector2) -> void:
+	var at: Vector2 = world_position - Vector2(0.0, _terrain_lift(world_position))
+	var fx := FinishSlashVfx.new()
+	fx.name = "FinishSlash"
+	_dynamic_visuals_root.add_child(fx)
+	fx.position = at
+	TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, at + REACTION_NOTE_OFFSET, tr("TOWER_FINISHED"),
+			FinishSlashVfx.COLOR)
 
 
 ## Elemental reactions (backlog 2026-12-13): a burst where two statuses

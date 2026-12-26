@@ -859,6 +859,21 @@ signal tower_projectile_fired(tower_id: int, target_monster_id: int, is_armored:
 ## Key subscribers: Mission Scene (ChainLightningVfx arcs).
 signal tower_chain_arced(tower_id: int, entity_ids: PackedInt32Array)
 
+## Boss towers (boss-blueprints spec 2026-12-27): a QUAKE weapon struck the
+## ground and hit everything within `radius` world px of its tower. Emitted by:
+## TowerSystem. Key subscribers: Mission Scene (cracks, ring, maul drop), audio.
+signal tower_quaked(tower_id: int, radius: float)
+
+## An executioner tower's hit killed a weakened monster outright. The monster
+## dies in the same frame. Emitted by: MonsterManager. Key subscribers: Mission
+## Scene (slash and "Finished!").
+signal monster_finished(entity_id: int, world_position: Vector2)
+
+## A boss was beaten for the first time and gave up the blueprint of `tower_id`;
+## it can be built from the next build phase on. Emitted by: Achievements. Key
+## subscribers: MissionHud (BlueprintReveal), Mission Outcome screen.
+signal boss_blueprint_won(tower_id: StringName)
+
 ## Elemental reactions (backlog 2026-12-13): two statuses combined on monster
 ## `entity_id` at `world_position`. `reaction` is MonsterManager.REACTION_*
 ## (&"combust": burn + poison explode; &"shatter": a heavy hit on a chilled

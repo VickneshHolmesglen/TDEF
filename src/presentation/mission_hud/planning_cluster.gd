@@ -91,6 +91,7 @@ const TILE_ICON_MARGIN: float = 4.0
 ## against the busy rock-textured mission backdrop -- explicit near-opaque
 ## styleboxes per button state make the tile face read clearly regardless
 ## of what's rendered behind it.
+const NEW_TAG_COLOR: Color = Color(1.0, 0.85, 0.35)
 const TILE_BG_NORMAL: Color = Color(0.13, 0.14, 0.17, 0.96)
 const TILE_BG_HOVER: Color = Color(0.20, 0.22, 0.27, 0.98)
 const TILE_BG_PRESSED: Color = Color(0.09, 0.10, 0.12, 0.98)
@@ -1029,16 +1030,23 @@ func _update_sell_focus_ring(_arg: Variant = null) -> void:
 # ---------------------------------------------------------------------------
 
 ## Sorted by placement_cost (matches Defense Building's/Inventory's own
-## established "cheapest/earliest first" list-ordering precedent) — populated
-## once per mount, same as every other Planning Cluster host in this file.
+## established "cheapest/earliest first" list-ordering precedent), with the
+## boss towers the player has never built on top — populated once per mount, same as every other Planning Cluster host in this file.
 func _build_tower_list() -> void:
 	var blueprints: Dictionary = GGameDataRegistry.get_all_tower_blueprints()
 	var blueprint_ids: Array = blueprints.keys()
+	var is_new: Callable = func(id: StringName) -> bool:
+		return (blueprints[id] as TowerBlueprintData).dropped_by != &"" \
+				and GAchievements.get_tally(Achievements.TOWER_BUILDS, id) == 0
 	blueprint_ids.sort_custom(func(a: StringName, b: StringName) -> bool:
+		if is_new.call(a) != is_new.call(b):
+			return is_new.call(a)
 		return (blueprints[a] as TowerBlueprintData).placement_cost < (blueprints[b] as TowerBlueprintData).placement_cost
 	)
 	for blueprint_id: StringName in blueprint_ids:
 		var data: TowerBlueprintData = blueprints[blueprint_id] as TowerBlueprintData
+		if not BossBlueprints.is_owned(data, GAchievements, GMissionSelect):
+			continue
 		var button := Button.new()
 		button.name = "Tower_%s" % String(blueprint_id)
 		# Icon-only tile (2026-08-11, replacing the original full-text row) —
@@ -1070,9 +1078,25 @@ func _build_tower_list() -> void:
 		# feedback off it so the two tweens never fight over the same property.
 		button.set_meta(ButtonFeedbackBinder.META_KEY, ButtonFeedbackBinder.KIND_NONE)
 		button.pressed.connect(_on_tower_button_pressed.bind(blueprint_id))
+		if is_new.call(blueprint_id):
+			button.add_child(_new_tag())
 		_build_list.add_child(button)
 		_build_buttons[blueprint_id] = button
 	_refresh_affordability()
+
+
+## "NEW" in the corner of a boss tower's tile until the player has built one.
+func _new_tag() -> Label:
+	var tag := Label.new()
+	tag.name = "NewTag"
+	tag.text = tr("BUILD_TILE_NEW")
+	tag.add_theme_font_size_override("font_size", 11)
+	tag.add_theme_color_override("font_color", NEW_TAG_COLOR)
+	tag.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.03))
+	tag.add_theme_constant_override("outline_size", 5)
+	tag.position = Vector2(3.0, -2.0)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tag
 
 
 ## Path traps (2026-12-13): one tile per trap kind after the tower tiles, in
@@ -1222,7 +1246,9 @@ func _blueprint_entry_text(data: TowerBlueprintData) -> String:
 	else:
 		effect_tag = "DPS: %.1f" % (data.weapon.weapon_damage * data.weapon.attack_speed)
 	var perk_tag: String = " · Perk" if data.foundation.pre_placement_perk != "" else ""
-	return "%s — %dg — %dx%d — %s%s" % [data.display_name, data.placement_cost, footprint.x, footprint.y, effect_tag, perk_tag]
+	var rule: String = data.weapon.rule_summary()
+	var rule_tag: String = " · " + rule if rule != "" else ""
+	return "%s — %dg — %dx%d — %s%s%s" % [data.display_name, data.placement_cost, footprint.x, footprint.y, effect_tag, perk_tag, rule_tag]
 
 
 ## Selecting an entry is the only way to arm the Grid Placement Cursor
@@ -1279,6 +1305,8 @@ func _show_tower_stats(blueprint_id: StringName) -> void:
 			lines.append("Blind spot: can't hit within %d cells" % data.focus.min_range_cells)
 		if data.weapon.projectile_type == "BALLISTIC":
 			lines.append("Lobbed: can't hit flyers")
+		if data.weapon.rule_summary() != "":
+			lines.append(data.weapon.rule_summary())
 		if data.power != null and data.power.effect_type != "":
 			var proc_suffix: String = "" if is_equal_approx(data.weapon.status_proc_chance, 1.0) else " (%d%% chance)" % int(data.weapon.status_proc_chance * 100.0)
 			lines.append("Effect: %s%s" % [data.power.effect_type.capitalize(), proc_suffix])
@@ -1457,17 +1485,13 @@ func _tower_icon(blueprint_id: StringName, data: TowerBlueprintData) -> Texture2
 	var view: TowerViewport3D = _tower_views.get(blueprint_id) as TowerViewport3D
 	if view != null:
 		return view.get_texture()
-	var foundation_id: String = data.foundation.component_id
-	var weapon_id: String = data.weapon.component_id if data.weapon != null else ""
-	var keys: Array[StringName] = TowerInstance.model_keys(data.foundation.archetype, foundation_id, weapon_id)
-	if keys.is_empty():
+	view = TowerViewport3D.for_blueprint(data, TOWER_ICON_RENDER_PX)
+	if view == null:
 		return TowerInstance.ARCHETYPE_TEXTURES.get(data.foundation.archetype)
-	view = TowerViewport3D.new()
 	view.name = "TowerIcon_%s" % String(blueprint_id)
-	view.size = Vector2i.ONE * TOWER_ICON_RENDER_PX
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	view.frame_margin = TOWER_ICON_FRAME_MARGIN
 	add_child(view)
-	view.show_tower(keys[0], keys[0], keys[1], data.foundation.tier, true)
+	view.show_blueprint(data)
 	_tower_views[blueprint_id] = view
 	return view.get_texture()

@@ -117,7 +117,10 @@ const PATH_LOOKS: Dictionary[StringName, Dictionary] = {
 	&"spellweaver": {"motes": 3},
 	&"earthshaker": {"head": 1.25, "lob": 1.3, "burst": 1.5},
 	&"breacher": {"head": 1.1, "crack": true},
+	&"keen_edge": {"head": 1.3, "burst": 1.3},
+	&"twin_axes": {"head": 0.85, "extra_axes": 1},
 }
+const AXE_SPIN: float = 24.0      ## radians per second of a thrown axe
 const VOLLEY_SPREAD: float = 6.0   ## px between fanned volley arrows, sideways
 const MOTE_ORBIT: float = 9.0      ## px radius of the spellweaver motes' orbit
 
@@ -279,6 +282,10 @@ func _draw() -> void:
 				var at: Vector2 = Vector2.from_angle(angle) * MOTE_ORBIT
 				draw_circle(at, 2.2, Color(1.0, 1.0, 1.0, 0.9))
 				draw_circle(at, 3.6, Color(_color, 0.45))
+		AttackStyle.AXE:
+			_draw_axe(Vector2.ZERO, size, _elapsed * AXE_SPIN)
+			for i: int in range(_look.get("extra_axes", 0) as int):
+				_draw_axe(_heading.orthogonal() * size * 1.1 - _heading * size, size, -_elapsed * AXE_SPIN)
 		_:
 			draw_circle(Vector2.ZERO, size, SHOT_COLOR)
 			draw_circle(Vector2(-size, -size) * 0.35, size * 0.35, SHOT_SHINE_COLOR)
@@ -300,6 +307,18 @@ func _draw_arrow(at: Vector2, size: float) -> void:
 	draw_colored_polygon(PackedVector2Array([at + _heading * 4.0, at + side, at - side]), ARROW_TIP_COLOR)
 	draw_line(tail, tail - _heading * 3.0 + side, ARROW_TIP_COLOR, 1.5)
 	draw_line(tail, tail - _heading * 3.0 - side, ARROW_TIP_COLOR, 1.5)
+
+
+## A thrown axe `size` from its middle to the end of the haft, turned by `angle`.
+func _draw_axe(at: Vector2, size: float, angle: float) -> void:
+	draw_set_transform(at, angle, Vector2.ONE * size)
+	draw_line(Vector2(0.0, 1.0), Vector2(0.0, -0.85), ARROW_SHAFT_COLOR, 0.2)
+	for side: float in [-1.0, 1.0]:
+		var blade := PackedVector2Array([Vector2(0.0, -0.72), Vector2(0.55 * side, -1.0), Vector2(0.72 * side, -0.5),
+				Vector2(0.55 * side, 0.02), Vector2(0.0, -0.32)])
+		draw_colored_polygon(blade, SHOT_COLOR)
+		draw_polyline(blade.slice(1, 4), ARROW_TIP_COLOR, 0.16)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## Attack effects per weapon type: the style's impact burst where the shot

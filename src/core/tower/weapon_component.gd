@@ -10,7 +10,7 @@ extends Resource
 
 @export var weapon_damage: float = 10.0     # [8.0, 120.0]
 @export var attack_speed: float = 1.0       # [0.5, 4.0]
-@export var projectile_type: String = "BALLISTIC"  # HOMING | BALLISTIC | BEAM | AURA
+@export var projectile_type: String = "BALLISTIC"  # HOMING | BALLISTIC | BEAM | AURA | QUAKE (hits all in range)
 ## Elemental archetype — "" | fire | frost | poison | lightning | arcane
 ## (design/gdd/tower.md "Elemental sub-type color language"). Drives
 ## ProjectileVisual's VFX color AND, as of the Tower Stats System Phase 1
@@ -53,6 +53,10 @@ extends Resource
 ## TowerSystem.CHAIN_RANGE_CELLS of the last, for a falling share of the
 ## damage (TowerSystem.CHAIN_DAMAGE_FALLOFF per jump). 0 = no chain.
 @export var chain_count: int = 0            # [0, 5]
+## Executioner (boss-blueprints spec 2026-12-27): a monster other than a boss
+## left at or below this share of its health by this weapon's hit dies at once.
+## 0 = no finishing blow.
+@export var finish_below: float = 0.0       # [0.0, 0.5]
 @export var damaged: bool = false
 
 
@@ -82,7 +86,20 @@ func validate() -> bool:
 	if chain_count < 0 or chain_count > 5:
 		push_error("[WeaponComponent] chain_count %d outside [0, 5]" % chain_count)
 		valid = false
+	if finish_below < 0.0 or finish_below > 0.5:
+		push_error("[WeaponComponent] finish_below %.2f outside [0.0, 0.5]" % finish_below)
+		valid = false
 	return valid
+
+
+## Player-facing line for the one rule only a boss tower has, "" for the others.
+## Example: axe.rule_summary() -> "Kills monsters at 20% health or less (not bosses)"
+func rule_summary() -> String:
+	if finish_below > 0.0:
+		return TranslationServer.translate(&"TOWER_RULE_FINISH") % roundi(finish_below * 100.0)
+	if projectile_type == "QUAKE":
+		return TranslationServer.translate(&"TOWER_RULE_QUAKE")
+	return ""
 
 
 ## Player-facing one-line summary of a Support/AURA weapon's buff, for the

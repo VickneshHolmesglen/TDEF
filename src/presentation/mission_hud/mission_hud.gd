@@ -365,6 +365,8 @@ func _ready() -> void:
 	add_child(ActiveBoonsStrip.new())
 	# First-mission coaching card; self-subscribing, shows once per install.
 	add_child(FirstMissionHints.new())
+	# The blueprint a boss gives up when first beaten; self-subscribing.
+	add_child(BlueprintReveal.new())
 
 
 func _exit_tree() -> void:

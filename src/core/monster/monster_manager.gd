@@ -173,6 +173,9 @@ var hero_invulnerable_source: Callable = Callable()
 ## true when a detection tower reveals that spot (TowerSystem.is_detected).
 ## Unset = only the Hero reveals stealthed monsters.
 var stealth_detection_source: Callable = Callable()
+## Boss towers (2026-12-27): finish_below_source(tower_id) -> float, the health
+## share at or below which that tower's hit kills (TowerSystem.finish_below).
+var finish_below_source: Callable = Callable()
 ## Two-gate missions (TwoGates.choose_gate): func(leader: bool) -> Vector2i, the
 ## gate a fresh wave spawn goes for, or TwoGates.NO_GATE for the nearest. Optional.
 var gate_source: Callable = Callable()
@@ -353,6 +356,8 @@ func _pass1_damage() -> void:
 			dealt = _apply_ward(entity, dealt)
 			ward_swallowed = before_ward > 0 and dealt == 0
 		entity.current_hp -= _absorb_with_shield(entity, float(dealt) * _vulnerability_multiplier(entity))
+		if dmg.source_type == 0 and dealt > 0:
+			_try_finish(entity, dmg.source_tower_id)
 		if entity.current_hp > 0.0 and entity.resource.is_curler():
 			_note_curl_damage(entity, float(dealt))
 		entity.last_hit_source = &"hero" if dmg.source_type == 1 else &"tower"
@@ -386,6 +391,16 @@ func _pass1_damage() -> void:
 			var absorbed: float = minf(float(dealt), pre_hit_hp)
 			_pending_absorbed[entity.entity_id] = (_pending_absorbed.get(entity.entity_id, 0.0) as float) + absorbed
 	_pending_damage.clear()
+
+
+## An executioner tower's hit (boss-blueprints spec 2026-12-27) kills a monster
+## it leaves at or below the tower's health share. Bosses are too tough for it.
+func _try_finish(entity: MonsterEntity, tower_id: int) -> void:
+	if entity.current_hp <= 0.0 or entity.resource.tier == 2 or not finish_below_source.is_valid():
+		return
+	if entity.current_hp <= entity.scaled_hp * (finish_below_source.call(tower_id) as float):
+		entity.current_hp = 0.0
+		GEventBus.monster_finished.emit(entity.entity_id, entity.global_position)
 
 
 ## ADR-0033: no longer emits monster_died directly — buffers into
@@ -1277,6 +1292,13 @@ func get_monster_world_position(entity_id: int) -> Vector2:
 	if entity == null or not is_instance_valid(entity):
 		return Vector2.INF
 	return entity.global_position
+
+
+## The share of its health a live monster has left; 1 for an unknown id.
+## TowerSystem gets this as monster_health_source.
+func get_monster_health_share(entity_id: int) -> float:
+	var entity: MonsterEntity = _live_entity(entity_id)
+	return entity.current_hp / entity.scaled_hp if entity != null and entity.scaled_hp > 0.0 else 1.0
 
 
 ## Where a live monster will be `seconds` from now if it keeps walking its

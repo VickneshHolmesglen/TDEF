@@ -81,6 +81,9 @@ const VETERANCY_ATTACK_SPEED_PER_RANK: float = 0.05
 const CHAIN_RANGE_CELLS: int = 2
 const CHAIN_DAMAGE_FALLOFF: float = 0.65
 
+## Projectile types that never reach a flying monster.
+const GROUND_ONLY_TYPES: Array[String] = ["BALLISTIC", "QUAKE"]
+
 ## Anti-air (backlog 2026-12-15): the FoundationComponent.bonus_damage_vs_tags
 ## key every flying monster matches, whatever its archetype tag.
 const FLYING_TAG: StringName = &"flying"
@@ -134,6 +137,10 @@ var monster_lead_source: Callable = Callable()
 ## while the monster is underground. Injected by MissionScene; unset = all targetable.
 var monster_targetable_source: Callable = Callable()
 var hero_position_source: Callable = Callable()
+## Boss towers (2026-12-27): monster_health_source(entity_id) -> float, the share
+## of its health a monster has left. An executioner tower goes for those it can
+## finish. Injected by MissionScene; unset = no preference.
+var monster_health_source: Callable = Callable()
 
 ## DI seams — untyped so RefCounted stubs work in unit tests.
 var _grid = null
@@ -1015,29 +1022,13 @@ func _try_attack(state: TowerMissionState) -> void:
 	var entry: Dictionary = _monster_cache[target_id] as Dictionary
 	var is_armored: bool = entry["is_armored"] as bool
 	var is_siege: bool = state.foundation.tier == 4
-
-	# Top's bonus_type (new 2026-09-01) additively amplifies exactly one of
-	# Weapon's own base stats -- never more than one, per bonus_type's own
-	# validate() (only one type is ever active on a given Top instance).
-	# state.top is never null (place_tower() substitutes an inert
-	# TopComponent.new() for legacy content -- see that call site's comment),
-	# and bonus_type "" contributes 0.0 to every branch below by construction.
-	var top_damage_bonus: float = state.top.bonus_value if state.top.bonus_type == "damage" else 0.0
-	var top_crit_chance_bonus: float = state.top.bonus_value if state.top.bonus_type == "crit_chance" else 0.0
-	var top_crit_damage_bonus: float = state.top.bonus_value if state.top.bonus_type == "crit_damage" else 0.0
-
-	var base_damage: float = (state.weapon.weapon_damage + top_damage_bonus) * state.foundation.tier_dps_multiplier
 	var boon_crit: float = boons.crit_bonus() if boons != null else 0.0
+	var top_crit_chance_bonus: float = state.top.bonus_value if state.top.bonus_type == "crit_chance" else 0.0
 	var is_crit: bool = randf() < (state.weapon.crit_chance + top_crit_chance_bonus + boon_crit)
-	var crit_mult: float = (state.weapon.crit_multiplier + top_crit_damage_bonus) if is_crit else 1.0
-	var vs_tag_mult: float = _resolve_vs_tag_multiplier(state.foundation, entry)
-	var boss_mult: float = state.foundation.tier_boss_dps_multiplier if entry.get("is_boss", false) else 1.0
-	var aura_mult: float = 1.0 + state.damage_buff_fraction + _rally_damage(state)  # TD-tower-008 fix
-	var rank_mult: float = veterancy_multiplier(state.rank)
-	var boon_mult: float = boons.tower_damage_mult(state.weapon.element) if boons != null else 1.0
-	var damage: float = base_damage * crit_mult * vs_tag_mult * boss_mult * aura_mult * rank_mult * boon_mult
-	var resistance: float = _resolve_element_resistance(state.weapon.element, entry)
-	damage *= 1.0 - resistance
+	if state.weapon.projectile_type == "QUAKE":
+		_strike_around(state, target_id, is_siege, is_crit)
+		return
+	var damage: float = _hit_damage(state, entry, is_crit)
 
 	var effect_type: String = state.power.effect_type
 	var effect_value: float = state.power.effect_value
@@ -1085,6 +1076,47 @@ func _try_attack(state: TowerMissionState) -> void:
 			effect_type, effect_value, effect_duration, state.weapon.armor_penetration, is_crit)
 	_record_shot(state, target_id, damage)
 	_apply_chain(state, target_id, damage, is_siege, is_crit)
+
+
+## What one hit of this tower deals to the monster in `entry` (a _monster_cache
+## entry): base damage with every bonus, tag, boss and resistance factor. Armour
+## is DamageStatus's part.
+func _hit_damage(state: TowerMissionState, entry: Dictionary, is_crit: bool) -> float:
+	# Top's bonus_type (new 2026-09-01) additively amplifies exactly one of
+	# Weapon's own base stats -- never more than one, per bonus_type's own
+	# validate() (only one type is ever active on a given Top instance).
+	# state.top is never null (place_tower() substitutes an inert
+	# TopComponent.new() for legacy content -- see that call site's comment),
+	# and bonus_type "" contributes 0.0 to every branch below by construction.
+	var top_damage_bonus: float = state.top.bonus_value if state.top.bonus_type == "damage" else 0.0
+	var top_crit_damage_bonus: float = state.top.bonus_value if state.top.bonus_type == "crit_damage" else 0.0
+
+	var base_damage: float = (state.weapon.weapon_damage + top_damage_bonus) * state.foundation.tier_dps_multiplier
+	var crit_mult: float = (state.weapon.crit_multiplier + top_crit_damage_bonus) if is_crit else 1.0
+	var vs_tag_mult: float = _resolve_vs_tag_multiplier(state.foundation, entry)
+	var boss_mult: float = state.foundation.tier_boss_dps_multiplier if entry.get("is_boss", false) else 1.0
+	var aura_mult: float = 1.0 + state.damage_buff_fraction + _rally_damage(state)  # TD-tower-008 fix
+	var rank_mult: float = veterancy_multiplier(state.rank)
+	var boon_mult: float = boons.tower_damage_mult(state.weapon.element) if boons != null else 1.0
+	var damage: float = base_damage * crit_mult * vs_tag_mult * boss_mult * aura_mult * rank_mult * boon_mult
+	var resistance: float = _resolve_element_resistance(state.weapon.element, entry)
+	return damage * (1.0 - resistance)
+
+
+## A QUAKE blow (boss-blueprints spec 2026-12-27): every monster on the ground
+## within the tower's range takes a full hit at once, the farthest as hard as the
+## nearest. `target_id` is the one the shot is counted against. Emits tower_quaked.
+func _strike_around(state: TowerMissionState, target_id: int, is_siege: bool, is_crit: bool) -> void:
+	for entity_id: int in _candidates_in_range(state):
+		var entry: Dictionary = _monster_cache[entity_id] as Dictionary
+		var damage: float = _hit_damage(state, entry, is_crit)
+		GEventBus.tower_attacked.emit.call_deferred(state.tower_id, entity_id, damage, is_siege,
+				entry["is_armored"] as bool, "", 0.0, 0.0, state.weapon.armor_penetration, is_crit)
+		if entity_id == target_id:
+			_record_shot(state, target_id, damage)
+		else:
+			state.damage_dealt += damage
+	GEventBus.tower_quaked.emit(state.tower_id, WorldRange.radius_px(effective_range_of(state)))
 
 
 ## tower.md Rule 23 (TowerWaveSummary): records one confirmed successful
@@ -1407,7 +1439,7 @@ static func prefers_flyers(foundation: FoundationComponent) -> bool:
 
 ## Archetype counters (2026-11-02, enemy-variety pass), applied to every
 ## targeting mode through _candidates_in_range():
-##   * BALLISTIC (lobbed) weapons cannot hit flying monsters; HOMING/BEAM can.
+##   * BALLISTIC (lobbed) and QUAKE weapons cannot hit flying monsters; HOMING/BEAM can.
 ##   * A stealthed monster is only targetable while the Hero is within its
 ##     reveal radius (MonsterManager.is_revealed, the same rule the sprite fade uses)
 ##     or inside a detection tower's circle (is_detected).
@@ -1415,7 +1447,7 @@ static func prefers_flyers(foundation: FoundationComponent) -> bool:
 ## `entity_id` (optional) lets the reveal rule use the monster's live position;
 ## without it the cached cell's centre is used.
 func can_target(state: TowerMissionState, entry: Dictionary, entity_id: int = -1) -> bool:
-	if entry.get("is_flying", false) and state.weapon.projectile_type == "BALLISTIC":
+	if entry.get("is_flying", false) and state.weapon.projectile_type in GROUND_ONLY_TYPES:
 		return false
 	if entity_id >= 0 and monster_targetable_source.is_valid() 			and not monster_targetable_source.call(entity_id):
 		return false  # burrowed underground
@@ -1459,6 +1491,9 @@ func _on_hero_died() -> void:
 ## Also exposed as _get_best_target() below for HOMING re-acquisition
 ## (currently unused — see that method's own doc comment).
 func _find_target(state: TowerMissionState) -> int:
+	var doomed: int = _find_finishable_target(state)
+	if doomed != -1:
+		return doomed
 	match state.focus.targeting_mode:
 		"LOWEST_HP":
 			return _find_lowest_hp_target(state)
@@ -1474,6 +1509,29 @@ func _find_target(state: TowerMissionState) -> int:
 			return _find_closest_to_tower_target(state)
 		_:  # CLOSEST_TO_GOAL, and the documented default for any other/empty value
 			return _find_closest_to_goal_target(state)
+
+
+## The weakest monster in range an executioner's next hit would finish, or -1
+## (also for every tower without WeaponComponent.finish_below).
+func _find_finishable_target(state: TowerMissionState) -> int:
+	if state.weapon.finish_below <= 0.0 or not monster_health_source.is_valid():
+		return -1
+	var best_id: int = -1
+	var best_share: float = state.weapon.finish_below
+	for entity_id: int in _candidates_in_range(state):
+		var share: float = monster_health_source.call(entity_id)
+		if share <= best_share and not (_monster_cache[entity_id] as Dictionary).get("is_boss", false):
+			best_share = share
+			best_id = entity_id
+	return best_id
+
+
+## The health share at or below which a hit of this tower kills (0 = never).
+## MonsterManager reads it as finish_below_source.
+## Example: tower_system.finish_below(axe_id) -> 0.2
+func finish_below(tower_id: int) -> float:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return state.weapon.finish_below if state != null else 0.0
 
 
 ## tower.md Rule 19 (Re-acquisition architecture note): the system-level

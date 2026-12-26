@@ -54,6 +54,28 @@ func _init() -> void:
 	add_child(sun)
 
 
+## A view for the tower a blueprint places, or null when its pieces have no 3D
+## model. Add it to the tree, then call show_blueprint() to fill it.
+## Example: var view := TowerViewport3D.for_blueprint(blueprint, 160)
+static func for_blueprint(blueprint: TowerBlueprintData, pixels: int) -> TowerViewport3D:
+	if _keys_of(blueprint).is_empty():
+		return null
+	var view := TowerViewport3D.new()
+	view.size = Vector2i.ONE * pixels
+	return view
+
+
+## Shows the tower a blueprint places, painted like the missions.
+func show_blueprint(blueprint: TowerBlueprintData) -> void:
+	var keys: Array[StringName] = _keys_of(blueprint)
+	show_tower(keys[0], keys[0], keys[1], blueprint.foundation.tier, true)
+
+
+static func _keys_of(blueprint: TowerBlueprintData) -> Array[StringName]:
+	return TowerInstance.model_keys(blueprint.foundation.archetype, blueprint.foundation.component_id,
+			blueprint.weapon.component_id if blueprint.weapon != null else "")
+
+
 ## Replaces the shown tower and frames the camera on it. painted: re-shade
 ## for the painted-vector scenery (ADR-0045), as missions do.
 ## Example: view.show_tower(&"round", &"round", &"top_round", 1, false)

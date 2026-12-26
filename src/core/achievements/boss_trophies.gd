@@ -68,15 +68,22 @@ func mark_shown(boss: StringName) -> void:
 
 
 ## One line about the plinth.
-## Example: "Goblin Warlord · Bronze statue · Defeated: 2 · Silver at 3"
+## Example: "Goblin Warlord · Bronze statue · Defeated: 2 · Silver at 3 · Gave up: Headsman's Axe"
 func info(boss: StringName) -> String:
 	var standing: int = metal(boss)
 	if standing == 0:
 		var entry: MissionEntry = GGameDataRegistry.get_mission_entry(_maps[boss])
-		return tr("TROPHY_INFO_NONE") % (entry.display_name if entry != null else _maps[boss])
+		var none: String = tr("TROPHY_INFO_NONE") % (entry.display_name if entry != null else _maps[boss])
+		return none + " " + tr("TROPHY_INFO_HOLDS_BLUEPRINT") if BossBlueprints.held_by(boss) != null else none
 	var monster: MonsterResource = GGameDataRegistry.get_monster_resource(boss)
 	var title: String = monster.display_name if monster != null else String(boss)
 	var beaten: int = maxi(defeats(boss), MARKS[standing - 1])
+	var gift: TowerBlueprintData = BossBlueprints.held_by(boss)
+	return _standing_info(standing, title, beaten) \
+			+ (tr("TROPHY_INFO_BLUEPRINT") % gift.display_name if gift != null else "")
+
+
+func _standing_info(standing: int, title: String, beaten: int) -> String:
 	if standing == 1:
 		return tr("TROPHY_INFO_BRONZE") % [title, beaten, MARKS[1]]
 	if standing == 2:

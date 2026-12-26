@@ -110,7 +110,7 @@ func test_homing_shot_whose_target_died_fades_without_a_burst() -> void:
 
 func test_projectile_path_looks_cover_every_branch_path() -> void:
 	for style: StringName in TowerSpecialization.STYLE_PATHS:
-		if style == TowerSpecialization.SUPPORT:
+		if style in [TowerSpecialization.SUPPORT, AttackStyle.QUAKE]:  # neither fires a projectile
 			continue
 		for path: StringName in TowerSpecialization.STYLE_PATHS[style]:
 			assert_bool(ProjectileVisual.PATH_LOOKS.has(path)).override_failure_message(str(path)).is_true()

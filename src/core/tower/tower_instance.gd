@@ -651,7 +651,7 @@ func _exit_tree() -> void:
 ## and are rendered through the shared modular fallback by configure().
 static func resolve_shape_for_component(component_id: String, archetype: String) -> StringName:
 	var normalized_id: String = component_id.to_lower()
-	if "siege" in normalized_id:
+	if "siege" in normalized_id or "headsman" in normalized_id:
 		return &"hexplank"
 	if "longshot" in normalized_id or "railgun" in normalized_id:
 		return &"triangle"
@@ -659,7 +659,7 @@ static func resolve_shape_for_component(component_id: String, archetype: String)
 		return &"scalloped"
 	if "arcane" in normalized_id or "storm" in normalized_id:
 		return &"octagon"
-	if "venom" in normalized_id or "earth" in normalized_id or "crystal" in normalized_id:
+	if "venom" in normalized_id or "earth" in normalized_id or "crystal" in normalized_id or "maul" in normalized_id:
 		return &"stonemound"
 	if "grandrally" in normalized_id or "standard" in normalized_id or "barrier" in normalized_id:
 		return &"tiered"
@@ -781,6 +781,9 @@ static func _resolve_weapon_top_key(weapon_component_id: String) -> StringName:
 		return &"storm"
 	if "frost" in normalized_id:
 		return &"frost"
+	for boss_tower: String in ["headsman", "maul"]:
+		if boss_tower in normalized_id:
+			return StringName(boss_tower)
 	return &""
 
 
