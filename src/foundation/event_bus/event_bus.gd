@@ -877,6 +877,24 @@ signal tower_spirits_changed(tower_id: int, count: int, from: Vector2)
 ## Emitted by: TowerSystem. Key subscribers: Mission Scene (the wisps).
 signal tower_spirits_loosed(tower_id: int, target_ids: PackedInt32Array)
 
+## Boss towers: an Emberwing Roost hatched `moth` (a TowerMoth; read only), once
+## per moth. Emitted by: TowerSystem. Key subscribers: Mission Scene (the moth).
+signal tower_moth_hatched(tower_id: int, moth: RefCounted)
+
+## Boss towers: a moth of this tower bit a monster. Its tower_attacked follows.
+## Emitted by: TowerSystem. Key subscribers: Mission Scene (a burst of embers).
+signal tower_moth_bit(tower_id: int, entity_id: int)
+
+## Boss towers: a Mire Maw's tongue shot out at a monster and pulled it in
+## (`swallowed`), or only struck it. Emitted by: TowerSystem. Key subscribers:
+## Mission Scene (the tongue), audio.
+signal tower_tongue_lashed(tower_id: int, entity_id: int, swallowed: bool)
+
+## Boss towers: a swallowed monster is flying out of the maw (`landed` false),
+## then back on the road (true). Emitted by: MonsterManager. Key subscribers:
+## TowerSystem (the hit on landing), Mission Scene (slime), audio.
+signal monster_spat(entity_id: int, tower_id: int, landed: bool)
+
 ## An executioner tower's hit killed a weakened monster outright. The monster
 ## dies in the same frame. Emitted by: MonsterManager. Key subscribers: Mission
 ## Scene (slash and "Finished!").

@@ -250,6 +250,16 @@ func _send_load() -> void:
 			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
 
+## Hides the load_node for good (a moth of its own stands in for it) and returns
+## how high over the tower's foot it sat, in world units; 0 without one.
+## Example: var perch: float = model.take_load()
+func take_load() -> float:
+	if _load == null:
+		return 0.0
+	_load.visible = false
+	return (_crown_foot.y + _crown.position.y + _load.position.y) * PX_PER_UNIT
+
+
 ## Brief white flash over the whole tower when it takes damage.
 func play_hit_flash() -> void:
 	if _flash_overlay == null:

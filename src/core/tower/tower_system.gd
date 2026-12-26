@@ -82,13 +82,19 @@ const CHAIN_RANGE_CELLS: int = 2
 const CHAIN_DAMAGE_FALLOFF: float = 0.65
 
 ## Projectile types that never reach a flying monster.
-const GROUND_ONLY_TYPES: Array[String] = ["BALLISTIC", "QUAKE", "ROLL"]
+const GROUND_ONLY_TYPES: Array[String] = ["BALLISTIC", "QUAKE", "ROLL", "SWALLOW"]
 
 ## Boss towers (boss-blueprints spec 2026-12-27): how far from its middle a rolling
 ## boulder hits (px; the lane is a cell wide), and the share of the tower's hit
 ## that the wisp of one spirit deals.
 const BOULDER_REACH_PX: float = 40.0
 const SPIRIT_DAMAGE_SHARE: float = 0.5
+## The Mire Maw spits a monster out this many cells back up the road. It holds it
+## for this share of its attack interval, but never shorter than the seconds.
+const SPIT_CELLS: int = 3
+const MOTH_PERCH_GAP_PX: float = 34.0  ## a second moth sits this far beside the first
+const SWALLOW_SHARE: float = 0.95
+const MIN_SWALLOW_SECONDS: float = 0.9
 
 ## Anti-air (backlog 2026-12-15): the FoundationComponent.bonus_damage_vs_tags
 ## key every flying monster matches, whatever its archetype tag.
@@ -153,6 +159,12 @@ var monster_trail_source: Callable = Callable()
 ## Boulders in the air or rolling.
 var _boulders: Array[TowerBoulder] = []
 
+## MonsterManager.swallow: (entity_id, tower_id, seconds, cells back) -> bool.
+## Injected by MissionScene; without it a Mire Maw only lashes.
+var monster_swallow_sink: Callable = Callable()
+
+var _moths: Array[TowerMoth] = []
+
 ## DI seams — untyped so RefCounted stubs work in unit tests.
 var _grid = null
 var _pathfinding = null
@@ -214,6 +226,7 @@ func _ready() -> void:
 	GEventBus.hero_died.connect(_on_hero_died)
 	GEventBus.grid_initialized.connect(_on_grid_initialized)
 	GEventBus.hero_towers_rallied.connect(rally_towers)
+	GEventBus.monster_spat.connect(_on_monster_spat)
 
 
 func _exit_tree() -> void:
@@ -235,11 +248,13 @@ func _exit_tree() -> void:
 	GEventBus.hero_died.disconnect(_on_hero_died)
 	GEventBus.grid_initialized.disconnect(_on_grid_initialized)
 	GEventBus.hero_towers_rallied.disconnect(rally_towers)
+	GEventBus.monster_spat.disconnect(_on_monster_spat)
 
 
 ## Combat tick. Called by engine each physics frame. Public for test injection.
 func _tick_combat(delta: float) -> void:
 	_tick_boulders(delta)
+	_tick_moths(delta)
 	if _current_phase != Phase.WAVE_ACTIVE:
 		return
 	for id: int in placed_towers:
@@ -272,12 +287,18 @@ func _tick_combat(delta: float) -> void:
 		if state.sabotaged_remaining > 0.0:
 			state.sabotaged_remaining = maxf(0.0, state.sabotaged_remaining - delta)
 			continue
+		if state.weapon.projectile_type == "HUNT":
+			continue  # its moths attack (_tick_moths)
 		state.attack_timer_remaining -= delta
 		if state.attack_timer_remaining <= 0.0:
 			_try_attack(state)
-			state.attack_timer_remaining += 1.0 / (state.weapon.attack_speed * _boon_attack_speed_mult()
-					* _overcharge_mult(state) * (1.0 + state.haste_buff_fraction + _rally_haste(state))
-					* veterancy_attack_speed_multiplier(state.rank))
+			state.attack_timer_remaining += 1.0 / (state.weapon.attack_speed * _haste_of(state))
+
+
+## What every bonus together multiplies the tower's attack speed by.
+func _haste_of(state: TowerMissionState) -> float:
+	return _boon_attack_speed_mult() * _overcharge_mult(state) \
+			* (1.0 + state.haste_buff_fraction + _rally_haste(state)) * veterancy_attack_speed_multiplier(state.rank)
 
 
 func _physics_process(delta: float) -> void:
@@ -1034,14 +1055,15 @@ func _try_attack(state: TowerMissionState) -> void:
 	var entry: Dictionary = _monster_cache[target_id] as Dictionary
 	var is_armored: bool = entry["is_armored"] as bool
 	var is_siege: bool = state.foundation.tier == 4
-	var boon_crit: float = boons.crit_bonus() if boons != null else 0.0
-	var top_crit_chance_bonus: float = state.top.bonus_value if state.top.bonus_type == "crit_chance" else 0.0
-	var is_crit: bool = randf() < (state.weapon.crit_chance + top_crit_chance_bonus + boon_crit)
+	var is_crit: bool = _rolls_crit(state)
 	if state.weapon.projectile_type == "QUAKE":
 		_strike_around(state, target_id, is_siege, is_crit)
 		return
 	if state.weapon.projectile_type == "ROLL":
 		_roll_boulder(state, target_id, is_crit)
+		return
+	if state.weapon.projectile_type == "SWALLOW":
+		_lash_tongue(state, target_id, is_crit)
 		return
 	var damage: float = _hit_damage(state, entry, is_crit)
 
@@ -1092,6 +1114,12 @@ func _try_attack(state: TowerMissionState) -> void:
 			effect_type, effect_value, effect_duration, state.weapon.armor_penetration, is_crit)
 	_record_shot(state, target_id, damage)
 	_apply_chain(state, target_id, damage, is_siege, is_crit)
+
+
+func _rolls_crit(state: TowerMissionState) -> bool:
+	var boon_crit: float = boons.crit_bonus() if boons != null else 0.0
+	var top_crit_chance_bonus: float = state.top.bonus_value if state.top.bonus_type == "crit_chance" else 0.0
+	return randf() < (state.weapon.crit_chance + top_crit_chance_bonus + boon_crit)
 
 
 ## What one hit of this tower deals to the monster in `entry` (a _monster_cache
@@ -1176,6 +1204,140 @@ func _crush_under(boulder: TowerBoulder, state: TowerMissionState) -> void:
 		GEventBus.tower_attacked.emit.call_deferred(state.tower_id, entity_id, damage, state.foundation.tier == 4,
 				entry["is_armored"] as bool, "", 0.0, 0.0, state.weapon.armor_penetration, boulder.is_crit)
 		state.damage_dealt += damage
+
+
+## Hatches the moths the roosts lack, sends them after monsters during a wave
+## and home otherwise. A moth goes with its tower; a jammed roost calls its home.
+func _tick_moths(delta: float) -> void:
+	for id: int in placed_towers:
+		var roost: TowerMissionState = placed_towers[id] as TowerMissionState
+		while roost.moths_hatched < roost.weapon.moth_count:
+			roost.moths_hatched += 1
+			var hatched := TowerMoth.new(id, _tower_center(roost)
+					+ Vector2(MOTH_PERCH_GAP_PX * (roost.moths_hatched - 1), 0.0))
+			_moths.append(hatched)
+			GEventBus.tower_moth_hatched.emit(id, hatched)
+	for i: int in range(_moths.size() - 1, -1, -1):
+		var moth: TowerMoth = _moths[i]
+		var state: TowerMissionState = placed_towers.get(moth.tower_id) as TowerMissionState
+		if state == null:
+			moth.gone = true
+			_moths.remove_at(i)
+		elif _current_phase != Phase.WAVE_ACTIVE or state.sabotaged_remaining > 0.0:
+			moth.go_home(delta)
+		else:
+			_hunt(moth, state, delta)
+
+
+## One moth's step: after its prey, and on to the nearest other monster once it
+## has bitten. With only one around it circles until its attack speed lets it
+## bite that one again, so the denser the crowd, the more it bites.
+func _hunt(moth: TowerMoth, state: TowerMissionState, delta: float) -> void:
+	moth.since_bite += delta
+	if moth.target_id == -1 or moth.target_id == moth.last_bitten or not _is_prey(state, moth.target_id):
+		moth.target_id = _next_prey(moth, state)
+	if moth.target_id == -1:
+		moth.go_home(delta)
+		return
+	var haste: float = _haste_of(state)
+	var entry: Dictionary = _monster_cache[moth.target_id] as Dictionary
+	var prey_at: Vector2 = _monster_position(moth.target_id)
+	moth.hunts_flyer = entry.get("is_flying", false)
+	if moth.target_id == moth.last_bitten and moth.since_bite < 1.0 / (state.weapon.attack_speed * haste):
+		moth.circle(prey_at, delta, haste)
+	elif moth.fly_to(prey_at, delta, haste) and moth.since_bite >= TowerMoth.BITE_GAP / haste:
+		_moth_bites(moth, state, entry)
+
+
+func _is_prey(state: TowerMissionState, entity_id: int) -> bool:
+	return _monster_cache.has(entity_id) \
+			and WorldRange.within(_tower_center(state), _monster_position(entity_id), effective_range_of(state)) \
+			and can_target(state, _monster_cache[entity_id] as Dictionary, entity_id)
+
+
+## The first prey of a hunt is the one the tower's aim setting picks. After that
+## it is the nearest to the moth: one no other moth of the roost is after if it
+## can, and the one it has just bitten only if there is no other.
+func _next_prey(moth: TowerMoth, state: TowerMissionState) -> int:
+	if moth.last_bitten == -1 and state.weapon.moth_count == 1:
+		return _find_target(state)
+	var taken: Array[int] = []
+	for other: TowerMoth in _moths:
+		if other != moth and other.tower_id == moth.tower_id:
+			taken.append(other.target_id)
+	var best_id: int = -1
+	var best_score: float = INF
+	for entity_id: int in _candidates_in_range(state):
+		var score: float = moth.at.distance_to(_monster_position(entity_id))
+		if entity_id in taken:
+			score += 1.0e5
+		if entity_id == moth.last_bitten:
+			score += 1.0e6
+		if score < best_score:
+			best_score = score
+			best_id = entity_id
+	return best_id
+
+
+func _moth_bites(moth: TowerMoth, state: TowerMissionState, entry: Dictionary) -> void:
+	var is_crit: bool = _rolls_crit(state)
+	var damage: float = _hit_damage(state, entry, is_crit)
+	var burns: bool = randf() < state.weapon.status_proc_chance
+	GEventBus.tower_attacked.emit.call_deferred(state.tower_id, moth.target_id, damage, state.foundation.tier == 4,
+			entry["is_armored"] as bool, state.power.effect_type if burns else "", state.power.effect_value,
+			state.power.effect_duration, state.weapon.armor_penetration, is_crit)
+	_record_shot(state, moth.target_id, damage)
+	GEventBus.tower_moth_bit.emit(state.tower_id, moth.target_id)
+	moth.last_bitten = moth.target_id
+	moth.since_bite = 0.0
+
+
+## A SWALLOW attack (boss-blueprints spec 2026-12-27): the tongue pulls in up to
+## belly_size monsters the maw has room for. They come back out further up the
+## road and take the hit then (_on_monster_spat). Bosses are too big and nothing
+## goes down twice: with only those in reach the tongue strikes the target.
+func _lash_tongue(state: TowerMissionState, target_id: int, is_crit: bool) -> void:
+	var food: Array[int] = []
+	for entity_id: int in _candidates_in_range(state):
+		var entry: Dictionary = _monster_cache[entity_id] as Dictionary
+		if not entry.get("is_boss", false) and not entry.get("swallowed", false):
+			food.append(entity_id)
+	food.sort_custom(func(a: int, b: int) -> bool:
+		if a == target_id or b == target_id:
+			return a == target_id
+		return _monster_cache[a]["path_step_index"] > _monster_cache[b]["path_step_index"])
+	var seconds: float = maxf(SWALLOW_SHARE / (state.weapon.attack_speed * _haste_of(state)), MIN_SWALLOW_SECONDS)
+	var taken: int = 0
+	for entity_id: int in food:
+		if taken >= state.weapon.belly_size or not monster_swallow_sink.is_valid():
+			break
+		if monster_swallow_sink.call(entity_id, state.tower_id, seconds, SPIT_CELLS):
+			taken += 1
+			_monster_cache[entity_id]["swallowed"] = true
+			_record_shot(state, entity_id, 0.0)  # the damage is counted when it comes out
+			GEventBus.tower_tongue_lashed.emit(state.tower_id, entity_id, true)
+	if taken > 0:
+		return
+	_strike_with_tongue(state, target_id, is_crit)
+	state.shots_fired += 1
+	GEventBus.tower_tongue_lashed.emit(state.tower_id, target_id, false)
+
+
+func _strike_with_tongue(state: TowerMissionState, entity_id: int, is_crit: bool) -> void:
+	var entry: Dictionary = _monster_cache[entity_id] as Dictionary
+	var damage: float = _hit_damage(state, entry, is_crit)
+	GEventBus.tower_attacked.emit.call_deferred(state.tower_id, entity_id, damage, state.foundation.tier == 4,
+			entry["is_armored"] as bool, state.power.effect_type, state.power.effect_value, state.power.effect_duration,
+			state.weapon.armor_penetration, is_crit)
+	state.damage_dealt += damage
+
+
+## A monster a maw held is back on the road: now the hit lands. None if the tower
+## was sold or destroyed meanwhile.
+func _on_monster_spat(entity_id: int, tower_id: int, landed: bool) -> void:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	if landed and state != null and _monster_cache.has(entity_id):
+		_strike_with_tongue(state, entity_id, _rolls_crit(state))
 
 
 ## Every spirit of the tower throws a wisp along with its shot: each at another
@@ -1530,7 +1692,7 @@ static func prefers_flyers(foundation: FoundationComponent) -> bool:
 
 ## Archetype counters (2026-11-02, enemy-variety pass), applied to every
 ## targeting mode through _candidates_in_range():
-##   * BALLISTIC (lobbed), QUAKE and ROLL weapons cannot hit flying monsters; HOMING/BEAM can.
+##   * BALLISTIC (lobbed), QUAKE, ROLL and SWALLOW weapons cannot hit flying monsters; HOMING/BEAM/HUNT can.
 ##   * A stealthed monster is only targetable while the Hero is within its
 ##     reveal radius (MonsterManager.is_revealed, the same rule the sprite fade uses)
 ##     or inside a detection tower's circle (is_detected).

@@ -104,6 +104,8 @@ var idle_ticks: int = 0
 ## Fallen monsters that stay with this tower (WeaponComponent.spirit_cap) until
 ## the wave ends.
 var spirits: int = 0
+## Ember moths this tower has hatched (WeaponComponent.moth_count).
+var moths_hatched: int = 0
 ## Support/AURA only -- number of tower_aura_pulse emissions this wave.
 ## Always 0 for non-Support archetypes (this tower's weapon never takes the
 ## AURA branch in _try_attack(), so this field is simply never incremented).

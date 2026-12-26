@@ -10,7 +10,7 @@ extends Resource
 
 @export var weapon_damage: float = 10.0     # [8.0, 120.0]
 @export var attack_speed: float = 1.0       # [0.5, 4.0]
-@export var projectile_type: String = "BALLISTIC"  # HOMING | BALLISTIC | BEAM | AURA | QUAKE (hits all in range) | ROLL (TowerBoulder)
+@export var projectile_type: String = "BALLISTIC"  # HOMING | BALLISTIC | BEAM | AURA | QUAKE (hits all in range) | ROLL (TowerBoulder) | HUNT (TowerMoth) | SWALLOW
 ## Elemental archetype — "" | fire | frost | poison | lightning | arcane
 ## (design/gdd/tower.md "Elemental sub-type color language"). Drives
 ## ProjectileVisual's VFX color AND, as of the Tower Stats System Phase 1
@@ -64,6 +64,12 @@ extends Resource
 ## stay with the tower as spirits until the wave ends. Each throws a wisp of its
 ## own with every shot (TowerSystem.SPIRIT_DAMAGE_SHARE). HOMING only, 0 = none.
 @export var spirit_cap: int = 0             # [0, 8]
+## Emberwing (boss-blueprints spec 2026-12-27), HUNT only: how many ember moths
+## the roost sends out. attack_speed is how often one bites a lone monster.
+@export var moth_count: int = 0             # [0, 3]
+## Mire Maw (boss-blueprints spec 2026-12-27), SWALLOW only: how many monsters it
+## takes in at once.
+@export var belly_size: int = 0             # [0, 3]
 @export var damaged: bool = false
 
 
@@ -102,6 +108,12 @@ func validate() -> bool:
 	if spirit_cap < 0 or spirit_cap > 8:
 		push_error("[WeaponComponent] spirit_cap %d outside [0, 8]" % spirit_cap)
 		valid = false
+	if moth_count < 0 or moth_count > 3 or (projectile_type == "HUNT") != (moth_count > 0):
+		push_error("[WeaponComponent] moth_count %d outside [0, 3], or not on a HUNT weapon only" % moth_count)
+		valid = false
+	if belly_size < 0 or belly_size > 3 or (projectile_type == "SWALLOW") != (belly_size > 0):
+		push_error("[WeaponComponent] belly_size %d outside [0, 3], or not on a SWALLOW weapon only" % belly_size)
+		valid = false
 	return valid
 
 
@@ -116,6 +128,10 @@ func rule_summary() -> String:
 		return TranslationServer.translate(&"TOWER_RULE_ROLL") % roll_cells
 	if spirit_cap > 0:
 		return TranslationServer.translate(&"TOWER_RULE_SPIRITS") % spirit_cap
+	if projectile_type == "HUNT":
+		return TranslationServer.translate(&"TOWER_RULE_HUNT")
+	if projectile_type == "SWALLOW":
+		return TranslationServer.translate(&"TOWER_RULE_SWALLOW") % TowerSystem.SPIT_CELLS
 	return ""
 
 

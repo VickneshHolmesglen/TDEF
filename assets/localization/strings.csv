@@ -947,3 +947,13 @@ TOWER_SPEC_DEEP_HOLLOW,Deep Hollow
 TOWER_SPEC_DEEP_HOLLOW_DESC,Holds 2 more spirits
 TOWER_SPEC_RESTLESS_DEAD,Restless Dead
 TOWER_SPEC_RESTLESS_DEAD_DESC,"+30% speed, spirits too"
+TOWER_RULE_HUNT,"An ember moth sets monsters alight one after another. It bites faster in a crowd"
+TOWER_RULE_SWALLOW,"Swallows ground monsters and spits them %d cells back, once each. Never bosses"
+TOWER_SPEC_SECOND_MOTH,Second Moth
+TOWER_SPEC_SECOND_MOTH_DESC,"Two moths hunt, -30% dmg each"
+TOWER_SPEC_WIDE_WINGS,Wide Wings
+TOWER_SPEC_WIDE_WINGS_DESC,"+2 range, +20% dmg"
+TOWER_SPEC_SECOND_STOMACH,Second Stomach
+TOWER_SPEC_SECOND_STOMACH_DESC,Swallows two monsters at once
+TOWER_SPEC_STRONG_ACID,Strong Acid
+TOWER_SPEC_STRONG_ACID_DESC,"+50% dmg, ignores half of armour"

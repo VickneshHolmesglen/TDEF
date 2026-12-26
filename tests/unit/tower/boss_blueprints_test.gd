@@ -7,6 +7,8 @@ const AXE: StringName = &"headsmans_axe"
 const MAUL: StringName = &"ogres_maul"
 const RAMP: StringName = &"rockslide_ramp"
 const TREE: StringName = &"wraithwood"
+const ROOST: StringName = &"emberwing_roost"
+const MAW: StringName = &"mire_maw"
 const ORIGIN: Vector2 = Vector2(1000.0, 1000.0)
 
 var _select: MissionSelect
@@ -114,7 +116,7 @@ func test_every_boss_blueprint_names_a_real_boss_has_a_model_and_its_own_branche
 		for path: StringName in TowerSpecialization.paths_for_style(TowerSpecialization.style_of(_state(blueprint.tower_id))):
 			assert_bool(TowerBranchEmblem.GLYPHS.has(path) and TowerSpecialization.PATH_COLORS.has(path)).is_true()
 			assert_str(TowerSpecialization.description(path)).not_contains("TOWER_SPEC")
-	assert_int(held.size()).is_greater_equal(4)
+	assert_int(held.size()).is_greater_equal(6)
 
 
 func test_quake_hits_everything_on_the_ground_in_range_at_full_strength() -> void:
@@ -289,3 +291,121 @@ func test_monster_trail_runs_back_along_the_road_and_ends_at_the_spawn() -> void
 	assert_vector(manager.get_monster_trail(7, 30.0)[-1]).is_equal_approx(
 			GGrid.cell_to_world(Vector2i(2, 0)) - Vector2(10.0, 0.0), Vector2.ONE * 0.01)
 	assert_array(manager.get_monster_trail(8, 30.0)).is_empty()
+
+
+func _hunt(seconds: float) -> void:
+	for _i: int in roundi(seconds * 60.0):
+		_ts._tick_combat(1.0 / 60.0)
+
+
+func test_moth_bites_a_crowd_more_often_than_a_lone_monster() -> void:
+	var state: TowerMissionState = _state(ROOST)
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	_monster(1, 1.0)
+	_hunt(5.0)
+	var lone: int = state.shots_fired
+	assert_int(lone).is_between(3, 5)  # 0.8 a second at best
+	_monster(2, 1.2)
+	_monster(3, 0.8, {"is_flying": true})
+	_hunt(5.0)
+	assert_int(state.shots_fired - lone).is_greater(lone * 2)
+	await get_tree().process_frame
+	assert_array(_hits.keys()).contains_exactly_in_any_order([1, 2, 3])
+	assert_float(_hits[2]).is_equal_approx(11.0 * 1.6, 0.01)
+
+
+func test_moth_goes_home_when_the_hunt_is_over_and_leaves_with_its_tower() -> void:
+	var state: TowerMissionState = _state(ROOST)
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	_monster(1, 1.5)
+	_hunt(0.4)
+	assert_int(_ts._moths.size()).is_equal(1)
+	var moth: TowerMoth = _ts._moths[0]
+	assert_bool(moth.is_home()).is_false()
+	_positions[1] = ORIGIN + Vector2(WorldRange.radius_px(5) * 1.2, 0.0)  # it got away
+	_hunt(1.0)
+	assert_bool(moth.is_home()).is_true()
+	_positions[1] = ORIGIN + Vector2(100.0, 0.0)
+	state.sabotaged_remaining = 5.0
+	_hunt(0.5)
+	assert_bool(moth.is_home()).is_true()
+	_ts.placed_towers.clear()
+	_hunt(0.1)
+	assert_bool(moth.gone).is_true()
+	assert_array(_ts._moths).is_empty()
+
+
+func test_second_moth_goes_after_another_monster() -> void:
+	var state: TowerMissionState = _state(ROOST)
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	TowerSpecialization.apply(state, &"second_moth")
+	_monster(1, 2.0)
+	_monster(2, 2.1)
+	_hunt(0.1)
+	assert_int(_ts._moths.size()).is_equal(2)
+	assert_array([_ts._moths[0].target_id, _ts._moths[1].target_id]).contains_exactly_in_any_order([1, 2])
+
+
+func test_maw_swallows_each_monster_once_and_only_lashes_bosses() -> void:
+	var state: TowerMissionState = _state(MAW)
+	var gulps: Array = []
+	_ts.monster_swallow_sink = func(id: int, tower: int, seconds: float, cells: float) -> bool:
+		gulps.append([id, tower, cells])
+		assert_float(seconds).is_equal_approx(1.9, 0.01)
+		return true
+	_monster(1, 0.5)
+	_monster(2, 0.6, {"is_boss": true})
+	_monster(3, 0.7, {"is_flying": true})
+	_ts._try_attack(state)
+	assert_array(gulps).is_equal([[1, 9, 3.0]])  # not the boss, though it is further on
+	await get_tree().process_frame
+	assert_dict(_hits).is_empty()
+	_ts._on_monster_spat(1, 9, false)
+	_ts._on_monster_spat(1, 9, true)
+	await get_tree().process_frame
+	assert_float(_hits[1]).is_equal_approx(34.0 * 1.6, 0.01)
+	_ts._try_attack(state)
+	await get_tree().process_frame
+	assert_int(gulps.size()).is_equal(1)
+	assert_bool(_hits.has(2)).is_true()
+	assert_bool(_hits.has(3)).is_false()
+	TowerSpecialization.apply(state, &"second_stomach")
+	_monster(4, 0.2)
+	_monster(5, 0.3)
+	_ts._try_attack(state)
+	assert_int(gulps.size()).is_equal(3)
+
+
+func test_swallowed_monster_is_out_of_reach_then_back_up_the_road() -> void:
+	var manager: MonsterManager = auto_free(MonsterManager.new())
+	manager._grid = GGrid
+	var entity: MonsterEntity = auto_free(MonsterEntity.new())
+	entity.entity_id = 7
+	entity.resource = MonsterResource.new()
+	entity.lifecycle_state = MonsterEntity.State.ACTIVE
+	entity.scaled_speed = 1.0
+	for x: int in 9:
+		entity.current_path.append(Vector2i(x, 0))
+	entity.path_step_index = 6
+	entity.path_anchor = GGrid.cell_to_world(Vector2i(5, 0))
+	manager._entity_lookup[7] = entity
+	manager.active_monsters.append(entity)
+	var spat: Array[bool] = []
+	var note: Callable = func(_id: int, _tower: int, landed: bool) -> void: spat.append(landed)
+	GEventBus.monster_spat.connect(note)
+	assert_bool(manager.swallow(7, 9, 1.0, 3.0)).is_true()
+	assert_bool(manager.swallow(7, 9, 1.0, 3.0)).is_false()
+	assert_bool(manager.is_monster_targetable(7)).is_false()
+	assert_float(manager._effective_speed(entity)).is_equal(0.0)
+	manager._pass2c_archetype_behaviours(0.55)
+	assert_array(spat).is_empty()
+	manager._pass2c_archetype_behaviours(0.1)
+	assert_array(spat).is_equal([false])
+	manager._pass2c_archetype_behaviours(0.5)
+	GEventBus.monster_spat.disconnect(note)
+	assert_array(spat).is_equal([false, true])
+	assert_bool(manager.is_monster_targetable(7)).is_true()
+	assert_float(manager._effective_speed(entity)).is_greater(0.0)
+	assert_vector(entity.path_anchor).is_equal_approx(GGrid.cell_to_world(Vector2i(2, 0)), Vector2.ONE)
+	entity.resource.tier = 2
+	assert_bool(manager.swallow(7, 9, 1.0, 3.0)).is_false()

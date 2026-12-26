@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="TowerBlueprintData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/core/tower/tower_blueprint_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/tower/foundation_component.gd" id="2"]
+[ext_resource type="Script" path="res://src/core/tower/weapon_component.gd" id="3"]
+[ext_resource type="Script" path="res://src/core/tower/focus_component.gd" id="4"]
+[ext_resource type="Script" path="res://src/core/tower/power_component.gd" id="5"]
+
+[sub_resource type="Resource" id="Foundation"]
+script = ExtResource("2")
+component_id = "found_emberwing_t2"
+archetype = "elemental"
+hp_base = 120.0
+tier = 2
+tier_multiplier = 1.5
+tier_dps_multiplier = 1.6
+tier_cost_factor = 1.5
+base_cost = 20
+
+[sub_resource type="Resource" id="Weapon"]
+script = ExtResource("3")
+component_id = "weap_emberwing_t2"
+weapon_damage = 11.0
+attack_speed = 0.8
+projectile_type = "HUNT"
+element = "fire"
+status_proc_chance = 0.35
+moth_count = 1
+
+[sub_resource type="Resource" id="Focus"]
+script = ExtResource("4")
+component_id = "focus_emberwing_t2"
+targeting_mode = "CLOSEST_TO_GOAL"
+attack_range_cells = 5
+
+[sub_resource type="Resource" id="Power"]
+script = ExtResource("5")
+component_id = "power_emberwing_burn_t2"
+effect_type = "burn"
+effect_value = 0.06
+effect_duration = 3.0
+constellation_eligibility_tag = "elemental_fire"
+
+[resource]
+script = ExtResource("1")
+tower_id = &"emberwing_roost"
+display_name = "Emberwing Roost"
+placement_cost = 30
+dropped_by = &"pyrewing_boss"
+foundation = SubResource("Foundation")
+weapon = SubResource("Weapon")
+focus = SubResource("Focus")
+power = SubResource("Power")

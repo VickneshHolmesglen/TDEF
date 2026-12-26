@@ -56,6 +56,13 @@ const GLYPHS: Dictionary[StringName, Array] = {
 			{"line": [Vector2(-0.95, -0.55), Vector2(0.95, 0.55)]}, {"line": [Vector2(-0.95, 0.55), Vector2(0.95, -0.55)]}],
 	&"deep_hollow": [{"ring": [Vector2(0, 0.1), 1.0]}, {"dot": [Vector2(-0.38, 0.1), 0.26]}, {"dot": [Vector2(0.38, 0.1), 0.26]}],
 	&"restless_dead": [{"dot": [Vector2(-0.5, 0.5), 0.42]}, {"line": [Vector2(-0.3, 0.2), Vector2(0.3, -0.2), Vector2(0.2, -0.7), Vector2(0.8, -1.1)]}],
+	&"second_moth": [{"dot": [Vector2(-0.5, -0.4), 0.2]}, {"line": [Vector2(-1.05, -0.9), Vector2(-0.5, -0.4), Vector2(0.05, -0.9)]},
+			{"dot": [Vector2(0.5, 0.5), 0.2]}, {"line": [Vector2(-0.05, 0.0), Vector2(0.5, 0.5), Vector2(1.05, 0.0)]}],
+	&"wide_wings": [{"dot": [Vector2(0, 0.2), 0.24]}, {"line": [Vector2(0, 0.2), Vector2(-1.1, -0.7), Vector2(-0.8, 0.5), Vector2(0, 0.2)]},
+			{"line": [Vector2(0, 0.2), Vector2(1.1, -0.7), Vector2(0.8, 0.5), Vector2(0, 0.2)]}],
+	&"second_stomach": [{"ring": [Vector2(-0.45, -0.3), 0.55]}, {"ring": [Vector2(0.45, 0.45), 0.55]}],
+	&"strong_acid": [{"line": [Vector2(0, -1.1), Vector2(-0.62, 0.2), Vector2(-0.4, 0.8), Vector2(0.4, 0.8), Vector2(0.62, 0.2), Vector2(0, -1.1)]},
+			{"dot": [Vector2(0, 0.3), 0.24]}],
 }
 
 ## The branch this emblem shows.

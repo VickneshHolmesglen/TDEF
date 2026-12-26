@@ -34,6 +34,8 @@ const STYLE_PATHS: Dictionary[StringName, Array] = {
 	AttackStyle.QUAKE: [&"aftershock", &"heavy_head"],
 	AttackStyle.ROLL: [&"long_slide", &"spiked_stone"],
 	AttackStyle.SPIRIT: [&"deep_hollow", &"restless_dead"],
+	AttackStyle.MOTH: [&"second_moth", &"wide_wings"],
+	AttackStyle.TONGUE: [&"second_stomach", &"strong_acid"],
 }
 
 ## path -> edits. Names and descriptions: TOWER_SPEC_<ID> / TOWER_SPEC_<ID>_DESC.
@@ -67,6 +69,12 @@ const PATH_EDITS: Dictionary[StringName, Array] = {
 	# Spirits: room for more of them, or a quicker hand.
 	&"deep_hollow": [{"stat": "spirit_cap", "add": 2, "max": 8}],
 	&"restless_dead": [{"stat": "attack_speed", "mul": 1.3}],
+	# Moths: another one, or one that roams farther and bites harder.
+	&"second_moth": [{"stat": "moth_count", "add": 1, "max": 3}, {"stat": "weapon_damage", "mul": 0.7}],
+	&"wide_wings": [{"stat": "range", "add": 2}, {"stat": "weapon_damage", "mul": 1.2}],
+	# Maw: room for two, or one that comes out in a worse state.
+	&"second_stomach": [{"stat": "belly_size", "add": 1, "max": 3}],
+	&"strong_acid": [{"stat": "weapon_damage", "mul": 1.5}, {"stat": "armor_penetration", "add": 0.5, "max": 1.0}],
 }
 
 
@@ -82,6 +90,8 @@ const PATH_COLORS: Dictionary[StringName, Color] = {
 	&"aftershock": Color(0.5, 0.66, 0.8), &"heavy_head": Color(0.62, 0.5, 0.38),
 	&"long_slide": Color(0.86, 0.62, 0.32), &"spiked_stone": Color(0.52, 0.56, 0.64),
 	&"deep_hollow": Color(0.26, 0.6, 0.46), &"restless_dead": Color(0.64, 0.9, 0.5),
+	&"second_moth": Color(0.96, 0.44, 0.16), &"wide_wings": Color(0.98, 0.72, 0.24),
+	&"second_stomach": Color(0.44, 0.66, 0.28), &"strong_acid": Color(0.74, 0.86, 0.2),
 }
 
 ## The style a placed tower specialises under: SUPPORT for AURA weapons,

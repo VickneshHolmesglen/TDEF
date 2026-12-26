@@ -354,3 +354,26 @@ func test_reaction_hint_names_reactions_per_status() -> void:
 	assert_str(PlanningCluster.reaction_hint("poison")).contains("Combust")
 	assert_str(PlanningCluster.reaction_hint("slow")).contains("Shatter")
 	assert_str(PlanningCluster.reaction_hint("damage_buff")).is_empty()
+
+
+## The boss's death ends the wave at once, and no tick follows to hand out kills.
+func test_boss_finished_by_a_reaction_still_counts_as_killed() -> void:
+	# Arrange
+	var end_wave: Callable = func(_id: int, _boss: StringName, _wave: int, cause: String) -> void:
+		if cause == "killed":
+			_mm._on_wave_completed(1, 0, false)
+	var kills: Array[String] = []
+	var note: Callable = func(event: MonsterDiedEvent) -> void: kills.append(event.kill_source)
+	GEventBus.boss_died.connect(end_wave)
+	GEventBus.monster_died.connect(note)
+	var boss: MonsterEntity = _spawn(&"boss", 1000.0)
+	boss.resource.tier = 2
+	_hit(boss, 1.0, "poison", 0.5, 5.0)
+	boss.current_hp = 1.0
+	# Act
+	_hit(boss, 1.0, "burn", 0.1, 3.0)
+	GEventBus.boss_died.disconnect(end_wave)
+	GEventBus.monster_died.disconnect(note)
+	# Assert
+	assert_array(_reactions).contains([MonsterManager.REACTION_COMBUST])
+	assert_array(kills).contains(["tower"])

@@ -165,6 +165,12 @@ var windup_remaining: float = 0.0
 var burrow_cooldown_remaining: float = 0.0
 var burrow_remaining: float = 0.0
 var burrowed: bool = false
+## Mire Maw (boss-blueprints spec 2026-12-27): seconds until it is back on the
+## road (it is `burrowed`, so out of reach, meanwhile), who holds it and how many
+## cells back it comes out.
+var swallowed_remaining: float = 0.0
+var swallowed_by: int = -1
+var spit_cells: float = 0.0
 ## Ambush burrowers (2026-12-19): seconds of tremor left before it surfaces
 ## mid-lane (> 0 while it waits underground, held in place).
 var ambush_surface_remaining: float = 0.0

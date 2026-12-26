@@ -990,6 +990,75 @@ func set_stealth_hidden(hidden: bool) -> void:
 		_model.set_alpha(modulate.a)
 
 
+# --- Mire Maw (2026-12-27, boss blueprints) -------------------------------------
+## The tongue takes GULP_DELAY to reach it, then drags it in.
+const GULP_DELAY: float = 0.1
+const GULP_SECONDS: float = 0.24
+const GULP_BODY_SCALE: float = 0.35
+const SPIT_ARC_PX: float = 60.0
+## Where it was swallowed: the ground under the mouth, and the mouth's height.
+var _maw_foot: Vector2 = Vector2.INF
+var _maw_height: float = 0.0
+## Out of sight inside the maw.
+var _in_maw: bool = false
+
+
+## Pulled off the road into a mouth `height` world units over `foot`, shrinking,
+## then out of sight until play_spit_out(). Reduce Motion: gone at once.
+## Example: instance.play_swallowed(tower.global_position, 60.0)
+func play_swallowed(foot: Vector2, height: float) -> void:
+	_maw_foot = foot
+	_maw_height = height
+	if ReduceMotion.enabled():
+		_set_in_maw(true)
+		return
+	var tween: Tween = _start_maw_tween()
+	tween.tween_interval(GULP_DELAY)
+	tween.tween_method(_set_maw_pull.bind(global_position, 0.0), 0.0, 1.0, GULP_SECONDS) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_callback(_set_in_maw.bind(true))
+
+
+## Flies out of the mouth onto `landing`, the monster's new spot, in `seconds`.
+## Does nothing if no mouth was shown taking it.
+func play_spit_out(landing: Vector2, seconds: float) -> void:
+	if _maw_foot == Vector2.INF:
+		return
+	_set_in_maw(false)
+	if ReduceMotion.enabled():
+		_set_maw_pull(0.0, landing, 0.0)
+		return
+	_set_maw_pull(1.0, landing, SPIT_ARC_PX)
+	var tween: Tween = _start_maw_tween()
+	tween.tween_method(_set_maw_pull.bind(landing, SPIT_ARC_PX), 1.0, 0.0, seconds)
+	tween.tween_callback(_play_landing_dust)
+
+
+func is_in_maw() -> bool:
+	return _in_maw
+
+
+func _start_maw_tween() -> Tween:
+	if _knock_tween != null and _knock_tween.is_valid():
+		_knock_tween.kill()
+	_knock_tween = create_tween()
+	return _knock_tween
+
+
+## 0 = on the road at `spot`, 1 = in the mouth.
+func _set_maw_pull(t: float, spot: Vector2, arc: float) -> void:
+	_set_knock_offset((_maw_foot - spot) * t)
+	_set_drop_lift(_maw_height * t + arc * sin(PI * t))
+	_apply_body_scale(_body_scale * lerpf(1.0, GULP_BODY_SCALE, t))
+
+
+func _set_in_maw(inside: bool) -> void:
+	_in_maw = inside
+	visible = not inside
+	if _model != null:
+		_model.visible = not inside
+
+
 # --- Burrow (2026-12-07, monster roles) ---------------------------------------
 ## Seconds the body takes to sink into the ground / pop back out.
 const BURROW_SINK_SECONDS: float = 0.3
@@ -1399,7 +1468,7 @@ func advance_animation(delta: float, preparing: bool = false) -> void:
 			_model.turn_toward(_look, delta, _scenery.get_z_stretch())
 		_model.advance(_scenery.to_world(shown, _scenery.ground_height(shown) + lift),
 				moved, delta, _scenery.get_z_stretch())
-		if _sky_overhead:
+		if _sky_overhead or _in_maw:
 			_model.visible = false  # a diving flyer stays out of sight until it swoops
 	if _clips.is_empty():
 		return

@@ -4,7 +4,7 @@ Run headless from the repo root (it renders previews and exports the models):
 
     blender --background --factory-startup --python tools/asset-pipeline/blender/boss_towers.py -- <preview_dir> [piece ...]
 
-Name pieces (`rockslide wraithwood`) to build only those.
+Name pieces (`rockslide wraithwood`, `moth` for the loose ember moth) to build only those.
 Built with tower_kit.py's palette, scale and rules: a `Crown` pivot facing -Y
 and `Tier2`..`Tier4` detail groups. The gltfs use the kit's shared textures.
 A crown may also hold a `Slam` node, which TowerModel3D lifts and drops on
@@ -28,7 +28,14 @@ PREVIEW_DIR = ARGS[0] if ARGS else tempfile.mkdtemp()
 
 exec(open(f"{ROOT}/tools/asset-pipeline/blender/tower_kit.py").read())
 TEX_DIR = f"{PREVIEW_DIR}/textures"
-CONTAINER_NAMES = CONTAINER_NAMES + ("Slam", "Load")
+CONTAINER_NAMES = CONTAINER_NAMES + ("Slam", "Load", "WingL", "WingR", "Body")
+# Colours only the boss towers use; export() ships their textures.
+PALETTE.update({
+    "slime":      ((0.36, 0.56, 0.20), 0.05, 0.0, 0.35, 0.0),
+    "slime_lite": ((0.62, 0.78, 0.36), 0.05, 0.0, 0.35, 0.0),
+    "ember":      ((0.98, 0.42, 0.10), 0.05, 0.0, 0.5, 0.0),
+})
+EMISSIVE["ember"] = 1.2
 
 
 def plate(name, outline, thickness, mat, parent, loc=(0, 0, 0), tilt=0.0):
@@ -259,6 +266,123 @@ def build_weapon_wraithwood(x=0.0):
     return root
 
 
+def ember_moth(parent, at=(0, 0, 0), size=1.0, spread=0.25):
+    """An ember moth facing -Y, its wings on WingL/WingR hinges, raised by `spread` radians."""
+    rng = random.Random(3)
+    body = empty("Body", parent, at)
+    body.scale = (size,) * 3
+    lump("thorax", (0, -0.03, 0), 0.075, "wood", body, rng, 0.05)
+    limb("abdomen", (0, 0.0, 0), (0, 0.2, -0.03), 0.06, 0.02, "ember", body)
+    lump("ruff", (0, -0.075, 0.01), 0.062, "flame", body, rng, 0.12)
+    lump("head", (0, -0.13, 0.0), 0.045, "wood", body, rng, 0.04)
+    for side, hinge in ((-1, "WingL"), (1, "WingR")):
+        limb(f"feeler{side}", (side * 0.02, -0.16, 0.02), (side * 0.1, -0.27, 0.07), 0.01, 0.004, "flame", body, verts=5)
+        lump(f"eye{side}", (side * 0.03, -0.155, 0.015), 0.016, "flame", body, rng, 0)
+        wing = empty(hinge, body, (side * 0.03, -0.02, 0.02))
+        wing.rotation_euler = (0, -side * spread, 0)
+        # Outlines are (x, z) lying flat: +z points at the head (-Y).
+        fore = [(0.0, 0.05), (0.16, 0.2), (0.36, 0.27), (0.47, 0.2), (0.4, 0.05), (0.24, -0.05), (0.0, -0.04)]
+        hind = [(0.0, 0.0), (0.24, -0.03), (0.35, -0.12), (0.3, -0.25), (0.17, -0.3), (0.05, -0.17)]
+        for name, outline, inner, z in (("fore", fore, 0.68, 0.006), ("hind", hind, 0.66, -0.006)):
+            mid = (sum(a for a, _ in outline) / len(outline), sum(b for _, b in outline) / len(outline))
+            glow = [(mid[0] + (a - mid[0]) * inner, mid[1] + (b - mid[1]) * inner) for a, b in outline]
+            plate(f"{name}{side}", [(side * a, b) for a, b in outline], 0.016, "pennant", wing, (0, 0, z), math.pi / 2)
+            plate(f"{name}_glow{side}", [(side * a, b) for a, b in glow], 0.03, "ember", wing, (0, 0, z), math.pi / 2)
+            lump(f"{name}_spot{side}", (side * mid[0], -mid[1], z + 0.014), 0.036, "flame", wing, rng, 0, 0.4)
+    return body
+
+
+def build_weapon_emberwing(x=0.0):
+    """Pyrewing's brood: an ember moth on a charred snag over a bed of coals."""
+    root = _root("weapon_emberwing")
+    crown = empty("Crown", root)
+    rng = random.Random(12)
+    n, r = 10, 0.46
+    prism("rim", n, r * 1.04, 0.0, 0.05, "stone_dark", crown)
+    prism("deck", n, r, 0.04, 0.05, "stone", crown)
+    for k in range(9):  # a ring of rough stones round the coals
+        a = k * math.tau / 9
+        lump(f"stone{k}", (math.cos(a) * 0.37, math.sin(a) * 0.37, 0.13), rng.uniform(0.075, 0.1), "stone_dark", crown, rng, 0.12, 0.8)
+    for k in range(15):
+        a, d = k * 2.4, 0.3 * math.sqrt((k + 0.5) / 15)
+        lump(f"coal{k}", (math.cos(a) * d, math.sin(a) * d, 0.12), rng.uniform(0.045, 0.07), ("ember", "stone_dark", "ember", "flame", "ember")[k % 5],
+             crown, rng, 0.2, 0.8)
+    joints = [(0, 0.05, 0.08), (0.03, 0.06, 0.27), (-0.01, 0.05, 0.44), (0.0, 0.02, 0.55)]
+    for k in range(3):
+        limb(f"snag{k}", joints[k], joints[k + 1], (0.1, 0.08, 0.065)[k], (0.08, 0.065, 0.05)[k], "stone_dark", crown)
+    for k, (side, z, out, up) in enumerate(((-1, 0.3, 0.3, 0.24), (1, 0.36, 0.33, 0.2), (1, 0.22, 0.24, 0.05))):
+        elbow = Vector((side * out * 0.6, 0.06, z + up * 0.3))
+        limb(f"arm{k}a", (0, 0.06, z), elbow, 0.045, 0.03, "stone_dark", crown, verts=6)
+        limb(f"arm{k}b", elbow, (side * out, 0.02, z + up), 0.03, 0.006, "stone_dark", crown, verts=6)
+        lump(f"tip{k}", (side * out, 0.02, z + up), 0.024, "flame", crown, rng, 0.1)
+    limb("perch", (-0.17, 0.0, 0.56), (0.17, 0.0, 0.56), 0.024, 0.024, "stone_dark", crown, verts=6)
+    ember_moth(empty("Load", crown, (0, 0.0, 0.64)), size=1.05)
+    _weapon_tiers(crown, n, r, 0.09)
+    root.location.x = x
+    return root
+
+
+def build_ember_moth(x=0.0):
+    """The moth on its own, for the hunt (TowerMothVisual flaps WingL and WingR)."""
+    root = _root("ember_moth")
+    ember_moth(root, spread=0.0)
+    root.location.x = x
+    return root
+
+
+def build_weapon_miremaw(x=0.0):
+    """A daughter of the Mire Matriarch: a fat bog slime, all mouth, in a stone tub."""
+    root = _root("weapon_miremaw")
+    crown = empty("Crown", root)
+    rng = random.Random(21)
+    n, r = 10, 0.5
+    prism("rim", n, r * 1.03, 0.0, 0.05, "stone_dark", crown)
+    prism("deck", n, r, 0.04, 0.08, "stone", crown)
+    for k in range(n):  # the tub's staves and a hoop of slime over the edge
+        a = (k + 0.5) * math.tau / n
+        box(f"stave{k}", (0.24, 0.07, 0.17), (math.cos(a) * 0.43, math.sin(a) * 0.43, 0.18), a + math.pi / 2, "wood", crown)
+        if k % 2:
+            lump(f"drip{k}", (math.cos(a) * 0.45, math.sin(a) * 0.45, 0.22), 0.07, "slime", crown, rng, 0.1, 1.2)
+    lump("body", (0, 0.05, 0.36), 0.38, "slime", crown, rng, 0.03, 0.9)
+    lump("belly", (0, -0.03, 0.25), 0.36, "slime_lite", crown, rng, 0.03, 0.55)
+    # The mouth gapes at the front and a little up, so the high camera looks in.
+    look = Vector((0, -math.cos(0.5), math.sin(0.5)))
+    side_way, up_way = Vector((1, 0, 0)), Vector((0, math.sin(0.5), math.cos(0.5)))
+    mouth = Vector((0, 0.05, 0.37)) + look * 0.29
+
+    def on_lip(angle, wide, tall, out=0.0):
+        return mouth + side_way * math.cos(angle) * wide + up_way * math.sin(angle) * tall + look * out
+
+    lips = [on_lip(k * math.tau / 18, 0.245, 0.17, 0.02) for k in range(18)]
+    for k in range(18):
+        limb(f"lip{k}", lips[k], lips[(k + 1) % 18], 0.05, 0.05, "slime_lite", crown, verts=7)
+    outline = [(math.cos(k * math.tau / 18) * 0.24, math.sin(k * math.tau / 18) * 0.165) for k in range(18)]
+    plate("gullet", outline, 0.1, "stone_dark", crown, tuple(mouth + look * 0.035), -0.5)
+    limb("tongue", on_lip(-1.5, 0, 0.09, 0.04), on_lip(-1.5, 0, 0.17, 0.17), 0.085, 0.07, "pennant", crown)
+    lump("tongue_tip", tuple(on_lip(-1.5, 0, 0.21, 0.18)), 0.082, "pennant", crown, rng, 0.05, 0.8)
+    for k, angle in enumerate((0.5, 1.05, 1.57, 2.09, 2.64, 3.75, 4.2, 5.22, 5.67)):
+        inward = 0.42 if angle < math.pi else 0.5
+        limb(f"tooth{k}", on_lip(angle, 0.225, 0.155, 0.07), on_lip(angle, 0.225 * (1 - inward), 0.155 * (1 - inward), 0.11), 0.036, 0.003,
+             "stone_lite", crown, verts=5)
+    for side in (-1, 1):
+        stalk = Vector((side * 0.17, 0.03, 0.62))
+        limb(f"stalk{side}", (side * 0.13, 0.08, 0.55), stalk, 0.075, 0.06, "slime", crown)
+        lump(f"eye{side}", tuple(stalk + Vector((0, -0.01, 0.05))), 0.085, "flame", crown, rng, 0.0)
+        lump(f"pupil{side}", tuple(stalk + Vector((side * -0.008, -0.07, 0.085))), 0.036, "stone_dark", crown, rng, 0.0, 1.3)
+    for k, (a, h) in enumerate(((0.5, 0.42), (0.85, 0.55), (2.35, 0.5), (2.75, 0.36))):  # bulrushes behind it
+        foot = Vector((math.cos(a) * 0.4, math.sin(a) * 0.4, 0.12))
+        tip = foot + Vector((math.cos(a) * 0.05, 0.03, h))
+        limb(f"reed{k}", foot, tip, 0.014, 0.01, "leaf", crown, verts=5)
+        limb(f"rush{k}", tip - Vector((0, 0, 0.13)), tip - Vector((0, 0, 0.01)), 0.03, 0.026, "wood", crown, verts=6)
+    for k in range(6):
+        a = rng.uniform(0.3, 2.8)
+        lump(f"wart{k}", (math.cos(a) * 0.33, 0.05 + math.sin(a) * 0.3, rng.uniform(0.4, 0.52)), rng.uniform(0.035, 0.055), "slime_lite",
+             crown, rng, 0.1)
+    _weapon_tiers(crown, n, r, 0.12)
+    root.location.x = x
+    return root
+
+
 def export(root):
     name = root.name
     for group in root.children_recursive:  # preview the tier the towers ship at
@@ -273,13 +397,16 @@ def export(root):
     export_gltf_shared(root, path)
     doc = json.load(open(path))
     for image in doc.get("images", []):
+        if os.path.splitext(os.path.basename(image["uri"]))[0] in ("slime", "slime_lite", "ember"):
+            shutil.copyfile(f"{PREVIEW_DIR}/{image['uri']}", f"{OUT_DIR}/{image['uri']}")
         assert os.path.exists(f"{OUT_DIR}/{image['uri']}"), image["uri"]
     shutil.copyfile(path, f"{OUT_DIR}/{name}.gltf")
     shutil.copyfile(f"{PREVIEW_DIR}/{name}.bin", f"{OUT_DIR}/{name}.bin")
     print(name, "exported", [n["name"] for n in doc["nodes"]])
 
 
-for builder in (build_weapon_headsman, build_weapon_maul, build_weapon_rockslide, build_weapon_wraithwood):
+for builder in (build_weapon_headsman, build_weapon_maul, build_weapon_rockslide, build_weapon_wraithwood,
+                build_weapon_emberwing, build_ember_moth, build_weapon_miremaw):
     if ARGS[1:] and builder.__name__.rsplit("_", 1)[1] not in ARGS[1:]:
         continue
     clear_scene_objects()

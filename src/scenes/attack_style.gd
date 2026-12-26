@@ -22,8 +22,12 @@ const QUAKE: StringName = &"quake"
 ## A boulder that rolls (TowerBoulderVisual; no shot either), and pale wisps.
 const ROLL: StringName = &"roll"
 const SPIRIT: StringName = &"spirit"
+## An ember moth on the hunt (TowerMothVisual), and a slimy tongue
+## (TowerTongueVisual). Neither has a shot.
+const MOTH: StringName = &"moth"
+const TONGUE: StringName = &"tongue"
 const BOSS_FAMILIES: Dictionary[String, StringName] = {
-	"headsman": AXE, "maul": QUAKE, "rockslide": ROLL, "wraithwood": SPIRIT,
+	"headsman": AXE, "maul": QUAKE, "rockslide": ROLL, "wraithwood": SPIRIT, "emberwing": MOTH, "miremaw": TONGUE,
 }
 
 ## Physical weapon families that loose arrows rather than shot. Weapon ids
@@ -77,6 +81,16 @@ const PARAMS: Dictionary[StringName, Dictionary] = {
 		"lob": 0.0, "head": 8.0, "trail_width": 7.0, "trail_color": Color(0.5, 0.95, 0.68, 0.4),
 		"muzzle": 12.0, "impact": 18.0, "debris": 4, "smoke": 0, "life": 0.3,
 		"flash": Color(0.6, 1.0, 0.76),
+	},
+	MOTH: {
+		"lob": 0.0, "head": 0.0, "trail_width": 0.0, "trail_color": Color.WHITE,
+		"muzzle": 0.0, "impact": 22.0, "debris": 6, "smoke": 1, "life": 0.3,
+		"flash": Color(1.0, 0.62, 0.24),
+	},
+	TONGUE: {
+		"lob": 0.0, "head": 0.0, "trail_width": 0.0, "trail_color": Color.WHITE,
+		"muzzle": 0.0, "impact": 28.0, "debris": 9, "smoke": 0, "life": 0.4,
+		"flash": Color(0.62, 0.82, 0.34),
 	},
 }
 

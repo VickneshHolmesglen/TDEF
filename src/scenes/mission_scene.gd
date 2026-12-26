@@ -50,6 +50,10 @@ const ProjectileVisualScene: PackedScene = preload("res://src/scenes/ProjectileV
 ## Attack effects (2026-12-08): muzzle height as a fraction of the tower's
 ## on-screen half-height above its centre (1.0 = the very top).
 const MUZZLE_HEIGHT_FRACTION: float = 0.7
+## Mire Maw: its mouth over the tower's foot (world units), and how high on a
+## monster its tongue sticks (screen px).
+const MAW_HEIGHT: float = 58.0
+const MOUTHFUL_PX: float = 12.0
 ## Colour of the "Rank N!" note over a tower that ranked up (veterancy gold).
 const VETERANCY_NOTE_COLOR: Color = Color(1.0, 0.84, 0.32)
 ## Elemental reaction name note: world px above the burst; shake trauma per burst.
@@ -262,6 +266,7 @@ func _ready() -> void:
 	_monster_manager.finish_below_source = _tower_system.finish_below
 	_tower_system.monster_health_source = _monster_manager.get_monster_health_share
 	_tower_system.monster_trail_source = _monster_manager.get_monster_trail
+	_tower_system.monster_swallow_sink = _monster_manager.swallow
 	# Between-wave boons (wave-boons spec 2026-12-07): towers read the picks;
 	# the HUD's BoonPickPanel finds it via MissionBoons.GROUP_NAME.
 	var mission_boons := MissionBoons.new()
@@ -404,6 +409,10 @@ func _ready() -> void:
 	GEventBus.tower_boulder_thrown.connect(_on_tower_boulder_thrown)
 	GEventBus.tower_spirits_changed.connect(_on_tower_spirits_changed)
 	GEventBus.tower_spirits_loosed.connect(_on_tower_spirits_loosed)
+	GEventBus.tower_moth_hatched.connect(_on_tower_moth_hatched)
+	GEventBus.tower_moth_bit.connect(_on_tower_moth_bit)
+	GEventBus.tower_tongue_lashed.connect(_on_tower_tongue_lashed)
+	GEventBus.monster_spat.connect(_on_monster_spat)
 	GEventBus.monster_finished.connect(_on_monster_finished)
 	GEventBus.elemental_reaction.connect(_on_elemental_reaction)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
@@ -497,6 +506,10 @@ func _exit_tree() -> void:
 	GEventBus.tower_boulder_thrown.disconnect(_on_tower_boulder_thrown)
 	GEventBus.tower_spirits_changed.disconnect(_on_tower_spirits_changed)
 	GEventBus.tower_spirits_loosed.disconnect(_on_tower_spirits_loosed)
+	GEventBus.tower_moth_hatched.disconnect(_on_tower_moth_hatched)
+	GEventBus.tower_moth_bit.disconnect(_on_tower_moth_bit)
+	GEventBus.tower_tongue_lashed.disconnect(_on_tower_tongue_lashed)
+	GEventBus.monster_spat.disconnect(_on_monster_spat)
 	GEventBus.monster_finished.disconnect(_on_monster_finished)
 	GEventBus.elemental_reaction.disconnect(_on_elemental_reaction)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
@@ -981,6 +994,71 @@ func _on_tower_spirits_loosed(tower_id: int, target_ids: PackedInt32Array) -> vo
 		_dynamic_visuals_root.add_child(wisp)
 		wisp.configure("elemental", "HOMING", spirits.wisp_position(i), target, 0.0, "", false, AttackStyle.SPIRIT)
 		wisp.scale = Vector2.ONE * 0.75
+
+
+## Boss towers (2026-12-27): the moth of the crown comes to life.
+func _on_tower_moth_hatched(tower_id: int, moth: RefCounted) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null:
+		return
+	var model: TowerModel3D = tower_vis.get_model_3d()
+	var fx := TowerMothVisual.new()
+	fx.name = "TowerMoth"
+	_dynamic_visuals_root.add_child(fx)
+	fx.setup(moth as TowerMoth, model.take_load() if model != null else _muzzle_height(tower_vis), _terrain_lift,
+			_scenery if _terrain_showing() else null)
+
+
+## Boss towers (2026-12-27): embers fly where a moth bites.
+func _on_tower_moth_bit(_tower_id: int, entity_id: int) -> void:
+	var target: MonsterEntity = _monster_manager._entity_lookup.get(entity_id) as MonsterEntity
+	if target != null and is_instance_valid(target):
+		_spawn_impact(AttackStyle.MOTH, target.global_position, "MothBite")
+
+
+## Boss towers (2026-12-27): the maw's tongue shoots out; what it swallows comes
+## back on it.
+func _on_tower_tongue_lashed(tower_id: int, entity_id: int, swallowed: bool) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	var state: TowerMissionState = _tower_system.placed_towers.get(tower_id) as TowerMissionState
+	var target: MonsterEntity = _monster_manager._entity_lookup.get(entity_id) as MonsterEntity
+	if tower_vis == null or state == null or target == null or not is_instance_valid(target):
+		return
+	var color: Color = AttackStyle.params(AttackStyle.TONGUE)["flash"]
+	tower_vis.play_targeting_orientation(target.global_position, color, 1.0 / state.weapon.attack_speed)
+	tower_vis.play_attack_punch(color)
+	var fx := TowerTongueVisual.new()
+	fx.name = "TowerTongue"
+	_dynamic_visuals_root.add_child(fx)
+	var mouth: Vector2 = tower_vis.global_position - Vector2(0.0, _muzzle_height(tower_vis))
+	fx.global_position = mouth
+	fx.setup(fx.to_local(target.global_position - Vector2(0.0, _terrain_lift(target.global_position) + MOUTHFUL_PX)))
+	if swallowed and target.monster_instance != null:
+		target.monster_instance.play_swallowed(state.world_position, MAW_HEIGHT)
+	elif not swallowed:
+		_spawn_impact(AttackStyle.TONGUE, target.global_position, "TongueLash")
+
+
+## Boss towers (2026-12-27): the maw heaves, and slime splashes where the monster
+## comes down.
+func _on_monster_spat(entity_id: int, tower_id: int, landed: bool) -> void:
+	if not landed:
+		var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+		if tower_vis != null:
+			tower_vis.play_attack_punch(AttackStyle.params(AttackStyle.TONGUE)["flash"])
+		return
+	var monster: MonsterEntity = _monster_manager._entity_lookup.get(entity_id) as MonsterEntity
+	if monster != null and is_instance_valid(monster):
+		_spawn_impact(AttackStyle.TONGUE, monster.global_position, "SlimeSplash")
+
+
+## An impact burst of `style` at a point on the map.
+func _spawn_impact(style: StringName, at: Vector2, node_name: String) -> void:
+	var fx := AttackBurstVfx.new()
+	fx.name = node_name
+	_dynamic_visuals_root.add_child(fx)
+	fx.position = at - Vector2(0.0, _terrain_lift(at))
+	fx.setup(style, AttackBurstVfx.Kind.IMPACT, Color.WHITE, Vector2.UP)
 
 
 ## Boss towers (2026-12-27): the slash that finished a weakened monster.

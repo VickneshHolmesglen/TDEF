@@ -447,9 +447,12 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 		_record_corpse(entity)
 	if entity.is_captain() and kill_source != &"wave_end":
 		GEventBus.captain_slain.emit(entity.entity_id, entity.captain_name_key)
+	var ended_wave: bool = false
 	if entity.resource.tier == 2:
+		var was_wave_active: bool = _is_wave_active
 		GEventBus.boss_died.emit(entity.entity_id, entity.resource.monster_id,
 				entity.wave_index, &"killed")
+		ended_wave = was_wave_active and not _is_wave_active
 	var ev := MonsterDiedEvent.new()
 	ev.entity_id = entity.entity_id
 	ev.monster_id = entity.resource.monster_id
@@ -465,6 +468,10 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 		ev.body_3d = entity.monster_instance.play_death()
 	_pending_deaths.append(ev)
 	entity.queue_free()
+	if ended_wave:
+		# A reaction burst or a rupture lands between ticks, and no tick follows a
+		# wave that is over: without this the boss's kill, drops and blueprint are lost.
+		_pass4_death_and_absorbed_flush()
 
 
 ## Applies a burn/poison hit as a new, independent ActiveStatusEffect instance
@@ -804,6 +811,46 @@ func apply_knockback(target_monster_id: int, cells: float) -> void:
 	_sync_flow_position(entity)
 
 
+## Mire Maw (boss-blueprints spec 2026-12-27): takes the monster off the road for
+## `seconds` (nothing reaches it, it does nothing), then puts it back `cells`
+## cells further from the gate. The last SPIT_FLIGHT_SECONDS it is in the air.
+## Emits monster_spat as it comes out and as it lands. False, with nothing
+## changed, for bosses, flyers and monsters underground or not walking yet.
+## Example: manager.swallow(entity_id, tower_id, 1.9, 3)
+func swallow(target_monster_id: int, tower_id: int, seconds: float, cells: float) -> bool:
+	var entity: MonsterEntity = _live_entity(target_monster_id)
+	if entity == null or entity.lifecycle_state != MonsterEntity.State.ACTIVE or entity.resource.tier == 2 \
+			or entity.resource.is_flying() or entity.burrowed:
+		return false
+	entity.swallowed_remaining = maxf(seconds, SPIT_FLIGHT_SECONDS)
+	entity.swallowed_by = tower_id
+	entity.spit_cells = cells
+	entity.burrowed = true
+	# Whatever it was winding up for is off.
+	entity.hero_windup_remaining = 0.0
+	entity.siege_windup_remaining = 0.0
+	entity.siege_target_id = -1
+	entity.windup_remaining = 0.0
+	entity.dash_remaining = 0.0
+	return true
+
+
+const SPIT_FLIGHT_SECONDS: float = 0.4
+
+
+func _tick_swallowed(entity: MonsterEntity, delta: float) -> void:
+	var was_inside: bool = entity.swallowed_remaining > SPIT_FLIGHT_SECONDS
+	entity.swallowed_remaining = maxf(entity.swallowed_remaining - delta, 0.0)
+	if was_inside and entity.swallowed_remaining <= SPIT_FLIGHT_SECONDS:
+		apply_knockback(entity.entity_id, entity.spit_cells)
+		if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+			entity.monster_instance.play_spit_out(entity.global_position, SPIT_FLIGHT_SECONDS)
+		GEventBus.monster_spat.emit(entity.entity_id, entity.swallowed_by, false)
+	if entity.swallowed_remaining <= 0.0:
+		entity.burrowed = false
+		GEventBus.monster_spat.emit(entity.entity_id, entity.swallowed_by, true)
+
+
 func _live_entity(target_monster_id: int) -> MonsterEntity:
 	var entity: MonsterEntity = _entity_lookup.get(target_monster_id) as MonsterEntity
 	if entity == null or not is_instance_valid(entity) or entity.lifecycle_state == MonsterEntity.State.DEAD:
@@ -930,7 +977,7 @@ func apply_zone_slow(target_monster_id: int, source: StringName, effect_value: f
 ## Never mutates entity.scaled_speed itself.
 func _effective_speed(entity: MonsterEntity) -> float:
 	if entity.stun_remaining > 0.0 or entity.blocked_remaining > 0.0 \
-			or entity.ambush_surface_remaining > 0.0 or is_held_by_taunt(entity):
+			or entity.ambush_surface_remaining > 0.0 or entity.swallowed_remaining > 0.0 or is_held_by_taunt(entity):
 		return 0.0
 	var multiplier: float = 1.0
 	for slow: ActiveSlowEffect in entity.active_slow_effects:
@@ -1464,7 +1511,7 @@ func _pass2b_hero_attacks(delta: float) -> void:
 			continue
 		if entity.resource.tier < 1 or entity.resource.base_damage <= 0.0:
 			continue
-		if entity.stun_remaining > 0.0:
+		if entity.stun_remaining > 0.0 or entity.swallowed_remaining > 0.0:
 			continue  # stunned: Hero wind-ups freeze (resume when the stun ends)
 		if entity.resource.tier == 1 and entity.hero_windup_remaining <= 0.0:
 			if entity.boss_scan_frames_remaining > 0:
@@ -2563,6 +2610,9 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 		if entity.ambush_surface_remaining > 0.0:
 			_tick_ambush_surface(entity, delta)
 			continue  # still underground at its ambush spot: no pulses or digs
+		if entity.swallowed_remaining > 0.0:
+			_tick_swallowed(entity, delta)
+			continue  # inside a Mire Maw: nothing works in there
 		var res: MonsterResource = entity.resource
 		if res.is_healer() and entity.stun_remaining <= 0.0:
 			entity.heal_cooldown_remaining -= delta
