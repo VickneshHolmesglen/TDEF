@@ -132,7 +132,7 @@ Sanctuary and progression
 - [x] Trophy display in town for defeated bosses. (Done 2026-12-27: the Trophy Court, trophy-court-2026-12-27.md)
 - [ ] Tower blueprints as boss drops. Spec: design/quick-specs/boss-blueprints-2026-12-27.md. The 22 older towers stay open to everyone; each boss gives a new one. Slices:
   - [x] 1. The system, Headsman's Axe (Goblin Warlord) and Ogre's Maul (Cairn Ogre). Done 2026-12-27.
-  - [ ] 2. Boulderback (the_narrows) and Hollowbark Elder (the_hollow).
+  - [x] 2. Boulderback (the_narrows): Rockslide Ramp. Hollowbark Elder (the_hollow): Wraithwood. Done 2026-12-27.
   - [ ] 3. Pyrewing (the_ashfields) and Mire Matriarch (the_mirefen).
   - [ ] 4. Warren Queen (the_broodwarrens) and Gloamhart (the_duskwood).
   - [ ] 5. Twinhead Warden (the_twinpass) and Sporemaw (the_coilmarsh).
@@ -192,6 +192,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Rockslide Ramp and Wraithwood follow-ups: their strength next to the older towers is unmeasured, their two sounds are quieter copies of the map boulder and a rune chime and have not been listened to, the spirit count is not shown on the tower card, and their four upgrade branches were not looked at in a mission (found 2026-12-27).
 - [ ] Boss tower follow-ups: how strong the two are next to the older towers is unmeasured, the maul's blow borrows the tower-landing thud and "Finished!" has no sound, neither has been listened to, the build list with them has not been tried with a gamepad, and Mission Select does not say that a boss holds a blueprint (found 2026-12-27).
 - [ ] Towers set to aim at the weakest or strongest monster go by its full health, not what it has left: `TowerSystem._monster_cache["hp"]` is set at spawn and never updated. `monster_health_source` (new) could supply it. Changes how existing towers play, so check the balance (found 2026-12-27).
 - [ ] Trophy Court follow-ups: the marks (1, 3, 8 defeats) are guesses, its two sounds have not been listened to, the plinths have not been tried with a gamepad or keyboard (twelve more stops between the buildings), the victory screen does not say that a statue waits in town, and the old Watchtower and Habitat pictures only appear in the visit in which they are built (found 2026-12-27).
