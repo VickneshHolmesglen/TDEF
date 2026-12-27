@@ -1339,3 +1339,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: unchanged, they match the backup. Driver deleted.
 - Commit: 06a8f713
 - Follow-ups: Found: at most four creatures walk the town, overlapping creatures, and how small they are there.
+
+## 2026-12-28 06:52 done — The Sanctuary has a time of day
+- Item: Queue, Sanctuary and progression: "Sanctuary time of day that changes as missions are completed"; the item is complete. The Hero respawn item above it is still `needs-user`.
+- Change: every mission won moves the town on: midday (today's look), evening, night, morning, and round again. The sun turns and changes colour. At night twelve new street lamps, a light at every door and the windows glow, fireflies come out and half the people are at home; mist drifts in the morning. After a win the light travels to the new time while the player watches. The strip at the bottom names the time and says that a win moves it on. New: town_daylight.gd, town_day_resource.gd, town_time_resource.gd, a lamp post model from town_buildings.py; lights and lamp spots are data in assets/data/sanctuary_town/town_day.tres. Spec: design/quick-specs/town-time-2026-12-28.md.
+- Design calls: looks only, no bonus and no effect on missions. A lost mission moves nothing. The day starts at midday, so a new player sees the town as it was.
+- Saves: nothing new stored. The time follows from the wins the Records tab counts, which start at 0 on older saves.
+- Proof: import pass run. 11 new test cases; 2 tests of the strip's text updated. 15 affected test folders run (1,944 cases): 0 failures. A first run stopped because the new data file sat in the buildings' folder; it has its own folder now. Live and silent in a real window at 1280x720, with wins, building tiers and trophies set by the driver: screenshots of all four times at two building tiers, the light travelling, a resized town, and the Shardplain's scenery (its sunbeams share code that was changed). They led to a less orange evening, smaller halos with stronger lamps, round fireflies, softer mist, and people and statues that darken at night too. No errors apart from Godot's "resources still in use" note at exit in some runs. About 175 to 195 draw calls, next to 171 before.
+- Not checked: no mission was played to reach a new time, Reduce Motion was not tried live, and no creatures were in the town.
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: 9bc866f0
+- Follow-ups: Found: the points above, no sounds for the time of day, and the rooms and Mission Select do not show it.

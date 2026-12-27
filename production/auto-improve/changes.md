@@ -183,3 +183,4 @@ Details for each are in `log.md`.
 178. Towers can wear new looks. Each tower earns mastery from its kills and from being built, and opens a mossy, a snow-covered and a gilded look, which you pick on the new Towers tab in the Castle's Hall of Deeds
 179. You can feed and pet your Menagerie creatures. Each one has a favourite treat to find out and its own way of showing joy, and caring for it after each mission grows a bond that makes your companion use its mission ability more often
 180. You can pet your creatures right in the town: point at one and it stops and looks up at you, click to stroke it. A small heart floats over each one that has been waiting since your last mission
+181. The Sanctuary has a time of day: each mission you win moves the town on from midday to evening, night and morning, and you see the light change when you come home. Street lamps and windows light up after dark, fireflies come out, and mist drifts through in the morning
