@@ -75,6 +75,8 @@ var _medals_won: PackedStringArray = PackedStringArray()
 var _blueprints_won: PackedStringArray = PackedStringArray()
 ## Looks towers earned here, each as "<tower>: <look>".
 var _skins_earned: PackedStringArray = PackedStringArray()
+## Titles of the map stories this win found.
+var _lore_found: PackedStringArray = PackedStringArray()
 ## Snapshot at mission_launched of what was open, so a recorded win can be
 ## diffed into what it newly opened.
 var _open_maps_at_launch: PackedStringArray = PackedStringArray()
@@ -147,6 +149,7 @@ func _ready() -> void:
 	GEventBus.achievement_medal_won.connect(_on_achievement_medal_won)
 	GEventBus.boss_blueprint_won.connect(_on_boss_blueprint_won)
 	GEventBus.tower_skin_earned.connect(_on_tower_skin_earned)
+	GEventBus.encyclopedia_entry_added.connect(_on_encyclopedia_entry_added)
 	_build_unlock_label()
 	_star_row = StarRow.create(STAR_SIZE_PX)
 	_title_label.add_sibling(_star_row)
@@ -237,6 +240,11 @@ func _on_tower_skin_earned(blueprint_id: StringName, skin_id: StringName) -> voi
 	_skins_earned.append(GTowerSkins.earned_line(blueprint_id, skin_id))
 
 
+func _on_encyclopedia_entry_added(category: String, entry_id: String) -> void:
+	if category == MapLore.CATEGORY:
+		_lore_found.append(MapLore.title(entry_id))
+
+
 ## Lines under the title: victory unlocks/shards, then banked gold (any outcome).
 func outcome_lines(mode: Mode) -> PackedStringArray:
 	var lines: PackedStringArray = _unlock_lines.duplicate() if mode == Mode.VICTORY else PackedStringArray()
@@ -252,6 +260,8 @@ func outcome_lines(mode: Mode) -> PackedStringArray:
 		lines.append(tr("OUTCOME_BLUEPRINT") % ", ".join(_blueprints_won))
 	if not _skins_earned.is_empty():
 		lines.append(tr("OUTCOME_TOWER_SKIN") % ", ".join(_skins_earned))
+	if not _lore_found.is_empty():
+		lines.append(tr("OUTCOME_LORE") % ", ".join(_lore_found))
 	for bounty_id: StringName in _bounties_done:
 		lines.append(tr("OUTCOME_BOUNTY") % GBountyBoard.title_of(bounty_id))
 	if _medals_won.size() > MAX_NAMED_MEDALS:
@@ -337,6 +347,8 @@ func _exit_tree() -> void:
 		GEventBus.achievement_medal_won.disconnect(_on_achievement_medal_won)
 	if GEventBus.boss_blueprint_won.is_connected(_on_boss_blueprint_won):
 		GEventBus.boss_blueprint_won.disconnect(_on_boss_blueprint_won)
+	if GEventBus.encyclopedia_entry_added.is_connected(_on_encyclopedia_entry_added):
+		GEventBus.encyclopedia_entry_added.disconnect(_on_encyclopedia_entry_added)
 	if GEventBus.tower_skin_earned.is_connected(_on_tower_skin_earned):
 		GEventBus.tower_skin_earned.disconnect(_on_tower_skin_earned)
 	if GEventBus.gate_lost.is_connected(_on_gate_lost):
@@ -465,6 +477,7 @@ func _on_mission_launched(id: String, modifiers: PackedStringArray, tier: int) -
 	_medals_won.clear()
 	_blueprints_won.clear()
 	_skins_earned.clear()
+	_lore_found.clear()
 	_stats.reset()
 	_reset_attempt_state()
 	_live = true

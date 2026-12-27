@@ -1022,3 +1022,86 @@ MENAGERIE_BOND_CONTENT,content for now
 MENAGERIE_BOND_HINT,"Bond grows when you feed and pet it, a little after each mission. Its favourite treat counts double. Each heart readies its mission ability %d%% faster."
 TOWN_CREATURE_WAITING,"%s (%s) has been waiting for you. Click to pet it."
 TOWN_CREATURE_PETTED,"%s (%s) is happy. Your bond grows again after the next mission."
+LORE_TAB,Encyclopedia
+LORE_HINT,"Each map has three pages to find: win it, win it with 3 stars, and win it on Hard."
+LORE_PAGE_PLACE,Place
+LORE_PAGE_BOSS,Boss
+LORE_PAGE_LOG,Log
+LORE_UNKNOWN,A Missing Page
+LORE_HOW_PLACE,Win %s to find this page.
+LORE_HOW_BOSS,"Win %s with 3 stars, letting no monster through the gate, to find this page."
+LORE_HOW_LOG,Win %s on Hard to find this page of the old Wardens' log.
+OUTCOME_LORE,New in the Encyclopedia: %s
+SANCTUARY_CASTLE_INFO_LORE,Castle · Unread stories in the Encyclopedia: %d. Go in to read them.
+LORE_THE_GAP_PLACE_TITLE,The Last Mile
+LORE_THE_GAP_PLACE_TEXT,"Every road in the valley ends here, at a notch in the green hills half a day from the Sanctuary. Carters stopped at the Gap to water their horses and argue about the weather. The trough is still there, and a bench that somebody keeps mending. Nobody has ever said who."
+LORE_THE_GAP_BOSS_TITLE,The Warlord's Promise
+LORE_THE_GAP_BOSS_TEXT,"He sold pots before the rift opened. When his hills emptied, he stood on a cauldron and promised every goblin a roof behind the Sanctuary's walls. He has been trying to keep that promise ever since. He has never mentioned that the walls belong to somebody."
+LORE_THE_GAP_LOG_TITLE,Wardens' Log: Day 61
+LORE_THE_GAP_LOG_TEXT,"Eleven posts lost. Nine of us left, of two hundred. The Sanctuary has a wall, a well and a door that shuts, which is more than we have had in two months. I told the others we will go back for the road in spring. I am writing it down so that somebody has to."
+LORE_THE_FOOTHILLS_PLACE_TITLE,Counting Stones
+LORE_THE_FOOTHILLS_PLACE_TEXT,"The shepherds of the Foothills marked each winter by rolling one stone to the top of the hill. After a few hundred winters there were a great many stones up there. The shepherds are gone now, and something at the top has started to roll them back down."
+LORE_THE_FOOTHILLS_BOSS_TITLE,The Stone Collector
+LORE_THE_FOOTHILLS_BOSS_TEXT,"Travellers built cairns so that others would not lose their way. The Cairn Ogre took a liking to them and carried them home one by one, until the road had no marks left. Follow him far enough and you pass every place where anybody was ever glad to find the path."
+LORE_THE_FOOTHILLS_LOG_TITLE,Wardens' Log: Day 57
+LORE_THE_FOOTHILLS_LOG_TEXT,"The carts are too slow, so we left them: the good plates, the big bell and forty years of tax records. Nobody wept for the tax records. Bram carries the clapper of the bell inside his coat. He says a bell that cannot ring is only waiting."
+LORE_THE_NARROWS_PLACE_TITLE,The Toll Hut
+LORE_THE_NARROWS_PLACE_TEXT,"Only one cart fits through the Narrows, so when two met, somebody had to back out. The Wardens put up a toll hut to keep the peace. Its price board still hangs by the road: one copper for a cart, two for a cow, nothing for a good story."
+LORE_THE_NARROWS_BOSS_TITLE,Something Asleep
+LORE_THE_NARROWS_BOSS_TEXT,"For years the Boulderback was a landmark. People had picnics on it, and a boy once carved his name in its shell. Then the rift shook the valley. It stood up, looked at the road full of noise, and has been trying to get back to sleep ever since."
+LORE_THE_NARROWS_LOG_TITLE,Wardens' Log: Day 52
+LORE_THE_NARROWS_LOG_TEXT,"We held the Narrows for five days, and then the cliff came down. Odd is our sapper, and he says rock does not do that. I saw the crack run uphill, toward us, like a dog on a scent. Whatever came through the gate does not know the way. It is learning it from us."
+LORE_THE_HOLLOW_PLACE_TITLE,A Quiet Place
+LORE_THE_HOLLOW_PLACE_TEXT,"Sound does not travel in the Hollow. You can shout across it and watch the other person cup an ear. Woodcutters hated the place, beekeepers loved it, and couples came all the way from the Narrows to quarrel here in private."
+LORE_THE_HOLLOW_BOSS_TITLE,Apples for the Elder
+LORE_THE_HOLLOW_BOSS_TEXT,"The oldest tree in the Hollow was never cut, because no woodcutter would be the one to do it. The trolls left it apples every autumn. When the light of the rift reached its roots, it pulled them up and went to find out who had stopped bringing apples."
+LORE_THE_HOLLOW_LOG_TITLE,Wardens' Log: Day 47
+LORE_THE_HOLLOW_LOG_TEXT,"We buried Captain Hale under the old tree, with no drum and no words that carried. The trolls watched from the slope and came no closer. When we left, one of them laid an apple on the grave. I do not know what to make of it. I only write that it happened."
+LORE_THE_ASHFIELDS_PLACE_TITLE,Good Soil
+LORE_THE_ASHFIELDS_PLACE_TEXT,"Ash makes the best soil in the valley, and the farmers here grew pumpkins the size of calves. They knew the mountains would wake one day. They even had a saying for it: plant in spring, pack in autumn. That year the mountains woke in summer."
+LORE_THE_ASHFIELDS_BOSS_TITLE,The Light That Moves
+LORE_THE_ASHFIELDS_BOSS_TEXT,"Moths fly to the light. Pyrewing was the first to reach one big enough. It flew into the mountain and came out of the other side still burning. Now every moth in the Ashfields follows it, because it is the only light that ever moved to meet them."
+LORE_THE_ASHFIELDS_LOG_TITLE,Wardens' Log: Day 41
+LORE_THE_ASHFIELDS_LOG_TEXT,"We crossed at night, by the light of burning fields. We lost the maps, and Bram lost his eyebrows. The fire does not go with the wind. It leans toward the gate, all of it, like grass. Something on the other side is breathing in."
+LORE_THE_MIREFEN_PLACE_TITLE,The Floating Market
+LORE_THE_MIREFEN_PLACE_TEXT,"Once a month the fen folk tied their boats together and held a market on the water. You could walk from deck to deck past eels, lamp oil and wedding hats. When the rivers began to rise at odd hours, they untied the boats to drift home. Some are still drifting."
+LORE_THE_MIREFEN_BOSS_TITLE,Grandmother
+LORE_THE_MIREFEN_BOSS_TEXT,"The fen folk called the Mire Matriarch Grandmother, and poured her the first cup of every brew. She is older than the water. She counts her slimelets every night, and since the rift opened the count has been wrong. She suspects whoever is walking on the road."
+LORE_THE_MIREFEN_LOG_TITLE,Wardens' Log: Day 36
+LORE_THE_MIREFEN_LOG_TEXT,"Goblin menders came to our fires with their pots and their stinking green salve. They worked until morning, on our wounded and on theirs, and would take no coin. I asked one what they were running from. She pointed up the road, and then at her own shadow."
+LORE_THE_BROODWARRENS_PLACE_TITLE,Nobody's Tunnels
+LORE_THE_BROODWARRENS_PLACE_TEXT,"Miners came here for copper and found tunnels already dug, smooth as a bowl and warm to the touch. They used them for a whole generation, and were always careful to keep the deepest door shut. It was shut from the other side, too."
+LORE_THE_BROODWARRENS_BOSS_TITLE,Bread at the Door
+LORE_THE_BROODWARRENS_BOSS_TEXT,"The skitterlings are not the Warren Queen's own. She takes in whatever hatches in the dark, feeds it and teaches it to dig. With so many mouths to fill she cannot be gentle with guests. Miners who left bread at the deep door always came home."
+LORE_THE_BROODWARRENS_LOG_TITLE,Wardens' Log: Day 30
+LORE_THE_BROODWARRENS_LOG_TEXT,"We blocked the lower door with the last of the powder. I heard knocking after. Odd says it is only the rock settling. It knocked three times, waited, and knocked three times. That is our own signal, the one we use at the gate. We left people at the gate."
+LORE_THE_DUSKWOOD_PLACE_TITLE,The Lamplighters
+LORE_THE_DUSKWOOD_PLACE_TEXT,"The trees of the Duskwood grow so close that noon looks like evening. One family kept eighty lamps burning along the road. The youngest always walked at the back, to make sure that nobody had joined the party who was not there when it set out."
+LORE_THE_DUSKWOOD_BOSS_TITLE,The Gloamhart
+LORE_THE_DUSKWOOD_BOSS_TEXT,"Hunters swore never to shoot the great dark stag of the wood, because everything went still where it stood, and a still wood is a safe one. Then the rift put out the last lamp. The Gloamhart is not hunting you. It is running from whatever stands behind it."
+LORE_THE_DUSKWOOD_LOG_TITLE,Wardens' Log: Day 24
+LORE_THE_DUSKWOOD_LOG_TEXT,"Count at dusk: sixty-three. Count at midnight: sixty-four. Count at dawn: sixty-three. I had every lamp lit and told nobody why. Bram knows. He rang the big bell all night, so that we would all be looking the same way."
+LORE_THE_TWINPASS_PLACE_TITLE,Left or Right
+LORE_THE_TWINPASS_PLACE_TEXT,"Two passes cross the mountains to the same road, and nobody has ever proved which is shorter. Two inns stood where they meet, run by two sisters who had not spoken for thirty years. Each of them kept a lamp in the window that faced the other."
+LORE_THE_TWINPASS_BOSS_TITLE,Two Brothers
+LORE_THE_TWINPASS_BOSS_TEXT,"The Wardens gave each pass to a brother, and the two swore to hold them together. The rift has a cruel ear for promises. The left head still recites the orders of the watch. The right head still asks every traveller if he has seen his brother."
+LORE_THE_TWINPASS_LOG_TITLE,Wardens' Log: Day 19
+LORE_THE_TWINPASS_LOG_TEXT,"The Aldren brothers asked to stay and hold the passes while the rest of us went down to the trees. I should have ordered them to come. I gave them my whistle instead. We heard it all evening: first from the left, then from the right, then from both at once."
+LORE_THE_COILMARSH_PLACE_TITLE,The Long Way Round
+LORE_THE_COILMARSH_PLACE_TEXT,"The marsh road was laid by following a snail. The builders will tell you this is a joke, but their notes survive, and they mention her by name. Everything heavier than Henrietta sank. She never did, so the road goes where she went."
+LORE_THE_COILMARSH_BOSS_TITLE,A Shared Opinion
+LORE_THE_COILMARSH_BOSS_TEXT,"Sporemaw began as a toad, or possibly as a mushroom on a toad. The two got along. Since the rift opened they have shared one stomach and one opinion, and both of them are about you."
+LORE_THE_COILMARSH_LOG_TITLE,Wardens' Log: Day 13
+LORE_THE_COILMARSH_LOG_TEXT,"The road coils so tightly that we can see our own rear guard across the reeds, walking the other way. Tonight I saw a third column, further off, keeping step with us. They wore Wardens' coats. Not one of them carried a light. We have agreed not to wave."
+LORE_THE_SHARDPLAIN_PLACE_TITLE,Glass Harvest
+LORE_THE_SHARDPLAIN_PLACE_TEXT,"Crystals grow on the Shardplain the way barley grows elsewhere, and every autumn the glaziers came to cut them. The best pieces went into the gate at the end of the road. On a clear day you can hold up a shard and see somewhere that is not here."
+LORE_THE_SHARDPLAIN_BOSS_TITLE,The Herd in the Glass
+LORE_THE_SHARDPLAIN_BOSS_TEXT,"Light goes into the crystals, and not all of it comes out. Some of it learned to walk. Prismhorn grazes on the sunrise and guards a herd of reflections. It charges anybody who casts one, because the last reflection that stayed behind was not kind."
+LORE_THE_SHARDPLAIN_LOG_TITLE,Wardens' Log: Day 6
+LORE_THE_SHARDPLAIN_LOG_TEXT,"There is another plain in the shards, with another road, and people run along it as we do. This morning one of them stopped and put her hand to the glass. She had my face, and a longer scar. She was pointing behind me. We ran, and that is why we are alive."
+LORE_THE_RIFTGATE_PLACE_TITLE,What the Road Was For
+LORE_THE_RIFTGATE_PLACE_TEXT,"The Wardens did not build a road to reach a gate. They built the gate to make the road longer. It opened on orchards, on harbours, on a city with green roofs, and for ninety years carts went through it every day. Then one morning it opened by itself."
+LORE_THE_RIFTGATE_BOSS_TITLE,The Sentinel
+LORE_THE_RIFTGATE_BOSS_TEXT,"The Rift Sentinel was made to stand in the gate and let nothing pass. It is still trying. It has forgotten the Sanctuary's colours, and you come at it from the wrong side. Each time it falls it stands up again, and each time it turns to face the rift first."
+LORE_THE_RIFTGATE_LOG_TITLE,Wardens' Log: Day 1
+LORE_THE_RIFTGATE_LOG_TEXT,"No army came out. People did, goblins and beasts and a man in a green hat, all running, and none of them looked at us. We held the gate open for them. I would do it again. What they ran from came last, and it was quiet. If you read this, you walked our road the right way. Shut the gate behind you."

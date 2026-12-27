@@ -35,6 +35,14 @@ func bosses() -> Array[StringName]:
 	return _maps.keys()
 
 
+## The boss of a map, &"" when it has none.
+func boss_of(mission_id: String) -> StringName:
+	for boss: StringName in _maps:
+		if _maps[boss] == mission_id:
+			return boss
+	return &""
+
+
 ## How often this boss was beaten. A map cleared before defeats were counted
 ## stands for one.
 func defeats(boss: StringName) -> int:

@@ -137,6 +137,55 @@ func test_towers_tab_wears_an_earned_look_and_only_shows_a_locked_one() -> void:
 	GTowerSkins.restore_save_data(worn_before)
 
 
+func test_encyclopedia_tab_opens_at_the_unread_story_and_marks_it_read() -> void:
+	var saved: Dictionary = GEncyclopedia.get_save_data()
+	GEncyclopedia.restore_save_data({"entries": [
+			{"category": "lore", "entry_id": "the_narrows/place", "discovered_at": 1},
+			{"category": "lore", "entry_id": "the_narrows/boss", "discovered_at": 1}],
+			"unread_lore": ["the_narrows/boss"]})
+	_shell.get_diorama().call("_refresh_badges")
+	assert_int(_castle().get_waiting()).is_equal(1)
+	_castle().pressed.emit()
+	_castle().pressed.emit()
+	var page: LorePage = _panel().find_child("LorePage", true, false)
+	assert_str(_text("Book", "Title")).is_equal(MapLore.title("the_narrows/boss"))
+	assert_array(GEncyclopedia.get_unread()).is_empty()
+	assert_str((_panel().find_child("Tab%d" % HallOfDeedsPanel.LORE_TAB, true, false) as Button).text).is_equal("Encyclopedia")
+	page.get_page_button(MapLore.Page.LOG).pressed.emit()
+	assert_str(_text("Book", "Text")).contains("on Hard")
+	page.get_map_button("the_gap").pressed.emit()
+	assert_str(_text("Book", "Text")).is_equal("Win The Gap to find this page.")
+	_panel().close()
+	assert_int(_castle().get_waiting()).is_equal(0)
+	GEncyclopedia.restore_save_data(saved)
+
+
+## Every story fits its page and leaves the panel its size.
+func test_every_story_fits_in_the_book() -> void:
+	var saved: Dictionary = GEncyclopedia.get_save_data()
+	var entries: Array[Dictionary] = []
+	for entry: MissionEntry in MapLore.maps():
+		for page: int in MapLore.Page.values():
+			entries.append({"category": MapLore.CATEGORY, "entry_id": MapLore.page_id(entry.mission_id, page), "discovered_at": 1})
+	GEncyclopedia.restore_save_data({"entries": entries})
+	_castle().pressed.emit()
+	_castle().pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var frame: Control = _panel().find_child("Frame", true, false)
+	var before: Vector2 = frame.size
+	_panel().show_category(HallOfDeedsPanel.LORE_TAB)
+	var page: LorePage = _panel().find_child("LorePage", true, false)
+	for entry: MissionEntry in MapLore.maps():
+		for which: int in MapLore.Page.values():
+			page.show_page(entry.mission_id, which)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			assert_vector(frame.size).override_failure_message("%s %d: %s, was %s" % [entry.mission_id, which, frame.size, before]) \
+					.is_equal_approx(before, Vector2(2, 2))
+	GEncyclopedia.restore_save_data(saved)
+
+
 func test_records_numbers_read_well() -> void:
 	assert_str(RecordsPage.grouped(0)).is_equal("0")
 	assert_str(RecordsPage.grouped(999)).is_equal("999")

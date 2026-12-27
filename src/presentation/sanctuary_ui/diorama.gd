@@ -512,10 +512,10 @@ func _on_panel_closed(from: TownBuildingView) -> void:
 		from.grab_focus()
 
 
-## How much waits to be collected at the board and in the Castle.
+## How much waits at the board and in the Castle: medals and unread stories.
 func _refresh_badges() -> void:
 	_bounty_view.set_waiting(GBountyBoard.done_count())
-	_town_views[&"castle"].set_waiting(GAchievements.waiting_count())
+	_town_views[&"castle"].set_waiting(GAchievements.waiting_count() + GEncyclopedia.get_unread().size())
 
 
 func _on_trophy_raised(_boss_id: StringName, _metal: int) -> void:
@@ -638,7 +638,9 @@ func _show_town_info(building_id: StringName) -> void:
 	if view == null or _town_info_label == null:
 		return
 	if view.get_waiting() > 0:
-		_town_info_label.text = tr("SANCTUARY_CASTLE_INFO_MEDALS") % view.get_waiting()
+		var medals: int = GAchievements.waiting_count()
+		_town_info_label.text = tr("SANCTUARY_CASTLE_INFO_MEDALS") % medals if medals > 0 \
+				else tr("SANCTUARY_CASTLE_INFO_LORE") % GEncyclopedia.get_unread().size()
 		return
 	_town_info_label.text = tr("SANCTUARY_BUILDING_INFO") % [tr(view.building.name_key), view.tier,
 		roundi(view.score * 100.0), tr(view.building.hint_key)]

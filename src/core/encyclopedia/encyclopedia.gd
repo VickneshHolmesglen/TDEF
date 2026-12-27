@@ -22,6 +22,11 @@ extends Node
 ## own stated collision-safety guarantee) — a `constellation_rune`'s
 ## `rune_id` and a `tarot_rune`'s `rune_id` can never collide even if they
 ## reuse the same string, since they land in different ledger keys.
+##
+## Map stories (map-lore spec 2026-12-28) are the seventh category, `lore`. They
+## have no discovery event of their own: a win is checked against MapLore's
+## rules, and a loaded save is given the pages its records have already earned.
+## Only they have an unread mark.
 
 ## `save-persistence.md`'s own authoritative table — the highest (last)
 ## restore order of any currently-registered system, since Encyclopedia's
@@ -32,9 +37,16 @@ const RESTORE_ORDER: int = 35
 ## exactly `{category: String, entry_id: String, discovered_at: int}` —
 ## Core Rule 2's own "3 fields, no more, no fewer" data model.
 var _ledger: Dictionary[String, Dictionary] = {}
+## Lore pages found and not opened yet, by entry id.
+var _unread: Array[String] = []
+
+## Defaults to the autoload; tests inject their own.
+var mission_select: MissionSelect = null
 
 
 func _ready() -> void:
+	if mission_select == null:
+		mission_select = GMissionSelect
 	GSavePersistence.register(self, RESTORE_ORDER)
 	_connect_events()
 
@@ -52,6 +64,8 @@ func _connect_events() -> void:
 	GEventBus.creature_acquired.connect(_on_creature_acquired)
 	GEventBus.creature_bred.connect(_on_creature_bred)
 	GEventBus.tech_unlocked.connect(_on_tech_unlocked)
+	GEventBus.mission_completion_recorded.connect(_on_mission_completion_recorded)
+	GEventBus.sanctuary_state_restored.connect(_on_sanctuary_state_restored)
 
 
 func _disconnect_events() -> void:
@@ -69,6 +83,8 @@ func _disconnect_events() -> void:
 		GEventBus.creature_bred.disconnect(_on_creature_bred)
 	if GEventBus.tech_unlocked.is_connected(_on_tech_unlocked):
 		GEventBus.tech_unlocked.disconnect(_on_tech_unlocked)
+	GEventBus.mission_completion_recorded.disconnect(_on_mission_completion_recorded)
+	GEventBus.sanctuary_state_restored.disconnect(_on_sanctuary_state_restored)
 
 
 func _on_skill_unlocked(skill_id: String, _source_tower_id: int) -> void:
@@ -102,12 +118,44 @@ func _on_tech_unlocked(tech_id: String, _tech_category: String) -> void:
 	_try_add_entry("tech", tech_id)
 
 
+func _on_mission_completion_recorded(mission_id: String, _tier: int) -> void:
+	_add_earned_lore(mission_id)
+
+
+## Saves from before the stories existed get the pages they have earned, quietly.
+func _on_sanctuary_state_restored(_save_slot: int) -> void:
+	for entry: MissionEntry in MapLore.maps():
+		_add_earned_lore(entry.mission_id, false)
+
+
+func _add_earned_lore(mission_id: String, announce: bool = true) -> void:
+	var entry: MissionEntry = GGameDataRegistry.get_mission_entry(mission_id)
+	if entry == null or entry.campaign_order <= 0:
+		return
+	for page: int in MapLore.Page.values():
+		var entry_id: String = MapLore.page_id(mission_id, page)
+		if is_discovered(MapLore.CATEGORY, entry_id) or not MapLore.is_earned(mission_select, mission_id, page):
+			continue
+		_unread.append(entry_id)
+		_try_add_entry(MapLore.CATEGORY, entry_id, announce)
+
+
+## The lore pages the player has not opened yet, oldest first.
+func get_unread() -> Array[String]:
+	return _unread.duplicate()
+
+
+## The player has seen this lore page.
+func mark_read(entry_id: String) -> void:
+	_unread.erase(entry_id)
+
+
 ## The single insert path every inbound handler funnels through — this is
 ## where Core Rule 3's duplicate suppression and Core Rule 4's emission
 ## contract both live. A repeat call for an already-`DISCOVERED`
 ## `(category, entry_id)` is a no-op: no duplicate entry, no mutated
 ## `discovered_at`, and `encyclopedia_entry_added` does not re-fire.
-func _try_add_entry(category: String, entry_id: String) -> void:
+func _try_add_entry(category: String, entry_id: String, announce: bool = true) -> void:
 	var key: String = "%s:%s" % [category, entry_id]
 	if _ledger.has(key):
 		return
@@ -116,11 +164,12 @@ func _try_add_entry(category: String, entry_id: String) -> void:
 		"entry_id": entry_id,
 		"discovered_at": int(Time.get_unix_time_from_system()),
 	}
-	GEventBus.encyclopedia_entry_added.emit(category, entry_id)
+	if announce:
+		GEventBus.encyclopedia_entry_added.emit(category, entry_id)
 
 
 ## Core Rule 2's read-only query contract. Returns all entries, or only
-## those in `category` if provided — generic across all 6 categories, no
+## those in `category` if provided — generic across all 7 categories, no
 ## per-category special-casing.
 func get_entries(category: String = "") -> Array[Dictionary]:
 	if category == "":
@@ -143,10 +192,9 @@ func get_save_key() -> String:
 
 
 ## Story 005: serializes the full ledger. Fresh-install default (Edge
-## Cases): an empty ledger produces `{"entries": []}`, not a special-cased
-## branch.
+## Cases): an empty ledger produces no entries, not a special-cased branch.
 func get_save_data() -> Dictionary:
-	return {"entries": _ledger.values()}
+	return {"entries": _ledger.values(), "unread_lore": _unread.duplicate()}
 
 
 ## Story 005, AC-15a: restore never re-fires any of the 7 inbound discovery
@@ -173,7 +221,14 @@ func restore_save_data(data: Dictionary) -> bool:
 			"discovered_at": int(entry.discovered_at),
 		}
 
+	# Missing before 2026-12-28.
+	var unread: Array[String] = []
+	for entry_id: Variant in data.get("unread_lore", []):
+		if entry_id is String and new_ledger.has("%s:%s" % [MapLore.CATEGORY, entry_id]):
+			unread.append(entry_id)
+
 	_ledger = new_ledger
+	_unread = unread
 	return true
 
 
@@ -181,6 +236,7 @@ func restore_save_data(data: Dictionary) -> bool:
 ## `restore_save_data({"entries": []})`.
 func reset_to_defaults() -> void:
 	_ledger.clear()
+	_unread.clear()
 
 
 ## Test/inspection accessor.

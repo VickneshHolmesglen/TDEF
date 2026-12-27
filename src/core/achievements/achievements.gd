@@ -323,7 +323,8 @@ func _read_standing(announce: bool = true) -> void:
 	_raise(ENDLESS_WAVE, endless, announce)
 	_raise(OBJECTIVES, objectives, announce)
 	_raise(SPECIES, encyclopedia.get_category_count("creature"), announce)
-	_raise(DISCOVERIES, encyclopedia.get_entries().size(), announce)
+	# Map stories come from wins, which have achievements of their own.
+	_raise(DISCOVERIES, encyclopedia.get_entries().size() - encyclopedia.get_category_count(MapLore.CATEGORY), announce)
 	var works: int = 0
 	for tech_id: StringName in GGameDataRegistry.get_all_tech_nodes():
 		works += int(defense_building.is_tech_unlocked(tech_id))

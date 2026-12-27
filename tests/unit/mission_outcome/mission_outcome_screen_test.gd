@@ -323,3 +323,12 @@ func test_mission_outcome_names_tower_looks_earned_in_this_attempt_only() -> voi
 	assert_array(Array(_screen.outcome_lines(MissionOutcomeScreen.Mode.DEFEAT))).contains(["New tower look: Storm Turret: Mossgrown"])
 	_screen._on_mission_launched("the_gap", PackedStringArray(), 1)
 	assert_array(Array(_screen.outcome_lines(MissionOutcomeScreen.Mode.DEFEAT))).not_contains(["New tower look: Storm Turret: Mossgrown"])
+
+
+func test_a_found_map_story_is_named_until_the_next_launch() -> void:
+	GEventBus.encyclopedia_entry_added.emit(MapLore.CATEGORY, "the_gap/place")
+	GEventBus.encyclopedia_entry_added.emit("tech", "tech_treasury_1")
+	var line: String = "New in the Encyclopedia: The Last Mile"
+	assert_array(Array(_screen.outcome_lines(MissionOutcomeScreen.Mode.VICTORY))).contains([line])
+	_screen._on_mission_launched("the_gap", PackedStringArray(), 1)
+	assert_array(Array(_screen.outcome_lines(MissionOutcomeScreen.Mode.VICTORY))).not_contains([line])

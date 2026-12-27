@@ -5,7 +5,8 @@ extends TownPanel
 ## four tabs of six, each with its medal, what the next one asks for and how far
 ## along it is. One button pays every medal that waits. A fifth tab holds the
 ## lifetime numbers (RecordsPage, records spec 2026-12-27), a sixth the looks
-## towers have earned (TowerLooksPage, tower-looks spec 2026-12-28).
+## towers have earned (TowerLooksPage, tower-looks spec 2026-12-28), a seventh
+## the maps' stories (LorePage, map-lore spec 2026-12-28).
 ##
 ## Example:
 ##   var panel := HallOfDeedsPanel.new()
@@ -26,7 +27,8 @@ const TAB_KEYS: Array[String] = ["ACHV_TAB_BATTLE", "ACHV_TAB_HERO", "ACHV_TAB_C
 ## The tabs after the categories.
 const RECORDS_TAB: int = 4
 const TOWERS_TAB: int = 5
-const PAGE_KEYS: Dictionary[int, String] = {RECORDS_TAB: "RECORDS_TAB", TOWERS_TAB: "TOWER_SKIN_TAB"}
+const LORE_TAB: int = 6
+const PAGE_KEYS: Dictionary[int, String] = {RECORDS_TAB: "RECORDS_TAB", TOWERS_TAB: "TOWER_SKIN_TAB", LORE_TAB: "LORE_TAB"}
 
 ## Defaults to the GAchievements autoload.
 var achievements: Achievements = null
@@ -36,6 +38,7 @@ var _tabs: Array[Button] = []
 var _grid: GridContainer = null
 var _records: RecordsPage = null
 var _looks: TowerLooksPage = null
+var _lore: LorePage = null
 var _count_label: Label = null
 var _hint: Label = null
 var _collect_button: Button = null
@@ -48,8 +51,10 @@ func _ready() -> void:
 	super._ready()
 
 
-## Opens at the first tab with a medal to collect.
+## Opens at the first tab with a medal to collect, else at an unread story.
 func open() -> void:
+	if not GEncyclopedia.get_unread().is_empty():
+		_category = LORE_TAB
 	for category: int in TAB_KEYS.size():
 		if achievements.waiting_count(category) > 0:
 			_category = category
@@ -85,6 +90,10 @@ func _build() -> void:
 	_looks = TowerLooksPage.new()
 	_looks.achievements = achievements
 	column.add_child(_looks)
+	_lore = LorePage.new()
+	_lore.achievements = achievements
+	_lore.page_read.connect(_refresh_tabs)
+	column.add_child(_lore)
 	var bottom := HBoxContainer.new()
 	bottom.custom_minimum_size.y = BOTTOM_HEIGHT  # the panel keeps its place when Collect goes
 	bottom.add_theme_constant_override("separation", 16)
@@ -104,7 +113,7 @@ func _build() -> void:
 	bottom.add_child(_collect_button)
 
 
-## Switches to one of the tabs (an AchievementResource.Category, RECORDS_TAB or TOWERS_TAB).
+## Switches to one of the tabs (an AchievementResource.Category, RECORDS_TAB, TOWERS_TAB or LORE_TAB).
 func show_category(category: int) -> void:
 	_category = category
 	_refresh()
@@ -114,23 +123,19 @@ func _refresh() -> void:
 	_clear()
 	var catalog: AchievementCatalog = achievements.get_catalog()
 	_count_label.text = tr("ACHV_MEDAL_TOTAL") % [achievements.medal_count(), catalog.achievements.size() * Achievements.MEDAL_COUNT]
-	for category: int in _tabs.size():
-		var waiting: int = achievements.waiting_count(category)
-		_tabs[category].text = tr(PAGE_KEYS[category] if PAGE_KEYS.has(category) else TAB_KEYS[category]) + (" (%d)" % waiting if waiting > 0 else "")
-		for state: String in ["normal", "hover"]:
-			if category == _category:
-				_tabs[category].add_theme_stylebox_override(state, ShellChromeStyle.skin_button(&"active"))
-			else:
-				_tabs[category].remove_theme_stylebox_override(state)
 	_grid.visible = not PAGE_KEYS.has(_category)
 	_records.visible = _category == RECORDS_TAB
 	_looks.visible = _category == TOWERS_TAB
+	_lore.visible = _category == LORE_TAB
 	if _category == RECORDS_TAB:
 		_records.fill()
 		_hint.text = tr("RECORDS_HINT")
 	elif _category == TOWERS_TAB:
 		_looks.fill()
 		_hint.text = tr("TOWER_SKIN_HINT")
+	elif _category == LORE_TAB:
+		_lore.fill()
+		_hint.text = tr("LORE_HINT")
 	else:
 		for achievement: AchievementResource in catalog.in_category(_category as AchievementResource.Category):
 			_grid.add_child(_card(achievement))
@@ -138,6 +143,19 @@ func _refresh() -> void:
 	var gold: int = achievements.waiting_gold()
 	_collect_button.visible = gold > 0
 	_collect_button.text = tr("ACHV_COLLECT") % gold
+	_refresh_tabs()
+
+
+## Marks the open tab and counts what waits behind each.
+func _refresh_tabs() -> void:
+	for category: int in _tabs.size():
+		var waiting: int = GEncyclopedia.get_unread().size() if category == LORE_TAB else achievements.waiting_count(category)
+		_tabs[category].text = tr(PAGE_KEYS[category] if PAGE_KEYS.has(category) else TAB_KEYS[category]) + (" (%d)" % waiting if waiting > 0 else "")
+		for state: String in ["normal", "hover"]:
+			if category == _category:
+				_tabs[category].add_theme_stylebox_override(state, ShellChromeStyle.skin_button(&"active"))
+			else:
+				_tabs[category].remove_theme_stylebox_override(state)
 
 
 func _clear() -> void:
@@ -146,6 +164,7 @@ func _clear() -> void:
 		card.queue_free()
 	_records.clear()
 	_looks.clear()
+	_lore.clear()
 
 
 func _card(achievement: AchievementResource) -> Control:
