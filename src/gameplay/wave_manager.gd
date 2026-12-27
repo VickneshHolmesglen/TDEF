@@ -87,6 +87,10 @@ var _enemies_alive: int = 0         # clamped >= 0
 var _all_spawns_fired: bool = false
 var _templates_ready: bool = false
 var _spawn_active: bool = false     # set false to cancel spawn coroutine
+## Bumped whenever spawning stops or restarts. A delayed spawn left over from an
+## abandoned mission can wake during another WAVE_ACTIVE phase: the phase check
+## alone can't tell the two apart.
+var _spawn_generation: int = 0
 
 ## Story 005 (rebuild-gate-waves-2plus): Rule 22 secondary gate, analogous to
 ## `_templates_ready` but for waves 2+. Set `true` by `_check_rebuild_gate()`
@@ -425,6 +429,7 @@ func _enter_wave_active() -> void:
 	_enemies_alive = 0
 	_all_spawns_fired = false
 	_spawn_active = true
+	_spawn_generation += 1
 	_round_robin_counter = 0  # Rule 10f (Story 007): wave-scoped, not mission-scoped
 	# Code review fix (Story 003): _wave_clear_fired was previously only reset
 	# per-mission (_reset_all_state(), Story 006) — never per-wave. Since this
@@ -699,11 +704,13 @@ func _on_path_invalidated(_affected_cells: Array) -> void:
 # =============================================================================
 
 func _run_spawn_sequence() -> void:
+	var generation: int = _spawn_generation
 	if _wave_index == 1 and not _templates_ready:
 		await GEventBus.templates_ready
 		if not is_instance_valid(self): return
 		if not _spawn_active: return
 		if _phase != Phase.WAVE_ACTIVE: return
+		if generation != _spawn_generation: return
 
 	# Story 005: waves-2+ gate, mutually exclusive with the wave-1 gate above —
 	# _wave_index == 1 never reaches this branch, and vice versa (wave 1's
@@ -715,6 +722,7 @@ func _run_spawn_sequence() -> void:
 		if not is_instance_valid(self): return
 		if not _spawn_active: return
 		if _phase != Phase.WAVE_ACTIVE: return
+		if generation != _spawn_generation: return
 		# Early-fire guard (per the GDD's explicit wording): if
 		# `path_invalidated` already fired during the PRE_WAVE countdown,
 		# before this coroutine started, `_on_path_invalidated()` (a normal,
@@ -736,7 +744,7 @@ func _run_spawn_sequence() -> void:
 		# throw an error.
 
 	for entry: WaveSpawnEntry in _wave_spawn_entries:
-		if not _spawn_active: return
+		if not _spawn_active or generation != _spawn_generation: return
 		if entry.pre_delay > 0.0:
 			# process_always: false (ADR-0014) — without this, the timer ignores
 			# SceneTree.paused and keeps firing scheduled spawns while "paused".
@@ -744,12 +752,14 @@ func _run_spawn_sequence() -> void:
 			if not is_instance_valid(self): return
 			if not _spawn_active: return
 			if _phase != Phase.WAVE_ACTIVE: return
+			if generation != _spawn_generation: return
 		var spawn_cell: Vector2i = _resolve_spawn_cell(entry)
 		if entry.swarm_count > 0:
 			await _release_swarm(entry, spawn_cell)
 			if not is_instance_valid(self): return
 			if not _spawn_active: return
 			if _phase != Phase.WAVE_ACTIVE: return
+			if generation != _spawn_generation: return
 			continue
 		_request_spawn(entry, spawn_cell)
 
@@ -773,6 +783,7 @@ const SWARM_SPAWN_INTERVAL: float = 0.085
 ## `entry.swarm_count` swarmling spawn requests at `spawn_cell`,
 ## SWARM_SPAWN_INTERVAL apart. Stops early when the wave is cancelled.
 func _release_swarm(entry: WaveSpawnEntry, spawn_cell: Vector2i) -> void:
+	var generation: int = _spawn_generation
 	GEventBus.swarm_released.emit(_wave_index, entry.monster_id, entry.swarm_count)
 	for i: int in entry.swarm_count:
 		if i > 0:
@@ -780,6 +791,7 @@ func _release_swarm(entry: WaveSpawnEntry, spawn_cell: Vector2i) -> void:
 			if not is_instance_valid(self): return
 			if not _spawn_active: return
 			if _phase != Phase.WAVE_ACTIVE: return
+			if generation != _spawn_generation: return
 		_request_spawn(entry, spawn_cell)
 
 # =============================================================================
@@ -969,8 +981,11 @@ func _on_mission_launched(mission_id: String, modifiers: PackedStringArray, diff
 ## elsewhere in this file (never a bare disconnect() — double-disconnecting
 ## an already-disconnected signal pushes an error).
 func _reset_all_state() -> void:
+	_spawn_active = false
+	_spawn_generation += 1
 	_stop_phase_timers()
 	_wave_index = 0
+	_wave_reward_scalar = 1.0
 	_round_robin_counter = 0
 	_enemies_alive = 0
 	_all_spawns_fired = false

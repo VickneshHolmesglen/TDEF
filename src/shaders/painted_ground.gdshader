@@ -13,15 +13,15 @@ uniform vec2 mask_size = vec2(1024.0, 768.0);
 uniform float z_stretch = 1.0;
 uniform vec3 tier_low : source_color = vec3(0.37, 0.62, 0.27);
 uniform vec3 tier_high : source_color = vec3(0.86, 0.95, 0.6);
-uniform vec3 side_shade : source_color = vec3(0.70, 0.76, 0.86);
+uniform vec3 side_shade : source_color = vec3(0.64, 0.73, 0.91);
 uniform vec3 lane_color : source_color = vec3(0.94, 0.81, 0.56);
 uniform vec3 stone_color : source_color = vec3(0.82, 0.80, 0.74);
 uniform vec3 patch_tint : source_color = vec3(1.0, 1.0, 0.85);
 uniform float level_height = 32.0;   // 2D px per height level
 uniform float max_level = 2.0;
-uniform float rim_strength = 0.3;
-uniform float grain = 0.1;
-uniform float patch_strength = 0.35;
+uniform float rim_strength = 0.23;
+uniform float grain = 0.065;
+uniform float patch_strength = 0.26;
 
 varying vec2 map_pos;
 varying float world_y;

@@ -135,6 +135,11 @@ var _lookup: Dictionary[StringName, AudioCueEntry] = {}
 ## `_ready()`, never resized at runtime.
 var _players: Array[AudioStreamPlayer] = []
 var _next_player_index: int = 0
+var _voices: Dictionary[AudioStreamPlayer, int] = {}
+var _families: Dictionary[AudioStreamPlayer, StringName] = {}
+var _priorities: Dictionary[AudioStreamPlayer, int] = {}
+# Independent random stream keeps sound variation out of combat rolls.
+var _variation: RandomNumberGenerator = RandomNumberGenerator.new()
 
 ## Story 004 (Ducking and Voice Limiting): registers a voice against its
 ## family's cap on every dispatch. Wiring this into the live dispatch path
@@ -169,6 +174,8 @@ func _ready() -> void:
 	_connect_all_events()
 	_build_player_pool()
 	_create_ui_binder()
+	voice_limiter.sidechain_started.connect(set_process.bind(true))
+	set_process(false)  # only runs for a live ducking envelope or a waiting hurt cue
 
 
 ## Auto-hooks every button in the tree for click/confirm/cancel/denial cues. `PROCESS_MODE_ALWAYS` so
@@ -193,6 +200,7 @@ func _build_player_pool() -> void:
 		var player := AudioStreamPlayer.new()
 		player.name = "CuePlayer%d" % i
 		add_child(player)
+		player.finished.connect(_release_player.bind(player))
 		_players.append(player)
 
 
@@ -204,9 +212,15 @@ func _build_player_pool() -> void:
 func _process(delta: float) -> void:
 	voice_limiter.tick_sidechain(delta)
 	flush_pending_hurt()
+	if _pending_hurt.is_empty() \
+			and voice_limiter.get_sidechain_state(VoiceLimiter.SFX_TO_AMBIENT) == VoiceLimiter.SidechainState.RESTING \
+			and voice_limiter.get_sidechain_state(VoiceLimiter.UI_TO_MUSIC_AND_SFX) == VoiceLimiter.SidechainState.RESTING:
+		set_process(false)
 
 
 func _exit_tree() -> void:
+	for player: AudioStreamPlayer in _players:
+		_release_player(player)
 	for i in range(_connected_signals.size()):
 		if _connected_signals[i].is_connected(_connected_callables[i]):
 			_connected_signals[i].disconnect(_connected_callables[i])
@@ -353,6 +367,7 @@ func _on_monster_hit(entity_id: int, world_position: Vector2, amount: int) -> vo
 	if _pending_hurt.is_empty():
 		_pending_hurt_frame = Engine.get_process_frames()
 	_pending_hurt[entity_id] = world_position
+	set_process(true)  # _process flushes it
 
 
 ## Plays the queued yelps of monsters that survived their heavy hit (deaths erase theirs), from
@@ -696,15 +711,29 @@ func dispatch_cue(event_name: StringName, distance: float = 0.0) -> void:
 	if entry.spatial:
 		effective_volume = base_volume * _world_space_attenuation(distance)
 
+	var player: AudioStreamPlayer = null
 	_last_dispatch_voice_id = -1
-	if entry.polyphony_group != &"":
+	if entry.stream != null and not _players.is_empty() and effective_volume > 0.0:
+		player = _choose_player(entry)
+		if player != null:
+			_release_player(player)
+			player.stop()
+	if (player != null or entry.stream == null or _players.is_empty()) and entry.polyphony_group != &"":
 		_last_dispatch_voice_id = voice_limiter.trigger_voice(entry.polyphony_group)
+		var stolen: int = voice_limiter.get_last_stolen_voice_id()
+		if stolen >= 0:
+			var owner: AudioStreamPlayer = _voices.find_key(stolen) as AudioStreamPlayer
+			if owner != null:
+				owner.stop()
+				_release_player(owner)
 		var total_active_voices: int = voice_limiter.get_total_active_voice_count()
 		effective_volume = VoiceLimiter.compute_ducked_volume(effective_volume, total_active_voices)
 
-	if entry.bus == &"SFX":
+	var audible: bool = player != null or entry.stream == null or _players.is_empty()
+	if audible and entry.bus == &"SFX":
 		voice_limiter.trigger_sidechain(VoiceLimiter.SFX_TO_AMBIENT)
-	elif entry.bus == &"UI" and not get_tree().paused:
+	elif audible and entry.bus == &"UI" and not get_tree().paused:
+		set_process(true)
 		# While paused the duck envelope cannot advance (_process is frozen) and Music/SFX are already
 		# ducked by the pause controller, so arming it would only dip the mix after resume.
 		voice_limiter.trigger_sidechain(VoiceLimiter.UI_TO_MUSIC_AND_SFX)
@@ -714,53 +743,73 @@ func dispatch_cue(event_name: StringName, distance: float = 0.0) -> void:
 	_last_effective_volume_linear = effective_volume
 	_dispatch_count += 1
 
-	if entry.stream != null:
-		_play_stream(entry, effective_volume)
+	if player != null:
+		_play_stream(player, entry, effective_volume)
+	elif entry.stream == null and _last_dispatch_voice_id >= 0:
+		# Preserve routing diagnostics for silent cue maps without permanently
+		# inflating the number of sounding voices.
+		voice_limiter.release_voice.call_deferred(entry.polyphony_group, _last_dispatch_voice_id)
 
 
-## Plays `entry.stream` on a pooled `AudioStreamPlayer` — prefers the first
-## currently-idle player (checked in round-robin cursor order, so repeated
-## calls spread load evenly rather than always favoring `_players[0]`); if
-## every player in the pool is already playing, takes the cursor's current
-## player anyway rather than dropping the cue. Because the cursor always
-## advances on every dispatch regardless of which branch ran, this
-## approximates `VoiceLimiter`'s own oldest-voice-steal policy (Core Rule 5)
-## without tracking exact per-voice start times — good enough for a pool this
-## small, and consistent with "the newest trigger is never silently dropped."
-## `effective_volume` is linear (already includes Formula F2 spatial
-## attenuation and Formula F1 polyphony ducking, computed by the caller) —
-## converted to dB here, the one place this class talks to `AudioStreamPlayer`
-## directly.
-func _play_stream(entry: AudioCueEntry, effective_volume: float) -> void:
-	if _players.is_empty():
-		return  # _build_player_pool() hasn't run yet (e.g. a test that never add_child()s this node) — dispatch_cue() still ran its real routing/ducking math above, only playback is skipped.
+func _release_player(player: AudioStreamPlayer) -> void:
+	if _voices.has(player):
+		voice_limiter.release_voice(_families[player], _voices[player])
+		_voices.erase(player)
+		_families.erase(player)
+	_priorities.erase(player)
 
-	var player: AudioStreamPlayer = _players[_next_player_index]
-	var found_idle: bool = false
-	for offset in range(_players.size()):
-		var candidate_index: int = (_next_player_index + offset) % _players.size()
-		if not _is_player_busy(_players[candidate_index]):
-			player = _players[candidate_index]
-			found_idle = true
+
+## Warnings the player has to hear, on top of every UI cue.
+const URGENT_CUES: Array[StringName] = [&"hero_died", &"monster_windup_warning", &"wave_countdown_warning",
+		&"boss_phase_changed", &"boss_wrath_started", &"monster_breached", &"gate_struck", &"gate_lost",
+		&"lava_vents_warned", &"flood_warned"]
+## Crowd noise: many a second in a big wave, so any of them may be dropped.
+const CROWD_PREFIXES: Array[String] = ["tower_attacked", "monster_died", "monster_hurt", "monster_grunt", "monster_footstep"]
+
+
+## 2 = always heard, 1 = normal, 0 = first to give up its player in a crowd.
+static func _priority(entry: AudioCueEntry) -> int:
+	if entry.bus == &"UI" or entry.event_name in URGENT_CUES:
+		return 2
+	for prefix: String in CROWD_PREFIXES:
+		if String(entry.event_name).begins_with(prefix):
+			return 0
+	return 1
+
+
+## Protect warnings during crowded waves and never replace a paused world cue.
+func _choose_player(entry: AudioCueEntry) -> AudioStreamPlayer:
+	var best: int = -1
+	var limit: int = _priority(entry)
+	for offset: int in range(_players.size()):
+		var index: int = (_next_player_index + offset) % _players.size()
+		var candidate: AudioStreamPlayer = _players[index]
+		if not _is_player_busy(candidate):
+			best = index
 			break
-	if not found_idle and get_tree().paused:
-		# While paused, INHERIT players are frozen mid-cue: stealing one would cut a gameplay cue that
-		# resumes on unpause. Prefer an always-processing (UI) player; fall back to the cursor player
-		# only if none exists.
-		for offset in range(_players.size()):
-			var candidate_index: int = (_next_player_index + offset) % _players.size()
-			if _players[candidate_index].process_mode == Node.PROCESS_MODE_ALWAYS:
-				player = _players[candidate_index]
-				break
-	_next_player_index = (_next_player_index + 1) % _players.size()
+		if get_tree().paused and candidate.process_mode != Node.PROCESS_MODE_ALWAYS:
+			continue
+		var priority: int = _priorities.get(candidate, 0)
+		if priority <= limit:
+			best = index
+			limit = priority - 1
+	if best == -1:
+		return null
+	_next_player_index = (best + 1) % _players.size()
+	return _players[best]
 
-	# A pooled AudioStreamPlayer pauses with its node while the tree is paused, so UI-bus cues (Pause Menu
-	# clicks, denials) need an always-processing player; gameplay cues still freeze with the tree (Core
-	# Rule 7). Set per play because the pool is shared.
+
+func _play_stream(player: AudioStreamPlayer, entry: AudioCueEntry, effective_volume: float) -> void:
+	if _last_dispatch_voice_id >= 0:
+		_voices[player] = _last_dispatch_voice_id
+		_families[player] = entry.polyphony_group
+	_priorities[player] = _priority(entry)
+	var vary: bool = _priorities[player] == 0 and entry.bus == &"SFX"
+	player.pitch_scale = _variation.randf_range(0.97, 1.03) if vary else 1.0
 	player.process_mode = Node.PROCESS_MODE_ALWAYS if entry.bus == &"UI" else Node.PROCESS_MODE_INHERIT
 	player.stream = entry.stream
 	player.bus = entry.bus
-	player.volume_db = linear_to_db(effective_volume)
+	player.volume_db = linear_to_db(effective_volume) + (_variation.randf_range(-0.8, 0.0) if vary else 0.0)
 	player.play()
 
 

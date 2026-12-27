@@ -101,6 +101,18 @@ func _kill_n_goblins(count: int) -> Array[int]:
 	return ids
 
 
+func test_late_kill_retires_id_before_next_movement_pass() -> void:
+	var ids := _kill_n_goblins(1)
+	var target: MonsterEntity = _mm._entity_lookup[ids[0]]
+	_mm._pass3_movement(0.0)
+	# A reaction lands between physics ticks, with a hit already in flight.
+	assert_bool(_mm._apply_status_damage(target, 9999.0, &"hero")).is_true()
+	assert_bool(_mm._entity_lookup.has(ids[0])).is_false()
+	assert_bool(_mm.combat_registry.is_targetable(ids[0])).is_false()
+	_mm._pass1_damage()
+	assert_int(_mm._pending_deaths.size()).is_equal(1)
+
+
 # ---------------------------------------------------------------------------
 # Threshold crossing: > DEATH_BATCH_THRESHOLD (20) deaths in one frame
 # ---------------------------------------------------------------------------

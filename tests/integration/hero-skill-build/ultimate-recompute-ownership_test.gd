@@ -120,3 +120,16 @@ func test_hero_has_no_independent_derivation_path() -> void:
 	# profile or shape from raw skill IDs).
 	GEventBus.ultimate_skill_changed.emit("totally_synthetic_id_not_in_any_table")
 	assert_str(_hero._ultimate_id).is_equal(&"totally_synthetic_id_not_in_any_table")
+
+
+func test_every_four_slot_category_profile_has_a_playable_ultimate() -> void:
+	var options: Array[String] = ["phys_cleave", "rng_volley", "elem_frostbolt", "sup_rally"]
+	var ids: Dictionary[String, bool] = {}
+	var table: UltimateComboTable = GGameDataRegistry.get_ultimate_combo_table()
+	for code: int in range(256):
+		for slot: int in 4:
+			_hero_skill_build._active_slots[slot] = options[(code >> (slot * 2)) & 3]
+		var id: String = _hero_skill_build.get_all_slot_bindings()["U"]
+		ids[id] = true
+		assert_float(table.get_cooldown_for_ultimate(StringName(id))).is_greater(0.0)
+	assert_int(ids.size()).is_equal(19)

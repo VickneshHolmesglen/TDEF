@@ -153,6 +153,11 @@ var monster_lead_source: Callable = Callable()
 ## Burrowers (2026-12-07): monster_targetable_source(entity_id) -> bool, false
 ## while the monster is underground. Injected by MissionScene; unset = all targetable.
 var monster_targetable_source: Callable = Callable()
+
+const RULES = preload("res://src/core/combat_rules.tres")
+const CombatRegistry = preload("res://src/core/monster/combat_registry.gd")
+## Bound by the mission. Standalone consumers can still use event snapshots.
+var combat_registry: CombatRegistry
 var hero_position_source: Callable = Callable()
 ## Boss towers (2026-12-27): monster_health_source(entity_id) -> float, the share
 ## of its health a monster has left. An executioner tower goes for those it can
@@ -276,39 +281,24 @@ func _tick_combat(delta: float) -> void:
 	for id: int in placed_towers:
 		var state: TowerMissionState = placed_towers[id] as TowerMissionState
 		# Aura buffs run out on time even while the tower is jammed.
-		if state.damage_buff_remaining > 0.0:
-			state.damage_buff_remaining -= delta
-			if state.damage_buff_remaining <= 0.0:
-				state.damage_buff_remaining = 0.0
-				state.damage_buff_fraction = 0.0
-		if state.haste_buff_remaining > 0.0:
-			state.haste_buff_remaining -= delta
-			if state.haste_buff_remaining <= 0.0:
-				state.haste_buff_remaining = 0.0
-				state.haste_buff_fraction = 0.0
-		if state.range_buff_remaining > 0.0:
-			state.range_buff_remaining -= delta
-			if state.range_buff_remaining <= 0.0:
-				state.range_buff_remaining = 0.0
-				state.range_buff_cells = 0
-		if state.rally_haste_remaining > 0.0:
-			state.rally_haste_remaining = maxf(0.0, state.rally_haste_remaining - delta)
-		if state.rally_damage_remaining > 0.0:
-			state.rally_damage_remaining = maxf(0.0, state.rally_damage_remaining - delta)
-		# Overcharge runs out on time even while the tower is jammed.
-		if state.overcharge_cooldown > 0.0:
-			state.overcharge_cooldown = maxf(0.0, state.overcharge_cooldown - delta)
-		if state.overcharge_remaining > 0.0:
-			state.overcharge_remaining = maxf(0.0, state.overcharge_remaining - delta)
-		if state.sabotaged_remaining > 0.0:
-			state.sabotaged_remaining = maxf(0.0, state.sabotaged_remaining - delta)
+		if not state.tick_modifiers(delta):
 			continue
 		if state.weapon.projectile_type in ["HUNT", "BROOD"]:
 			continue  # its moths or hatchlings attack
 		state.attack_timer_remaining -= delta
+		var ready_target: int = -1
+		if state.acquisition_retry >= 0.0:
+			state.acquisition_retry = maxf(0.0, state.acquisition_retry - delta)
+			if state.attack_timer_remaining > 0.0 and state.acquisition_retry <= 0.0:
+				state.acquisition_retry = RULES.tower_retry_seconds
+				# SCATTER advances on selection. Reuse this id when firing.
+				ready_target = _find_target(state)
+				if ready_target != -1:
+					state.attack_timer_remaining = 0.0
 		if state.attack_timer_remaining <= 0.0:
-			_try_attack(state)
-			state.attack_timer_remaining += 1.0 / (state.weapon.attack_speed * _haste_of(state))
+			state.acquisition_retry = -1.0 if _try_attack(state, ready_target) else RULES.tower_retry_seconds
+			state.attack_timer_remaining = maxf(-delta, state.attack_timer_remaining) \
+					+ 1.0 / (state.weapon.attack_speed * _haste_of(state))
 
 
 ## What every bonus together multiplies the tower's attack speed by.
@@ -321,11 +311,7 @@ func _physics_process(delta: float) -> void:
 	_tick_combat(delta)
 
 
-## Saboteurs (2026-12-07): jams the nearest tower to `source` whose centre is
-## within range_cells and that isn't already jammed. It stops attacking for
-## `duration` seconds. Emits tower_sabotaged and returns the tower id, or -1
-## when no tower is in reach. MonsterManager calls it via tower_sabotage_sink.
-## Example: _tower_system.sabotage_nearest_tower(monster_pos, 3.0, 3.0)
+## Saboteurs prefer nearby threats and skip towers already disabled.
 func sabotage_nearest_tower(source: Vector2, range_cells: float, duration: float) -> int:
 	var best_id: int = -1
 	var best_dist: float = INF
@@ -336,8 +322,11 @@ func sabotage_nearest_tower(source: Vector2, range_cells: float, duration: float
 		var centre: Vector2 = _tower_center(state)
 		if not WorldRange.within(source, centre, range_cells):
 			continue
-		var dist: float = source.distance_squared_to(centre)
-		if dist < best_dist:
+		# Compare distance in terms of disruption value. Standard towers
+		# retain nearest-first order, veterans and active boosts draw aggro.
+		var value: float = threat_value(id)
+		var dist: float = source.distance_squared_to(centre) / (value * value)
+		if dist < best_dist or (dist == best_dist and id < best_id):
 			best_dist = dist
 			best_id = id
 	if best_id == -1:
@@ -388,6 +377,21 @@ func smash_towers(source: Vector2, range_cells: float, damage_fraction: float, j
 			state.sabotaged_remaining = jam_seconds
 			GEventBus.tower_sabotaged.emit(id, jam_seconds, Vector2.INF)
 	return caught.size()
+
+
+## Shared weighting for saboteurs and boss scans. No scene references required.
+func threat_value(id: int) -> float:
+	var state: TowerMissionState = placed_towers.get(id) as TowerMissionState
+	if state == null:
+		return 1.0
+	var boost: float = (1.0 + state.damage_buff_fraction + _rally_damage(state)) \
+			* (1.0 + state.haste_buff_fraction + _rally_haste(state))
+	return _overcharge_mult(state) * veterancy_multiplier(state.rank) * boost
+
+
+func attack_element(id: int) -> StringName:
+	var state: TowerMissionState = placed_towers.get(id) as TowerMissionState
+	return StringName(state.weapon.element) if state != null and state.weapon != null else &""
 
 
 ## True while the tower is jammed (saboteur or boss Wrath).
@@ -1042,7 +1046,7 @@ static func terrain_range_bonus(level: int) -> int:
 ## effect proc chance are each an independent per-attack roll — a failed
 ## proc roll forwards effect_type as "" (Power effect not applied this hit),
 ## same convention as "no Power equipped at all."
-func _try_attack(state: TowerMissionState) -> void:
+func _try_attack(state: TowerMissionState, ready_target: int = -1) -> bool:
 	# tower.md Rule 5a / Support archetype state exceptions table: on
 	# attack-timer expiry a Support/AURA tower transitions straight to
 	# ATTACKING and emits tower_aura_pulse unconditionally -- no monster
@@ -1060,27 +1064,27 @@ func _try_attack(state: TowerMissionState) -> void:
 		GEventBus.tower_aura_pulse.emit(pulse)
 		_apply_aura_pulse(state)
 		state.aura_applications_this_wave += 1  # tower.md Rule 23
-		return
-	var target_id: int = _find_target(state)
+		return true
+	var target_id: int = ready_target if ready_target >= 0 else _find_target(state)
 	if target_id == -1:
 		state.idle_ticks += 1  # tower.md Rule 23 -- timer expired, no valid target
-		return
+		return false
 	if not _monster_cache.has(target_id):
 		state.idle_ticks += 1  # rare race: target vanished between selection and lookup
-		return
+		return false
 	var entry: Dictionary = _monster_cache[target_id] as Dictionary
 	var is_armored: bool = entry["is_armored"] as bool
 	var is_siege: bool = state.foundation.tier == 4
 	var is_crit: bool = _rolls_crit(state)
 	if state.weapon.projectile_type == "QUAKE":
 		_strike_around(state, target_id, is_siege, is_crit)
-		return
+		return true
 	if state.weapon.projectile_type == "ROLL":
 		_roll_boulder(state, target_id, is_crit)
-		return
+		return true
 	if state.weapon.projectile_type == "SWALLOW":
 		_lash_tongue(state, target_id, is_crit)
-		return
+		return true
 	var damage: float = _hit_damage(state, entry, is_crit)
 
 	var effect_type: String = state.power.effect_type
@@ -1119,10 +1123,10 @@ func _try_attack(state: TowerMissionState) -> void:
 		var fired: bool = _projectile_manager.fire(state.tower_id, StringName(state.weapon.projectile_type),
 				origin_world, target_id, target_world, payload)
 		if not fired:
-			return  # pool exhausted -- shot silently dropped, per ADR-0019's graceful-degradation contract
+			return true  # pool exhausted -- shot silently dropped, per ADR-0019's graceful-degradation contract
 		_record_shot(state, target_id, damage)
 		_loose_spirits(state, target_id)
-		return
+		return true
 
 	# BEAM (the only remaining projectile_type here) — unchanged: immediate,
 	# no pool involvement, no flight delay.
@@ -1131,6 +1135,7 @@ func _try_attack(state: TowerMissionState) -> void:
 	_record_shot(state, target_id, damage)
 	_apply_chain(state, target_id, damage, is_siege, is_crit)
 	_bind_shadows(state, target_id)
+	return true
 
 
 func _rolls_crit(state: TowerMissionState) -> bool:
@@ -1687,7 +1692,7 @@ func _find_lowest_hp_target(state: TowerMissionState) -> int:
 	var best_id: int = -1
 	var best_hp: float = INF
 	for entity_id: int in _candidates_in_range(state):
-		var hp: float = (_monster_cache[entity_id] as Dictionary)["hp"] as float
+		var hp: float = _target_hp(entity_id)
 		if hp < best_hp or (hp == best_hp and entity_id < best_id):
 			best_hp = hp
 			best_id = entity_id
@@ -1701,50 +1706,41 @@ func _find_highest_hp_target(state: TowerMissionState) -> int:
 	var best_id: int = -1
 	var best_hp: float = -INF
 	for entity_id: int in _candidates_in_range(state):
-		var hp: float = (_monster_cache[entity_id] as Dictionary)["hp"] as float
+		var hp: float = _target_hp(entity_id)
 		if hp > best_hp or (hp == best_hp and entity_id < best_id):
 			best_hp = hp
 			best_id = entity_id
 	return best_id
 
 
-## tower.md Rule 15 — CLOSEST_TO_GOAL: highest path_step_index (furthest
-## along path) wins. Also this system's default/fallback for any
-## unrecognized targeting_mode ("default if no Focus"). Universal tiebreaker
-## on a path_step_index tie: lowest current_hp, then lowest entity_id.
+func _target_hp(entity_id: int) -> float:
+	if combat_registry != null:
+		return combat_registry.current_hp(entity_id)
+	return float((_monster_cache[entity_id] as Dictionary)["hp"])
+
+
 func _find_closest_to_goal_target(state: TowerMissionState) -> int:
-	var best_id: int = -1
-	var best_step: int = -1
-	var best_hp: float = INF
-	for entity_id: int in _candidates_in_range(state):
-		var entry: Dictionary = _monster_cache[entity_id] as Dictionary
-		var step: int = entry.get("path_step_index", 0) as int
-		var hp: float = entry["hp"] as float
-		var better: bool = step > best_step \
-				or (step == best_step and hp < best_hp) \
-				or (step == best_step and hp == best_hp and entity_id < best_id)
-		if better:
-			best_step = step
-			best_hp = hp
-			best_id = entity_id
-	return best_id
+	return _route_target(state, true)
 
 
-## "Last" (player-set): lowest path_step_index (least far along the path)
-## wins. Tiebreak: lowest current_hp, then lowest entity_id.
 func _find_furthest_from_goal_target(state: TowerMissionState) -> int:
+	return _route_target(state, false)
+
+
+## First and Last compare distance across routes. Negating the score reverses
+## only the primary sort, preserving lower HP and lower ID as tiebreakers.
+func _route_target(state: TowerMissionState, first: bool) -> int:
 	var best_id: int = -1
-	var best_step: int = 0
+	var best_score: float = INF
 	var best_hp: float = INF
 	for entity_id: int in _candidates_in_range(state):
-		var entry: Dictionary = _monster_cache[entity_id] as Dictionary
-		var step: int = entry.get("path_step_index", 0) as int
-		var hp: float = entry["hp"] as float
-		var better: bool = best_id == -1 or step < best_step \
-				or (step == best_step and hp < best_hp) \
-				or (step == best_step and hp == best_hp and entity_id < best_id)
-		if better:
-			best_step = step
+		var distance: float = combat_registry.distance_to_goal(entity_id) if combat_registry != null \
+				else -float((_monster_cache[entity_id] as Dictionary).get("path_step_index", 0))
+		var score: float = distance if first else -distance
+		var hp: float = _target_hp(entity_id)
+		if score < best_score or (score == best_score and (hp < best_hp \
+				or (hp == best_hp and entity_id < best_id))):
+			best_score = score
 			best_hp = hp
 			best_id = entity_id
 	return best_id
@@ -1805,7 +1801,11 @@ func _candidates_in_range(state: TowerMissionState) -> Array[int]:
 	var center: Vector2 = _tower_center(state)
 	var reach: int = effective_range_of(state)
 	var blind: int = state.focus.min_range_cells
-	for entity_id: int in _monster_cache:
+	var indexed: bool = combat_registry != null and combat_registry.use_index()
+	var nearby: Array = combat_registry.nearby(center, WorldRange.radius_px(reach)) if indexed else _monster_cache.keys()
+	for entity_id: int in nearby:
+		if not _monster_cache.has(entity_id):
+			continue
 		var entry: Dictionary = _monster_cache[entity_id] as Dictionary
 		var pos: Vector2 = _monster_position(entity_id)
 		if not WorldRange.within(center, pos, reach):
@@ -1841,6 +1841,8 @@ static func prefers_flyers(foundation: FoundationComponent) -> bool:
 ## `entity_id` (optional) lets the reveal rule use the monster's live position;
 ## without it the cached cell's centre is used.
 func can_target(state: TowerMissionState, entry: Dictionary, entity_id: int = -1) -> bool:
+	if entity_id >= 0 and combat_registry != null and not combat_registry.is_targetable(entity_id):
+		return false
 	if entry.get("is_flying", false) and state.weapon.projectile_type in GROUND_ONLY_TYPES:
 		return false
 	if entity_id >= 0 and monster_targetable_source.is_valid() 			and not monster_targetable_source.call(entity_id):
@@ -1881,14 +1883,16 @@ func _on_hero_died() -> void:
 	_hero_cell = Vector2i(-1, -1)
 
 
-## tower.md Rule 15 — dispatches to the tower's own Focus.targeting_mode.
-## Also exposed as _get_best_target() below for HOMING re-acquisition
-## (currently unused — see that method's own doc comment).
 func _find_target(state: TowerMissionState) -> int:
 	var doomed: int = _find_finishable_target(state)
 	if doomed != -1:
 		return doomed
-	match state.focus.targeting_mode:
+	return _target_for_mode(state, state.focus.targeting_mode)
+
+
+## Query a mode without changing the tower's selected focus.
+func _target_for_mode(state: TowerMissionState, mode: String) -> int:
+	match mode:
 		"LOWEST_HP":
 			return _find_lowest_hp_target(state)
 		"HIGHEST_HP":
@@ -1928,28 +1932,11 @@ func finish_below(tower_id: int) -> float:
 	return state.weapon.finish_below if state != null else 0.0
 
 
-## tower.md Rule 19 (Re-acquisition architecture note): the system-level
-## method a HOMING projectile is meant to call when its original target
-## dies before impact, since _monster_cache is TowerSystem-owned state a
-## per-projectile object can't hold. NOT YET WIRED to any real caller —
-## HOMING re-acquisition-on-death itself does not exist anywhere in this
-## project yet (ProjectileVisual's own doc comment explicitly defers it,
-## tracked separately as TD-tower-005/TD-tower-006's own remediation notes
-## do not claim to close it). This method exists so the dispatch surface
-## Rule 19 requires is real and ready for whenever re-acquisition itself is
-## built — it does not, on its own, make re-acquisition happen.
+## Homing projectiles may request a mode different from the current focus.
 func _get_best_target(tower_id: int, targeting_mode: String) -> int:
 	if not placed_towers.has(tower_id):
 		return -1
-	var state: TowerMissionState = placed_towers[tower_id] as TowerMissionState
-	# Evaluate the requested mode directly rather than trusting state.focus.
-	# targeting_mode to already equal it -- callers pass targeting_mode
-	# explicitly per Rule 19's own signature, so honor what they asked for.
-	var original_mode: String = state.focus.targeting_mode
-	state.focus.targeting_mode = targeting_mode
-	var result: int = _find_target(state)
-	state.focus.targeting_mode = original_mode
-	return result
+	return _target_for_mode(placed_towers[tower_id] as TowerMissionState, targeting_mode)
 
 # ---------------------------------------------------------------------------
 # ProjectileManager-facing accessors (ADR-0019 fix, 2026-08-24)
@@ -2156,9 +2143,8 @@ func _on_monster_spawned(payload: MonsterSpawnedEvent) -> void:
 	}
 
 
-## tower.md Rule 14a: also used by CLOSEST_TO_GOAL/SPAWN_ORDER targeting and
-## the universal tiebreaker chain (Rule 15) — path_step_index is the
-## authoritative "how far along the path" signal for those.
+## Keep the cell for area effects and progress for event-only consumers.
+## Missions use the registry for continuous route distance and current HP.
 func _on_monster_cell_entered(entity_id: int, grid_cell: Vector2i, path_step_index: int) -> void:
 	if _monster_cache.has(entity_id):
 		var entry: Dictionary = _monster_cache[entity_id] as Dictionary

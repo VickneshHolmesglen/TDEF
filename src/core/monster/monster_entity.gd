@@ -30,7 +30,14 @@ var scaled_hp: float = 0.0
 var scaled_speed: float = 0.0
 
 ## Ordered path cells from spawn toward GOAL. Populated at ACTIVE transition.
-var current_path: Array[Vector2i] = []
+var current_path: Array[Vector2i] = []:
+	set(value):
+		current_path = value
+		route_tail_distances.clear()
+
+## World distance from each waypoint to the goal. Shared by all targeting
+## queries for this entity until a replacement path invalidates it.
+var route_tail_distances: PackedFloat64Array = PackedFloat64Array()
 
 ## Index of the next target cell within current_path.
 var path_step_index: int = 0
@@ -53,10 +60,9 @@ var lane_offset: float = 0.0
 
 var lifecycle_state: int = State.SPAWNING
 
-## &"hero" or &"tower" — set from last MonsterDamageTaken.source_type; forwarded in monster_died.
+## Ownership of the most recent effective HP loss, updated as a pair.
 var last_hit_source: StringName = &"tower"
-## Tower veterancy: last tower whose direct hit landed (-1 = none yet). Kept
-## through DoT ticks so a tower's burn/poison kill still credits it.
+## Non-tower and unowned hits clear any previous tower attribution.
 var last_hit_tower_id: int = -1
 
 ## Elite affix (design/quick-specs/elite-affixes-2026-11-04.md): one of
@@ -225,6 +231,9 @@ var ward_regrow_remaining: float = 0.0
 
 ## Blinker: seconds until the next blink attempt.
 var blink_cooldown_remaining: float = 0.0
+
+## Limits water conduction per monster across all attackers.
+var conduction_cooldown: float = 0.0
 
 
 ## True for a named mini-boss (WaveSpawnEntry.captain_name_key).

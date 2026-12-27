@@ -466,6 +466,10 @@ var monster_position_source: Callable = Callable()
 ## while the monster is underground. Injected by MissionScene; unset = all targetable.
 var monster_targetable_source: Callable = Callable()
 
+const CombatRegistry = preload("res://src/core/monster/combat_registry.gd")
+## Live route distance and HP, bound by the mission. Null in unit fixtures.
+var combat_registry: CombatRegistry
+
 ## Story-003 (S4-05): auto-attack cadence timer (ADR-0010 Engine Note — Timer node,
 ## not _physics_process). Built and started in _ready().
 var _attack_timer: Timer
@@ -1152,7 +1156,7 @@ func _handle_movement() -> void:
 		velocity = _roll_direction * _roll_speed()
 	else:
 		_update_sprint()
-		velocity = _input_direction.normalized() * get_effective_stat(&"move_speed")
+		velocity = _input_direction.limit_length() * get_effective_stat(&"move_speed")  # a half-tilted stick walks slower
 		if _sprinting:
 			velocity *= _tuning().sprint_speed_multiplier
 		if _input_direction != Vector2.ZERO:
@@ -1479,6 +1483,7 @@ func _update_class_proximity(delta: float) -> void:
 ## way; Hero has no distinct "victory" pose/state at MVP).
 func _on_mission_phase_changed(_previous_phase: String, new_phase: String,
 		_timestamp: float) -> void:
+	_queued_slot = -1  # a press waiting on a cooldown must not fire in the next phase
 	match new_phase:
 		"WAVE_ACTIVE":
 			_proximity_active = true
@@ -1488,6 +1493,13 @@ func _on_mission_phase_changed(_previous_phase: String, new_phase: String,
 			_proximity_active = true
 			_phase = HeroPhase.INTERMISSION
 		"SCOUT":
+			# Empty slots are not broadcast at launch: read the whole loadout, so a
+			# slot emptied since the save can't keep its old skill.
+			if is_node_ready():
+				var slots: Array[String] = GHeroSkillBuild.get_active_slots()
+				for i: int in slots.size():
+					_on_active_skill_equipped(i, slots[i])
+				_on_ultimate_skill_changed(GHeroSkillBuild.get_all_slot_bindings()["U"])
 			_proximity_active = false
 			if _primary_class != &"":
 				_class_locked = true
@@ -1680,35 +1692,34 @@ func play_throw(direction: Vector2) -> void:
 		_model.play_swing(0, direction, THROW_LEAD_SECONDS, _scenery.get_z_stretch())
 
 
-## Rule 4: target priority —
-##   (1) highest cached path_step (furthest along the route / closest to GOAL)
-##       among monsters within get_effective_stat(&"attack_range") world units of
-##       the hero's global_position (attack_range is a world-unit distance, not a
-##       cell count). The monster's live position comes from monster_position_source
-##       (gridless ranges, option C 2026-11-04); without one, the centre of its
-##       cached cell is used;
-##   (2) tie -> lower cached hp;
-##   (3) tie -> first in cache iteration order (Dictionary iteration order in
-##       GDScript 4.x is insertion order — satisfied naturally by only overwriting
-##       the current best on a strict improvement, never on an exact tie).
+## Rule 4: target priority: shortest route left to the gate, then lower current HP,
+## then first in cache order (spawn order). Without a combat registry (unit
+## fixtures) the cached path step and HP stand in. Only monsters within range of
+## the hero count: attack_range is a world-unit distance, measured to the live
+## position from monster_position_source.
 ## Returns -1 when no monster is in range. `within` (world units) replaces the
 ## stance's basic attack reach (Rule 6b), for skills with a reach of their own.
 func _select_target(within: float = -1.0) -> int:
 	var attack_range: float = within if within >= 0.0 else get_basic_attack_reach()
 	var best_id: int = -1
-	var best_step: int = -1
+	var best_distance: float = INF
 	var best_hp: float = INF
-	for entity_id: int in _monster_cache:
+	var indexed: bool = combat_registry != null and combat_registry.use_index()
+	var candidates: Array = combat_registry.nearby(global_position, attack_range) if indexed else _monster_cache.keys()
+	for entity_id: int in candidates:
+		if not _monster_cache.has(entity_id):
+			continue
 		var entry: Dictionary = _monster_cache[entity_id] as Dictionary
 		var world_pos: Vector2 = _monster_world_position(entity_id, entry["cell"] as Vector2i)
 		if global_position.distance_to(world_pos) > attack_range:
 			continue
 		if not _is_targetable(entity_id):
 			continue
-		var step: int = entry["path_step"] as int
-		var hp: float = entry["hp"] as float
-		if step > best_step or (step == best_step and hp < best_hp):
-			best_step = step
+		var distance: float = combat_registry.distance_to_goal(entity_id) if combat_registry != null \
+				else -float(entry["path_step"])
+		var hp: float = combat_registry.current_hp(entity_id) if combat_registry != null else float(entry["hp"])
+		if distance < best_distance or (distance == best_distance and hp < best_hp):
+			best_distance = distance
 			best_hp = hp
 			best_id = entity_id
 	return best_id
@@ -1716,6 +1727,8 @@ func _select_target(within: float = -1.0) -> int:
 
 ## False while the monster is underground (see monster_targetable_source).
 func _is_targetable(entity_id: int) -> bool:
+	if combat_registry != null and not combat_registry.is_targetable(entity_id):
+		return false
 	return not monster_targetable_source.is_valid() or monster_targetable_source.call(entity_id)
 
 
@@ -1870,6 +1883,8 @@ func _inject_skill_data(cooldowns: Dictionary[StringName, float]) -> void:
 ## re-deriving it from raw skill IDs (Rule 9's ownership boundary).
 func _on_active_skill_equipped(slot_index: int, skill_id: String) -> void:
 	assert(slot_index >= 0 and slot_index < 4, "Slot index must be 0-3")
+	if _queued_slot == slot_index:
+		_queued_slot = -1
 	_skill_slots[slot_index] = StringName(skill_id)
 
 

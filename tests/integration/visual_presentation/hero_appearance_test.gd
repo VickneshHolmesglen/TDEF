@@ -143,11 +143,17 @@ func test_hero_appearance_rect_host_fits_keep_aspect_centred() -> void:
 	assert_object(rect.texture).is_same(appearance.config.base_texture)
 
 
-func test_hero_scene_and_paperdoll_both_host_hero_appearance() -> void:
+func test_hero_scene_and_paperdoll_host_the_configured_appearance() -> void:
 	var hero: Node = auto_free(load("res://src/core/hero/Hero.tscn").instantiate())
 	assert_object(hero.get_node_or_null("Sprite2D/HeroAppearance")).is_not_null()
 	var runner := scene_runner("res://src/gameplay/ui/inventory_screen/InventoryScreen.tscn")
-	assert_object(runner.scene().find_child("HeroAppearance", true, false)).is_not_null()
+	var panel: Node = runner.scene().find_child("EquipmentPaperdoll", true, false)
+	assert_object(panel).is_not_null()
+	# The shipped model uses a 3D viewport. The fallback still uses gear layers.
+	if UnitModel3D.has_model(Hero.MODEL_ID):
+		assert_bool(panel.get_node_or_null("HeroPortrait3D/HeroViewport3D") is HeroViewport3D).is_true()
+	else:
+		assert_bool(panel.get_node_or_null("HeroPortrait/HeroAppearance") is HeroAppearance).is_true()
 
 
 func test_hero_appearance_config_validates() -> void:

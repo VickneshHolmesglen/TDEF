@@ -1,6 +1,4 @@
-## Tower veterancy kill attribution: MonsterManager credits a death to the last
-## tower whose direct hit landed (DoT ticks keep that credit); hero kills
-## credit no tower.
+## Kill attribution follows the lethal effect, including delayed ticks and splash.
 extends GdUnitTestSuite
 
 
@@ -90,6 +88,57 @@ func test_kill_attribution_dot_kill_keeps_the_towers_credit() -> void:
 	var m := _spawn(100.0)
 	_hit(m, 10, 0, 8)
 	_mm._pass1_damage()
-	_mm._apply_status_damage(m, 100000.0, &"tower")
+	_mm._on_tower_attacked_status(8, m.entity_id, 10.0, false, false, "burn", 1.0, 1.0, 0.0, false)
+	_hit(m, 10, 0, 9)
+	_mm._pass1_damage()
+	_mm._tick_dot_instances(m, 1.0)
 	assert_int(_mm._pending_deaths.size()).is_equal(1)
 	assert_int(_mm._pending_deaths[0].killer_tower_id).is_equal(8)
+
+
+func test_ownerless_tower_damage_does_not_inherit_previous_credit() -> void:
+	var m: MonsterEntity = _spawn(100.0)
+	_hit(m, 10, 0, 7)
+	_hit(m, 100, 0, -1)
+	_mm._pass1_damage()
+	assert_int(_mm._pending_deaths[0].killer_tower_id).is_equal(-1)
+
+
+func test_hero_equipment_poison_never_credits_previous_tower() -> void:
+	var m: MonsterEntity = _spawn(100.0)
+	_hit(m, 10, 0, 8)
+	_mm._pass1_damage()
+	_mm.apply_dot(m.entity_id, "poison", 1.0, 1.0)
+	_mm._tick_dot_instances(m, 1.0)
+	assert_str(_mm._pending_deaths[0].kill_source).is_equal("hero")
+	assert_int(_mm._pending_deaths[0].killer_tower_id).is_equal(-1)
+
+
+func test_bleed_refresh_transfers_ownership_with_the_damage_rate() -> void:
+	var m: MonsterEntity = _spawn(100.0)
+	_mm._on_tower_attacked_status(1, m.entity_id, 1.0, false, false, "bleed", 0.1, 1.0, 0.0, false)
+	_mm._on_tower_attacked_status(2, m.entity_id, 1.0, false, false, "bleed", 0.6, 1.0, 0.0, false)
+	_mm._tick_dot_instances(m, 1.0)
+	assert_int(_mm._pending_deaths[0].killer_tower_id).is_equal(2)
+
+
+func test_combust_and_splash_credit_the_triggering_tower() -> void:
+	var m: MonsterEntity = _spawn(100.0)
+	var other: MonsterEntity = _spawn(40.0)
+	_hit(other, 1, 0, 7)
+	_mm._pass1_damage()
+	_mm._on_tower_attacked_status(3, m.entity_id, 1.0, false, false, "poison", 1.0, 1.0, 0.0, false)
+	_mm._on_tower_attacked_status(4, m.entity_id, 1.0, false, false, "burn", 0.1, 1.0, 0.0, false)
+	assert_int(_mm._pending_deaths.size()).is_equal(2)
+	for death: MonsterDiedEvent in _mm._pending_deaths:
+		assert_int(death.killer_tower_id).is_equal(4)
+
+
+func test_shatter_credits_trigger_even_before_deferred_hit() -> void:
+	var m: MonsterEntity = _spawn(100.0)
+	_mm._on_tower_attacked_status(1, m.entity_id, 1.0, false, false, "slow", 0.2, 2.0, 0.0, false)
+	_mm._on_tower_attacked_status(2, m.entity_id, 220.0, false, false, "", 0.0, 0.0, 0.0, false)
+	_hit(m, 220, 0, 2)
+	_mm._pass1_damage()
+	assert_int(_mm._pending_deaths.size()).is_equal(1)
+	assert_int(_mm._pending_deaths[0].killer_tower_id).is_equal(2)

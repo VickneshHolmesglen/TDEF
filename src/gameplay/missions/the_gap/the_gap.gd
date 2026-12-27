@@ -133,6 +133,12 @@ var _selected_blueprint_id: StringName = &""
 
 
 func _ready() -> void:
+	_hero.combat_registry = _monster_manager.combat_registry
+	_tower_system.combat_registry = _monster_manager.combat_registry
+	_monster_manager.tower_threat_source = _tower_system.threat_value
+	_monster_manager.tower_element_source = _tower_system.attack_element
+	_hero.monster_position_source = _monster_manager.get_monster_world_position
+	_tower_system.monster_position_source = _monster_manager.get_monster_world_position
 	# Hero-damage spec §4.4: Damage & Status reads the Hero's armor/resists through injection
 	# (dependency injection, no service-locator lookup).
 	($DamageStatus as DamageStatus).set_hero_stats(_hero)

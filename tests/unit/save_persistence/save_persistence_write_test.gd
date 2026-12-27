@@ -24,7 +24,7 @@ func before_test() -> void:
 
 func after_test() -> void:
 	# Remove any files written during this test.
-	for path: String in [TEST_DAT, TEST_TMP, TEST_CHECKPOINT,
+	for path: String in [TEST_DAT, TEST_TMP, TEST_CHECKPOINT, TEST_CHECKPOINT + ".tmp",
 			UserDataPaths.root() + "saves/save_slot_98.dat", UserDataPaths.root() + "saves/save_slot_98.tmp"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
@@ -296,3 +296,30 @@ func test_register_save_load_round_trip_routes_data_through_real_restore_path() 
 
 	assert_int(system.restored_data.get("level", -1)).is_equal(7)
 	assert_int(system.restored_data.get("gold", -1)).is_equal(250)
+
+
+func test_failed_checkpoint_keeps_last_good_copy() -> void:
+	assert_bool(_sp._write_checkpoint(TEST_SLOT, {"level": 4})).is_true()
+	_sp._force_store_var_failure = true
+	assert_bool(_sp._write_checkpoint(TEST_SLOT, {"level": 5})).is_false()
+	assert_that(_sp._read_checkpoint_file(TEST_SLOT)).is_equal({"level": 4})
+
+
+func test_future_checkpoint_survives_recovery_and_write() -> void:
+	var file: FileAccess = FileAccess.open(TEST_CHECKPOINT, FileAccess.WRITE)
+	file.store_32(SavePersistence.CURRENT_FORMAT_VERSION + 1)
+	file.close()
+	assert_int(_sp.restore_from_checkpoint(TEST_SLOT)).is_equal(SavePersistence.LoadResult.VERSION_TOO_NEW)
+	assert_bool(_sp._write_checkpoint(TEST_SLOT, {"level": 1})).is_false()
+	assert_bool(_sp._write_slot(TEST_SLOT, {"level": 2})).is_true()
+	assert_int(_sp.load_slot(TEST_SLOT)).is_equal(SavePersistence.LoadResult.SUCCESS)
+	assert_bool(FileAccess.file_exists(TEST_CHECKPOINT)).is_true()
+
+
+func test_truncated_or_oversized_length_prefix_is_rejected() -> void:
+	var file: FileAccess = FileAccess.open(TEST_DAT, FileAccess.WRITE)
+	file.store_32(SavePersistence.CURRENT_FORMAT_VERSION)
+	file.store_32(0x7fffffff)
+	file.store_32(0)
+	file.close()
+	assert_bool(_sp._read_slot(TEST_SLOT).is_empty()).is_true()

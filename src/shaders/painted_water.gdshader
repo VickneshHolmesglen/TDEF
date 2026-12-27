@@ -4,9 +4,9 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_opaque, cull_back;
 
 uniform vec4 water_color : source_color = vec4(0.25, 0.62, 0.85, 0.9);
-uniform vec3 stroke_color : source_color = vec3(0.75, 0.92, 0.98);
+uniform vec3 stroke_color : source_color = vec3(0.83, 0.92, 0.98);
 uniform float z_stretch = 1.0;
-uniform float flow_speed = 6.0;
+uniform float flow_speed = 4.8;
 
 varying vec2 map_pos;
 

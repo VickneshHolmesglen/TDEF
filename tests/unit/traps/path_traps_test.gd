@@ -220,7 +220,10 @@ func test_damage_grows_with_the_wave() -> void:
 
 func test_a_new_mission_clears_the_lane() -> void:
 	var trap_id: int = _traps.place_trap(SPIKES, _lane(1))
-	GEventBus.mission_launched.emit("the_gap", PackedStringArray(), 1)
+	# This fixture owns only a lane. A global launch also starts WaveManager
+	# against an uninitialised mission grid and leaks unrelated scene nodes.
+	assert_bool(GEventBus.mission_launched.is_connected(_traps._on_mission_launched)).is_true()
+	_traps._on_mission_launched("the_gap", PackedStringArray(), 1)
 	assert_array(_removed).is_equal([[trap_id, false]])
 	assert_int(_traps.trap_count()).is_equal(0)
 

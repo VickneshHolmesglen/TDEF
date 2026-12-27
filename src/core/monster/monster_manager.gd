@@ -124,7 +124,7 @@ var spawning_entities: Array[MonsterEntity] = []
 var _active_monsters_next: Array[MonsterEntity] = []
 
 var _pending_damage: Array[MonsterDamageTaken] = []
-var _pending_absorbed: Dictionary = {}   # entity_id(int) -> float accumulator
+var _pending_absorbed: Dictionary[int, float] = {}
 var _pending_deaths: Array[MonsterDiedEvent] = []   ## ADR-0033 — frame-scoped, flushed each frame in Pass 4
 ## Splitter deaths queued this frame (2026-11-02). Children spawn at the start of
 ## Pass 4, BEFORE the parent's monster_died flush, so WaveManager's alive count
@@ -137,7 +137,12 @@ var _corpses: Array[Dictionary] = []
 var _corpse_clock: float = 0.0
 ## Difficulty tier of the current mission, for split children's HP scaling.
 var _current_difficulty_tier: int = 1
-var _entity_lookup: Dictionary = {}      # entity_id(int) -> MonsterEntity
+const RULES = preload("res://src/core/combat_rules.tres")
+const CombatRegistry = preload("res://src/core/monster/combat_registry.gd")
+var _entity_lookup: Dictionary[int, MonsterEntity] = {}
+## Share the existing index across all readers, including after a wave reset.
+const MonsterTactics = preload("res://src/core/monster/monster_tactics.gd")
+var combat_registry: CombatRegistry = CombatRegistry.new(_entity_lookup, remaining_path_distance)
 var _entity_id_counter: int = 0
 var _current_wave_index: int = -1
 ## Endless mode's extra HP factor (MonsterSpawnRequest.hp_mult) of the running
@@ -186,6 +191,8 @@ var gate_source: Callable = Callable()
 ## its id, or -1 when none is. Injected by MissionScene
 ## (TowerSystem.sabotage_nearest_tower); unset = saboteurs never throw.
 var tower_sabotage_sink: Callable = Callable()
+var tower_threat_source: Callable = Callable()
+var tower_element_source: Callable = Callable()
 ## Seconds a saboteur waits before looking again when no tower was in reach.
 const SABOTAGE_RETRY_SECONDS: float = 0.5
 ## Siege (2026-12-18): Callable(tower_id: int, damage: float, source: Vector2)
@@ -336,14 +343,23 @@ func _pass1_damage() -> void:
 		# identical guard (see _pass1b_status_effects()'s doc comment) --
 		# _entity_lookup can carry the same class of stale reference as
 		# active_monsters, for the same reason.
-		if entity == null or not is_instance_valid(entity) or entity.lifecycle_state == MonsterEntity.State.DEAD:
+		if not is_instance_valid(entity) or entity.lifecycle_state != MonsterEntity.State.ACTIVE:
 			continue
-		if entity.burrowed:
-			continue  # underground: a shot or skill already on its way hits dirt
+		if entity.burrowed or dmg.amount <= 0:
+			continue
+		var source: StringName
+		match dmg.source_type:
+			MonsterDamageTaken.Source.TOWER:
+				source = &"tower"
+			MonsterDamageTaken.Source.HERO:
+				source = &"hero"
+			MonsterDamageTaken.Source.TRAP:
+				source = &"trap"
+			_:
+				continue
 		var pre_hit_hp: float = entity.current_hp
 		var dealt: int = dmg.amount
-		if dmg.source_type == 0 and entity.guard_reduction > 0.0:
-			# Shield-bearer: tower hits on a guarded monster lose the guard share.
+		if source == &"tower" and entity.guard_reduction > 0.0:
 			dealt = roundi(float(dmg.amount) * (1.0 - entity.guard_reduction))
 		if entity.curl_remaining > 0.0:
 			# Curler rolled up: tower and hero hits glance off the stone ball.
@@ -357,15 +373,12 @@ func _pass1_damage() -> void:
 			var before_ward: int = dealt
 			dealt = _apply_ward(entity, dealt)
 			ward_swallowed = before_ward > 0 and dealt == 0
-		entity.current_hp -= _absorb_with_shield(entity, float(dealt) * _vulnerability_multiplier(entity))
-		if dmg.source_type == 0 and dealt > 0:
+		_remove_hp(entity, float(dealt), source, dmg.source_tower_id, true)
+		if source == &"tower" and dealt > 0:
 			_try_finish(entity, dmg.source_tower_id)
-		var lost: float = pre_hit_hp - maxf(entity.current_hp, 0.0)
+		var lost: float = pre_hit_hp - entity.current_hp
 		if entity.current_hp > 0.0 and entity.resource.is_curler():
 			_note_curl_damage(entity, float(dealt))
-		entity.last_hit_source = &"hero" if dmg.source_type == 1 else &"tower"
-		if dmg.source_type == 0 and dmg.source_tower_id >= 0:
-			entity.last_hit_tower_id = dmg.source_tower_id
 		# Player-reported 2026-08-16: floating damage numbers rendered near the
 		# boss bar instead of on the hit monster (Mission HUD's own KNOWN GAP
 		# comment) -- this is the one place monster_damage_taken's entity_id
@@ -384,17 +397,15 @@ func _pass1_damage() -> void:
 			# the visible body back along the lane; the path position is untouched.
 			entity.monster_instance.play_knockback(
 					ImpactFeedback.trauma_for_hit(float(dealt), entity.scaled_hp, dmg.is_crit))
-		if entity.current_hp <= 0.0:
-			entity.current_hp = 0.0
-			entity.lifecycle_state = MonsterEntity.State.DEAD
-			_pending_absorbed.erase(entity.entity_id)
-			_emit_death(entity, entity.last_hit_source)
-		else:
-			_after_hp_drop(entity)
-			var absorbed: float = minf(float(dealt), pre_hit_hp)
-			_pending_absorbed[entity.entity_id] = (_pending_absorbed.get(entity.entity_id, 0.0) as float) + absorbed
-		if entity.bond != null and lost > 0.0:
-			_echo_along(entity.bond, entity.entity_id, lost)
+		if lost > 0.0:
+			if not _finish_damage(entity, lost):
+				_resolve_water_hit(entity, dmg.element)
+			# The aggregate signal mixes sources and omits lethal hits. Only this
+			# exact auto-attack can claim the HP removed by its own impact.
+			if source == &"hero" and dmg.hp_resolved.has_connections():
+				dmg.hp_resolved.emit(lost)
+			if entity.bond != null:
+				_echo_along(entity.bond, entity.entity_id, lost)
 	_pending_damage.clear()
 
 
@@ -440,11 +451,10 @@ func _echo_along(bond: ShadowBond, hit_id: int, lost: float) -> void:
 		var other: MonsterEntity = _live_entity(entity_id)
 		if entity_id == hit_id or other == null or other.bond != bond or other.burrowed:
 			continue
-		other.last_hit_tower_id = bond.tower_id
 		GEventBus.shadow_echoed.emit(bond.tower_id, entity_id, minf(amount, other.current_hp))
 		if roundi(amount) > 0:
 			GEventBus.monster_damage_number_requested.emit(entity_id, other.global_position, roundi(amount), false)
-		_apply_status_damage(other, amount, &"tower")
+		_apply_status_damage(other, amount, &"tower", bond.tower_id)
 
 
 ## Bonds run out, and break when fewer than two of their monsters are left.
@@ -473,6 +483,8 @@ func _try_finish(entity: MonsterEntity, tower_id: int) -> void:
 		return
 	if entity.current_hp <= entity.scaled_hp * (finish_below_source.call(tower_id) as float):
 		entity.current_hp = 0.0
+		entity.last_hit_source = &"tower"
+		entity.last_hit_tower_id = tower_id
 		GEventBus.monster_finished.emit(entity.entity_id, entity.global_position)
 
 
@@ -497,6 +509,10 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 	# "ACTIVE -> DEAD (current_hp <= 0)" as a real transition; this method
 	# just never performed it.
 	entity.lifecycle_state = MonsterEntity.State.DEAD
+	# A status hit can land after the movement pass rebuilt the index.
+	# Retire this ID before callbacks or queued hits can see a freed node.
+	_entity_lookup.erase(entity.entity_id)
+	combat_registry.invalidate_positions()
 	if entity.carried_gold > 0:
 		# A thief killed on the run drops everything it grabbed back.
 		GEventBus.resources_changed.emit(entity.carried_gold, THIEF_RECOVERED_SOURCE)
@@ -556,7 +572,7 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 ## armor_penetration/is_crit (Tower Stats System Phase 1, 2026-08-16):
 ## irrelevant to DoT/slow application — accepted here only because GDScript
 ## requires exact signal arity match, not silently dropped extra args.
-func _on_tower_attacked_status(_tower_id: int, target_monster_id: int, damage_amount: float,
+func _on_tower_attacked_status(tower_id: int, target_monster_id: int, damage_amount: float,
 		_is_siege: bool, _is_armored: bool, effect_type: String, effect_value: float,
 		effect_duration: float, _armor_penetration: float, is_crit: bool) -> void:
 	# Elemental reactions: chill is read before this hit can add a fresh slow,
@@ -564,14 +580,14 @@ func _on_tower_attacked_status(_tower_id: int, target_monster_id: int, damage_am
 	var entity: MonsterEntity = _live_entity(target_monster_id)
 	var was_chilled: bool = entity != null and _is_chilled(entity)
 	if RECOGNIZED_DOT_EFFECTS.has(effect_type):
-		_apply_dot_effect(target_monster_id, effect_type, effect_value, effect_duration)
+		_apply_dot_effect(target_monster_id, effect_type, effect_value, effect_duration, &"tower", tower_id)
 	elif RECOGNIZED_SLOW_EFFECTS.has(effect_type):
 		_apply_slow_effect(target_monster_id, effect_value, effect_duration)
 	# Anything else (including "" — no Power effect equipped, OR a failed
 	# status_proc_chance roll as of Phase 1) is silently ignored.
 	if entity == null or entity.lifecycle_state == MonsterEntity.State.DEAD or entity.burrowed:
 		return
-	_resolve_reactions(entity, was_chilled, damage_amount, is_crit, effect_type, &"tower")
+	_resolve_reactions(entity, was_chilled, damage_amount, is_crit, effect_type, &"tower", tower_id)
 
 
 # ---------------------------------------------------------------------------
@@ -610,7 +626,23 @@ static func is_heavy_hit(damage: float, max_hp: float, is_crit: bool) -> bool:
 	return is_crit or damage >= max_hp * SHATTER_HEAVY_HP_FRACTION
 
 
-## Chilled = carries a slow without a zone source (zone slows are path traps).
+## Terrain reactions require actual HP loss. Shielded hits, misses, airborne
+## enemies and dry land cannot trigger either bonus. Existing boss resistance
+## and source-keyed slow refresh rules still apply.
+func _resolve_water_hit(entity: MonsterEntity, element: StringName) -> void:
+	if element != &"lightning" and element != &"ice" and element != &"frost":
+		return
+	if entity.resource.is_flying() or not GGrid.is_water(GGrid.world_to_cell(entity.path_anchor)):
+		return
+	if element == &"lightning":
+		if entity.conduction_cooldown <= 0.0:
+			apply_stun(entity.entity_id, RULES.shock_seconds)
+			entity.conduction_cooldown = RULES.shock_cooldown_seconds
+	else:
+		apply_zone_slow(entity.entity_id, &"water_frost", RULES.frost_slow, RULES.frost_seconds)
+
+
+## Only a direct chill primes Shatter. Trap and water slows keep their source.
 func _is_chilled(entity: MonsterEntity) -> bool:
 	for slow: ActiveSlowEffect in entity.active_slow_effects:
 		if slow.source == &"":
@@ -623,25 +655,25 @@ func _is_chilled(entity: MonsterEntity) -> bool:
 ## when the hit added burn or poison. One reaction per hit. `source` credits the
 ## reaction damage (&"tower" or &"hero"). Shared by tower hits and hero skill hits.
 func _resolve_reactions(entity: MonsterEntity, was_chilled: bool, damage: float, is_crit: bool,
-		effect_type: String, source: StringName) -> void:
+		effect_type: String, source: StringName, tower_id: int = -1) -> void:
 	if entity == null or entity.lifecycle_state == MonsterEntity.State.DEAD or entity.burrowed:
 		return
 	if was_chilled and is_heavy_hit(damage, entity.scaled_hp, is_crit):
-		_shatter(entity, damage, source)
+		_shatter(entity, damage, source, tower_id)
 	elif was_chilled and effect_type == "burn":
-		_scald(entity, source)
+		_scald(entity, source, tower_id)
 	elif effect_type == "burn" or effect_type == "poison":
-		_try_combust(entity, source)
+		_try_combust(entity, source, tower_id)
 
 
-func _shatter(entity: MonsterEntity, damage: float, source: StringName = &"tower") -> void:
+func _shatter(entity: MonsterEntity, damage: float, source: StringName = &"tower", tower_id: int = -1) -> void:
 	var bonus: float = damage * SHATTER_BONUS_SHARE
 	if bonus <= 0.0:
 		return
 	_break_chill(entity)
 	var pos: Vector2 = entity.global_position
 	GEventBus.monster_damage_number_requested.emit(entity.entity_id, pos, roundi(bonus), true)
-	_apply_status_damage(entity, bonus, source)
+	_apply_status_damage(entity, bonus, source, tower_id)
 	GEventBus.elemental_reaction.emit(REACTION_SHATTER, pos, entity.entity_id)
 
 
@@ -655,7 +687,7 @@ func _break_chill(entity: MonsterEntity) -> void:
 ## Deals `amount` to every live, unburrowed monster other than `center_entity`
 ## within `reach` world px of `pos`, with a damage number each.
 func _reaction_splash(center_entity: MonsterEntity, pos: Vector2, reach: float, amount: float,
-		source: StringName) -> void:
+		source: StringName, tower_id: int) -> void:
 	for other: MonsterEntity in active_monsters:
 		if other == center_entity or not is_instance_valid(other) or other.burrowed \
 				or other.lifecycle_state == MonsterEntity.State.DEAD:
@@ -663,10 +695,10 @@ func _reaction_splash(center_entity: MonsterEntity, pos: Vector2, reach: float, 
 		if other.global_position.distance_to(pos) > reach:
 			continue
 		GEventBus.monster_damage_number_requested.emit(other.entity_id, other.global_position, roundi(amount), false)
-		_apply_status_damage(other, amount, source)
+		_apply_status_damage(other, amount, source, tower_id)
 
 
-func _scald(entity: MonsterEntity, source: StringName = &"tower") -> void:
+func _scald(entity: MonsterEntity, source: StringName = &"tower", tower_id: int = -1) -> void:
 	var fuel: float = 0.0
 	for i: int in range(entity.active_status_effects.size() - 1, -1, -1):
 		var effect: ActiveStatusEffect = entity.active_status_effects[i]
@@ -679,12 +711,12 @@ func _scald(entity: MonsterEntity, source: StringName = &"tower") -> void:
 	var burst: float = fuel * SCALD_FUEL_MULT
 	var pos: Vector2 = entity.global_position
 	GEventBus.monster_damage_number_requested.emit(entity.entity_id, pos, roundi(burst), true)
-	_apply_status_damage(entity, burst, source)
-	_reaction_splash(entity, pos, SCALD_RADIUS_CELLS * CELL_SIZE, burst * SCALD_SPLASH_SHARE, source)
+	_apply_status_damage(entity, burst, source, tower_id)
+	_reaction_splash(entity, pos, SCALD_RADIUS_CELLS * CELL_SIZE, burst * SCALD_SPLASH_SHARE, source, tower_id)
 	GEventBus.elemental_reaction.emit(REACTION_SCALD, pos, entity.entity_id)
 
 
-func _try_combust(entity: MonsterEntity, source: StringName = &"tower") -> void:
+func _try_combust(entity: MonsterEntity, source: StringName = &"tower", tower_id: int = -1) -> void:
 	var has_burn: bool = false
 	var fuel: float = 0.0
 	for effect: ActiveStatusEffect in entity.active_status_effects:
@@ -701,15 +733,15 @@ func _try_combust(entity: MonsterEntity, source: StringName = &"tower") -> void:
 	var pos: Vector2 = entity.global_position
 	var reach: float = COMBUST_RADIUS_CELLS * CELL_SIZE
 	GEventBus.monster_damage_number_requested.emit(entity.entity_id, pos, roundi(burst), true)
-	_apply_status_damage(entity, burst, source)
-	_reaction_splash(entity, pos, reach, burst * COMBUST_SPLASH_SHARE, source)
+	_apply_status_damage(entity, burst, source, tower_id)
+	_reaction_splash(entity, pos, reach, burst * COMBUST_SPLASH_SHARE, source, tower_id)
 	GEventBus.elemental_reaction.emit(REACTION_COMBUST, pos, entity.entity_id)
 
 
 func _apply_dot_effect(target_monster_id: int, effect_type: String, effect_value: float,
-		effect_duration: float, source: StringName = &"tower") -> void:
+		effect_duration: float, source: StringName = &"tower", tower_id: int = -1) -> void:
 	if effect_type == "bleed":
-		apply_bleed(target_monster_id, effect_value, effect_duration, 1, false, source)
+		apply_bleed(target_monster_id, effect_value, effect_duration, 1, false, source, tower_id)
 		return
 	var entity: MonsterEntity = _entity_lookup.get(target_monster_id) as MonsterEntity
 	if entity == null or entity.lifecycle_state == MonsterEntity.State.DEAD:
@@ -721,6 +753,7 @@ func _apply_dot_effect(target_monster_id: int, effect_type: String, effect_value
 	effect.tick_interval_remaining = STATUS_TICK_INTERVAL
 	effect.tick_damage = (effect_value * entity.scaled_hp) / float(num_ticks)
 	effect.source = source
+	effect.source_tower_id = tower_id
 	entity.active_status_effects.append(effect)
 
 
@@ -938,7 +971,7 @@ func _live_entity(target_monster_id: int) -> MonsterEntity:
 ## damage x HAEMORRHAGE_RUPTURE_MULTIPLIER at once and the bleed ends.
 ## Example: `apply_bleed(entity_id, 0.04, 8.0, 2, true, &"hero")`
 func apply_bleed(target_monster_id: int, value_per_stack: float, duration: float, stacks_added: int,
-		can_rupture: bool, source: StringName = &"tower") -> void:
+		can_rupture: bool, source: StringName = &"tower", tower_id: int = -1) -> void:
 	var entity: MonsterEntity = _entity_lookup.get(target_monster_id) as MonsterEntity
 	if entity == null or not is_instance_valid(entity) or entity.lifecycle_state == MonsterEntity.State.DEAD:
 		return
@@ -957,11 +990,12 @@ func apply_bleed(target_monster_id: int, value_per_stack: float, duration: float
 	bleed.tick_damage = bleed.per_stack_tick * float(bleed.stacks)
 	bleed.ticks_remaining = num_ticks
 	bleed.source = source
+	bleed.source_tower_id = tower_id
 	if can_rupture and bleed.stacks >= BLEED_MAX_STACKS:
 		var burst: float = bleed.tick_damage * float(bleed.ticks_remaining) * HAEMORRHAGE_RUPTURE_MULTIPLIER
 		entity.active_status_effects.erase(bleed)
 		GEventBus.monster_damage_number_requested.emit(entity.entity_id, entity.global_position, roundi(burst), true)
-		_apply_status_damage(entity, burst, source)
+		_apply_status_damage(entity, burst, source, tower_id)
 
 
 ## Current bleed stacks on a monster (0 when none). For tests and UI.
@@ -986,7 +1020,7 @@ func _find_bleed(entity: MonsterEntity) -> ActiveStatusEffect:
 ## `reacts`: the DoT can set off an elemental reaction, as a tower's would
 ## (lava on a poisoned monster combusts, on a chilled one scalds).
 func apply_dot(target_monster_id: int, effect_type: String, effect_value: float,
-		effect_duration: float, source: StringName = &"tower", reacts: bool = false) -> void:
+		effect_duration: float, source: StringName = &"hero", reacts: bool = false) -> void:
 	if not RECOGNIZED_DOT_EFFECTS.has(effect_type):
 		return
 	var entity: MonsterEntity = _live_entity(target_monster_id) if reacts else null
@@ -1138,7 +1172,7 @@ func _tick_dot_instances(entity: MonsterEntity, delta: float) -> void:
 		if effect.tick_interval_remaining <= 0.0:
 			effect.tick_interval_remaining += STATUS_TICK_INTERVAL
 			effect.ticks_remaining -= 1
-			if _apply_status_damage(entity, effect.tick_damage, effect.source):
+			if _apply_status_damage(entity, effect.tick_damage, effect.source, effect.source_tower_id):
 				return
 		if effect.ticks_remaining <= 0:
 			entity.active_status_effects.remove_at(i)
@@ -1165,24 +1199,40 @@ func _absorb_with_shield(entity: MonsterEntity, amount: float) -> float:
 	return amount - soaked
 
 
-## Shared by DoT ticks and haemorrhage rupture: subtracts `amount`, attributes
-## the hit to `source`, handles death and boss-bar/absorb bookkeeping.
-## Returns true if the monster died.
-func _apply_status_damage(entity: MonsterEntity, amount: float, source: StringName) -> bool:
-	amount *= _vulnerability_multiplier(entity)
-	var pre_hp: float = entity.current_hp
-	entity.current_hp -= amount
+## Keep the ward's existing direct-hit rule. DoT and reaction damage bypass
+## it. Only effective health loss changes kill ownership or earns lifesteal.
+func _remove_hp(entity: MonsterEntity, amount: float, source: StringName, tower_id: int,
+		direct: bool) -> float:
+	var incoming: float = maxf(0.0, amount * _vulnerability_multiplier(entity))
+	if direct and incoming > 0.0:
+		incoming = _absorb_with_shield(entity, incoming)
+	var lost: float = minf(incoming, entity.current_hp)
+	if lost <= 0.0:
+		return 0.0
+	entity.current_hp -= lost
 	entity.last_hit_source = source
+	entity.last_hit_tower_id = tower_id if source == &"tower" else -1
+	return lost
+
+
+## Damage and status paths share the same death, boss and surviving HP rules.
+func _finish_damage(entity: MonsterEntity, lost: float) -> bool:
 	if entity.current_hp <= 0.0:
-		entity.current_hp = 0.0
-		entity.lifecycle_state = MonsterEntity.State.DEAD
 		_pending_absorbed.erase(entity.entity_id)
-		_emit_death(entity, source)
+		_emit_death(entity, entity.last_hit_source)
 		return true
 	_after_hp_drop(entity)
-	var absorbed: float = minf(amount, pre_hp)
-	_pending_absorbed[entity.entity_id] = (_pending_absorbed.get(entity.entity_id, 0.0) as float) + absorbed
+	var previous: float = _pending_absorbed.get(entity.entity_id, 0.0)
+	_pending_absorbed[entity.entity_id] = previous + lost
 	return false
+
+
+func _apply_status_damage(entity: MonsterEntity, amount: float, source: StringName,
+		tower_id: int = -1) -> bool:
+	if not is_instance_valid(entity) or entity.lifecycle_state != MonsterEntity.State.ACTIVE:
+		return false
+	var lost: float = _remove_hp(entity, amount, source, tower_id, false)
+	return lost > 0.0 and _finish_damage(entity, lost)
 
 
 func _decay_slow_instances(entity: MonsterEntity, delta: float) -> void:
@@ -1304,27 +1354,31 @@ func _pass2_boss_logic(delta: float) -> void:
 
 
 func _boss_execute_scan(entity: MonsterEntity) -> void:
+	# Do not query the grid during recovery or retarget a telegraphed attack (a monster
+	# has at most one wind-up, tower or Hero: hero-damage spec §4.2).
+	if entity.boss_attack_cooldown_remaining > 0.0 or entity.boss_attack_prepare_remaining > 0.0 \
+			or entity.hero_windup_remaining > 0.0 or entity.siege_windup_remaining > 0.0:
+		return
 	var towers: Array[int] = []
 	if entity.taunt_remaining <= 0.0:  # taunted: only the Hero will do
 		towers = _towers_in_reach(entity, entity.resource.boss_attack_range_cells)
 	var hero_in_range: bool = _hero_in_range(entity)
 	if towers.is_empty() and not hero_in_range:
 		return
-	# Only enter a wind-up when the cooldown is clear and nothing is already in flight
-	# (a monster has at most one wind-up, tower or Hero: hero-damage spec §4.2).
-	if entity.boss_attack_cooldown_remaining > 0.0:
-		return
-	if entity.boss_attack_prepare_remaining > 0.0 or entity.hero_windup_remaining > 0.0 \
-			or entity.siege_windup_remaining > 0.0:
-		return
-	# Closest target wins; the Hero only when STRICTLY closer than the closest tower (ties go to
-	# the tower), or when no tower is in range at all. With the Hero out of range this is the
-	# original tower-only behavior, unchanged.
-	if hero_in_range and (towers.is_empty()
-			or _hero_distance(entity) < entity.global_position.distance_to(_grid.get_tower_center(towers[0]))):
+	# Closest target wins, with a tower's distance divided by its threat (ranks, boosts and
+	# overcharge draw the boss). Ties go to the tower, and to the closest one.
+	var best: int = -1
+	var best_cost: float = INF
+	for id: int in towers:
+		var threat: float = tower_threat_source.call(id) if tower_threat_source.is_valid() else 1.0
+		var cost: float = entity.global_position.distance_to(_grid.get_tower_center(id)) / maxf(1.0, threat)
+		if cost < best_cost:
+			best = id
+			best_cost = cost
+	if hero_in_range and (best == -1 or _hero_distance(entity) < best_cost):
 		_begin_hero_windup(entity)
 		return
-	_begin_tower_windup(entity, towers[0])
+	_begin_tower_windup(entity, best)
 
 
 ## Seconds a boss winds up a blow at a tower: the same as its Hero wind-up.
@@ -1613,6 +1667,7 @@ func _pass3_movement(delta: float) -> void:
 		_advance_entity(entity, delta)
 	# Swap-buffer rebuild: no heap allocation, combined filter + lookup rebuild in one pass.
 	_active_monsters_next.clear()
+	combat_registry.invalidate_positions()
 	_entity_lookup.clear()
 	for e: MonsterEntity in active_monsters:
 		# An invalid entry is dropped here too -- never carried into the
@@ -1709,6 +1764,7 @@ func _begin_flee(entity: MonsterEntity) -> bool:
 ## Example: a monster 0.25 cells before a right-angle turn sits at
 ## Bezier t = 0.25, a quarter of the way round the curve, not on the sharp corner.
 func _sync_flow_position(entity: MonsterEntity) -> void:
+	combat_registry.invalidate_positions()
 	var path: Array[Vector2i] = entity.current_path
 	var n: int = path.size()
 	if n == 0 or entity.path_step_index >= n:
@@ -2314,6 +2370,7 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	_sync_flow_position(entity)
 	entity.lifecycle_state = MonsterEntity.State.ACTIVE
 	active_monsters.append(entity)
+	combat_registry.invalidate_positions()
 	_entity_lookup[entity.entity_id] = entity
 
 	var ev := MonsterSpawnedEvent.new()
@@ -2456,6 +2513,7 @@ func _on_wave_started(wave_number: int, _total_waves: int, _wave_difficulty: flo
 	# restart at wave 1, so caches elsewhere would keep them as ghost targets.
 	if not active_monsters.is_empty() or not spawning_entities.is_empty():
 		clear_all_entities()
+	combat_registry.invalidate_positions()
 	_entity_lookup.clear()
 
 
@@ -2507,6 +2565,7 @@ func clear_all_entities() -> void:
 			continue
 		_release_entity(entity)
 	spawning_entities.clear()
+	combat_registry.invalidate_positions()
 	_entity_lookup.clear()
 	for bond: ShadowBond in _bonds:
 		bond.broken = true
@@ -2612,6 +2671,8 @@ func _on_lane_switched(fork: Vector2i, _open_lane: int) -> void:
 
 
 func _on_monster_damage_taken(payload: MonsterDamageTaken) -> void:
+	if payload.source_type == MonsterDamageTaken.Source.TOWER and tower_element_source.is_valid():
+		payload.element = tower_element_source.call(payload.source_tower_id)
 	_pending_damage.append(payload)
 
 
@@ -2691,16 +2752,11 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 			_tick_swallowed(entity, delta)
 			continue  # inside a Mire Maw: nothing works in there
 		var res: MonsterResource = entity.resource
-		if res.is_healer() and entity.stun_remaining <= 0.0:
-			entity.heal_cooldown_remaining -= delta
-			if entity.heal_cooldown_remaining <= 0.0:
-				entity.heal_cooldown_remaining += res.heal_interval_seconds
-				_heal_pulse(entity)
-		elif res.is_haster() and entity.stun_remaining <= 0.0:
-			entity.heal_cooldown_remaining -= delta
-			if entity.heal_cooldown_remaining <= 0.0:
-				entity.heal_cooldown_remaining += res.haste_interval_seconds
-				_haste_pulse(entity)
+		if entity.conduction_cooldown > 0.0:
+			entity.conduction_cooldown = maxf(0.0, entity.conduction_cooldown - delta)
+		if MonsterTactics.support_ready(entity, delta):
+			var applied: bool = _heal_pulse(entity) if res.is_healer() else _haste_pulse(entity)
+			MonsterTactics.schedule_support(entity, applied)
 		if entity.haste_remaining > 0.0:
 			entity.haste_remaining = maxf(0.0, entity.haste_remaining - delta)
 		var regen: float = (_twist_regen if res.tier != 2 else 0.0) + (AFFIX_REGEN_FRACTION_PER_SECOND if entity.has_affix(&"regenerating") else 0.0)
@@ -3086,7 +3142,7 @@ func _pass2d_shield_guard() -> void:
 		if not res.is_shieldbearer() or bearer.stun_remaining > 0.0 or bearer.burrowed:
 			continue
 		var bearer_left: float = remaining_path_distance(bearer)
-		for other in active_monsters:
+		for other: MonsterEntity in _support_candidates(bearer.global_position, res.guard_radius_cells):
 			if other == bearer or not is_instance_valid(other) 					or other.lifecycle_state != MonsterEntity.State.ACTIVE 					or other.resource.is_flying() or other.burrowed:
 				continue
 			if not WorldRange.within(bearer.global_position, other.global_position, res.guard_radius_cells):
@@ -3134,15 +3190,23 @@ func _sync_heal_visuals(entity: MonsterEntity) -> void:
 	entity.monster_instance.set_heal_aura(radius, charge, entity.stun_remaining > 0.0)
 
 
-## World units a monster still has to walk along its route to the gate: to
-## its next path cell, then one CELL_SIZE per remaining step.
-## Example: a monster on the last cell's approach, 20 px out, returns 20.0.
+## Compute the fixed tail once per route. A diagonal flight segment is longer
+## than a ground step. Only the distance to the next waypoint changes per tick.
 func remaining_path_distance(entity: MonsterEntity) -> float:
 	var n: int = entity.current_path.size()
 	var k: int = entity.path_step_index
 	if k >= n:
 		return 0.0
-	return entity.path_anchor.distance_to(_grid.cell_to_world(entity.current_path[k])) 			+ float(n - 1 - k) * CELL_SIZE
+	if entity.route_tail_distances.size() != n:
+		entity.route_tail_distances.resize(n)
+		entity.route_tail_distances[n - 1] = 0.0
+		var next: Vector2 = _grid.cell_to_world(entity.current_path[n - 1])
+		for i: int in range(n - 2, -1, -1):
+			var point: Vector2 = _grid.cell_to_world(entity.current_path[i])
+			entity.route_tail_distances[i] = entity.route_tail_distances[i + 1] + point.distance_to(next)
+			next = point
+	var waypoint: Vector2 = _grid.cell_to_world(entity.current_path[k])
+	return entity.path_anchor.distance_to(waypoint) + entity.route_tail_distances[k]
 
 
 ## Share of tower damage the monster's shield-bearer guard blocks right now
@@ -3229,27 +3293,41 @@ func is_monster_targetable(entity_id: int) -> bool:
 	return not entity.burrowed
 
 
+## Share the lane index with targeting on large waves. The caller still
+## applies its specific radius, allegiance and movement restrictions.
+func _support_candidates(center: Vector2, cells: float) -> Array[MonsterEntity]:
+	if not combat_registry.use_index():
+		return active_monsters
+	var candidates: Array[MonsterEntity] = []
+	for id: int in combat_registry.nearby(center, WorldRange.radius_px(cells), true):
+		candidates.append(_entity_lookup[id])
+	return candidates
+
+
 ## Restores heal_fraction of max HP to every OTHER live monster within the
 ## healer radius (bosses included, capped at their max). A healer never heals
 ## itself: killing it first is the counter.
-func _heal_pulse(healer: MonsterEntity) -> void:
+func _heal_pulse(healer: MonsterEntity) -> bool:
+	var applied: bool = false
 	var origin: Vector2 = healer.global_position
 	var radius: int = healer.resource.heal_radius_cells
 	var fraction: float = healer.resource.heal_fraction
-	if healer.monster_instance != null and is_instance_valid(healer.monster_instance):
-		healer.monster_instance.play_heal_pulse()
-	for other in active_monsters:
+	for other: MonsterEntity in _support_candidates(origin, radius):
 		if other == healer or not is_instance_valid(other) or other.lifecycle_state != MonsterEntity.State.ACTIVE:
 			continue
-		if other.current_hp >= other.scaled_hp:
+		if other.current_hp <= 0.0 or other.current_hp >= other.scaled_hp:
 			continue
 		if not WorldRange.within(origin, other.global_position, radius):
 			continue
+		if not applied and healer.monster_instance != null and is_instance_valid(healer.monster_instance):
+			healer.monster_instance.play_heal_pulse()
+		applied = true
 		other.current_hp = minf(other.scaled_hp, other.current_hp + other.scaled_hp * fraction)
 		if other.monster_instance != null and is_instance_valid(other.monster_instance):
 			other.monster_instance.play_heal_glow()
 		if other.resource.tier == 2 or other.is_captain():
 			GEventBus.boss_hp_changed.emit(other.entity_id, other.current_hp, other.scaled_hp)
+	return applied
 
 
 ## Hastes every OTHER live monster within the drummer's radius for
@@ -3269,17 +3347,22 @@ func _vengeful_burst(dead: MonsterEntity) -> void:
 		other.haste_remaining = maxf(other.haste_remaining, AFFIX_VENGEFUL_HASTE_SECONDS)
 
 
-func _haste_pulse(drummer: MonsterEntity) -> void:
+func _haste_pulse(drummer: MonsterEntity) -> bool:
+	var applied: bool = false
 	var origin: Vector2 = drummer.global_position
 	var res: MonsterResource = drummer.resource
-	for other in active_monsters:
+	for other: MonsterEntity in _support_candidates(origin, res.haste_radius_cells):
 		if other == drummer or not is_instance_valid(other) or other.lifecycle_state != MonsterEntity.State.ACTIVE:
 			continue
 		if not WorldRange.within(origin, other.global_position, res.haste_radius_cells):
 			continue
 		var current: float = other.haste_multiplier if other.haste_remaining > 0.0 else 1.0
+		if current >= res.haste_speed_multiplier and other.haste_remaining >= res.haste_duration_seconds:
+			continue
 		other.haste_multiplier = maxf(current, res.haste_speed_multiplier)
-		other.haste_remaining = res.haste_duration_seconds
+		other.haste_remaining = maxf(other.haste_remaining, res.haste_duration_seconds)
+		applied = true
+	return applied
 
 
 ## Snapshots what a splitter brood needs (the entity is queue_free()d right

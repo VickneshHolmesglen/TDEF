@@ -390,6 +390,11 @@ func resolve_sacrifice(sacrifice_recipe_id: StringName, creature_id: int) -> boo
 		_forge_resolving = false
 		return false  # AC-20: room check strictly precedes creature consumption
 
+	var output_definition: ItemDefinitionResource = GGameDataRegistry.get_item_definition(recipe.output_base_item_id)
+	if output_definition == null or not output_definition.is_unique_instance:
+		_forge_resolving = false
+		return false
+
 	var target_item_id: int = GInventory.reserve_instance_id()
 
 	if not GMenagerie.request_sacrifice(creature_id, target_item_id):
@@ -400,10 +405,7 @@ func resolve_sacrifice(sacrifice_recipe_id: StringName, creature_id: int) -> boo
 	var species_tier: int = species.species_tier if species != null else 1
 	var quality_tier: int = sacrifice_quality_tier(species_tier)
 
-	var output_definition: ItemDefinitionResource = GGameDataRegistry.get_item_definition(recipe.output_base_item_id)
-	if output_definition == null:
-		_forge_resolving = false
-		return false
+
 
 	# recipe.output_slot uses the weapon/armor/accessory/trinket vocabulary,
 	# matching EquipmentRecipeResource.RUNE_SLOT_COUNT_FOR_SLOT's own keys.
@@ -498,31 +500,9 @@ static func material_qty(rarity: String, quality_tier: int) -> int:
 	return roundi(base_qty * TIER_DPS_MULTIPLIER[quality_tier - 1])
 
 
-## TD-craft-001/TD-defbuild-002 resolution, reused verbatim (Crafting's own
-## src/core/crafting/crafting.gd::_has_recipe_inputs()): inputs may mix
-## item_type keys (checked via has_items()) and rarity keys (checked via
-## has_items_by_rarity()) in the same Dictionary.
-## Splits `inputs` across Inventory's three cost axes, exactly as Crafting
-## does (crafting.gd _has_recipe_inputs): item_type ("Material"), rarity
-## ("Common"/"Uncommon"/"Rare"), anything else = a specific material id.
-## Fixed 2026-11-02: the specific-material axis was missing, so every recipe
-## costed in e.g. iron_plating/goblin_hide/iron_ore (all T3/T4 monster sets,
-## lurker_fang_blade, Steelwrought) checked that id as an item_type and could
-## never be discovered or crafted.
+## Use the same slot allocation as the crafting panel and final exchange.
 func _has_recipe_inputs(inputs: Dictionary) -> bool:
-	var by_item_type: Dictionary = {}
-	var by_rarity: Dictionary = {}
-	var by_material_id: Dictionary = {}
-	for key: Variant in inputs:
-		match cost_axis(key):
-			COST_AXIS_TYPE:
-				by_item_type[key] = inputs[key]
-			COST_AXIS_RARITY:
-				by_rarity[key] = inputs[key]
-			_:
-				by_material_id[key] = inputs[key]
-	return GInventory.has_items(by_item_type) and GInventory.has_items_by_rarity(by_rarity) \
-			and GInventory.has_items_by_material_id(by_material_id)
+	return GInventory.plan_payment(inputs).valid
 
 
 const COST_AXIS_TYPE: int = 0
@@ -550,31 +530,10 @@ static func spendable_amount(key: Variant) -> int:
 
 
 func _consume_recipe_inputs(inputs: Dictionary) -> void:
-	for key: Variant in inputs:
-		match cost_axis(key):
-			COST_AXIS_TYPE:
-				GInventory.consume_by_type(String(key), inputs[key])
-			COST_AXIS_RARITY:
-				GInventory.consume_by_rarity(String(key), inputs[key])
-			_:
-				GInventory.consume_by_material_id(StringName(key), inputs[key])
+	GInventory.consume_recipe(inputs)
 
 
-## Equipment Crafting Resolution (Rule 9), mirroring Crafting Rule 8 exactly —
-## synchronous, atomic, guarded by the shared _forge_resolving flag (Story
-## 015, AC-23: single-frame double-confirm rejection across all 3 operation
-## types, generalizing this story's own original AC-8/AC-9-style guard).
-## Steps:
-##   (a) re-validate _has_recipe_inputs(inputs) — stale-UI rejection (AC-8)
-##   (b) has_room_for_output() pre-check (AC-9) -- a slot the cost itself
-##       would empty counts as room (amended 2026-10-10)
-##   (c) batch-consume inputs — only after (a)/(b) both pass
-##   (d) construct the output item with rune_slot_count free empty rune slots
-##   (e) emit hero_equipment_crafted(item_id, item_type=output_slot, quality_tier)
-##       — fires ONLY if the output was fully placed
-## Returns true only on full success. Returns false on any (a)/(b) rejection
-## with zero side effects; a false after (c) succeeded but (d) failed means
-## materials WERE already spent (same caveat as Crafting's own resolve_craft()).
+## Guard all forge operations while inventory commits the item, gold and inputs.
 func resolve_craft(recipe_id: StringName) -> bool:
 	if _forge_resolving:
 		return false
@@ -585,26 +544,9 @@ func resolve_craft(recipe_id: StringName) -> bool:
 		_forge_resolving = false
 		return false
 
-	if not _has_recipe_inputs(recipe.inputs):
-		_forge_resolving = false
-		return false
-
-	var gold_cost: int = SanctuaryGold.craft_cost(recipe.quality_tier)
-	if not GSanctuaryGold.can_afford(gold_cost):
-		_forge_resolving = false
-		return false
-
-	if not has_room_for_output(recipe_id):
-		_forge_resolving = false
-		return false
-
-	_consume_recipe_inputs(recipe.inputs)
-	GSanctuaryGold.spend(gold_cost, &"forge_craft")
-
-	var output_definition: ItemDefinitionResource = GGameDataRegistry.get_item_definition(recipe.output_item_id)
-	var placed: bool = false
-	if output_definition != null:
-		placed = GInventory.add_unique_item(output_definition, {}, recipe.rune_slot_count) != -1
+	var output: ItemDefinitionResource = GGameDataRegistry.get_item_definition(recipe.output_item_id)
+	var placed: bool = output != null and output.is_unique_instance and GInventory.exchange(
+			recipe.inputs, output, 1, {}, recipe.rune_slot_count, SanctuaryGold.craft_cost(recipe.quality_tier))
 
 	if placed:
 		GEventBus.hero_equipment_crafted.emit(String(recipe.output_item_id), recipe.output_slot, recipe.quality_tier)

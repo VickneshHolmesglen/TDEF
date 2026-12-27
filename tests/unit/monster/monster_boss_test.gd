@@ -13,6 +13,7 @@ extends GdUnitTestSuite
 # ---------------------------------------------------------------------------
 
 class _StubGrid extends RefCounted:
+	var centers: Dictionary[int, Vector2] = {}
 	var towers_in_range: Array[int] = [42]  # default: one tower in range
 
 	func get_cell_type(_cell: Vector2i) -> int:
@@ -28,8 +29,8 @@ class _StubGrid extends RefCounted:
 		return towers_in_range
 
 	## Gridless reach (option C): every stub tower sits on the boss's spawn cell.
-	func get_tower_center(_id: int) -> Vector2:
-		return Vector2.ZERO
+	func get_tower_center(id: int) -> Vector2:
+		return centers.get(id, Vector2.ZERO)
 
 
 class _StubPathfinding extends RefCounted:
@@ -230,3 +231,17 @@ func test_boss_position_advances_while_attack_prepare_remaining_greater_than_zer
 		_mm._pass3_movement(DELTA)
 
 	assert_bool(boss.global_position.is_equal_approx(pos_at_prepare_start)).is_false()
+
+
+func test_boss_prioritizes_boosted_tower_and_keeps_telegraphed_target() -> void:
+	var res: MonsterResource = _make_boss_resource()
+	_mm._resource_table[res.monster_id] = res
+	var boss: MonsterEntity = _mm.spawn_monster(res.monster_id, SPAWN_CELL, 1, 1)
+	_stub_grid.towers_in_range = [1, 2]
+	_stub_grid.centers = {1: Vector2(80, 0), 2: Vector2(120, 0)}
+	_mm.tower_threat_source = func(id: int) -> float: return 2.0 if id == 2 else 1.0
+	_mm._boss_execute_scan(boss)
+	assert_int(boss.boss_locked_target_id).is_equal(2)
+	_mm.tower_threat_source = Callable()
+	_mm._boss_execute_scan(boss)
+	assert_int(boss.boss_locked_target_id).is_equal(2)

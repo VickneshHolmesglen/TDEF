@@ -1,0 +1,12 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/combat_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+tower_retry_seconds = 0.06
+support_retry_seconds = 0.25
+shock_seconds = 0.35
+shock_cooldown_seconds = 2.0
+frost_slow = 0.2
+frost_seconds = 1.25

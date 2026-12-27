@@ -108,3 +108,26 @@ func test_consume_recipe_inputs_deducts_both_halves_correctly() -> void:
 	assert_bool(GInventory.has_items({&"Material": 2})).is_true()
 	assert_bool(GInventory.has_items_by_rarity({&"Common": 3})).is_false()  # 8 of 10 Common consumed
 	assert_bool(GInventory.has_items_by_rarity({&"Common": 2})).is_true()   # 2 Common remain
+
+
+func test_same_scrap_cannot_pay_both_named_and_rarity_costs() -> void:
+	GInventory.add_stackable(GGameDataRegistry.get_item_definition(&"common_scrap"), 5)
+	var costs: Dictionary = {&"Common": 5, &"common_scrap": 1}
+	assert_bool(_crafting._has_recipe_inputs(costs)).is_false()
+	_crafting._consume_recipe_inputs(costs)
+	assert_int(GInventory.count_by_material_id(&"common_scrap")).is_equal(5)
+
+
+func test_broad_cost_leaves_specific_stack_available_even_in_reverse_order() -> void:
+	GInventory.add_stackable(GGameDataRegistry.get_item_definition(&"common_scrap"), 5)
+	GInventory.add_stackable(GGameDataRegistry.get_item_definition(PLAIN_MATERIAL_ID), 2)
+	assert_bool(GInventory.consume_recipe({&"Material": 2, &"common_scrap": 5})).is_true()
+	assert_int(GInventory.count_by_type(&"Material")).is_equal(0)
+
+
+func test_oversize_or_missing_output_does_not_debit_inputs() -> void:
+	var scrap: ItemDefinitionResource = GGameDataRegistry.get_item_definition(&"common_scrap")
+	GInventory.add_stackable(scrap, 5)
+	assert_bool(GInventory.exchange({&"Common": 2}, null, 1)).is_false()
+	assert_bool(GInventory.exchange({&"Common": 2}, scrap, 10000000)).is_false()
+	assert_int(GInventory.count_by_material_id(&"common_scrap")).is_equal(5)
