@@ -1317,3 +1317,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 3bef3803
 - Follow-ups: Found: thrown things keep the old colours, no gamepad try, looks not seen at night or on snow and lava maps, towers that share a model look alike on the tab.
+
+## 2026-12-28 06:26 done — Feed and pet the Menagerie's creatures (slice 1 of 2)
+- Item: Queue, Sanctuary and progression: "Menagerie interactions: feed and pet creatures, with reactions", slice 1. Slice 2, petting them in the town, is still open. The Hero respawn item above it is still `needs-user`.
+- Change: the Tend button is now three treats and a Pet button under the 3D figure; stroking the figure with the mouse button held pets it too. Each creature has one favourite treat to find out. The treat flies over and is eaten in three bites, and after its favourite each of the five species celebrates in its own way. The figure now breathes and looks around (the stag stands still). New: a bond, earned at most once between two missions, with three ranks that make a companion's mission ability recharge 8, 16 or 24% faster. Hearts on the cards show it. New: creature_care_view.gd, treat_icon.gd, bond_hearts.gd, creature_motions.gd, creature_care_tuning.gd, seven synthesized sounds. Spec: design/quick-specs/creature-care-2026-12-28.md.
+- Design call: a treat keeps Tend's +20 happiness with no cooldown; only bond is limited per mission, so clicking more gains nothing there. The figure went from 220 to 178 px high to fit the new rows, and the lure count moved up beside its header.
+- Saves: four optional keys per creature. Older saves load as before, with bond 0.
+- Proof: import pass run. 10 new test cases, 2 Tend button tests rewritten. 16 affected test folders run (2,055 cases): 0 failures. Live and silent in a real window at 1280x720, with creatures placed by the driver: all five species fed their favourite and petted, two rank-ups, a creature in reserve, and one petted by mouse events sent to the window. The screenshots led to lower hops, a glove that touches the back, a rank text that waits for the first bite, and a panel that no longer runs off the bottom of the screen. No script errors, only Godot's "resources still in use" note at exit.
+- Not checked: the sounds have not been listened to, no gamepad or Reduce Motion try, and what the faster companion does to difficulty is unmeasured (progression_sim.py has no companion).
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: 6f9db843
+- Follow-ups: Found: the points above, the stag's missing idle, and a treat's happiness only reaching the reward bonus when the next mission starts (as Tend did).
