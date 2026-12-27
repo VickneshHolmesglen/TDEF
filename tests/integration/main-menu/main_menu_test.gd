@@ -841,3 +841,31 @@ func test_nav_buttons_are_not_focusable_while_save_warning_is_open() -> void:
 	for path in ["ContinueButton", "NewGameButton", "LoadGameButton", "SettingsButton", "QuitButton"]:
 		var button: Control = _menu.get_node("Buttons/%s" % path)
 		assert_int(button.focus_mode).is_equal(Control.FOCUS_NONE)
+
+
+## The painting breathes in its shader (a Control's own position snaps to whole pixels),
+## and the fireflies are round lights that move every frame.
+func test_menu_ambience_breathes_and_has_glowing_fireflies() -> void:
+	# Arrange
+	var backdrop: TextureRect = auto_free(TextureRect.new())
+	var title: Control = auto_free(Control.new())
+	var buttons: VBoxContainer = auto_free(VBoxContainer.new())
+	for node: Control in [backdrop, title, buttons]:
+		add_child(node)
+	var ambience: MainMenuAmbience = auto_free(MainMenuAmbience.new())
+	add_child(ambience)
+
+	# Act
+	ambience.setup(backdrop, title, buttons)
+
+	# Assert
+	if ReduceMotion.enabled():
+		assert_object(backdrop.material).is_null()
+		return
+	assert_object((backdrop.material as ShaderMaterial).shader).is_same(MainMenuAmbience.BREATH_SHADER)
+	var flies := backdrop.get_node("Fireflies") as CPUParticles2D
+	assert_int(flies.fixed_fps).is_equal(0)
+	assert_int((flies.material as CanvasItemMaterial).blend_mode).is_equal(CanvasItemMaterial.BLEND_MODE_ADD)
+	var glow: GradientTexture2D = flies.texture as GradientTexture2D
+	assert_int(glow.fill).is_equal(GradientTexture2D.FILL_RADIAL)
+	assert_float(glow.gradient.sample(1.0).a).is_equal(0.0)

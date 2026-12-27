@@ -47,6 +47,16 @@ const SKIRT_CELLS: int = 12
 const MASK_RES: int = 4
 ## Off-grid border, in cells, that still gets ground, lanes and dressing.
 const MARGIN_CELLS: int = 3
+## Forest pass (instanced trees, 2026-12-27): how far below the map trees still
+## show their crowns (cells), how tall a painted tree and pine are at size 1 (px), the
+## smallest size worth planting, and how close two trees stand (cells, at size 1).
+const FOREST_BELOW_CELLS: float = 1.5
+const TREE_HEIGHT_PX: float = 118.0
+const PINE_HEIGHT_PX: float = 150.0
+const FOREST_MIN_SIZE: float = 0.45
+const FOREST_SPACING_CELLS: float = 0.62
+## Half the width of a crown (px): how far a trunk keeps from the field beside it.
+const FOREST_CROWN_PX: float = 34.0
 const CAMERA_DISTANCE: float = 3000.0
 
 @export var profile: Hd2dSceneryProfile
@@ -74,6 +84,14 @@ var _rng := RandomNumberGenerator.new()
 ## stream so enabling kit meshes never shifts the main layout.
 var _kit_rng := RandomNumberGenerator.new()
 var _material_cache: Dictionary = {}
+## Painted trees and undergrowth of this build, by kind, drawn as one MultiMesh each:
+## kind -> transforms, and kind -> tints.
+var _plants: Dictionary[StringName, Array] = {}
+var _plant_tints: Dictionary[StringName, Array] = {}
+## The forest has its own stream too, so planting one never moves anything else.
+var _forest_rng := RandomNumberGenerator.new()
+## Feet of the spires, crystals and campfires (2D px), which the forest leaves in view.
+var _tall_props: PackedVector2Array = PackedVector2Array()
 var _kit_mesh_cache: Dictionary = {}  # PackedScene path -> Mesh
 ## Atmosphere pass: cloud-shadow decal pair, campfire lights, clock.
 var _clouds: Array[Decal] = []
@@ -112,12 +130,16 @@ func build(cols: int, rows: int, cell_size: float, cells: Dictionary) -> void:
 	_material_cache.clear()
 	_clouds.clear()
 	_fires.clear()
+	_plants.clear()
+	_plant_tints.clear()
+	_tall_props.clear()
 	_cols = cols
 	_rows = rows
 	_cell = cell_size
 	_z_stretch = 1.0 / sin(deg_to_rad(profile.camera_pitch_deg))
 	_rng.seed = profile.rng_seed
 	_kit_rng.seed = profile.rng_seed + 7919
+	_forest_rng.seed = profile.rng_seed + 104729
 	_classify(cells)
 	_build_camera_and_light()
 	_build_ground()
@@ -143,6 +165,8 @@ func build(cols: int, rows: int, cell_size: float, cells: Dictionary) -> void:
 		# Painted look (spec 2026-11-08): clean fills, so no pixel-stepped cloud
 		# shadows or floating motes; every remaining textured prop is repainted.
 		_paint_props()
+		_plant_forest()
+		_build_plants()
 	else:
 		_build_clouds()
 		_build_motes()
@@ -737,13 +761,7 @@ func _build_bushes() -> void:
 		colors.append(Color(v, v, v))
 		placed += 1
 	if _painted():
-		var blob := SphereMesh.new()
-		blob.radius = 24.0
-		blob.height = 34.0
-		blob.radial_segments = 14
-		blob.rings = 7
-		_scatter("Bushes", blob, _painted_mat("leaf", profile.painted_leaf_top, profile.painted_leaf_bottom, 34.0, -17.0),
-				xforms, colors)
+		_scatter("Bushes", _bush_mesh(), _leaf_mat(), xforms, colors)
 		return
 	_scatter("Bushes", facing_card_mesh(64.0, 44.0), _card_material(profile.bush_card, 1.0), xforms, colors)
 
@@ -819,7 +837,7 @@ func _billboard_material(tex: Texture2D, shade: float) -> StandardMaterial3D:
 
 func _build_broadleaf(p2d: Vector2, s: float) -> void:
 	if _painted():
-		_build_painted_tree(p2d, s)
+		_plant(&"Trees", p2d, s)
 		return
 	var tree := Node3D.new()
 	tree.name = "Tree"
@@ -855,7 +873,7 @@ func _build_broadleaf(p2d: Vector2, s: float) -> void:
 func _build_pine(p2d: Vector2, s: float) -> void:
 	var h: float = 150.0 * s
 	if _painted():
-		_build_painted_pine(p2d, h)
+		_plant(&"Pines", p2d, s)
 		return
 	if not profile.kit_pines.is_empty():
 		var kit: MeshInstance3D = _kit_instance(_kit_pick(profile.kit_pines), null)
@@ -975,47 +993,195 @@ static func tuft_mesh(h: float) -> ArrayMesh:
 	return mesh
 
 
-func _build_painted_tree(p2d: Vector2, s: float) -> void:
-	var tree := Node3D.new()
-	tree.name = "Tree"
-	add_child(tree)
-	tree.position = _on_ground(p2d)
+# --- Instanced plants (2026-12-27) ----------------------------------------
+
+## Notes one plant of `kind` for _build_plants(). Its tint and facing come from
+## the forest's stream.
+func _plant(kind: StringName, p2d: Vector2, size: float) -> void:
+	if not _plants.has(kind):
+		_plants[kind] = [] as Array[Transform3D]
+		_plant_tints[kind] = [] as Array[Color]
+	var facing := Basis(Vector3.UP, _forest_rng.randf() * TAU)
+	_plants[kind].append(Transform3D(facing.scaled(Vector3.ONE * size), _on_ground(p2d)))
+	var light: float = _forest_rng.randf_range(0.82, 1.06)
+	_plant_tints[kind].append(Color(light * _forest_rng.randf_range(0.94, 1.06), light, light * _forest_rng.randf_range(0.92, 1.04)))
+
+
+## One MultiMesh per kind of plant, however many there are: one draw each, and one
+## more in the shadow map. Sizes are uniform, so the instances light correctly.
+func _build_plants() -> void:
+	for kind: StringName in _plants:
+		var mesh: Mesh = null
+		var mat: Material = _painted_mat("baked", Color.WHITE, Color.WHITE, 1.0)
+		match kind:
+			&"Trees":
+				mesh = _painted_tree_mesh([Vector4(0, 74, 0, 38), Vector4(18, 92, 8, 28), Vector4(-16, 88, -6, 26)])
+			&"TallTrees":
+				mesh = _painted_tree_mesh([Vector4(0, 66, 0, 30), Vector4(6, 88, 4, 27), Vector4(-3, 106, -2, 19)])
+			&"Pines":
+				mesh = _painted_pine_mesh(PINE_HEIGHT_PX)
+			&"Undergrowth":
+				mesh = _bush_mesh()
+				mat = _leaf_mat()
+		_scatter(kind, mesh, mat, _plants[kind], _plant_tints[kind])
+
+
+## Where the trees and pines of this build stand (undergrowth left out).
+func tree_transforms() -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for kind: StringName in _plants:
+		if kind != &"Undergrowth":
+			out.append_array(_plants[kind])
+	return out
+
+
+## The woods around the map: trees, saplings and undergrowth on the blocked border and
+## past it, never on or in front of ground that is walked or built on. A tree
+## grows only as tall as fits below that ground on screen, so the edge of the woods
+## steps down toward the field.
+func _plant_forest() -> void:
+	if profile.forest_per_cell <= 0.0:
+		return
+	var pine_share: float = float(profile.pine_count) / maxf(1.0, profile.pine_count + profile.broadleaf_count)
+	var feet: PackedVector3Array = PackedVector3Array()  # x, y, size
+	for kind: StringName in _plants:
+		for xf: Transform3D in _plants[kind]:
+			feet.append(Vector3(xf.origin.x, xf.origin.z / _z_stretch, xf.basis.get_scale().x))
+	var foreshorten: float = cos(deg_to_rad(profile.camera_pitch_deg))
+	for y: int in range(0, _rows + ceili(FOREST_BELOW_CELLS)):
+		for x: int in range(-MARGIN_CELLS, _cols + MARGIN_CELLS):
+			var c := Vector2i(x, y)
+			if x >= 0 and y >= 0 and x < _cols and y < _rows and not _blocked.has(c):
+				continue
+			var wanted: float = profile.forest_per_cell * 2.0  # trees and undergrowth alike
+			var tries: int = int(wanted) + (1 if _forest_rng.randf() < wanted - floorf(wanted) else 0)
+			for k: int in tries:
+				var p: Vector2 = (Vector2(c) + Vector2(_forest_rng.randf(), _forest_rng.randf())) * _cell
+				var size: float = _forest_rng.randf_range(0.7, 1.25)
+				var is_pine: bool = _forest_rng.randf() < pine_share
+				var tall: bool = _forest_rng.randf() < 0.4
+				# Clearings, so it reads as woods and not as a hedge.
+				if _forest_rng.randf() > 0.35 + _patch(p) or p.y > (_rows + FOREST_BELOW_CELLS) * _cell \
+						or not _is_open_ground(p) or _near_tall_prop(p) or _near_gate(p):
+					continue
+				if k % 2 == 1:
+					_plant(&"Undergrowth", p, size * 0.6)
+					continue
+				var room: float = _room_above(p, FOREST_CROWN_PX) / foreshorten
+				size = minf(size, room / (PINE_HEIGHT_PX if is_pine else TREE_HEIGHT_PX))
+				if size < FOREST_MIN_SIZE or _is_crowded(p, size, feet):
+					continue
+				feet.append(Vector3(p.x, p.y, size))
+				_plant(&"Pines" if is_pine else (&"TallTrees" if tall else &"Trees"), p, size)
+
+
+## How far up the screen (2D px) from `p` the ground stays free of lanes, gates and
+## the field, across `half_width` to both sides; at most two cells and a half.
+func _room_above(p: Vector2, half_width: float) -> float:
+	var step: float = _cell * 0.125
+	var room: float = 0.0
+	while room < _cell * 2.5:
+		for x: float in [p.x - half_width, p.x, p.x + half_width]:
+			var c := Vector2i(floori(x / _cell), floori((p.y - room) / _cell))
+			if _lane.has(c) or _landmarks.has(c) or (_in_grid(Vector2(x, p.y - room)) and not _blocked.has(c)):
+				return maxf(0.0, room - step)
+		room += step
+	return room
+
+
+func _near_tall_prop(p: Vector2) -> bool:
+	for q: Vector2 in _tall_props:
+		# In front of one is worse than behind it.
+		var gap: Vector2 = p - q
+		if absf(gap.x) < _cell * 0.6 and gap.y > -_cell * 0.3 and gap.y < _cell * 1.4:
+			return true
+	return false
+
+
+## At a gate's pillars, or in front of them.
+func _near_gate(p: Vector2) -> bool:
+	for lm: Vector2i in _landmarks:
+		var gap: Vector2 = p - _cell_center(lm)
+		if absf(gap.x) < _cell * 1.2 and gap.y > -_cell * 1.2 and gap.y < _cell * 2.4:
+			return true
+	return false
+
+
+func _is_crowded(p: Vector2, size: float, feet: PackedVector3Array) -> bool:
+	for foot: Vector3 in feet:
+		var apart: float = _cell * FOREST_SPACING_CELLS * (size + foot.z) * 0.5
+		if Vector2(foot.x, foot.y).distance_squared_to(p) < apart * apart:
+			return true
+	return false
+
+
+## A painted tree at size 1: a trunk under `blobs` of leaves (x, y, z, radius).
+func _painted_tree_mesh(blobs: Array[Vector4]) -> ArrayMesh:
+	var root := Node3D.new()
 	var trunk := CylinderMesh.new()
-	trunk.top_radius = 6.0 * s
-	trunk.bottom_radius = 9.0 * s
-	trunk.height = 56.0 * s
+	trunk.top_radius = 6.0
+	trunk.bottom_radius = 9.0
+	trunk.height = 56.0
 	trunk.radial_segments = 8
-	var tm := MeshInstance3D.new()
-	tm.mesh = trunk
-	tm.material_override = _painted_mat("trunk", profile.painted_trunk, profile.painted_trunk.darkened(0.35), 56.0, -28.0)
-	tm.layers = RENDER_LAYER
-	tree.add_child(tm)
-	tm.position = Vector3(0, trunk.height * 0.5, 0)
-	var leaf: ShaderMaterial = _painted_mat("leaf", profile.painted_leaf_top, profile.painted_leaf_bottom, 34.0, -17.0)
-	for blob: Vector4 in [Vector4(0, 74, 0, 38), Vector4(18, 92, 8, 28), Vector4(-16, 88, -6, 26)]:
-		var sm := SphereMesh.new()
-		sm.radius = blob.w * s
-		sm.height = blob.w * s * 1.7
-		sm.radial_segments = 16
-		sm.rings = 8
-		var mi := MeshInstance3D.new()
-		mi.mesh = sm
-		mi.material_override = leaf
-		mi.layers = RENDER_LAYER
-		tree.add_child(mi)
-		mi.position = Vector3(blob.x * s, blob.y * s, blob.z * s)
-		# The gradient spans each blob (local y -17..17 at s = 1).
-		mi.scale = Vector3.ONE
-	_merge_painted_parts(tree)
+	_part(root, trunk, _painted_mat("trunk", profile.painted_trunk, profile.painted_trunk.darkened(0.35), 56.0, -28.0),
+			Vector3(0, 28.0, 0))
+	for blob: Vector4 in blobs:
+		var leaves := SphereMesh.new()
+		leaves.radius = blob.w
+		leaves.height = blob.w * 1.7
+		leaves.radial_segments = 16
+		leaves.rings = 8
+		_part(root, leaves, _leaf_mat(), Vector3(blob.x, blob.y, blob.z))
+	return _merged_mesh(root)
 
 
-## Draw-call budget (Found "draw calls, slice 2", 2026-12-05): a painted tree
-## or pine was 4 meshes, so 4 draws plus 4 shadow draws. Merges `root`'s
-## painted MeshInstance3D children into one mesh. Each part's gradient is
-## baked into its vertex colours (linear, as the shader mixes the
-## sRGB-hinted uniforms in linear space) under a white-to-white material, so
+## A painted pine `h` px tall.
+func _painted_pine_mesh(h: float) -> ArrayMesh:
+	var root := Node3D.new()
+	var leaf: ShaderMaterial = _painted_mat("pine", profile.painted_leaf_top.darkened(0.12),
+			profile.painted_leaf_bottom.darkened(0.2), h * 0.36, -h * 0.18)
+	for k: int in 3:
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.0
+		cone.bottom_radius = h * (0.3 - k * 0.06)
+		cone.height = h * 0.36
+		cone.radial_segments = 10
+		_part(root, cone, leaf, Vector3(0, h * (0.3 + k * 0.22), 0))
+	var trunk := CylinderMesh.new()
+	trunk.top_radius = h * 0.03
+	trunk.bottom_radius = h * 0.045
+	trunk.height = h * 0.3
+	_part(root, trunk, _painted_mat("trunk", profile.painted_trunk, profile.painted_trunk.darkened(0.35), 56.0, -28.0),
+			Vector3(0, h * 0.15, 0))
+	return _merged_mesh(root)
+
+
+static func _part(root: Node3D, mesh: Mesh, mat: Material, at: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	root.add_child(mi)
+	mi.position = at
+
+
+func _leaf_mat() -> ShaderMaterial:
+	return _painted_mat("leaf", profile.painted_leaf_top, profile.painted_leaf_bottom, 34.0, -17.0)
+
+
+static func _bush_mesh() -> SphereMesh:
+	var blob := SphereMesh.new()
+	blob.radius = 24.0
+	blob.height = 34.0
+	blob.radial_segments = 14
+	blob.rings = 7
+	return blob
+
+
+## Merges the painted MeshInstance3D children of `root` into one mesh and frees `root`.
+## Each part's gradient is baked into its vertex colours (linear, as the shader mixes the
+## sRGB-hinted uniforms in linear space) for the white "baked" material, so
 ## the shader's `mix(bottom, top, h01) * COLOR` still gives the same pixels.
-func _merge_painted_parts(root: Node3D) -> void:
+func _merged_mesh(root: Node3D) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -1047,10 +1213,7 @@ func _merge_painted_parts(root: Node3D) -> void:
 		else:
 			for i: int in part_indices:
 				indices.append(offset + i)
-		root.remove_child(mi)
-		mi.queue_free()
-	if verts.is_empty():
-		return
+	root.free()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
@@ -1059,44 +1222,7 @@ func _merge_painted_parts(root: Node3D) -> void:
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var merged := MeshInstance3D.new()
-	merged.name = "Painted"
-	merged.mesh = mesh
-	merged.material_override = _painted_mat("baked", Color.WHITE, Color.WHITE, 1.0)
-	merged.layers = RENDER_LAYER
-	root.add_child(merged)
-
-
-func _build_painted_pine(p2d: Vector2, h: float) -> void:
-	var pine := Node3D.new()
-	pine.name = "Pine"
-	add_child(pine)
-	pine.position = _on_ground(p2d)
-	var leaf: ShaderMaterial = _painted_mat("pine", profile.painted_leaf_top.darkened(0.12),
-			profile.painted_leaf_bottom.darkened(0.2), h * 0.36, -h * 0.18)
-	for k: int in 3:
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = h * (0.3 - k * 0.06)
-		cone.height = h * 0.36
-		cone.radial_segments = 10
-		var mi := MeshInstance3D.new()
-		mi.mesh = cone
-		mi.material_override = leaf
-		mi.layers = RENDER_LAYER
-		pine.add_child(mi)
-		mi.position = Vector3(0, h * (0.3 + k * 0.22), 0)
-	var trunk := CylinderMesh.new()
-	trunk.top_radius = h * 0.03
-	trunk.bottom_radius = h * 0.045
-	trunk.height = h * 0.3
-	var tm := MeshInstance3D.new()
-	tm.mesh = trunk
-	tm.material_override = _painted_mat("trunk", profile.painted_trunk, profile.painted_trunk.darkened(0.35), 56.0, -28.0)
-	tm.layers = RENDER_LAYER
-	pine.add_child(tm)
-	tm.position = Vector3(0, h * 0.15, 0)
-	_merge_painted_parts(pine)
+	return mesh
 
 
 # --- Fence, ruins, rocks --------------------------------------------------
@@ -1332,6 +1458,7 @@ func _build_spires() -> void:
 			# Kenney's tall rocks carry their own grassy foot, so no shelf.
 			var kit: MeshInstance3D = _kit_instance(_kit_pick(profile.kit_spires), _kit_rock_texture(), profile.kit_rock_tint)
 			kit.name = "Spire"
+			_tall_props.append(p)
 			var size: Vector3 = kit.mesh.get_aabb().size
 			var w: float = r * 2.6 / maxf(size.x, size.z)
 			kit.scale = Vector3(w, h / size.y, w)
@@ -1370,6 +1497,7 @@ func _build_crystals() -> void:
 		var centre: Vector2 = _border_spot(_cell)
 		if centre.x == INF:
 			continue
+		_tall_props.append(centre)
 		for j in _rng.randi_range(3, 6):
 			var p: Vector2 = centre + Vector2(_rng.randf_range(-14, 14), _rng.randf_range(-12, 12))
 			var prism := CylinderMesh.new()
@@ -1499,6 +1627,7 @@ func _build_campfires() -> void:
 		var p: Vector2 = _border_spot(_cell * 0.5)
 		if p.x == INF or not _clear_above(p, 40.0, 20.0):
 			continue
+		_tall_props.append(p)
 		var yaw: float = _kit_rng.randf() * TAU
 		for scene: PackedScene in profile.kit_campfire:
 			var kit: MeshInstance3D = _kit_instance(scene, _kit_rock_texture(), profile.kit_rock_tint)

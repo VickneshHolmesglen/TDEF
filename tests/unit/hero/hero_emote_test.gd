@@ -122,16 +122,18 @@ func test_hero_model_walking_drops_an_emote_but_not_a_blow() -> void:
 
 func test_hero_model_pose_leaves_head_and_hand_as_they_were() -> void:
 	var model: UnitModel3D = _model()
+	_run(model, 0.1)
+	var before: Dictionary[int, Quaternion] = {}
+	for bone: String in ["head", "hand.R"]:
+		var index: int = model._skeleton.find_bone(bone)
+		before[index] = model._skeleton.get_bone_pose_rotation(index)
+	var head: int = model._skeleton.find_bone("head")
 	model.play_swing(HeroSwing.LAUGH, Vector2.DOWN, 0.3, 1.0)
 	_run(model, 0.5)
-	var head: int = model._skeleton.find_bone("head")
-	var rest: Quaternion = model._skeleton.get_bone_rest(head).basis.get_rotation_quaternion()
-	assert_float(model._skeleton.get_bone_pose_rotation(head).angle_to(rest)).is_greater(0.05)
+	assert_float(model._skeleton.get_bone_pose_rotation(head).angle_to(before[head])).is_greater(0.05)
 	_run(model, 2.0)
-	for bone: StringName in HeroSwing.UNKEYED_BONES:
-		var index: int = model._skeleton.find_bone(bone)
-		rest = model._skeleton.get_bone_rest(index).basis.get_rotation_quaternion()
-		assert_float(model._skeleton.get_bone_pose_rotation(index).angle_to(rest)).is_less(0.01)
+	for index: int in before:
+		assert_float(model._skeleton.get_bone_pose_rotation(index).angle_to(before[index])).is_less(0.01)
 
 
 func test_emote_line_steps_aside_during_a_wave() -> void:

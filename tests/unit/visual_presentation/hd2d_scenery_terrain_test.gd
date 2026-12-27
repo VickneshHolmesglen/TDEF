@@ -71,18 +71,16 @@ func test_no_water_node_on_dry_terrain() -> void:
 	assert_object(_scenery.get_node_or_null("Water")).is_null()
 
 
-## Trees are plain nodes (MultiMesh instance transforms read back as zero
-## under the headless renderer, so grass can't be checked here).
+## Checked through tree_transforms(): MultiMesh instance transforms read back as zero
+## under the headless renderer.
 func test_props_sit_on_surface() -> void:
 	_make(true)
 	var checked: int = 0
 	var on_hill: int = 0
-	for n: Node in _scenery.get_children():
-		if not (n is Node3D) or not (String(n.name).begins_with("Pine") or String(n.name).begins_with("Tree")):
-			continue
-		var o: Vector3 = (n as Node3D).position
+	for xf: Transform3D in _scenery.tree_transforms():
+		var o: Vector3 = xf.origin
 		var p: Vector2 = _p2d(o)
-		assert_float(o.y).override_failure_message(String(n.name)).is_equal_approx(_scenery.ground_height(p), 1.0)
+		assert_float(o.y).is_equal_approx(_scenery.ground_height(p), 1.0)
 		checked += 1
 		if _scenery.ground_height(p) > 20.0:
 			on_hill += 1

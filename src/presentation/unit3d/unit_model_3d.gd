@@ -363,13 +363,29 @@ func build(monster_id: StringName, size_scale: float = 1.0) -> void:
 	_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 	_player = root.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _player != null:
-		for anim_name: StringName in _player.get_animation_list():
-			if String(anim_name).ends_with("walk"):
-				_walk = anim_name
+		_walk = _own_walk()
 		if _walk != &"":
 			_player.assigned_animation = _walk
 			_player.seek(REST_TIME, true)
 	visible = false  # until the first advance() places it
+
+
+## This model's walk action. Many exports also carry the walks of the models built
+## before them in the same Blender session, so its own name comes first; any other
+## walk is only for a file without one.
+func _own_walk() -> StringName:
+	var own := StringName("%s_walk" % _model_id)
+	if _player.has_animation(own):
+		return own
+	for anim_name: StringName in _player.get_animation_list():
+		if String(anim_name).ends_with("walk"):
+			return anim_name
+	return &""
+
+
+## The walk action in use, empty for a model without one.
+func get_walk_name() -> StringName:
+	return _walk
 
 
 ## Wears exactly `ids` (attachment ids, see has_attachment): adds the missing

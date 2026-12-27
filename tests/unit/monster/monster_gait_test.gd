@@ -100,3 +100,21 @@ func test_monster_instance_passes_flying_to_its_body() -> void:
 	assert_int(instance.get_model_3d().get_gait_style()).is_equal(UnitModel3D.GaitStyle.FLUTTER)
 	instance.free()
 	scenery.free()
+
+
+## Many model files also carry the walks of other models built in the same Blender
+## session; the hero used to crawl along on the skitterling's (2026-12-27).
+func test_every_model_plays_its_own_walk() -> void:
+	var checked: int = 0
+	for file: String in ResourceLoader.list_directory(UnitModel3D.MODEL_DIR):
+		if not file.ends_with(".glb"):
+			continue
+		var id := StringName(file.get_basename())
+		var model: UnitModel3D = auto_free(UnitModel3D.new())
+		add_child(model)
+		model.build(id)
+		if model.get_walk_name() == &"":
+			continue
+		checked += 1
+		assert_str(String(model.get_walk_name())).is_equal("%s_walk" % id)
+	assert_int(checked).is_greater(30)

@@ -1261,3 +1261,11 @@ One entry per `game-improver` run, newest last.
 - Balance: measured, see the spec. Older towers keep their numbers.
 - Proof: 1,712 targeted tests, 0 failures. Live and silent at 1280x720 on The Gap: both towers with all four branches applied, wall holding a crowd, a boss smashing it, toadstools bursting, both blueprint cards after the bosses fell to hits sent by the driver. No script or shader errors.
 - Follow-ups: see Found.
+
+## 2026-12-27 23:30 done — Instanced forests, own walk cycles, breathing title screen (with the user)
+- Trees: painted trees and pines are one MultiMesh per kind (uniform scale, tint per instance) instead of a mesh each. Hd2dSceneryProfile.forest_per_cell plants woods and undergrowth on the blocked border and past it, last and on its own random stream, so no map's other dressing moved.
+- Measured at 1280x720, whole mission: the_gap 668 -> 663 draws, the_foothills 587 -> 491 (layouts differ between the runs). Scenery only: the_gap 271 -> 239 with 174 trees, GPU 1.97 -> 2.49 ms.
+- Terrain is NOT instanced: it is already one mesh, 2 draws with its shadow and about 20 ms to build. Tiles would add draws.
+- Walks: 16 model files carry other models' walk actions and UnitModel3D kept the last one alphabetically; the hero crawled on spore_skitterling_walk. It now takes "<id>_walk".
+- Title: the drift moved a Control, which snaps to whole pixels. Now a shader (menu_breath.gdshader).
+- Proof: visual presentation, monsters, hero, main menu, mission scene and town suites, 0 failures. Live and silent: 12 maps, two missions, title screen, hero and warlord walks.

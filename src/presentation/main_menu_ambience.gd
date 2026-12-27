@@ -3,14 +3,14 @@ extends Node
 
 ## Ambient life for the Main Menu (2026-10-25 AAA UI pass). The painted backdrop
 ## used to be a still image under still buttons; this adds:
-##   * a slow Ken Burns drift on the painting (scale + slight pan, ping-pong)
-##   * pixel-styled fireflies drifting up through the valley (PixelVfx, so they
-##     match the in-mission particle style)
+##   * the painting breathes: it swells and settles about its centre
+##     (menu_breath.gdshader)
+##   * round, glowing fireflies drifting up through the valley
 ##   * an entrance: the title settles in from above, then the buttons fade and
 ##     slide in one after another
 ##
-## Pure presentation: touches only modulate/position/scale of the nodes it is
-## handed and adds one particle emitter under the backdrop (so the fireflies
+## Pure presentation: touches only modulate/position of the title and buttons, gives
+## the backdrop a material and adds one particle emitter under the backdrop (so the fireflies
 ## draw above the painting and below the title and buttons). Honors
 ## ReduceMotion: with reduced motion on, nothing moves and no particles spawn.
 ##
@@ -19,44 +19,38 @@ extends Node
 ##   add_child(ambience)
 ##   ambience.setup($Background, $TitleLabel, $Buttons)
 
-const DRIFT_SECONDS: float = 26.0
-const DRIFT_SCALE: float = 1.045
-const DRIFT_PAN: Vector2 = Vector2(-14.0, -6.0)
+const BREATH_SHADER: Shader = preload("res://src/shaders/menu_breath.gdshader")
+## One breath in and out (seconds), and how far the painting swells at its fullest.
+const BREATH_SECONDS: float = 7.5
+const BREATH_SWELL: float = 0.028
 const TITLE_DROP_PX: float = 18.0
 const TITLE_IN_SECONDS: float = 0.7
 const BUTTON_SLIDE_PX: float = 36.0
 const BUTTON_IN_SECONDS: float = 0.35
 const BUTTON_STAGGER_SECONDS: float = 0.07
-const FIREFLY_COLOR: Color = Color(1.0, 0.95, 0.6, 1.0)
+const FIREFLY_COLOR: Color = Color(1.0, 0.9, 0.5, 1.0)
+## Firefly glow texture size (px); a fly is drawn at 0.35 to 0.9 of it.
+const FIREFLY_TEXTURE_PX: int = 64
 
 
 ## Starts everything. Safe to call once; does nothing under ReduceMotion.
 func setup(backdrop: Control, title: Control, buttons: Container) -> void:
 	if ReduceMotion.enabled():
 		return
-	_start_drift(backdrop)
+	_start_breathing(backdrop)
 	_add_fireflies(backdrop)
 	_play_entrance(title, buttons)
 
 
-## The pivot must stay centered: scaling about the center grows the painting
-## past every edge by more than DRIFT_PAN, so the pan never opens a gap. The
-## backdrop is full-rect, and its size may not be laid out yet in _ready(), so
-## the viewport size stands in and resizes keep the pivot current.
-func _start_drift(backdrop: Control) -> void:
-	backdrop.pivot_offset = backdrop.get_viewport_rect().size * 0.5
-	backdrop.resized.connect(func() -> void: backdrop.pivot_offset = backdrop.size * 0.5)
-	var rest: Vector2 = backdrop.position
-	var drift: Tween = backdrop.create_tween().set_loops()
-	drift.set_parallel(true)
-	drift.tween_property(backdrop, "scale", Vector2.ONE * DRIFT_SCALE, DRIFT_SECONDS) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	drift.tween_property(backdrop, "position", rest + DRIFT_PAN, DRIFT_SECONDS) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	drift.chain().tween_property(backdrop, "scale", Vector2.ONE, DRIFT_SECONDS) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	drift.parallel().tween_property(backdrop, "position", rest, DRIFT_SECONDS) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+## In a shader, not on the node: Controls snap to whole pixels, which made the old
+## slow drift move in visible steps.
+func _start_breathing(backdrop: Control) -> void:
+	var breath := ShaderMaterial.new()
+	breath.shader = BREATH_SHADER
+	breath.set_shader_parameter(&"breath_seconds", BREATH_SECONDS)
+	breath.set_shader_parameter(&"swell", BREATH_SWELL)
+	backdrop.material = breath
+	backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
 func _add_fireflies(backdrop: Control) -> void:
@@ -74,27 +68,37 @@ func _add_fireflies(backdrop: Control) -> void:
 	flies.gravity = Vector2(0.0, -4.0)
 	flies.initial_velocity_min = 6.0
 	flies.initial_velocity_max = 18.0
-	flies.scale_amount_min = 3.0
-	flies.scale_amount_max = 6.0
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(FIREFLY_COLOR, 0.0))
-	ramp.set_color(1, Color(FIREFLY_COLOR, 0.0))
-	ramp.add_point(0.25, FIREFLY_COLOR)
-	ramp.add_point(0.7, Color(FIREFLY_COLOR, 0.6))
-	flies.color_ramp = ramp
-	PixelVfx.style_particles(flies)
-	# style_particles() replaces the ramp with a start->end stepped fade; keep
-	# its stepped look but fade in as well as out, so flies don't pop on.
-	flies.color_ramp = _stepped_in_out(FIREFLY_COLOR)
+	flies.texture = _glow_texture()
+	flies.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	flies.scale_amount_min = 0.35
+	flies.scale_amount_max = 0.9
+	flies.color_ramp = _twinkle()
+	var glow := CanvasItemMaterial.new()
+	glow.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	flies.material = glow
 	backdrop.add_child(flies)
 
 
-## Hard-banded ramp: clear -> dim -> full -> dim -> clear.
-static func _stepped_in_out(color: Color) -> Gradient:
+## A round light: a small bright core in a wide soft halo.
+static func _glow_texture() -> GradientTexture2D:
+	var falloff := Gradient.new()
+	falloff.offsets = PackedFloat32Array([0.0, 0.12, 0.24, 0.55, 1.0])
+	falloff.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0.42), Color(1, 1, 1, 0.1), Color(1, 1, 1, 0.0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = falloff
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = FIREFLY_TEXTURE_PX
+	tex.height = FIREFLY_TEXTURE_PX
+	return tex
+
+
+## A fly's light over its life: fades in, dims and brightens again, fades out.
+static func _twinkle() -> Gradient:
 	var g := Gradient.new()
-	g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
-	g.offsets = PackedFloat32Array([0.0, 0.12, 0.3, 0.75, 0.9])
-	g.colors = PackedColorArray([Color(color, 0.0), Color(color, 0.4), color, Color(color, 0.4), Color(color, 0.0)])
+	g.offsets = PackedFloat32Array([0.0, 0.2, 0.42, 0.65, 1.0])
+	g.colors = PackedColorArray([Color(FIREFLY_COLOR, 0.0), FIREFLY_COLOR, Color(FIREFLY_COLOR, 0.35), FIREFLY_COLOR, Color(FIREFLY_COLOR, 0.0)])
 	return g
 
 

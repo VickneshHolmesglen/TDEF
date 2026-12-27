@@ -72,6 +72,7 @@ grass_inner_factor = 0.5
 grass_height_px = 20.0
 flowers_per_cell = 1.6
 bush_count = 26
+forest_per_cell = 1.6
 sun_color = Color(0.55, 0.6, 1, 1)
 sun_energy = 0.45
 ambient_color = Color(0.24, 0.26, 0.42, 1)

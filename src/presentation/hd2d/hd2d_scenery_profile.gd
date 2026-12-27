@@ -81,6 +81,10 @@ extends Resource
 @export var rock: Texture2D
 @export var broadleaf_count: int = 14
 @export var pine_count: int = 6
+## Woods around the map (painted style): trees tried per cell of the blocked border
+## and the ground past it, with as much undergrowth; 0 = none. pine_count and
+## broadleaf_count set the mix.
+@export_range(0.0, 3.0) var forest_per_cell: float = 0.0
 @export var rock_count: int = 14
 @export var fence_along_top: bool = true
 @export var ruins_at_landmarks: bool = true

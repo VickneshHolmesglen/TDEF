@@ -71,6 +71,7 @@ grass_inner_factor = 0.45
 grass_height_px = 18.0
 flowers_per_cell = 0.6
 bush_count = 14
+forest_per_cell = 0.8
 grass_tint = Color(0.78, 0.84, 0.9, 1)
 lane_edge_per_cell = 1.2
 lane_edge_height_px = 22.0

@@ -188,7 +188,7 @@ const BREATH_HZ: float = 0.35
 const BREATH_CHEST_DEGREES: float = 3.5
 const BREATH_ARM_DEGREES: float = 4.0
 ## Bones the walk cycle never keys: put back by hand after a pose.
-const UNKEYED_BONES: Array[StringName] = [&"hand.R", &"head"]
+const UNKEYED_BONES: Array[StringName] = [&"hand.R"]
 
 var _skeleton: Skeleton3D
 var _step: int = -1
