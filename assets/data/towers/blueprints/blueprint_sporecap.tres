@@ -20,7 +20,7 @@ base_cost = 20
 [sub_resource type="Resource" id="Weapon"]
 script = ExtResource("3")
 component_id = "weap_sporecap_t2"
-weapon_damage = 13.0
+weapon_damage = 18.0
 attack_speed = 0.8
 projectile_type = "HOMING"
 element = "poison"

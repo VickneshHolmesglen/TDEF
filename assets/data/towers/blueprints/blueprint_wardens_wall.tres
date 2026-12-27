@@ -20,7 +20,7 @@ base_cost = 20
 [sub_resource type="Resource" id="Weapon"]
 script = ExtResource("3")
 component_id = "weap_wardenwall_t2"
-weapon_damage = 24.0
+weapon_damage = 32.0
 attack_speed = 0.7
 projectile_type = "WALL"
 wall_seconds = 3.0

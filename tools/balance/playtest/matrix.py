@@ -3,6 +3,10 @@ import re
 from engine import DATA
 
 
+# Towers that hold or tie monsters for the others: tried alone and beside archers.
+HELPERS = ("mire_maw", "duskbinder", "wardens_wall")
+
+
 def field(text, key):
     match = re.search(rf'^{key} = &?"?([^"\r\n]+)', text, re.MULTILINE)
     if not match:
@@ -24,6 +28,8 @@ def strategies():
             options["archer+" + tower] = (["archer", "archer", tower], "")
         else:
             options[tower] = ([tower], "")
+            if tower in HELPERS:
+                options["archer+" + tower] = (["archer", "archer", tower], "")
     for first, second in [("archer", "frostbolt_turret"), ("venomdart_turret", "frostbolt_turret"),
                           ("firebolt_turret", "storm_turret"), ("longshot_sniper", "siege_cannon")]:
         options[first + "+" + second] = ([first, second], "")

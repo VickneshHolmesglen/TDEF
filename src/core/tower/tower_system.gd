@@ -102,9 +102,11 @@ const BIND_REACH_PX: float = 2.5 * WorldRange.CELL_PX
 const BIND_SECONDS: float = 4.0
 ## A Warden's Wall rests this long before it raises the next one, looks for
 ## someone to stop this often, and strikes first this long after it rose.
-const WALL_REST: float = 5.0
+const WALL_REST: float = 4.0
 const WALL_LOOK_GAP: float = 0.2
 const WALL_FIRST_BLOW: float = 0.7
+## A boss that smashes the wall runs onto its spikes: this many of the tower's hits.
+const WALL_SMASH_SHARE: float = 3.0
 ## How far a Sporecap's toadstool bursts, and how many one tower keeps growing;
 ## one more and its oldest withers.
 const TOADSTOOL_BURST_PX: float = 1.3 * WorldRange.CELL_PX
@@ -1464,6 +1466,8 @@ func _tick_wall(state: TowerMissionState, delta: float) -> void:
 			state.attack_timer_remaining = WALL_FIRST_BLOW
 		return
 	if state.wall.down:
+		if _monster_cache.has(state.wall.smashed_by):
+			_strike_plain(state, state.wall.smashed_by, WALL_SMASH_SHARE, _rolls_crit(state))
 		state.wall = null
 		state.wall_rest = WALL_REST
 		return

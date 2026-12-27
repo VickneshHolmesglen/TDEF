@@ -587,13 +587,25 @@ func test_wall_tower_strikes_what_is_pressed_and_rests_once_it_is_down() -> void
 	_hunt(0.8)
 	await get_tree().process_frame
 	assert_array(_hits.keys()).is_equal([1, 2])
-	assert_float(_hits[1]).is_equal_approx(24.0 * 1.6, 0.01)
+	assert_float(_hits[1]).is_equal_approx(32.0 * 1.6, 0.01)
 	assert_int(wall.blows).is_equal(1)
 	wall.lower()
-	_hunt(4.5)
+	_hunt(3.5)
 	assert_int(asked.size()).is_equal(2)
 	_hunt(1.0)
 	assert_int(asked.size()).is_equal(4)
+
+
+func test_boss_that_smashes_the_wall_runs_onto_its_spikes() -> void:
+	var state: TowerMissionState = _state(WALL)
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	_monster(1, 0.2)
+	state.wall = RoadWall.new(9, ORIGIN, Vector2.RIGHT, 3.0)
+	state.wall.lower(1)
+	_ts._tick_combat(0.1)
+	await get_tree().process_frame
+	assert_float(_hits[1]).is_equal_approx(32.0 * 1.6 * TowerSystem.WALL_SMASH_SHARE, 0.01)
+	assert_object(state.wall).is_null()
 
 
 ## A real manager with one monster of id 7 at the start of a straight ten-cell road.
@@ -661,9 +673,10 @@ func test_wall_lets_flyers_over_and_a_boss_smashes_it() -> void:
 	assert_bool(wall.down).is_false()
 	var boss: MonsterEntity = _walker(manager, 9)
 	boss.resource.tier = 2
-	assert_object(manager.raise_wall(9, 9, 3.0)).is_null()
+	assert_object(manager.raise_wall(9, 9, 3.0)).is_not_null()
 	_walk(manager, 1.0)
 	assert_bool(wall.smashed).is_true()
+	assert_int(wall.smashed_by).is_equal(9)
 	assert_float(boss.path_anchor.x).is_greater(wall.at.x)
 
 
@@ -715,7 +728,7 @@ func test_infected_monster_leaves_a_toadstool_that_bursts_and_infects() -> void:
 	assert_bool(toadstool.burst).is_true()
 	await get_tree().process_frame
 	assert_array(_hits.keys()).contains_exactly_in_any_order([3, 4, 6])
-	assert_float(_hits[3]).is_equal_approx(13.0 * 1.6 * 1.25, 0.01)
+	assert_float(_hits[3]).is_equal_approx(18.0 * 1.6 * 1.25, 0.01)
 	_fell(4)
 	_fell(5)
 	assert_int(_ts._toadstools.size()).is_equal(1)

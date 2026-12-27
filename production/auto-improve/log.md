@@ -1254,3 +1254,10 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 903cab17
 - Follow-ups: backlog slices 5 and 6; Found: follow-ups for the two towers (strength unmeasured, borrowed sounds, egg count not on the tower card, hatchlings look like small skitterlings).
+
+## 2026-12-27 22:15 done — Tower blueprints as boss drops (slice 5 of 6), finished with the user
+- Item: Queue, "Finish boss blueprints slice 5".
+- Change: the Twinhead Warden gives the Warden's Wall, Sporemaw the Sporecap. Rules, models and strings were from the 07:29 run. New here: a boss that smashes the wall takes 3 of its hits, and the wall can be raised against a boss; wall damage 24 -> 32, rest 5 -> 4 s; Sporecap damage 13 -> 18. The playtest bot has archer mixes for the Mire Maw, Duskbinder and Warden's Wall.
+- Balance: measured, see the spec. Older towers keep their numbers.
+- Proof: 1,712 targeted tests, 0 failures. Live and silent at 1280x720 on The Gap: both towers with all four branches applied, wall holding a crowd, a boss smashing it, toadstools bursting, both blueprint cards after the bosses fell to hits sent by the driver. No script or shader errors.
+- Follow-ups: see Found.

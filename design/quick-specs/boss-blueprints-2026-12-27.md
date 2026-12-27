@@ -1,6 +1,6 @@
 # Boss blueprints
 
-Status: slices 1 to 4 built 2026-12-27 (system + eight towers). Four bosses to go.
+Status: slices 1 to 5 built 2026-12-27 (system + ten towers). Two bosses to go.
 
 ## What and why
 Beating a boss for the first time wins the blueprint of a tower no other way of
@@ -31,6 +31,8 @@ new ones, each with a rule no other tower has.
 | Mire Matriarch (The Mirefen) | Mire Maw | 30 | 34 | 0.5 | 3 | Swallows a ground monster for about 2 s, then spits it 3 cells back up the road and the hit lands. Once per monster. Bosses and monsters it has had only get the hit. Misses flyers. |
 | Warren Queen (The Broodwarrens) | Brood Nest | 30 | 18 | 0.8 eggs | 5 | Lays eggs all the time, wave or not, up to 6. When a ground monster comes in range they hatch one after another, run at it and bite once. When enough are after one monster to kill it, the next picks another. Out of prey, a hatchling runs home and is an egg again. Misses flyers. |
 | Gloamhart (The Duskwood) | Duskbinder | 30 | 14 | 0.5 | 4 | Each hit ties its target to the 3 nearest monsters within 2.5 cells for 4 s. 20% of the health one of them loses to any tower's or the Hero's hit, the others lose too, past armour, wards and shields. Echoes aren't passed on again, burns and poison aren't shared. A monster is in one bond at a time. Reaches flyers. |
+| Twinhead Warden (The Twinpass) | Warden's Wall | 30 | 32 | 0.7 | 4 | Raises a spiked wall across the road for 3 s, then rests 4 s. Ground monsters stop at it (3 s each at most, over all walls) and its spikes hit those pressed against it. A boss smashes it and takes 3 hits for it. Flyers and burrowers get past. |
+| Sporemaw (The Coilmarsh) | Sporecap | 30 | 18 | 0.8 | 4 | A monster it has hit leaves a toadstool where it falls, whoever kills it. The next ground monster near it sets it off: 1.25 hits to everything within 1.3 cells, which get spores too. 8 per tower; they last between waves. |
 
 Upgrade branches:
 - Axe: Keen Edge (finishes at 30%) or Twin Axes (+40% attack speed, -10% damage).
@@ -41,6 +43,8 @@ Upgrade branches:
 - Maw: Second Stomach (two monsters at once) or Strong Acid (+50% damage, ignores half of armour).
 - Nest: Fat Clutch (holds 4 more eggs) or Early Hatch (lays 40% faster).
 - Duskbinder: Long Shadows (ties 6 monsters) or Deep Dusk (30% is passed on).
+- Wall: Long Watch (stands 1.5 s longer) or Iron Teeth (+70% damage).
+- Sporecap: Swollen Caps (toadstools burst 60% harder) or Drifting Spores (+40% attack speed, +1 range).
 
 Why these two: the ramp is the answer to a long column and wants a spot where the
 road behind the target is straight and full. The Wraithwood starts weak (17 damage
@@ -55,8 +59,13 @@ weak in a long fight (23 a second), so it rewards a spot that gets breaks. The
 Duskbinder does little alone (11 a second): with four monsters tied it adds up to
 60% to what every other tower deals, so it belongs next to the strongest one.
 
+The wall bunches monsters up for the others, so it belongs beside towers that hit
+several at once. Playtest bot, four maps, two seeds: alone it lets 8.7% through,
+in a mix of two archers to one wall 1.4%. The Sporecap alone lets 1.9% through (Mire Maw 1.2%,
+Duskbinder 3.1%); it pays off where monsters keep falling on the same stretch.
+
 ## Next slices (campaign order, one or two bosses each)
-Twinhead Warden, Sporemaw, Prismhorn, Rift Sentinel. Each needs its own rule, a
+Prismhorn, Rift Sentinel. Each needs its own rule, a
 crown in `boss_towers.py`, two branches and a `.tres`.
 
 ## Where it lives
@@ -75,6 +84,10 @@ crown in `boss_towers.py`, two branches and a `.tres`.
   `TowerSystem`, read by `tower_hatchling_visual.gd`), `TowerModel3D.show_parts` (the eggs).
 - Tied shadows: `WeaponComponent.bind_count` and `bind_share` on a `BEAM` weapon,
   `ShadowBond`, `MonsterManager.bind_shadows` and `_echo_along`, `shadow_bond_visual.gd`.
+- Wall: projectile type `WALL`, `WeaponComponent.wall_seconds`, `RoadWall` (kept by
+  `MonsterManager.raise_wall`, read by `road_wall_visual.gd`), `MonsterEntity.walled_seconds`.
+- Spores: `WeaponComponent.spore_burst`, `Toadstool` (kept by `TowerSystem`, read by
+  `toadstool_visual.gd`).
 - Look: `tools/asset-pipeline/blender/boss_towers.py`, `tower_quake_effect.gd`,
   `finish_slash_vfx.gd`, `tower_boulder_visual.gd`, `tower_spirits.gd`, `blueprint_reveal.gd`.
 - Tests: `tests/unit/tower/boss_blueprints_test.gd`,

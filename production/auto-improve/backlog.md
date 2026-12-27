@@ -23,7 +23,7 @@ content, animations, VFX, anything.
 
 ## Queue
 
-- [ ] Finish boss blueprints slice 5, the Sporecap and the Warden's Wall. The 2026-12-27 run stopped at its usage limit; its work is committed as "wip: boss blueprints slice 5" with rules, models, sounds, strings and tests in place, and main's December merge is in on top. State on 2026-12-27: targeted tests pass and the playtest bot finishes The Gap with each. Left: check against `design/quick-specs/boss-blueprints-2026-12-27.md` what is missing, look at both live (toadstools, wall, branches), update the spec and `changes.md`. Start from the committed work, don't rebuild it. Live runs must be silent (`--audio-driver Dummy`, or `--headless`).
+- [x] Finish boss blueprints slice 5, the Sporecap and the Warden's Wall. Done 2026-12-27 with the user.
 
 - [x] Mission HUD, spawn end (1): keep the hero on the grid. Clamp its walk target to grid cells so it never walks out onto the off-grid lane entrance under the top-left build panel. (User approved 2026-12-06.) Done 2026-12-06: the hero moves with WASD/stick (there is no click-to-walk target), so its position is clamped after each move to the grid rect inset by its collision radius (`Hero.clamp_to_grid`, `Grid.get_world_rect`).
 - [x] Mission HUD, spawn end (2): anchor the Wave N report panel on the right, under the Next Wave card, so it no longer covers the spawn end and the towers built there. (User approved 2026-12-06.) Done 2026-12-06: Sell/Ready fill the space below the Next Wave card, so the panel stacks directly above it in the right-hand column, right-aligned with the side cards and never above the status column (`WaveReport.layout_panel`, `PlanningCluster.NEXT_WAVE_CARD_GROUP`).
@@ -194,6 +194,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Sporecap and Warden's Wall follow-ups: both sounds are borrowed from the path traps and have not been listened to, no gamepad or Reduce Motion try.
 - [ ] Emberwing Roost and Mire Maw follow-ups: their strength next to the older towers is unmeasured, the tongue and spit sounds are quieter copies of monster sounds and have not been listened to, the moth's bite has no sound of its own, the Wide Wings and Strong Acid branches have not been seen live, no gamepad try.
 - [ ] Brood Nest and Duskbinder follow-ups: their strength next to the older towers is unmeasured (the Duskbinder adds up to 60% to every other tower's hits on four monsters, so check it first), both sounds are quieter copies of existing ones and have not been listened to, the tower card doesn't show how many eggs are waiting, the wave's own skitterlings look alike apart from the amber ring, Early Hatch has not been seen live, no gamepad or Reduce Motion try.
 - [ ] A killed boss is announced twice: `MonsterManager._on_wave_completed` still finds it in `active_monsters` and sends `boss_died` "force_removed" and `monster_died` "wave_end" just before the real kill. Listeners skip "wave_end", so nothing visible is known to break. Other monsters killed in the same tick as the boss are only announced as "wave_end", so their kills are not credited.

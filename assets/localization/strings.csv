@@ -967,7 +967,7 @@ TOWER_SPEC_LONG_SHADOWS,Long Shadows
 TOWER_SPEC_LONG_SHADOWS_DESC,Ties 2 more monsters
 TOWER_SPEC_DEEP_DUSK,Deep Dusk
 TOWER_SPEC_DEEP_DUSK_DESC,"The others lose 30%, not 20%"
-TOWER_RULE_WALL,"Raises a spiked wall on the road. It holds ground monsters up to %s s. Bosses smash it"
+TOWER_RULE_WALL,"Raises a spiked wall on the road. It holds ground monsters up to %s s. Bosses smash it and get hurt"
 TOWER_RULE_SPORES,"Its victims leave a toadstool where they fall, which bursts under the next monster"
 TOWER_SPEC_LONG_WATCH,Long Watch
 TOWER_SPEC_LONG_WATCH_DESC,The wall stands 1.5 s longer

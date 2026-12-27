@@ -485,13 +485,13 @@ func _tick_bonds(delta: float) -> void:
 ## Raises a wall WALL_AHEAD_PX further along the road of this monster for `seconds`. Ground
 ## monsters stop at it, from either side, but none is held longer than `seconds`
 ## all in all, however many walls it meets. Flyers and burrowers get past, and a boss
-## smashes it. Emits road_wall_raised. Null, with nothing changed, if the monster
+## smashes it (RoadWall.smashed_by: the tower makes it pay). Emits road_wall_raised. Null, with nothing changed, if the monster
 ## can't be held or is too close to the gate.
 ## Example: var wall: RoadWall = manager.raise_wall(entity_id, tower_id, 3.0)
 func raise_wall(target_monster_id: int, tower_id: int, seconds: float) -> RoadWall:
 	var entity: MonsterEntity = _live_entity(target_monster_id)
 	if entity == null or entity.lifecycle_state != MonsterEntity.State.ACTIVE or not _stops_at_walls(entity) \
-			or entity.resource.tier == 2 or entity.walled_seconds >= seconds:
+			or entity.walled_seconds >= seconds:
 		return null
 	var ahead: PackedVector2Array = _route_ahead(entity, WALL_AHEAD_PX)
 	if ahead.size() < 2:
@@ -526,7 +526,7 @@ func _room_before_walls(entity: MonsterEntity, budget: float, delta: float) -> f
 			continue  # past it, or on another stretch of road
 		if entity.resource.tier == 2:
 			if gap <= RoadWall.STANDOFF_PX:
-				wall.lower(true)
+				wall.lower(entity.entity_id)
 			continue
 		# They stand a few deep, not all on one spot.
 		var room: float = maxf(0.0, gap - RoadWall.STANDOFF_PX - (entity.entity_id % WALL_ROWS) * WALL_ROW_PX)

@@ -21,8 +21,9 @@ var heading: Vector2 = Vector2.RIGHT
 var seconds: float = 0.0
 var remaining: float = 0.0
 var down: bool = false
-## A boss broke through it.
+## A boss broke through it, and which one (-1: none).
 var smashed: bool = false
+var smashed_by: int = -1
 ## Entity ids of the monsters it is holding back this frame.
 var pressed: Array[int] = []
 ## Blows its spikes have struck so far.
@@ -52,8 +53,10 @@ func advance(delta: float) -> void:
 		lower()
 
 
-func lower(by_boss: bool = false) -> void:
+## `boss_id`: the boss that broke it, or -1 when its time is up.
+func lower(boss_id: int = -1) -> void:
 	if not down:
 		down = true
-		smashed = by_boss
+		smashed = boss_id != -1
+		smashed_by = boss_id
 		pressed.clear()
