@@ -1361,3 +1361,15 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 80eceff1
 - Follow-ups: Found: the Encyclopedia's other discoveries still have no page, Mission Select does not show missing pages, no page-turning sound, no gamepad or Reduce Motion try; the twelve mission cards share four emblems.
+
+## 2026-12-28 07:19 done — A travelling merchant calls at the Sanctuary
+- Item: Queue, Sanctuary and progression: "Travelling merchant with rotating stock", slice 1 of 2. The Hero respawn item above it is still `needs-user`.
+- Change: Pell's wagon rolls into the bottom left of the town after the first mission played, won or lost. He stays for two missions, is away for one, and comes back with a new stall: three bundles of materials, Menagerie lures and two pieces of gear the hero does not own, compared with what is worn. One of the six is 40% off, and once per visit he trades one material for another. He is paid in Sanctuary gold. The outcome screen says when he has arrived, and a badge counts goods not looked at yet. New: src/core/merchant/ (autoload GMerchant), merchant_wagon_view.gd, merchant_panel.gd, models for him and his wagon, one sound; goods and prices are data in assets/data/merchant/merchant_catalog.tres. Spec: design/quick-specs/travelling-merchant-2026-12-28.md.
+- Design calls: gear quality follows the maps already open, costs 25% more than its worth at the Forge, and is never Ascendant. The trade asks for about three quarters of what his side is worth. Bought gear does not count as crafted for achievements.
+- Saves: one new key, `travelling_merchant`. Older saves load as before and get his first visit after the next mission.
+- Proof: import pass run. 22 new test cases; the town's building count in one test updated. 17 affected test folders run (1,233 cases): 0 failures. Live and silent in a real window at 1280x720, with missions, gold and gear set by the driver: the wagon rolling in, the town by day and night, the shop before and after a purchase and a trade, late-game gear, and the town without him. They led to a portrait that faces the player (it used to turn its back) and a badge that waits until the wagon has parked. No script errors.
+- Balance: the progression sim, which does not include him, shows gold piling up late (1,264 left at mission 20, 10,571 at mission 60), so he gives it a use. His own effect on pace is not measured.
+- Not checked: no mission was played to bring him, no gamepad or Reduce Motion try, and his sound has not been listened to.
+- Real saves: the real saves match the backup. Driver deleted.
+- Commit: 4386f7da
+- Follow-ups: slice 2 (skill modifiers that work in combat and are sold by him); Found: the points above.

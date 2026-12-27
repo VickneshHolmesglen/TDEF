@@ -185,3 +185,4 @@ Details for each are in `log.md`.
 180. You can pet your creatures right in the town: point at one and it stops and looks up at you, click to stroke it. A small heart floats over each one that has been waiting since your last mission
 181. The Sanctuary has a time of day: each mission you win moves the town on from midday to evening, night and morning, and you see the light change when you come home. Street lamps and windows light up after dark, fireflies come out, and mist drifts through in the morning
 182. Every map has a story to find now: three illustrated pages about the place, its boss and the Wardens who once built the road. You find them by winning, by winning with 3 stars and by winning on Hard, and read them in a book in the Castle's Hall of Deeds
+183. Added a travelling merchant whose wagon visits the Sanctuary with a new stall of materials and gear, a bargain and a trade each time

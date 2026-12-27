@@ -148,7 +148,9 @@ Sanctuary and progression
   - [x] 2. The town: click a wandering creature to pet it; a heart floats over those still waiting. Done 2026-12-28.
 - [x] Sanctuary time of day that changes as missions are completed. Done 2026-12-28: each win moves the town on through midday, evening, night and morning, with street lamps, lit windows, fireflies and mist. Spec: design/quick-specs/town-time-2026-12-28.md.
 - [x] Lore snippets per map unlocked in the Encyclopedia. Done 2026-12-28: three story pages per map (its place, its boss, the old Wardens' log), found by winning, by 3 stars and on Hard, read in a book on the new Encyclopedia tab of the Hall of Deeds. Spec: design/quick-specs/map-lore-2026-12-28.md.
-- [ ] Travelling merchant with rotating stock.
+- [ ] Travelling merchant with rotating stock. Spec: design/quick-specs/travelling-merchant-2026-12-28.md
+  - Slice 1 done 2026-12-28: the wagon, his visits, the stall with a bargain, and the trade.
+  - Slice 2 open: the 13 skill modifiers (`sup_mod_*`, hero-skill-build.md Rule 14, TD-hero-skill-002). They exist as items, but nothing gives them to the player and combat ignores them. Make them work, give them icons, and let him sell one per visit.
 
 Feel, effects and animation
 - [ ] Damage numbers coloured by damage type, with a bigger pop for crits.
@@ -338,6 +340,7 @@ Controls, comfort and accessibility
 - [ ] Difficulty rule follow-ups (2026-12-26): how hard each rule makes its map is unmeasured (no real Hard or Nightmare win was played); Mission Select shows a rule only once that difficulty is selected, and the difficulty buttons don't hint at it; Restless Dead and Blood Bond have no sound of their own.
 - [ ] Campaign map follow-ups: the road grows to the newest map every time the screen opens, not only after a new one is won; it has no sound; a locked stop names the map that opens it only in a mouse tooltip; the medallion art repeats between maps (it did on the cards too) (found 2026-12-26).
 - [ ] Tower looks: what a tower throws or keeps (boulders, hatchlings, the emberwing moth) stays in its old colours; no try with a real gamepad; the marks (100 / 400 / 1,200) are an estimate; the looks were not seen in a night mission or on snowy or lava maps; Barrier Ward, Rally Banner and other towers that share a model can only be told apart by their tooltip on the Towers tab (found 2026-12-28).
+- [ ] Travelling merchant (2026-12-28): his effect on gold and gear pace is not in `tools/balance/progression_sim.py`; watch whether bought gear makes the Forge less useful early on. No gamepad or Reduce Motion try, and his sound has not been listened to.
 
 ## Needs user
 
