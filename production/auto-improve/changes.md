@@ -177,3 +177,4 @@ Details for each are in `log.md`.
 172. Rivers belong to their map: earthen banks, shallow edges with a line of foam, shadows falling on the water, and trees and towers mirrored in it. Roads have worn edges instead of ruled ones
 173. The Sanctuary's buildings stand on the ground instead of floating above it, and the grass, lanes, trees and trophy plinths are painted in the same tones as the buildings
 174. The Sanctuary's buildings are real 3D models now, at all five levels, seen from the same angle as the ground: they cast shadows, their windows and fires glow, and villagers walk behind and in front of them. The bounty board is 3D too
+175. The last two bosses give a tower on their first defeat. Prismhorn gives the Prism Horn, a ray that stays on one monster and burns hotter with every hit; the Rift Sentinel gives the Rift Obelisk, which drops stone blades on monsters anywhere on the map, harder the farther away they are

@@ -132,13 +132,13 @@ Sanctuary and progression
 - [x] Achievements with an in-game list. Done 2026-12-27: 24 achievements with bronze, silver and gold medals (72), shown in the Hall of Deeds that opens when the Castle is pressed. Medals wait there and pay 15, 40 or 100 Sanctuary gold. Older saves find the medals for their maps, stars and creatures waiting. Spec design/quick-specs/achievements-2026-12-26.md.
 - [x] Statistics screen: total kills, gold earned, favourite tower. Done 2026-12-27: the Records tab in the Castle's Hall of Deeds, with favourite tower, monster and map and ten lifetime numbers (design/quick-specs/records-2026-12-27.md).
 - [x] Trophy display in town for defeated bosses. (Done 2026-12-27: the Trophy Court, trophy-court-2026-12-27.md)
-- [ ] Tower blueprints as boss drops. Spec: design/quick-specs/boss-blueprints-2026-12-27.md. The 22 older towers stay open to everyone; each boss gives a new one. Slices:
+- [x] Tower blueprints as boss drops. Done 2026-12-28: all twelve bosses give a tower. Spec: design/quick-specs/boss-blueprints-2026-12-27.md. The 22 older towers stay open to everyone; each boss gives a new one. Slices:
   - [x] 1. The system, Headsman's Axe (Goblin Warlord) and Ogre's Maul (Cairn Ogre). Done 2026-12-27.
   - [x] 2. Boulderback (the_narrows): Rockslide Ramp. Hollowbark Elder (the_hollow): Wraithwood. Done 2026-12-27.
   - [x] 3. Pyrewing (the_ashfields): Emberwing Roost. Mire Matriarch (the_mirefen): Mire Maw. Done 2026-12-27.
   - [x] 4. Warren Queen (the_broodwarrens): Brood Nest. Gloamhart (the_duskwood): Duskbinder. Done 2026-12-27.
-  - [ ] 5. Twinhead Warden (the_twinpass) and Sporemaw (the_coilmarsh).
-  - [ ] 6. Prismhorn (the_shardplain) and Rift Sentinel (the_riftgate).
+  - [x] 5. Twinhead Warden (the_twinpass): Warden's Wall. Sporemaw (the_coilmarsh): Sporecap. Done 2026-12-27.
+  - [x] 6. Prismhorn (the_shardplain): Prism Horn. Rift Sentinel (the_riftgate): Rift Obelisk. Done 2026-12-28.
 - [ ] Rune and socket glow effects on equipment.
 - [ ] Cosmetic tower skins unlocked through Mastery.
 - [ ] Menagerie interactions: feed and pet creatures, with reactions.
@@ -194,6 +194,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Prism Horn and Rift Obelisk follow-ups: the ray has no hum of its own (each hit uses the shared tower sound) and nothing sounds when it is white hot; the rift borrows the snare trap's sound; neither has been listened to; neither the damage bonus of a spot nor the horn's heat is shown as a number; branches measured only by sight; no gamepad or Reduce Motion try (found 2026-12-28).
 - [ ] Sporecap and Warden's Wall follow-ups: both sounds are borrowed from the path traps and have not been listened to, no gamepad or Reduce Motion try.
 - [ ] Emberwing Roost and Mire Maw follow-ups: their strength next to the older towers is unmeasured, the tongue and spit sounds are quieter copies of monster sounds and have not been listened to, the moth's bite has no sound of its own, the Wide Wings and Strong Acid branches have not been seen live, no gamepad try.
 - [ ] Brood Nest and Duskbinder follow-ups: their strength next to the older towers is unmeasured (the Duskbinder adds up to 60% to every other tower's hits on four monsters, so check it first), both sounds are quieter copies of existing ones and have not been listened to, the tower card doesn't show how many eggs are waiting, the wave's own skitterlings look alike apart from the amber ring, Early Hatch has not been seen live, no gamepad or Reduce Motion try.
