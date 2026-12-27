@@ -143,9 +143,9 @@ Sanctuary and progression
   - [x] 1. The lasting marks: glowing lines on worn 3D gear, socket stones on item tiles. Done 2026-12-28.
   - [x] 2. The imbuing moment in the Forge: the rune flies onto the item, breaks open, the item flashes; rune frames by source. Done 2026-12-28.
 - [x] Cosmetic tower skins unlocked through Mastery. Done 2026-12-28: every tower earns mastery from its kills and builds and opens three looks (Mossgrown, Snowbound, Gilded), picked on the new Towers tab of the Hall of Deeds. The GDD's stand-near-a-tower Mastery is not running in any scene, so mastery reads the lifetime numbers of the Records tab instead. Spec: design/quick-specs/tower-looks-2026-12-28.md.
-- [ ] Menagerie interactions: feed and pet creatures, with reactions. Spec: design/quick-specs/creature-care-2026-12-28.md. Slices:
+- [x] Menagerie interactions: feed and pet creatures, with reactions. Spec: design/quick-specs/creature-care-2026-12-28.md. Slices:
   - [x] 1. The Menagerie room: treats with a favourite per creature, petting by button or mouse, bond ranks that speed up the companion, a reaction per species. Done 2026-12-28.
-  - [ ] 2. The town: click a wandering creature to pet it.
+  - [x] 2. The town: click a wandering creature to pet it; a heart floats over those still waiting. Done 2026-12-28.
 - [ ] Sanctuary time of day that changes as missions are completed.
 - [ ] Lore snippets per map unlocked in the Encyclopedia.
 - [ ] Travelling merchant with rotating stock.
@@ -198,6 +198,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Petting in the town, follow-ups: at most four creatures walk the town, so with a fuller habitat some must be petted in the Menagerie; when two stand on the same spot the click goes to the front one; they are only 10 to 20 px wide there, so their joy is hard to read; no try with a real gamepad or Reduce Motion (found 2026-12-28).
 - [ ] Creature care follow-ups: the seven sounds have not been listened to, stroking was tested with sent events and not by hand, no gamepad or Reduce Motion try, what the faster companion does to difficulty is unmeasured, the aurora stag's figure stands still between reactions (it has no idle), and the +20 happiness from a treat still reaches the reward bonus only when the next mission starts (found 2026-12-28).
 - [ ] Imbuing follow-ups: the sound has not been listened to, no try with a real gamepad, no Menagerie rune can reach the rune list (nothing in the game calls `EquipmentForge.resolve_sacrifice`, so the medallion frame is never seen), and the Craft tab could show its item on the same anvil (found 2026-12-28).
 - [ ] Rune mark follow-ups: from the mission camera the lines are one or two pixels wide, clear on a sword and faint on pale steel; on a curved helmet a line can bulge where the surface turns; a night mission, Reduce Motion and the hero's own fade were not looked at live (found 2026-12-28).

@@ -1328,3 +1328,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 6f9db843
 - Follow-ups: Found: the points above, the stag's missing idle, and a treat's happiness only reaching the reward bonus when the next mission starts (as Tend did).
+
+## 2026-12-28 06:37 done — Pet the creatures wandering the town (slice 2 of 2)
+- Item: Queue, Sanctuary and progression: "Menagerie interactions: feed and pet creatures, with reactions", slice 2; the item is complete. The Hero respawn item above it is still `needs-user`.
+- Change: a creature walking near the Menagerie stops and looks up when it is pointed at, and a click pets it by the Menagerie's own rule: glove, hearts, its species' voice, and its joy if it was waiting. A small heart floats over each creature that has not been petted since the last mission. The line at the bottom of the town names it, its rank and whether it is waiting. New: town_creature_touch.gd, town_creature_care_view.gd. TownCreatureRoamer follows creatures by id instead of species, and CreatureCareView can now sit over any model. Spec updated: design/quick-specs/creature-care-2026-12-28.md.
+- Also fixed: the small hearts had a dark spike in the notch and looked broken; this shows in the Menagerie room too.
+- Design call: the waiting heart was not asked for; without it nothing in the town says that the creatures can be petted.
+- Proof: import pass run. 9 new test cases. The sanctuary-ui, visual_presentation, menagerie-screen and menagerie folders were run (539 cases): one failure, a count of the town's layers that now has one more; updated, and that file passes (25 of 25). Live and silent in a real window at 1280x720, with creatures placed by the driver and mouse events sent to the window: all five species petted, two rank-ups, the focus frame, and the bond showing in the Menagerie room afterwards. The screenshots led to a smaller, higher glove and the whole hearts. No errors apart from Godot's "resources still in use" note at exit.
+- Not checked: no real gamepad, no Reduce Motion try, and the sounds were not listened to.
+- Real saves: unchanged, they match the backup. Driver deleted.
+- Commit: 06a8f713
+- Follow-ups: Found: at most four creatures walk the town, overlapping creatures, and how small they are there.
