@@ -29,3 +29,6 @@ var per_stack_tick: float = 0.0
 
 ## Who gets the kill if a tick finishes the monster (&"tower" or &"hero").
 var source: StringName = &"tower"
+## Each independent tick retains its applier. Shared bleed follows the
+## latest application, just like its damage and duration.
+var source_tower_id: int = -1

@@ -23,6 +23,8 @@ content, animations, VFX, anything.
 
 ## Queue
 
+- [ ] Finish boss blueprints slice 5, the Sporecap and the Warden's Wall. The 2026-12-27 run stopped at its usage limit; its work is committed as "wip: boss blueprints slice 5" with rules, models, sounds, strings and tests in place, and main's December merge is in on top. State on 2026-12-27: targeted tests pass and the playtest bot finishes The Gap with each. Left: check against `design/quick-specs/boss-blueprints-2026-12-27.md` what is missing, look at both live (toadstools, wall, branches), update the spec and `changes.md`. Start from the committed work, don't rebuild it. Live runs must be silent (`--audio-driver Dummy`, or `--headless`).
+
 - [x] Mission HUD, spawn end (1): keep the hero on the grid. Clamp its walk target to grid cells so it never walks out onto the off-grid lane entrance under the top-left build panel. (User approved 2026-12-06.) Done 2026-12-06: the hero moves with WASD/stick (there is no click-to-walk target), so its position is clamped after each move to the grid rect inset by its collision radius (`Hero.clamp_to_grid`, `Grid.get_world_rect`).
 - [x] Mission HUD, spawn end (2): anchor the Wave N report panel on the right, under the Next Wave card, so it no longer covers the spawn end and the towers built there. (User approved 2026-12-06.) Done 2026-12-06: Sell/Ready fill the space below the Next Wave card, so the panel stacks directly above it in the right-hand column, right-aligned with the side cards and never above the status column (`WaveReport.layout_panel`, `PlanningCluster.NEXT_WAVE_CARD_GROUP`).
 

@@ -42,6 +42,9 @@ var grid_position: Vector2i = Vector2i.ZERO
 var world_position: Vector2 = Vector2.ZERO
 var current_hp: float = 0.0
 var max_hp: float = 0.0
+## The normal cadence counts idle ticks for performance stats. A ready shot
+## can acquire between those ticks without recording another miss.
+var acquisition_retry: float = -1.0
 var attack_timer_remaining: float = 0.0 # Seconds until next attack (0 = fire immediately)
 var damaged: bool = false
 
@@ -123,3 +126,33 @@ var aura_applications_this_wave: int = 0
 ## received at least one confirmed shot this wave. Empty for non-SCATTER
 ## towers (never written to).
 var scatter_target_cycle: Dictionary = {}  ## Dictionary[int, int]
+
+
+## Buff time keeps advancing during sabotage. Only firing is suspended.
+func tick_modifiers(delta: float) -> bool:
+	if damage_buff_remaining > 0.0:
+		damage_buff_remaining -= delta
+		if damage_buff_remaining <= 0.0:
+			damage_buff_remaining = 0.0
+			damage_buff_fraction = 0.0
+	if haste_buff_remaining > 0.0:
+		haste_buff_remaining -= delta
+		if haste_buff_remaining <= 0.0:
+			haste_buff_remaining = 0.0
+			haste_buff_fraction = 0.0
+	if range_buff_remaining > 0.0:
+		range_buff_remaining -= delta
+		if range_buff_remaining <= 0.0:
+			range_buff_remaining = 0.0
+			range_buff_cells = 0
+	rally_haste_remaining = maxf(0.0, rally_haste_remaining - delta)
+	rally_damage_remaining = maxf(0.0, rally_damage_remaining - delta)
+	# Overcharge runs out on time even while the tower is jammed.
+	if overcharge_cooldown > 0.0:
+		overcharge_cooldown = maxf(0.0, overcharge_cooldown - delta)
+	if overcharge_remaining > 0.0:
+		overcharge_remaining = maxf(0.0, overcharge_remaining - delta)
+	if sabotaged_remaining > 0.0:
+		sabotaged_remaining = maxf(0.0, sabotaged_remaining - delta)
+		return false
+	return true

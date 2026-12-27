@@ -6,8 +6,8 @@ render_mode specular_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform vec4 albedo_color : source_color = vec4(1.0);
-uniform float brighten = 1.18;
-uniform float saturation = 1.2;
+uniform float brighten = 1.07;
+uniform float saturation = 1.08;
 // Glowing parts (crystals, fires) keep their emission from the source material.
 uniform vec3 emission_color : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;

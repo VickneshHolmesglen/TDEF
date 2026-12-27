@@ -113,3 +113,16 @@ func test_first_mission_hints_every_step_has_localized_keys() -> void:
 			FirstMissionHints.Step.HERO, FirstMissionHints.Step.INTERMISSION]:
 		for key: StringName in FirstMissionHints.keys_for(step):
 			assert_str(tr(key)).is_not_equal(String(key))
+
+
+func test_fast_forward_preserves_hit_stop_and_outcome_resets_both() -> void:
+	_speed = GameSpeed.new()
+	add_child(_speed)
+	GameSpeed.apply_impact(get_tree(), 0.05)
+	_speed.set_speed_index(1)
+	assert_float(Engine.time_scale).is_equal_approx(0.1, 0.001)
+	GameSpeed.apply_impact(get_tree(), 1.0)
+	assert_float(Engine.time_scale).is_equal(2.0)
+	GameSpeed.apply_impact(get_tree(), 0.05)
+	_speed._on_mission_phase_changed("WAVE_ACTIVE", "DEFEAT", 0.0)
+	assert_float(Engine.time_scale).is_equal(1.0)

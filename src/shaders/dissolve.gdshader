@@ -6,11 +6,11 @@ shader_type canvas_item;
 // self-contained file. Driven by a Tween animating dissolve_amount 0.0 -> 1.0
 // over the death VFX's duration.
 uniform float dissolve_amount : hint_range(0.0, 1.0) = 0.0;
-uniform vec4 edge_color : source_color = vec4(1.0, 0.6, 0.2, 1.0);
-uniform float edge_width : hint_range(0.0, 0.2) = 0.05;
+uniform vec4 edge_color : source_color = vec4(1.0, 0.76, 0.36, 1.0);
+uniform float edge_width : hint_range(0.0, 0.2) = 0.035;
 // Noise grid in blocks across the sprite. Match it to the sprite's own art
 // pixels (HD-2D pass) so it breaks apart pixel by pixel.
-uniform vec2 cells = vec2(64.0, 64.0);
+uniform vec2 cells = vec2(42.0, 52.0);
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);

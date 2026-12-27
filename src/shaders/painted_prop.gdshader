@@ -59,7 +59,7 @@ void light() {
 	float d = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION;
 	if (LIGHT_IS_DIRECTIONAL) {
 		// The sun paints in a few soft bands.
-		float bands = 0.42 + smoothstep(0.05, 0.2, d) * 0.3 + smoothstep(0.45, 0.6, d) * 0.28;
+		float bands = 0.38 + smoothstep(0.05, 0.24, d) * 0.33 + smoothstep(0.42, 0.64, d) * 0.29;
 		DIFFUSE_LIGHT += bands * LIGHT_COLOR / PI;
 	} else {
 		// Point lights (campfires) stay smooth: banding their falloff draws hard steps.

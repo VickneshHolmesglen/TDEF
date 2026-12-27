@@ -1127,16 +1127,14 @@ signal monster_damage_taken(payload: MonsterDamageTaken)
 ## Key subscribers: Mission HUD (floating damage number, positioned at the hit monster).
 signal monster_damage_number_requested(entity_id: int, world_position: Vector2, amount: int, is_crit: bool)
 
-## Frame N+2 from triggering hero_auto_attacked. Fires only when heal_amount > 0.
-## Cascade exemption: synchronous emission at depth 1 from monster_hp_absorbed (depth 0).
+## Lifesteal is emitted synchronously from the individual hit's hp_resolved
+## signal in the monster damage pass, only for positive healing.
 ## Hero System must NOT re-emit from its hero_healed handler.
 ## Key subscribers: Hero System (apply HP gain and overheal clamp).
 signal hero_healed(amount: int)
 
-## Emitted by Monster System (deferred one frame from monster_damage_taken) after applying
-## damage to target HP. absorbed = min(amount_received, pre_hit_hp). NOT emitted when
-## Monster System discards monster_damage_taken for a dead entity.
-## Key subscribers: Damage & Status (lifesteal resolution).
+## Aggregate HP removed from a surviving monster during this physics tick.
+## Excludes shield absorption. Per-hit lifesteal uses MonsterDamageTaken.hp_resolved.
 signal monster_hp_absorbed(entity_id: int, absorbed: int)
 
 ## Deferred one frame from hero_incoming_damage after armor/resist mitigation applied.
