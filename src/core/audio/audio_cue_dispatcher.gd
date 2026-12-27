@@ -527,6 +527,7 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.bounty_collected, func(_a: StringName) -> void: dispatch_cue(&"supply_cache_opened"))
 	# So do achievement medals.
 	_wire(GEventBus.achievement_medal_won, func(_a: StringName, _b: int) -> void: dispatch_cue(&"recipe_discovered"))
+	_wire(GEventBus.tower_skin_earned, func(_a: StringName, _b: StringName) -> void: dispatch_cue(&"recipe_discovered"))
 	_wire(GEventBus.achievements_collected, func(_a: int) -> void: dispatch_cue(&"supply_cache_opened"))
 	_wire(GEventBus.gate_marked, func(_a: Vector2i, _b: int) -> void: dispatch_cue(&"gate_marked"))
 	_wire(GEventBus.gate_strength_changed, func(gate: Vector2i, _b: int, _c: int, change: int) -> void:

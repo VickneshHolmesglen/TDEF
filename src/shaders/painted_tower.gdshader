@@ -24,20 +24,39 @@ uniform vec3 emission_color : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
 uniform sampler2D emission_tex : source_color, filter_linear_mipmap, hint_default_white;
 
+// Tower looks (TowerSkinResource): the part's new colour, what lies on every
+// part that faces the sky, and a glint that climbs the metal now and then.
+uniform vec4 skin_tint : source_color = vec4(0.0); // alpha: how much of the old colour goes
+uniform vec4 skin_cover : source_color = vec4(0.0); // alpha: how much of it
+uniform float skin_glint = 0.0;
+const float SKIN_MID = 0.42; // brightness of the kit's textures that gets exactly skin_tint
+const float GLINT_PX = 260.0; // height between two glints
+const float GLINT_SPEED = 60.0;
+
 varying vec3 part_pos;
 varying vec3 part_n;
 varying float surface_rough;
 varying vec3 surface_f0;
+varying float world_height;
+
+// Soft patches a quarter of a tower across, with a finer uneven edge; 0 to 1.
+float blotch(vec3 p) {
+	float wide = sin(p.x * 0.24 + 1.6 * sin(p.z * 0.17 + 0.8)) + sin(p.z * 0.27 + 1.4 * sin(p.x * 0.13 + p.y * 0.2));
+	float fine = sin(p.x * 1.1 + 1.7 * sin(p.z * 0.9)) + sin(p.z * 1.3 + p.y * 0.9);
+	return clamp(0.5 + 0.2 * wide + 0.07 * fine, 0.0, 1.0);
+}
 
 void vertex() {
 	part_pos = VERTEX * length(MODEL_MATRIX[0].xyz);
 	part_n = NORMAL;
+	world_height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 
 void fragment() {
 	vec3 c = texture(albedo_tex, UV).rgb * albedo_color.rgb;
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
 	c = mix(vec3(l), c, saturation) * brighten;
+	c = mix(c, skin_tint.rgb * clamp(l / SKIN_MID, 0.35, 1.7), skin_tint.a);
 	surface_rough = roughness;
 	vec3 world_up = vec3(0.0, 1.0, 0.0);
 	if (relief > 0.0) {
@@ -47,11 +66,24 @@ void fragment() {
 		surface_rough = clamp(roughness * (0.55 + 0.75 * rough_cavity.x), 0.08, 1.0);
 		c *= mix(1.0, rough_cavity.y, 0.5);
 	}
-	surface_f0 = mix(vec3(0.04), c, metal);
+	float shine = metal;
+	if (skin_cover.a > 0.0) {
+		float facing_up = dot(normalize(NORMAL), (VIEW_MATRIX * vec4(world_up, 0.0)).xyz);
+		float patch = blotch(part_pos);
+		float lies = smoothstep(0.55, 0.8, facing_up) * smoothstep(-0.1, 0.08, skin_cover.a - patch);
+		// Thicker in the middle of a patch, thin and shaded at its edge.
+		float thick = smoothstep(0.0, 0.45, skin_cover.a - patch);
+		c = mix(c, skin_cover.rgb * (0.72 + 0.28 * thick), lies);
+		shine *= 1.0 - lies;
+		surface_rough = mix(surface_rough, 1.0, lies);
+	}
+	surface_f0 = mix(vec3(0.04), c, shine);
 	// Metal mirrors the sky: bright where it faces up, dark underneath.
 	float up = dot(reflect(-VIEW, NORMAL), (VIEW_MATRIX * vec4(world_up, 0.0)).xyz);
 	vec3 sheen = c * sky_color * smoothstep(-0.2, 0.9, up);
-	c = mix(c, c * 0.62 + sheen * 0.5, metal);
+	c = mix(c, c * 0.62 + sheen * 0.5, shine);
+	float glint = skin_glint * pow(max(0.0, cos((world_height - TIME * GLINT_SPEED) * TAU / GLINT_PX)), 24.0);
+	c += c * glint;
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	EMISSION = emission_color * texture(emission_tex, UV).rgb * emission_energy;

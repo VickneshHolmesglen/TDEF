@@ -133,8 +133,9 @@ func _exit_tree() -> void:
 ##   38            | Sanctuary Gold      | src/core/resource_economy/sanctuary_gold.gd
 ##   39            | Bounty Board        | src/core/bounties/bounty_board.gd
 ##   40            | Achievements        | src/core/achievements/achievements.gd
+##   41            | Tower Skins         | src/core/tower_skins/tower_skins.gd
 ##
-## All 18 values are distinct and fall within the Core band (10-49) — no
+## All 19 values are distinct and fall within the Core band (10-49) — no
 ## collisions, confirmed by direct grep of every `RESTORE_ORDER` constant in
 ## `src/` (2026-12-27). This is real, ascending, cross-system verification of
 ## ADR-0003's ordering claim, not just Inventory-before-Hero's original

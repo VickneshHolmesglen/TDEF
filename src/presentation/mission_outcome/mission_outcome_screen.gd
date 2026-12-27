@@ -73,6 +73,8 @@ const MAX_NAMED_MEDALS: int = 2
 var _medals_won: PackedStringArray = PackedStringArray()
 ## Towers whose blueprint a boss gave up this attempt, by name.
 var _blueprints_won: PackedStringArray = PackedStringArray()
+## Looks towers earned here, each as "<tower>: <look>".
+var _skins_earned: PackedStringArray = PackedStringArray()
 ## Snapshot at mission_launched of what was open, so a recorded win can be
 ## diffed into what it newly opened.
 var _open_maps_at_launch: PackedStringArray = PackedStringArray()
@@ -144,6 +146,7 @@ func _ready() -> void:
 	GEventBus.bounty_completed.connect(_on_bounty_completed)
 	GEventBus.achievement_medal_won.connect(_on_achievement_medal_won)
 	GEventBus.boss_blueprint_won.connect(_on_boss_blueprint_won)
+	GEventBus.tower_skin_earned.connect(_on_tower_skin_earned)
 	_build_unlock_label()
 	_star_row = StarRow.create(STAR_SIZE_PX)
 	_title_label.add_sibling(_star_row)
@@ -230,6 +233,10 @@ func _on_boss_blueprint_won(tower_id: StringName) -> void:
 	_blueprints_won.append(GGameDataRegistry.get_tower_blueprint(tower_id).display_name)
 
 
+func _on_tower_skin_earned(blueprint_id: StringName, skin_id: StringName) -> void:
+	_skins_earned.append(GTowerSkins.earned_line(blueprint_id, skin_id))
+
+
 ## Lines under the title: victory unlocks/shards, then banked gold (any outcome).
 func outcome_lines(mode: Mode) -> PackedStringArray:
 	var lines: PackedStringArray = _unlock_lines.duplicate() if mode == Mode.VICTORY else PackedStringArray()
@@ -243,6 +250,8 @@ func outcome_lines(mode: Mode) -> PackedStringArray:
 		lines.append(tr("OUTCOME_OBJECTIVE") % _objective_gold)
 	if not _blueprints_won.is_empty():
 		lines.append(tr("OUTCOME_BLUEPRINT") % ", ".join(_blueprints_won))
+	if not _skins_earned.is_empty():
+		lines.append(tr("OUTCOME_TOWER_SKIN") % ", ".join(_skins_earned))
 	for bounty_id: StringName in _bounties_done:
 		lines.append(tr("OUTCOME_BOUNTY") % GBountyBoard.title_of(bounty_id))
 	if _medals_won.size() > MAX_NAMED_MEDALS:
@@ -328,6 +337,8 @@ func _exit_tree() -> void:
 		GEventBus.achievement_medal_won.disconnect(_on_achievement_medal_won)
 	if GEventBus.boss_blueprint_won.is_connected(_on_boss_blueprint_won):
 		GEventBus.boss_blueprint_won.disconnect(_on_boss_blueprint_won)
+	if GEventBus.tower_skin_earned.is_connected(_on_tower_skin_earned):
+		GEventBus.tower_skin_earned.disconnect(_on_tower_skin_earned)
 	if GEventBus.gate_lost.is_connected(_on_gate_lost):
 		GEventBus.gate_lost.disconnect(_on_gate_lost)
 	_cancel_pending_show()
@@ -452,6 +463,8 @@ func _on_mission_launched(id: String, modifiers: PackedStringArray, tier: int) -
 	_objective_gold = 0
 	_bounties_done.clear()
 	_medals_won.clear()
+	_blueprints_won.clear()
+	_skins_earned.clear()
 	_stats.reset()
 	_reset_attempt_state()
 	_live = true

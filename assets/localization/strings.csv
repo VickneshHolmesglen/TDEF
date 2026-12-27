@@ -991,3 +991,15 @@ FORGE_ANVIL_CHOOSE_RUNE,Choose a rune (%d gold each)
 FORGE_ANVIL_FULL,No free rune slot on this item
 FORGE_ANVIL_NO_RUNES,You have no runes yet
 FORGE_RUNES_EMPTY,No runes yet. Form a new constellation with your towers or finish a mission with a new Tarot card to earn one.
+TOWER_SKIN_TAB,Towers
+TOWER_SKIN_HINT,"Towers earn mastery in every mission, won or lost. Each mark opens a new look for that tower."
+TOWER_SKIN_MASTERY,Mastery %s
+TOWER_SKIN_HOW,"+%d for each kill, +%d for each one built"
+TOWER_SKIN_OWN,Original
+TOWER_SKIN_MOSSGROWN,Mossgrown
+TOWER_SKIN_SNOWBOUND,Snowbound
+TOWER_SKIN_GILDED,Gilded
+TOWER_SKIN_WORN,Wearing: %s
+TOWER_SKIN_LOCKED,Preview. %d more mastery to wear it.
+TOWER_SKIN_EARNED,New tower look! %s
+OUTCOME_TOWER_SKIN,New tower look: %s

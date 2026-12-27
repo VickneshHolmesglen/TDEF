@@ -785,6 +785,7 @@ func _on_tower_placed(payload: TowerPlacedEvent) -> void:
 	# (no profile -> flat 2D terrain is showing -> 2D tower sprites).
 	vis.set_scenery(_scenery if _scenery != null and not _grid_visual.visible else null)
 	vis.set_ground_position(vis.position)  # lifts it onto a hill (ADR-0044)
+	vis.skin = GTowerSkins.worn(payload.blueprint_id)
 	vis.configure(payload.archetype, element, payload.foundation_component_id, payload.weapon_component_id,
 			state.foundation.tier if state != null else 1)
 	if state != null:

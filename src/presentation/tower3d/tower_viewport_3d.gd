@@ -65,10 +65,11 @@ static func for_blueprint(blueprint: TowerBlueprintData, pixels: int) -> TowerVi
 	return view
 
 
-## Shows the tower a blueprint places, painted like the missions.
-func show_blueprint(blueprint: TowerBlueprintData) -> void:
+## Shows the tower a blueprint places, painted like the missions. skin: the look
+## it wears (GTowerSkins.worn()), null for its own colours.
+func show_blueprint(blueprint: TowerBlueprintData, skin: TowerSkinResource = null) -> void:
 	var keys: Array[StringName] = _keys_of(blueprint)
-	show_tower(keys[0], keys[0], keys[1], blueprint.foundation.tier, true)
+	show_tower(keys[0], keys[0], keys[1], blueprint.foundation.tier, true, skin)
 
 
 static func _keys_of(blueprint: TowerBlueprintData) -> Array[StringName]:
@@ -77,14 +78,16 @@ static func _keys_of(blueprint: TowerBlueprintData) -> Array[StringName]:
 
 
 ## Replaces the shown tower and frames the camera on it. painted: re-shade
-## for the painted-vector scenery (ADR-0045), as missions do.
+## for the painted-vector scenery (ADR-0045), as missions do. skin: the look it
+## wears then, null for its own colours.
 ## Example: view.show_tower(&"round", &"round", &"top_round", 1, false)
 func show_tower(base_shape: StringName, shaft_shape: StringName, crown_key: StringName, tier: int,
-		painted: bool) -> TowerModel3D:
+		painted: bool, skin: TowerSkinResource = null) -> TowerModel3D:
 	clear()
 	model = TowerModel3D.new()
 	turntable.add_child(model)
 	model.build_parts(base_shape, shaft_shape, crown_key, tier, 1.0, 1)
+	model.skin = skin
 	model.set_painted_style(painted)
 	_frame_on_model()
 	return model

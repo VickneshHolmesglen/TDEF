@@ -316,3 +316,10 @@ func test_outcome_repeat_win_with_nothing_new_hides_the_unlock_line() -> void:
 	assert_int(_screen.get_unlock_lines().size()).is_equal(0)
 	assert_bool(_label("UnlockLabel").visible).is_false()
 	GMissionSelect.reset_to_defaults()
+
+
+func test_mission_outcome_names_tower_looks_earned_in_this_attempt_only() -> void:
+	GEventBus.tower_skin_earned.emit(&"storm_turret", &"mossgrown")
+	assert_array(Array(_screen.outcome_lines(MissionOutcomeScreen.Mode.DEFEAT))).contains(["New tower look: Storm Turret: Mossgrown"])
+	_screen._on_mission_launched("the_gap", PackedStringArray(), 1)
+	assert_array(Array(_screen.outcome_lines(MissionOutcomeScreen.Mode.DEFEAT))).not_contains(["New tower look: Storm Turret: Mossgrown"])

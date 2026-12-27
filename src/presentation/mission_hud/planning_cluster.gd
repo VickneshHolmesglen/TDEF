@@ -1494,6 +1494,6 @@ func _tower_icon(blueprint_id: StringName, data: TowerBlueprintData) -> Texture2
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	view.frame_margin = TOWER_ICON_FRAME_MARGIN
 	add_child(view)
-	view.show_blueprint(data)
+	view.show_blueprint(data, GTowerSkins.worn(blueprint_id))
 	_tower_views[blueprint_id] = view
 	return view.get_texture()

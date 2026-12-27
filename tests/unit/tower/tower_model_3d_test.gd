@@ -183,6 +183,38 @@ func test_painted_style_keeps_glow() -> void:
 	assert_object(m.get_shader_parameter(&"emission_color")).is_equal(Color(1, 0.5, 0))
 
 
+func _tint(m: Material) -> Color:
+	var tint: Variant = (m as ShaderMaterial).get_shader_parameter(&"skin_tint")
+	return tint if tint != null else Color.TRANSPARENT
+
+
+func _pieces_tinted() -> int:
+	return _surface_materials().filter(func(m: Material) -> bool: return _tint(m).a > 0.0).size()
+
+
+func test_a_look_colours_the_tower_but_not_its_glow_or_rank_flourishes() -> void:
+	var gilded: TowerSkinResource = GTowerSkins.get_catalog().find(&"gilded")
+	_model.build(&"octagon", &"siege", 4, 1.0, 7)
+	_model.skin = gilded
+	_model.set_painted_style(true)
+	var tinted: int = _pieces_tinted()
+	assert_int(tinted).is_greater(0)
+	for m: Material in _surface_materials():
+		if (m as ShaderMaterial).get_shader_parameter(&"emission_energy") != null:
+			assert_float(_tint(m).a).is_equal(0.0)
+	_model.set_rank(3, false)
+	assert_int(_pieces_tinted()).is_equal(tinted)
+
+
+func test_the_same_tower_in_two_looks_shares_no_material() -> void:
+	var src := StandardMaterial3D.new()
+	src.resource_name = "tk_stone"
+	var catalog: TowerSkinCatalog = GTowerSkins.get_catalog()
+	assert_object(TowerModel3D._painted_for(src, catalog.skins[0])).is_not_same(TowerModel3D._painted_for(src, catalog.skins[1]))
+	assert_object(TowerModel3D._painted_for(src, catalog.skins[0])).is_same(TowerModel3D._painted_for(src, catalog.skins[0]))
+	assert_float(_tint(TowerModel3D._painted_for(src)).a).is_equal(0.0)
+
+
 func _overlays(model: TowerModel3D) -> Array[Material]:
 	var out: Array[Material] = []
 	for mesh: Node in model.find_children("*", "GeometryInstance3D", true, false):

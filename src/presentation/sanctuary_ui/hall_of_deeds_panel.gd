@@ -4,7 +4,8 @@ extends TownPanel
 ## The achievements, shown in the Castle's hall (achievements spec 2026-12-26):
 ## four tabs of six, each with its medal, what the next one asks for and how far
 ## along it is. One button pays every medal that waits. A fifth tab holds the
-## lifetime numbers (RecordsPage, records spec 2026-12-27).
+## lifetime numbers (RecordsPage, records spec 2026-12-27), a sixth the looks
+## towers have earned (TowerLooksPage, tower-looks spec 2026-12-28).
 ##
 ## Example:
 ##   var panel := HallOfDeedsPanel.new()
@@ -22,8 +23,10 @@ const COLUMNS: int = 2
 const BOTTOM_HEIGHT: float = 34.0
 const STRIKE_GAP_SECONDS: float = 0.08
 const TAB_KEYS: Array[String] = ["ACHV_TAB_BATTLE", "ACHV_TAB_HERO", "ACHV_TAB_CAMPAIGN", "ACHV_TAB_SANCTUARY"]
-## The tab after the categories.
+## The tabs after the categories.
 const RECORDS_TAB: int = 4
+const TOWERS_TAB: int = 5
+const PAGE_KEYS: Dictionary[int, String] = {RECORDS_TAB: "RECORDS_TAB", TOWERS_TAB: "TOWER_SKIN_TAB"}
 
 ## Defaults to the GAchievements autoload.
 var achievements: Achievements = null
@@ -32,6 +35,7 @@ var _category: int = AchievementResource.Category.BATTLE
 var _tabs: Array[Button] = []
 var _grid: GridContainer = null
 var _records: RecordsPage = null
+var _looks: TowerLooksPage = null
 var _count_label: Label = null
 var _hint: Label = null
 var _collect_button: Button = null
@@ -63,7 +67,7 @@ func _build() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	column.add_child(tabs)
-	for category: int in TAB_KEYS.size() + 1:
+	for category: int in TAB_KEYS.size() + PAGE_KEYS.size():
 		var tab := Button.new()
 		tab.name = "Tab%d" % category
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -78,6 +82,9 @@ func _build() -> void:
 	_records = RecordsPage.new()
 	_records.achievements = achievements
 	column.add_child(_records)
+	_looks = TowerLooksPage.new()
+	_looks.achievements = achievements
+	column.add_child(_looks)
 	var bottom := HBoxContainer.new()
 	bottom.custom_minimum_size.y = BOTTOM_HEIGHT  # the panel keeps its place when Collect goes
 	bottom.add_theme_constant_override("separation", 16)
@@ -97,7 +104,7 @@ func _build() -> void:
 	bottom.add_child(_collect_button)
 
 
-## Switches to one of the tabs (an AchievementResource.Category, or RECORDS_TAB).
+## Switches to one of the tabs (an AchievementResource.Category, RECORDS_TAB or TOWERS_TAB).
 func show_category(category: int) -> void:
 	_category = category
 	_refresh()
@@ -109,18 +116,21 @@ func _refresh() -> void:
 	_count_label.text = tr("ACHV_MEDAL_TOTAL") % [achievements.medal_count(), catalog.achievements.size() * Achievements.MEDAL_COUNT]
 	for category: int in _tabs.size():
 		var waiting: int = achievements.waiting_count(category)
-		_tabs[category].text = tr("RECORDS_TAB" if category == RECORDS_TAB else TAB_KEYS[category]) + (" (%d)" % waiting if waiting > 0 else "")
+		_tabs[category].text = tr(PAGE_KEYS[category] if PAGE_KEYS.has(category) else TAB_KEYS[category]) + (" (%d)" % waiting if waiting > 0 else "")
 		for state: String in ["normal", "hover"]:
 			if category == _category:
 				_tabs[category].add_theme_stylebox_override(state, ShellChromeStyle.skin_button(&"active"))
 			else:
 				_tabs[category].remove_theme_stylebox_override(state)
-	var on_records: bool = _category == RECORDS_TAB
-	_grid.visible = not on_records
-	_records.visible = on_records
-	if on_records:
+	_grid.visible = not PAGE_KEYS.has(_category)
+	_records.visible = _category == RECORDS_TAB
+	_looks.visible = _category == TOWERS_TAB
+	if _category == RECORDS_TAB:
 		_records.fill()
 		_hint.text = tr("RECORDS_HINT")
+	elif _category == TOWERS_TAB:
+		_looks.fill()
+		_hint.text = tr("TOWER_SKIN_HINT")
 	else:
 		for achievement: AchievementResource in catalog.in_category(_category as AchievementResource.Category):
 			_grid.add_child(_card(achievement))
@@ -135,6 +145,7 @@ func _clear() -> void:
 		_grid.remove_child(card)
 		card.queue_free()
 	_records.clear()
+	_looks.clear()
 
 
 func _card(achievement: AchievementResource) -> Control:

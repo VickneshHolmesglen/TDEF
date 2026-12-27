@@ -949,6 +949,11 @@ signal monster_finished(entity_id: int, world_position: Vector2)
 ## subscribers: MissionHud (BlueprintReveal), Mission Outcome screen.
 signal boss_blueprint_won(tower_id: StringName)
 
+## Tower looks (tower-looks spec 2026-12-28): a tower's mastery opened a look it
+## can wear from now on. Emitted by: TowerSkins. Key subscribers: MissionHud
+## (toast), Mission Outcome screen, audio.
+signal tower_skin_earned(blueprint_id: StringName, skin_id: StringName)
+
 ## Elemental reactions (backlog 2026-12-13): two statuses combined on monster
 ## `entity_id` at `world_position`. `reaction` is MonsterManager.REACTION_*
 ## (&"combust": burn + poison explode; &"shatter": a heavy hit on a chilled

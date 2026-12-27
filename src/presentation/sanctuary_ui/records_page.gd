@@ -171,7 +171,7 @@ func _tower_picture(blueprint: TowerBlueprintData) -> Control:
 	holder.add_child(view)
 	_smooth(holder)
 	holder.ready.connect(func() -> void:  # framing needs the model in the tree
-			view.show_tower(keys[0], keys[0], keys[1], blueprint.foundation.tier, true)
+			view.show_tower(keys[0], keys[0], keys[1], blueprint.foundation.tier, true, GTowerSkins.worn(blueprint.tower_id))
 			if not ReduceMotion.enabled():
 				holder.create_tween().set_loops().tween_property(view.turntable, "rotation:y", TAU, TOWER_TURN_SECONDS).from(0.0))
 	return holder

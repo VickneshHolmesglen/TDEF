@@ -307,6 +307,7 @@ func _ready() -> void:
 	GEventBus.mission_objective_changed.connect(_on_mission_objective_changed)
 	GEventBus.bounty_completed.connect(_on_bounty_completed)
 	GEventBus.achievement_medal_won.connect(_on_achievement_medal_won)
+	GEventBus.tower_skin_earned.connect(_on_tower_skin_earned)
 	GEventBus.gold_stolen.connect(_on_gold_stolen)
 	GEventBus.monsters_raised.connect(_on_monsters_raised)
 	GEventBus.carrier_dropped.connect(_on_carrier_dropped)
@@ -421,6 +422,7 @@ func _exit_tree() -> void:
 	GEventBus.mission_objective_changed.disconnect(_on_mission_objective_changed)
 	GEventBus.bounty_completed.disconnect(_on_bounty_completed)
 	GEventBus.achievement_medal_won.disconnect(_on_achievement_medal_won)
+	GEventBus.tower_skin_earned.disconnect(_on_tower_skin_earned)
 	if GEventBus.gold_stolen.is_connected(_on_gold_stolen):
 		GEventBus.gold_stolen.disconnect(_on_gold_stolen)
 	if GEventBus.monsters_raised.is_connected(_on_monsters_raised):
@@ -1875,6 +1877,11 @@ func _on_bounty_completed(bounty_id: StringName) -> void:
 ## Achievements: a medal was won here.
 func _on_achievement_medal_won(achievement_id: StringName, medal: int) -> void:
 	_show_toast(GAchievements.medal_line(achievement_id, medal))
+
+
+## Tower looks: a tower earned a new one here.
+func _on_tower_skin_earned(blueprint_id: StringName, skin_id: StringName) -> void:
+	_show_toast(tr("TOWER_SKIN_EARNED") % GTowerSkins.earned_line(blueprint_id, skin_id))
 
 
 ## Two-gate missions: names the next wave's gate. The first is on the map

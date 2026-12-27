@@ -20,6 +20,9 @@ extends Node
 ## GAchievements.favourite(Achievements.TOWER_KILLS)   # e.g. &"storm_turret"
 ## [/codeblock]
 
+## One more was counted for a tower, monster or map. Key subscribers: TowerSkins.
+signal tally_counted(tally: StringName, id: StringName)
+
 const CATALOG_PATH: String = "res://assets/data/achievements/achievement_catalog.tres"
 ## After every system _read_standing() asks (the last is Encyclopedia, 35).
 const RESTORE_ORDER: int = 40
@@ -270,6 +273,7 @@ func _count(stat: StringName, amount: int = 1) -> void:
 func _count_tally(tally: StringName, id: StringName) -> void:
 	if id != &"":
 		_count(_tally_key(tally, id))
+		tally_counted.emit(tally, id)
 
 
 static func _tally_key(tally: StringName, id: StringName) -> StringName:

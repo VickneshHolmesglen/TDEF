@@ -376,6 +376,8 @@ var _scenery: Hd2dScenery = null
 ## 2D-fallback tint of a jammed tower (see set_jammed()).
 const JAM_MODULATE: Color = Color(0.72, 0.62, 0.86)
 var _model: TowerModel3D = null
+## The look its 3D model wears, null for its own colours. Set before configure().
+var skin: TowerSkinResource = null
 ## The tower's gameplay spot on the flat 2D map (its square centre). On a
 ## hill the node itself sits higher on screen by the scenery's screen lift,
 ## so every 2D child (badges, rings, flashes) and projectile origin rises with
@@ -605,6 +607,7 @@ func _try_build_model(archetype: String, foundation_component_id: String, weapon
 	_scenery.get_dynamic_root().add_child(_model)
 	_model.build(shape, crown_key, tier, _scenery.get_z_stretch(), get_instance_id())
 	_model.position = _model_world_position()
+	_model.skin = skin
 	_model.set_painted_style(_scenery.profile != null and _scenery.profile.art_style == "painted")
 	_model.set_rank(_rank, false)
 	_model.set_jammed(_jam_holds > 0)

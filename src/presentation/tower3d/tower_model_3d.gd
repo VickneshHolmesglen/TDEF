@@ -49,8 +49,11 @@ const RANK_1_SIDE_OFFSET: float = -0.47
 ## Painted-vector style (ADR-0045): textured tower materials re-shaded with
 ## banded light. One converted material per source material, shared.
 const PAINTED_TOWER_SHADER: Shader = preload("res://src/shaders/painted_tower.gdshader")
-static var _painted_cache: Dictionary = {}  # source Material instance id -> ShaderMaterial
+static var _painted_cache: Dictionary = {}  # [source Material instance id, look id, still] -> ShaderMaterial
 var _painted_style: bool = false
+## The look the tower wears (painted style only), null for its own colours. Set
+## it before set_painted_style().
+var skin: TowerSkinResource = null
 
 ## A piece (0 base, 1 shaft, 2 crown) finished its build drop and landed.
 signal piece_landed(index: int)
@@ -440,7 +443,7 @@ func set_rank(rank: int, animate: bool) -> void:
 					.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tween.tween_property(node, "scale", Vector3.ONE, RANK_POP_DURATION * 0.4)
 	if _painted_style:
-		repaint(self)
+		repaint(self)  # what is new here: flourishes keep their gold in every look
 
 
 ## Re-shades the model for the painted-vector scenery (ADR-0045); flourishes
@@ -449,12 +452,15 @@ func set_rank(rank: int, animate: bool) -> void:
 func set_painted_style(enabled: bool) -> void:
 	_painted_style = enabled
 	if enabled:
+		for piece: Node3D in _pieces:
+			repaint(piece, skin)
 		repaint(self)
 
 
-## Re-shades every textured mesh under `root` with the painted tower shader.
+## Re-shades every textured mesh under `root` with the painted tower shader, in
+## the colours of `look` if there is one.
 ## Example: TowerModel3D.repaint(chest_model)
-static func repaint(root: Node) -> void:
+static func repaint(root: Node, look: TowerSkinResource = null) -> void:
 	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if mi.mesh == null:
@@ -462,7 +468,7 @@ static func repaint(root: Node) -> void:
 		for i in mi.mesh.get_surface_count():
 			var src: Material = mi.get_active_material(i)
 			if src is BaseMaterial3D:
-				mi.set_surface_override_material(i, _painted_for(src as BaseMaterial3D))
+				mi.set_surface_override_material(i, _painted_for(src as BaseMaterial3D, look))
 
 
 ## The PBR surface (Hd2dScenery.surface_texture) a kit material gets, "" for none:
@@ -477,8 +483,9 @@ static func surface_for(src: BaseMaterial3D) -> String:
 	return "wood" if src.resource_name.contains("wood") else ""
 
 
-static func _painted_for(src: BaseMaterial3D) -> ShaderMaterial:
-	var key: int = src.get_instance_id()
+static func _painted_for(src: BaseMaterial3D, look: TowerSkinResource = null) -> ShaderMaterial:
+	var still: bool = ReduceMotion.enabled()
+	var key: Array = [src.get_instance_id(), look.skin_id if look != null else &"", still]
 	if _painted_cache.has(key):
 		return _painted_cache[key]
 	var m := ShaderMaterial.new()
@@ -495,6 +502,10 @@ static func _painted_for(src: BaseMaterial3D) -> ShaderMaterial:
 		m.set_shader_parameter(&"emission_color", src.emission)
 		m.set_shader_parameter(&"emission_energy", src.emission_energy_multiplier)
 		m.set_shader_parameter(&"emission_tex", src.emission_texture)
+	elif look != null:
+		m.set_shader_parameter(&"skin_tint", look.tint_for("cloth" if src.resource_name.contains("pennant") else surface))
+		m.set_shader_parameter(&"skin_cover", look.cover)
+		m.set_shader_parameter(&"skin_glint", look.glint if surface == "metal" and not still else 0.0)
 	_painted_cache[key] = m
 	return m
 

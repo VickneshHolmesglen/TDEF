@@ -109,6 +109,34 @@ func test_records_tab_names_favourites_and_keeps_the_panel_its_size() -> void:
 	assert_object(_panel().find_child("Plate_TOWER", true, false)).is_null()
 
 
+func test_towers_tab_wears_an_earned_look_and_only_shows_a_locked_one() -> void:
+	var worn_before: Dictionary = GTowerSkins.get_save_data()
+	GTowerSkins.reset_to_defaults()
+	GAchievements._set_total(Achievements._tally_key(Achievements.TOWER_KILLS, &"storm_turret"), 150)
+	_castle().pressed.emit()
+	_castle().pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var frame: Control = _panel().find_child("Frame", true, false)
+	var before: Vector2 = frame.size
+	_panel().show_category(HallOfDeedsPanel.TOWERS_TAB)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_vector(frame.size).is_equal_approx(before, Vector2(2, 2))
+	var page: TowerLooksPage = _panel().find_child("TowerLooksPage", true, false)
+	assert_str(_text("Portrait", "Title")).is_equal("Storm Turret")  # the most mastery comes first
+	page.get_look_button(&"snowbound").pressed.emit()
+	assert_object(GTowerSkins.worn(&"storm_turret")).is_null()
+	assert_str(_text("Portrait", "Hint")).contains("250")
+	page.get_look_button(&"mossgrown").pressed.emit()
+	assert_str(GTowerSkins.worn(&"storm_turret").skin_id).is_equal("mossgrown")
+	page.get_look_button(&"").pressed.emit()
+	assert_object(GTowerSkins.worn(&"storm_turret")).is_null()
+	_panel().show_category(AchievementResource.Category.HERO)
+	assert_int(page.get_child_count()).is_equal(0)
+	GTowerSkins.restore_save_data(worn_before)
+
+
 func test_records_numbers_read_well() -> void:
 	assert_str(RecordsPage.grouped(0)).is_equal("0")
 	assert_str(RecordsPage.grouped(999)).is_equal("999")
