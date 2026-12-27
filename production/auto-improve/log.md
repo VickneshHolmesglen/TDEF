@@ -1289,3 +1289,11 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 510bf3a7
 - Follow-ups: Found: Prism Horn and Rift Obelisk (borrowed, unheard sounds, no number for heat or distance, branches unmeasured, no gamepad or Reduce Motion try).
+
+## 2026-12-28 05:36 done — Runes glow on worn gear, sockets show on item tiles (slice 1 of 2)
+- Item: Queue, Sanctuary and progression: "Rune and socket glow effects on equipment", slice 1. Slice 2, the imbuing moment in the Forge, is still open. The Hero respawn item above it is still `needs-user`.
+- Change: every rune in a worn piece is one glowing amber line etched into its 3D model, in the mission, the town and the Inventory; a weapon's lines move to the crossbow in the Longshot stance. Item tiles on the paperdoll, in the bag and on the Forge's Imbue list show one small stone per socket, lit when it holds a rune. The look follows the equipment GDD: always amber, and more runes mean more marks, not brighter ones. New: rune_engraving.gd, rune_marks.gdshader, rune_socket_row.gd; hero.gd now dresses all three hero views through one function. Spec: design/quick-specs/rune-marks-2026-12-28.md. No balance or save change.
+- Proof: import pass run. 8 new test cases in hero_rune_marks_test.gd, one of which checks that all gear models can show four marks. The affected test folders run (1,068 cases): 0 failures. Live and silent in a real window at 1280x720: hero close-ups in three gear sets, the town, the Inventory, the Forge's Imbue list (opened by the driver, not by its tab) and The Gap with three swings and the crossbow. The screenshots led to four fixes: lines missing on sword blades, smears on boots and crowns, faint lines on gold gear, and washed-out lines from the mission camera. No script or shader errors in the final run.
+- Real saves: the live runs used the test folder; the real saves match the backup. Drivers deleted.
+- Commit: 6ab62245
+- Follow-ups: Found: the lines are only one or two pixels wide in a mission and faint on pale steel; a night mission, Reduce Motion and the hero's fade were not looked at live. Ticked an old Found item about a failing hero_appearance test: it passes now.

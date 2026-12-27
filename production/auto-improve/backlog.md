@@ -139,7 +139,9 @@ Sanctuary and progression
   - [x] 4. Warren Queen (the_broodwarrens): Brood Nest. Gloamhart (the_duskwood): Duskbinder. Done 2026-12-27.
   - [x] 5. Twinhead Warden (the_twinpass): Warden's Wall. Sporemaw (the_coilmarsh): Sporecap. Done 2026-12-27.
   - [x] 6. Prismhorn (the_shardplain): Prism Horn. Rift Sentinel (the_riftgate): Rift Obelisk. Done 2026-12-28.
-- [ ] Rune and socket glow effects on equipment.
+- [ ] Rune and socket glow effects on equipment. Spec: design/quick-specs/rune-marks-2026-12-28.md. Slices:
+  - [x] 1. The lasting marks: glowing lines on worn 3D gear, socket stones on item tiles. Done 2026-12-28.
+  - [ ] 2. The imbuing moment in the Forge: the rune flies onto the item, breaks open, the item flashes; rune frames by source.
 - [ ] Cosmetic tower skins unlocked through Mastery.
 - [ ] Menagerie interactions: feed and pet creatures, with reactions.
 - [ ] Sanctuary time of day that changes as missions are completed.
@@ -194,6 +196,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Rune mark follow-ups: from the mission camera the lines are one or two pixels wide, clear on a sword and faint on pale steel; on a curved helmet a line can bulge where the surface turns; a night mission, Reduce Motion and the hero's own fade were not looked at live (found 2026-12-28).
 - [ ] Prism Horn and Rift Obelisk follow-ups: the ray has no hum of its own (each hit uses the shared tower sound) and nothing sounds when it is white hot; the rift borrows the snare trap's sound; neither has been listened to; neither the damage bonus of a spot nor the horn's heat is shown as a number; branches measured only by sight; no gamepad or Reduce Motion try (found 2026-12-28).
 - [ ] Sporecap and Warden's Wall follow-ups: both sounds are borrowed from the path traps and have not been listened to, no gamepad or Reduce Motion try.
 - [ ] Emberwing Roost and Mire Maw follow-ups: their strength next to the older towers is unmeasured, the tongue and spit sounds are quieter copies of monster sounds and have not been listened to, the moth's bite has no sound of its own, the Wide Wings and Strong Acid branches have not been seen live, no gamepad try.
@@ -226,7 +229,7 @@ Controls, comfort and accessibility
 - [ ] Hero skills follow-ups: the strength of the 34 skills is a first guess (the progression sim has no hero damage, no full wave was played with them); all skills share the old cast sound; totems all look like the Warding Stone; the HUD tiles are small (26x34 px); gamepad buttons were tested as input events, not with a real pad (found 2026-12-23).
 - [ ] Dodge roll: the roll sounds have not been listened to, the 2D sprite fallback has no somersault, the HUD line shows no gamepad button, and "Dodged!" can sit under the boss bar near the top edge. How much it eases boss fights is unmeasured (found 2026-12-23).
 - [ ] Boss Wrath: how often a normal tower setup breaks it is not measured (10 % of max HP in 3 s is an estimate), the sounds have not been listened to, and the towers it knocks out borrow the saboteur's green jinx smoke (found 2026-12-23).
-- [ ] `hero_appearance_test.gd` test_hero_scene_and_paperdoll_both_host_hero_appearance fails since the Inventory hero went 3D (2026-12-01): the paperdoll no longer builds a 2D HeroAppearance when the 3D model exists. The test needs to expect the 3D portrait (found 2026-12-23).
+- [x] Already fixed (the test was renamed and passes, seen 2026-12-28): `hero_appearance_test.gd` test_hero_scene_and_paperdoll_both_host_hero_appearance fails since the Inventory hero went 3D (2026-12-01): the paperdoll no longer builds a 2D HeroAppearance when the 3D model exists. The test needs to expect the 3D portrait (found 2026-12-23).
 - [ ] Boss chest: the boss's falling body covers it for the first second (side-stepping the chest to where the body doesn't fall would show the landing better), and it is silent during the rattle (found 2026-12-23).
 - [ ] Captains: they reuse the ordinary elite models (a banner, cape or trophy per captain would set them apart), and near the top edge the name tag slides under the boss bar or off-screen (seen on The Rift Gate and The Twinpass). Their difficulty was not measured: no full wave was played with a real tower setup (found 2026-12-23).
 - [ ] Name tags over monsters look dull: the thin letters lose most of their colour to the dark outline at the normal zoom. A bolder font or a small dark plate behind the text would fix it (found 2026-12-23).
