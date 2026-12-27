@@ -117,6 +117,7 @@ void light() {
 		DIFFUSE_LIGHT += d * LIGHT_COLOR / PI;
 	}
 	if (shine > 0.0) {
-		SPECULAR_LIGHT += ggx_highlight(NORMAL, VIEW, LIGHT, 0.34, shine_f0) * shine * ATTENUATION * LIGHT_COLOR;
+		// Capped: a long flat gilded edge at the mirror angle would burn out whole.
+		SPECULAR_LIGHT += min(ggx_highlight(NORMAL, VIEW, LIGHT, 0.4, shine_f0), vec3(0.05)) * shine * ATTENUATION * LIGHT_COLOR;
 	}
 }

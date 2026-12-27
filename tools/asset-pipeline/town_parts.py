@@ -19,10 +19,10 @@ def wall(m, x, y, z, w, h, d, color=STONE, kind=MASONRY, quoins=True, band=True)
     if quoins:
         for sx in (-1, 1):
             for sz in (-1, 1):
-                m.box(x + sx * w / 2, y, z + sz * d / 2, 4.5, h, 4.5, STONE_LITE, MASONRY, foot=0.75)
+                m.box(x + sx * w / 2, y, z + sz * d / 2, 4.5, h - 4.5, 4.5, STONE_LITE, MASONRY, foot=0.75)
     if band:
         m.box(x, y, z, w + 5, 4, d + 5, STONE_DARK, MASONRY)
-        m.box(x, y + h - 2.5, z, w + 4, 3, d + 4, STONE_LITE)
+        m.box(x, y + h - 4.5, z, w + 1.6, 3, d + 1.6, STONE_LITE)  # under any roof's slope
 
 
 def deck(m, y, w, d, color="#8d8272"):

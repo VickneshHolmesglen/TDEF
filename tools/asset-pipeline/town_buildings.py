@@ -162,7 +162,10 @@ def observatory(m, y, r, t):
     for a in range(0, 180, 45):
         m.ring(0, y + 3, 0, r * 1.04, 0.8, GOLD, n=28, pitch=90, turn=a)
     m.ring(0, y + 4, 0, r * 1.05, 1.2, GOLD)
-    finial(m, 0, y + 2 + r * 1.17, 0, 1.6, "#d9d2ff")
+    if t < 5:
+        finial(m, 0, y + 2 + r * 1.17, 0, 1.6, "#d9d2ff")
+    else:  # the crystal's mount
+        m.cyl(0, y + 1 + r * 1.17, 0, 3.4, 1.6, 4.5, GOLD, METAL, n=8)
     with m.at(0, y, 0, -40):
         m.box(0, 3, r * 0.9, r * 0.55, r * 0.8, r * 0.5, GLOW, WINDOW)
         m.beam((0, y * 0 + r * 0.55, r * 0.5), (0, r * 1.25, r * 1.75), 4.4, "#c98f42", METAL)
@@ -202,48 +205,73 @@ def seers_tower(m, t):
         crate(m, 14, 26), barrel(m, -36, 24), lantern(m, 41, 10, 33)
         return
     if t == 5:
-        plinth(m, 96, 88, "#a99cab")
-        m.cyl(0, 0, 0, 30, 28, 24, pale, MASONRY, n=20, foot=0.7)
-        m.cyl(0, 24, 0, 31, 31, 3, STONE_LITE, n=20)
-        m.cyl(0, 27, 0, 21, 15, 108, pale, MASONRY, n=20, cap=False)
-        for a, h in ((0, 6), (55, 7), (-50, 6)):
-            with m.at(0, h, 0, a):
-                with m.at(0, 0, 29):
-                    door(m, 12, 17, GOLD, a == 0) if a == 0 else window(m, 8, 14, GOLD)
-        # The stair winding up the shaft.
-        turns, n = 1.9, 64
+        plinth(m, 104, 92, "#a093a0")
+        # Three storeys, each slimmer than the one below, with roofs between them.
+        m.cyl(0, 0, 0, 27, 26, 28, pale, MASONRY, n=20, foot=0.7)
+        m.cyl(0, 26, 0, 28, 28, 2.4, STONE_LITE, n=20)
+        m.cyl(0, 28, 0, 31, 17, 13, PURPLE, TILES, n=20, cap=False, foot=0.8)
+        m.ring(0, 28.4, 0, 30.6, 0.7, GOLD)
+        m.cyl(0, 38, 0, 18, 16, 50, pale, MASONRY, n=20)
+        m.cyl(0, 86, 0, 16, 20, 4, STONE_DARK, n=20, cap=False)
+        m.cyl(0, 90, 0, 21, 12, 10, PURPLE, TILES, n=20, cap=False, foot=0.8)
+        m.ring(0, 90.4, 0, 20.6, 0.7, GOLD)
+        m.cyl(0, 98, 0, 12.6, 12, 34, pale, MASONRY, n=18)
+        observatory(m, 132, 14, t)
+        # The seer's crystal over the dome, in two thin hoops.
+        for k, h in ((1, 12), (-1, 7)):
+            with m.at(0, 161, 0, 20, pitch=0 if k > 0 else 180):
+                m.cyl(0, 0, 0, 4.6, 0, h, "#6a3fd0", MAGIC, n=6, smooth=False)
+        for turn in (25, 115):
+            m.ring(0, 163, 0, 10, 0.45, GOLD, n=28, pitch=90, turn=turn)
+        with m.at(0, 0, 0, -4):
+            with m.at(0, 0, 26.4):
+                door(m, 12, 19, GOLD)
+        for a, y, r, h in ((-42, 7, 26.4, 15), (32, 7, 26.4, 15), (66, 7, 26.4, 15), (-30, 44, 17.6, 18), (52, 60, 17.2, 18)):
+            with m.at(0, y, 0, a):
+                with m.at(0, 0, r):
+                    window(m, 6.5, h, GOLD)
+        for a in (-52, 52):
+            with m.at(0, 105, 0, a):
+                with m.at(0, 0, 12.5):
+                    window(m, 5, 16, GOLD)
+        with m.at(0, 126, 0):
+            with m.at(0, 0, 13.2):
+                banner(m, 9.5, 28, PURPLE, "#d9d2ff")
+        # The stair from the lower roof round the middle storey.
+        n = 44
         for i in range(n):
-            f, a = i / n, -60 + 360 * turns * i / n
-            r, y = 24 - 6.5 * f, 26 + 92 * f
-            with m.at(0, y, 0, a):
-                m.box(0, -2.4, r - 1, 8.4, 3.4, 11, STONE_LITE, MASONRY)
-                m.box(0, 1, r + 4, 8.4, 4.6, 1.8, "#e2d6d6")
-                if i % 4 == 0:
-                    m.box(0, 1, r + 4, 2.4, 6.4, 2.6, GOLD, METAL)
-        for a, y in ((5, 58), (62, 44), (-52, 86), (48, 104), (10, 112)):
-            with m.at(0, y, 0, a):
-                with m.at(0, 0, 21.8 - (y - 27) * 0.055):
-                    window(m, 6.5, 13, GOLD)
-        with m.at(0, 104, 0, -8):
-            with m.at(0, 0, 18.2):
-                banner(m, 11, 34, PURPLE, "#d9d2ff")
-        m.cyl(0, 131, 0, 15, 22, 7, STONE_DARK, n=20)
-        m.cyl(0, 138, 0, 22, 22, 4, STONE_LITE, MASONRY, n=20)
-        m.ring(0, 142.5, 0, 21, 1.1, GOLD)
-        # The armillary sphere.
-        m.cyl(0, 142, 0, 6, 3, 9, GOLD, METAL, n=10)
-        m.ball(0, 166, 0, 11.5, "#8d6bff", MAGIC, n=18, rows=10)
-        for pitch, turn, r in ((90, 20, 17.5), (90, 110, 17.5), (18, 0, 18.5), (62, 60, 16)):
-            m.ring(0, 166, 0, r, 1.0, "#d8c8e8" if r < 18 else GOLD, n=30, pitch=pitch, turn=turn)
-        finial(m, 0, 184, 0, 1.5, "#e6e0ff")
-        for a, r, h, rr in ((-68, 31, 74, 7.5), (75, 31, 58, 7), (160, 27, 112, 8), (-140, 28, 96, 7.5)):
-            x, z = math.sin(math.radians(a)) * r, math.cos(math.radians(a)) * r
-            turret(m, x, 0, z, rr, h, PURPLE, 30, pale, slits=3, star="#e6e0ff")
-        for x, z, h in ((-36, 26, 30), (-22, 35, 22), (30, 30, 30), (39, 14, 24), (18, 38, 20)):
+            f = i / n
+            with m.at(0, 41 + 40 * f, 0, -78 + 400 * f):
+                r = 20.4 - 1.6 * f
+                m.box(0, -3, r, 4.4, 3, 7.5, STONE_LITE)
+                m.box(0, -5, r - 1, 4.4, 2, 5, STONE_DARK)
+                m.box(0, 0, r + 3.4, 4.4, 3.4, 1.3, "#e2d6c8")
+                if i % 5 == 0:
+                    m.box(0, 0, r + 3.4, 2, 6, 2, GOLD, METAL)
+        # Turrets hanging from the walls, one standing at the foot.
+        for a, dist, y, r, h in ((74, 18, 62, 5.6, 22), (-70, 13, 104, 4.8, 18), (150, 15, 100, 5, 26)):
+            x, z = math.sin(math.radians(a)) * dist, math.cos(math.radians(a)) * dist
+            m.cyl(x, y - 11, z, 0.8, r * 1.1, 11, STONE_DARK, n=12, cap=False)
+            turret(m, x, y, z, r, h, PURPLE, 20, pale, slits=1, star=GOLD)
+        turret(m, -31, 0, 6, 8, 56, PURPLE, 27, pale, slits=3, star=GOLD)
+        # The study, as at the lower tiers.
+        with m.at(29, 0, 4):
+            wall(m, 0, 0, 0, 24, 26, 30, pale)
+            gable(m, 0, 26, 0, 24, 30, 15, PURPLE, 4, GOLD, pale)
+            with m.at(0, 6, 15.2):
+                window(m, 9, 20, GOLD)
+            with m.at(12.2, 6, 0, 90):
+                for x in (-7, 7):
+                    with m.at(x, 0, 0):
+                        window(m, 6, 15, GOLD)
+        with m.at(0, 0, 0, -62):
+            ivy_at(m, 0, 3, 26.6, 10, 24, 13)
+        ivy_at(m, 38, 2, 19.4, 4, 18, 7)
+        for x, z, h in ((-38, 26, 26), (-24, 34, 19), (22, 34, 20), (44, 28, 24)):
             cypress(m, x, z, h)
-        for x, z in ((-30, 34), (24, 37), (38, 24), (-41, 10)):
-            bush(m, x, z, 5, bloom="#d8b8f0")
-        steps(m, 0, 30, 15, 3)
+        for x, z in ((-31, 33), (31, 33), (-43, 14), (14, 37)):
+            bush(m, x, z, 4.6, bloom="#d8b8f0")
+        steps(m, -2, 27, 15, 3)
         return
     g = t - 2
     plinth(m, 98 + 5 * g, 88 + 4 * g, "#a093a0")
@@ -831,7 +859,7 @@ def menagerie(m, t):
         for a in (-1, 1):
             for b in (-1, 1):
                 m.box(a * 15, 0, b * 9, 2.6, 20, 2.6, WOOD, PLANKS)
-        gable(m, 0, 20, 0, 20, 34, 9, COPPER, 3, GOLD if t == 5 else WOOD_DARK, WOOD, PLANKS, 90, GLASS if t == 5 else TILES)
+        gable(m, 0, 20, 0, 20, 34, 9, COPPER, 3, GOLD if t == 5 else WOOD_DARK, WOOD, PLANKS, 90)
         trough(m, 0, 0, 22)
     if t == 5:  # the planted fountain
         m.cyl(22, 0, 32, 12, 12, 6, STONE_LITE, MASONRY, n=16)
@@ -922,6 +950,16 @@ def keep(m, t):
                 m.beam((11, 9, 2), (0, 11, 9), 2, GOLD, METAL)
         if i == 3 and t < 5 or i == 0 and t == 2:
             flag(m, x, th + 3, z, TEAL, 24, 17)
+    if t >= 3:  # slits, banners and buttresses break up the front wall
+        for x in (-w * 0.33, w * 0.17, w * 0.33):
+            with m.at(x, 13, d / 2 + 0.3):
+                window(m, 4.5, 13, STONE_LITE if t < 5 else GOLD)
+        with m.at(w * 0.25, h - 3, d / 2 + 0.4):
+            banner(m, 10, 24, TEAL, "#d8f4ee")
+        for x in (-w * 0.25, w * 0.41):
+            m.box(x, 0, d / 2 + 1.5, 6, h - 7, 6, STONE_LITE, MASONRY, foot=0.75, top=(1, 0.4))
+        for x0, x1 in ((-w / 2, -w * 0.22), (w * 0.09, w / 2)):
+            m.box((x0 + x1) / 2, 8, d / 2 + 0.4, x1 - x0, 2, 1.6, STONE_DARK)
     # The house inside the walls.
     if t < 5:
         hx = 10 if t == 2 else -4

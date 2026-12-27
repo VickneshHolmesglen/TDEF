@@ -1373,3 +1373,7 @@ One entry per `game-improver` run, newest last.
 - Real saves: the real saves match the backup. Driver deleted.
 - Commit: 4386f7da
 - Follow-ups: slice 2 (skill modifiers that work in combat and are sold by him); Found: the points above.
+
+## 2026-12-28 done — Level 5 Seer's Tower rebuilt (user request)
+- Change: tiered purple roofs, domed observatory with telescope and a small crystal instead of the big glowing sphere; gilded edges no longer burn out, Menagerie shelter tiled, Keep front dressed, wall bands no longer poke through roofs.
+- Proof: 47 town, trophy and scenery tests, 0 failures; levels 3 and 5 rendered silently in the town.
