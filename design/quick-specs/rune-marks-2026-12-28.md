@@ -35,10 +35,33 @@ kept in the UVs, so a line stays on the blade through a swing. Meshes are kept
 per gear model and rune count: one extra draw call per imbued piece, seven at
 most. No balance change and nothing new in the save.
 
-## Slice 2: the imbuing moment (not built)
+## Slice 2: the imbuing moment (built 2026-12-28)
 
-GDD steps 1 and 2: the rune lifts from the list, flies in an arc onto the item,
-its frame breaks and its essence is drawn in, the item flashes and the new mark
-appears. Also the three rune frames by source (tablet, card on a stand, round
-medallion) on the rune list and in the confirm dialog. 1.5 to 2.5 s, does not
-block input.
+**The anvil.** The Imbue tab has three columns: items, an anvil, runes. The
+chosen item lies on the anvil with its sockets, its etched marks and a line
+saying what to do next. Both lists scroll (twenty runes did not fit).
+
+**The moment**, 2.1 s, never blocks input:
+
+| Seconds | What happens |
+|---|---|
+| on choosing a rune | it flies from its row in an arc and waits above the item while the player confirms; Cancel sends it back |
+| 0.00 | confirmed: the rune is spent, it rises |
+| 0.45 | it hits: ring, sparks, the item jolts, the frame breaks into its own pieces |
+| 0.45 to 1.15 | its essence, in the colour of its source, circles and is drawn in |
+| 1.15 | the item flashes, the amber mark runs out from its middle, the socket lights |
+
+- The rules run at 0.00; only the picture waits. Another item, another rune or
+  another tab ends the moment at once, and leaving the room loses nothing.
+- Marks are always amber; the essence colour never reaches the item (GDD step 4).
+- Reduce Motion: the rune fades out where it waits, the flashes and mark stay.
+- Sound: `item_rune_imbued.wav`, synthesized to this timing.
+
+**Rune frames.** Stone tablet (Constellation), card on a stand (Tarot), round
+medallion (Menagerie), told apart by outline. Rune rows also name the source and
+what the rune does; so does the confirm dialog. No Menagerie rune can be in the
+list today: a sacrifice puts its rune straight into the new item.
+
+**How.** `ForgeAnvil` (picture and timing), `RuneFrame` (frames as polygons, cut
+into wedges to break), `item_etch.gdshader` (marks and flash on the item
+picture). No balance or save change.

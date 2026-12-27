@@ -120,7 +120,7 @@ static func _stat_line(stat: StringName, value: float, suffix: String = "") -> S
 
 ## "Max HP +60, Armor +25" style text for a stat delta; additive_bonus_total
 ## renders as "All stats +X%". Static, so it uses TranslationServer, not tr().
-static func _delta_text(delta: Dictionary) -> String:
+static func delta_text(delta: Dictionary) -> String:
 	var parts: Array[String] = []
 	for stat: StringName in ordered_stats(delta):
 		if stat == &"additive_bonus_total":
@@ -241,7 +241,7 @@ func _set_section_lines() -> Array[String]:
 		var thresholds: Array = set_res.bonuses.keys()
 		thresholds.sort()
 		for threshold: int in thresholds:
-			var text: String = "  %s %s" % [tr("INVENTORY_INFO_SET_THRESHOLD") % threshold, _delta_text(set_res.bonuses[threshold])]
+			var text: String = "  %s %s" % [tr("INVENTORY_INFO_SET_THRESHOLD") % threshold, delta_text(set_res.bonuses[threshold])]
 			lines.append(text if count >= threshold else _colored(text, COLOR_MUTED))
 		var declared: Dictionary = SetEffectResolver.effects_for_set(set_id)
 		var effect_thresholds: Array = declared.keys()
@@ -313,13 +313,7 @@ func show_item(contents: Dictionary, equipped_slot: String = "") -> void:
 		if delta.is_empty():
 			lines.append("%s: %s" % [tr("INVENTORY_INFO_RUNE_LINE"), tr("INVENTORY_INFO_UNKNOWN_RUNE")])
 			continue
-		var parts: Array[String] = []
-		for stat: Variant in delta:
-			if StringName(stat) == &"additive_bonus_total":
-				parts.append("%s +%.1f%%" % [tr("INVENTORY_INFO_ALL_STATS"), float(delta[stat]) * 100.0])
-			else:
-				parts.append(_stat_line(StringName(stat), float(delta[stat])))
-		lines.append("%s: %s" % [tr("INVENTORY_INFO_RUNE_LINE"), ", ".join(parts)])
+		lines.append("%s: %s" % [tr("INVENTORY_INFO_RUNE_LINE"), delta_text(delta)])
 
 	var total_slots: int = contents.get("rune_slot_count", 0) as int
 	if total_slots > 0:

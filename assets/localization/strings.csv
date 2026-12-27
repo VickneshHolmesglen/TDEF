@@ -25,7 +25,7 @@ SANCTUARY_TAB_HERO_SKILLS,Skills
 SANCTUARY_TAB_LOADOUT,Loadout
 SANCTUARY_TAB_STRIP_ONBOARDING_TOOLTIP,Press 1-7 to switch rooms
 SANCTUARY_LAUNCH_MISSION_BUTTON,Launch Mission
-EQUIPFORGE_IMBUE_CONFIRM_TEXT,Imbue this rune into the selected item for %d gold?
+EQUIPFORGE_IMBUE_CONFIRM_TEXT,"Imbue %s (%s) into %s for %d gold? The rune is used up."
 FORGE_TAB_CRAFT,Craft
 FORGE_TAB_IMBUE,Imbue
 FORGE_TAB_ASSEMBLE,Assemble Towers
@@ -298,7 +298,7 @@ FORGE_NOT_ENOUGH_GOLD,Not enough gold
 FORGE_GOLD_COST,%d gold
 FORGE_RECIPE_BAG_FULL,Bag full
 FORGE_RECIPE_BAG_FULL_TOOLTIP,"No free bag slot for this item. Free a slot or expand your Inventory, then craft."
-FORGE_ITEM_SLOTS_FREE,%s (%d/%d rune slots free)
+FORGE_ITEM_SLOTS_FREE,%s (%d/%d free)
 FORGE_RECIPES_EMPTY,"No equipment recipes discovered yet. Research tech in Defense Building and collect materials on missions to discover them."
 FORGE_IMBUE_ITEMS_EMPTY,"No equipment with a free rune slot. Craft equipment here first, then imbue it with runes."
 FORGE_UPGRADES_EMPTY,"No buildings to upgrade yet. Build structures in Defense Building to unlock their upgrades."
@@ -421,7 +421,6 @@ HUD_TIMER,Timer: %.1fs
 HUD_TIMER_IDLE,Timer: --
 GAP_HELP_CONTROLS,SPACE = ready-up | Left-click = place tower
 GAP_HELP_DEBUG_KILL, | K = debug-kill hero (QA only)
-FORGE_RUNE_ENTRY,%s (source: %s)
 DEFENSE_CATEGORY_PRODUCTION,Production
 DEFENSE_CATEGORY_STRUCTURAL,Structural
 DEFENSE_CATEGORY_ECONOMY,Treasury
@@ -987,3 +986,8 @@ TOWER_SPEC_TWIN_RIFTS,Twin Rifts
 TOWER_SPEC_TWIN_RIFTS_DESC,"Strikes 2 monsters at once, -30% damage"
 TOWER_SPEC_LONG_FALL,Long Fall
 TOWER_SPEC_LONG_FALL_DESC,"Gains 16% per cell away, not 10%"
+FORGE_ANVIL_CHOOSE_ITEM,Choose an item to lay on the anvil
+FORGE_ANVIL_CHOOSE_RUNE,Choose a rune (%d gold each)
+FORGE_ANVIL_FULL,No free rune slot on this item
+FORGE_ANVIL_NO_RUNES,You have no runes yet
+FORGE_RUNES_EMPTY,No runes yet. Form a new constellation with your towers or finish a mission with a new Tarot card to earn one.

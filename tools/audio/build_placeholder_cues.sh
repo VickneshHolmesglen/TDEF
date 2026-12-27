@@ -83,7 +83,7 @@ one creature_acquired.wav jingles_PIZZI15.ogg
 one creature_bred.wav jingles_PIZZI08.ogg
 layer creature_sacrificed.wav impactSoft_medium_002.ogg:0:0 minimize_006.ogg:80:-4
 layer tech_unlocked.wav maximize_006.ogg:0:0 glass_003.ogg:90:-5
-layer item_rune_imbued.wav impactGlass_light_002.ogg:0:-2 confirmation_003.ogg:100:0
+# item_rune_imbued.wav is synthesized now: tools/audio/synth_rune_imbue.py
 layer tower_assembled.wav metalLatch.ogg:0:0 confirmation_001.ogg:120:-2
 one constellation_deactivated.wav minimize_005.ogg
 one equipment_slot_changed.wav cloth2.ogg

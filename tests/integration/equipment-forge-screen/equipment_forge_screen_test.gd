@@ -491,3 +491,117 @@ func test_forge_add_rune_slot_confirm_spends_shards_and_relists() -> void:
 
 func test_forge_add_rune_slot_button_hidden_without_selection() -> void:
 	assert_bool((_screen.call("get_add_rune_slot_button") as Button).visible).is_false()
+
+
+# ---------------------------------------------------------------------------
+# The imbuing moment (design/quick-specs/rune-marks-2026-12-28.md, slice 2)
+# ---------------------------------------------------------------------------
+
+func _add_rune(rune_id: StringName, source: String) -> void:
+	(_forge.get("_available_runes") as Dictionary)[rune_id] = {"rune_source": source, "stat_delta": {"additive_bonus_total": 0.05}, "is_known": true}
+
+
+## An iron sword with `slots` rune slots, chosen, and one rune in the list.
+func _sword_ready_for_a_rune(slots: int) -> int:
+	var instance_id: int = GInventory.add_unique_item(GGameDataRegistry.get_item_definition(&"iron_sword"), {}, slots)
+	_add_rune(&"rune_triad_line", "constellation")
+	_rebuild_all()
+	_screen.call("_on_tab_button_pressed", 1)  # TAB_IMBUE: a hidden anvil stands still
+	_screen.call("_on_item_pressed", instance_id)
+	return instance_id
+
+
+func _sockets_on_row(instance_id: int) -> RuneSocketRow:
+	return (_screen.call("get_item_button", instance_id) as Button).get_node("RuneSockets") as RuneSocketRow
+
+
+func _anvil() -> ForgeAnvil:
+	return _screen.get_node("MainLayout/ImbueView/Anvil") as ForgeAnvil
+
+
+func test_imbue_spends_the_rune_at_once_and_lights_the_mark_when_it_is_set() -> void:
+	var instance_id: int = _sword_ready_for_a_rune(2)
+	_screen.call("_on_rune_pressed", &"rune_triad_line")
+	_screen.call("_on_imbue_confirmed")
+
+	assert_array(GInventory.get_slot_contents_by_instance_id(instance_id)["imbued_runes"] as Array).has_size(1)
+	assert_bool(_anvil().is_striking()).is_true()
+	assert_int(_sockets_on_row(instance_id).filled).is_equal(0)
+
+	_anvil()._process(ForgeAnvil.SET_AT + 0.01)
+	assert_int(_sockets_on_row(instance_id).filled).is_equal(1)
+	assert_int(_screen.call("get_selected_instance_id")).is_equal(instance_id)  # a slot is left
+
+	_anvil()._process(ForgeAnvil.END_AT)
+	assert_bool(_anvil().is_striking()).is_false()
+
+
+func test_choosing_another_item_ends_a_running_strike() -> void:
+	var instance_id: int = _sword_ready_for_a_rune(2)
+	var other: int = GInventory.add_unique_item(GGameDataRegistry.get_item_definition(&"iron_helm"), {}, 2)
+	_screen.call("_on_rune_pressed", &"rune_triad_line")
+	_screen.call("_on_imbue_confirmed")
+	_screen.call("_on_item_pressed", other)
+
+	assert_bool(_anvil().is_striking()).is_false()
+	assert_int(_sockets_on_row(instance_id).filled).is_equal(1)
+	assert_int(_screen.call("get_selected_instance_id")).is_equal(other)
+
+
+func test_canceling_the_dialog_keeps_the_rune_and_clears_the_anvil() -> void:
+	_sword_ready_for_a_rune(2)
+	_screen.call("_on_rune_pressed", &"rune_triad_line")
+	assert_str(_anvil().get("_rune_source") as String).is_equal("constellation")
+	(_screen.get_node("ImbueConfirmDialog") as ConfirmationDialog).canceled.emit()
+
+	assert_str(_anvil().get("_rune_source") as String).is_empty()
+	assert_bool(_forge.get_available_rune(&"rune_triad_line").is_empty()).is_false()
+	_screen.call("_on_imbue_confirmed")  # nothing is pending any more
+	assert_bool(_forge.get_available_rune(&"rune_triad_line").is_empty()).is_false()
+
+
+func test_a_full_item_takes_no_rune_and_the_hint_says_so() -> void:
+	var instance_id: int = _sword_ready_for_a_rune(1)
+	GInventory.apply_rune_to_item(instance_id, "rune_quad_line", {})
+	_rebuild_all()
+	_screen.call("_on_item_pressed", instance_id)
+	_screen.call("_on_rune_pressed", &"rune_triad_line")
+
+	assert_bool((_screen.get_node("ImbueConfirmDialog") as ConfirmationDialog).visible).is_false()
+	assert_str((_anvil().get_node("Hint") as Label).text).is_equal(tr("FORGE_ANVIL_FULL"))
+
+
+func test_rune_row_shows_source_frame_and_effect() -> void:
+	_add_rune(&"rune_triad_line", "constellation")
+	_rebuild_all()
+	var row: Button = _screen.call("get_rune_button", &"rune_triad_line")
+	assert_str((row.find_child("Frame", true, false) as RuneFrame).source).is_equal("constellation")
+	assert_str((row.find_child("RuneName", true, false) as Label).text).is_equal("Triad Line")
+	assert_str((row.find_child("Effect", true, false) as Label).text).contains("+5")
+
+
+func test_every_rune_frame_breaks_into_pieces_of_the_whole() -> void:
+	for source: String in [RuneFrame.CONSTELLATION, RuneFrame.TAROT, RuneFrame.MENAGERIE]:
+		var whole: float = 0.0
+		for layer: Dictionary in RuneFrame._layers(source):
+			whole += RuneFrame._area(layer["points"])
+		var pieces: float = 0.0
+		for shard: Dictionary in RuneFrame._shards(source):
+			assert_array(shard["layers"] as Array).is_not_empty()
+			for piece: Dictionary in shard["layers"]:
+				pieces += RuneFrame._area(piece["points"])
+		assert_float(pieces).is_between(whole * 0.98, whole * 1.001)
+
+
+func test_focus_stays_in_the_lists_when_they_are_rebuilt() -> void:
+	var instance_id: int = _sword_ready_for_a_rune(2)
+	_add_rune(&"rune_quad_line", "constellation")
+	_rebuild_all()
+	(_screen.call("get_item_button", instance_id) as Button).grab_focus()
+	_screen.call("_on_item_pressed", instance_id)
+	assert_object(_screen.get_viewport().gui_get_focus_owner()).is_same(_screen.call("get_item_button", instance_id))
+
+	(_screen.call("get_rune_button", &"rune_triad_line") as Button).grab_focus()
+	_screen.call("_on_rune_pressed", &"rune_triad_line")
+	_screen.call("_on_imbue_confirmed")
+	assert_object(_screen.get_viewport().gui_get_focus_owner()).is_same(_screen.call("get_rune_button", &"rune_quad_line"))

@@ -83,16 +83,20 @@ const REQUIREMENT_CATEGORY_TAGS: Dictionary[String, String] = {
 @onready var _craft_view: Control = $MainLayout/CraftView
 @onready var _recipe_list: VBoxContainer = $MainLayout/CraftView/RecipeList
 @onready var _imbue_view: Control = $MainLayout/ImbueView
-@onready var _item_list: VBoxContainer = $MainLayout/ImbueView/ItemColumn/ItemList
-@onready var _rune_list: VBoxContainer = $MainLayout/ImbueView/RuneColumn/RuneList
+@onready var _item_list: VBoxContainer = $MainLayout/ImbueView/ItemColumn/ItemScroll/ItemList
+@onready var _rune_list: VBoxContainer = $MainLayout/ImbueView/RuneColumn/RuneScroll/RuneList
+@onready var _anvil: ForgeAnvil = $MainLayout/ImbueView/Anvil
 @onready var _imbue_cancel_button: Button = $MainLayout/ImbueView/ItemColumn/CancelSelectionButton
 @onready var _imbue_confirm_dialog: ConfirmationDialog = $ImbueConfirmDialog
 @onready var _upgrade_view: Control = $MainLayout/UpgradeView
 @onready var _upgrade_list: VBoxContainer = $MainLayout/UpgradeView/UpgradeList
 @onready var _upgrade_confirm_dialog: ConfirmationDialog = $UpgradeConfirmDialog
 
-## Left edge of the rune sockets on an item's row, in px.
-const SOCKET_ROW_INSET: float = 12.0
+## Gap between the rune sockets on an item's row and its right edge, in px.
+const SOCKET_ROW_INSET: float = 14.0
+const EquipmentInfoPanel := preload("res://src/gameplay/ui/inventory_screen/equipment_info_panel.gd")
+const RUNE_ROW_HEIGHT: float = 52.0
+const RUNE_ROW_FRAME_SIZE: Vector2 = Vector2(30.0, 36.0)
 
 var _recipe_buttons: Dictionary[StringName, Button] = {}
 ## recipe_id -> its row in the "Next recipes" section (see _add_next_recipes()).
@@ -105,6 +109,9 @@ var _upgrade_chip_rows: Dictionary[StringName, Control] = {}   ## upgrade_id -> 
 var _active_tab: int = TAB_CRAFT
 var _selected_instance_id: int = -1
 var _pending_imbue_rune_id: StringName = &""
+## The item a rune is being struck into on the anvil, or -1. Its row keeps
+## showing it without that rune until the mark lights there.
+var _striking_instance_id: int = -1
 var _pending_upgrade_id: StringName = &""
 ## Ascension reward (2026-11-03): buys one more rune slot on the selected item
 ## with Ascendant Shards. Built in code under the Cancel button.
@@ -124,6 +131,8 @@ func _ready() -> void:
 	_imbue_cancel_button.pressed.connect(_on_cancel_item_selection_pressed)
 	_imbue_cancel_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CANCEL)
 	_imbue_confirm_dialog.confirmed.connect(_on_imbue_confirmed)
+	_imbue_confirm_dialog.canceled.connect(_on_imbue_canceled)
+	_anvil.rune_set.connect(_on_rune_set)
 	_imbue_confirm_dialog.get_cancel_button().set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CANCEL)
 	_imbue_confirm_dialog.get_ok_button().set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
 	_upgrade_confirm_dialog.confirmed.connect(_on_upgrade_confirmed)
@@ -147,6 +156,7 @@ func _ready() -> void:
 	_rebuild_item_list()
 	_rebuild_rune_list()
 	_rebuild_upgrade_list()
+	_refresh_anvil_hint()
 	_apply_view_visibility()
 
 
@@ -169,6 +179,7 @@ func _on_forge_state_changed(_a: Variant = null, _b: Variant = null, _c: Variant
 	_rebuild_rune_list()
 	_rebuild_upgrade_list()
 	_refresh_add_rune_slot_button()
+	_refresh_anvil_hint()
 
 
 # ---------------------------------------------------------------------------
@@ -177,6 +188,7 @@ func _on_forge_state_changed(_a: Variant = null, _b: Variant = null, _c: Variant
 
 func _on_tab_button_pressed(tab: int) -> void:
 	_active_tab = tab
+	_anvil.finish()
 	_apply_view_visibility()
 
 
@@ -440,12 +452,13 @@ func _on_recipe_pressed(recipe_id: StringName) -> void:
 # ---------------------------------------------------------------------------
 
 func _rebuild_item_list() -> void:
+	var focused: int = _focused_row(_item_buttons)
 	for child: Node in _item_list.get_children():
 		child.queue_free()
 	_item_buttons.clear()
 
 	for i: int in range(GInventory.get_slot_count()):
-		var contents: Dictionary = GInventory.get_slot_contents(i)
+		var contents: Dictionary = _contents_on_show(GInventory.get_slot_contents(i))
 		if contents.is_empty():
 			continue
 		var rune_slot_count: int = contents.get("rune_slot_count", 0) as int
@@ -460,6 +473,31 @@ func _rebuild_item_list() -> void:
 		_item_buttons[instance_id] = button
 	if _item_buttons.is_empty():
 		_add_empty_label(_item_list, tr("FORGE_IMBUE_ITEMS_EMPTY"))
+	_refocus_row(_item_buttons, focused)
+
+
+## Which row of a list has the focus, or -1.
+func _focused_row(buttons: Dictionary) -> int:
+	return buttons.values().find(get_viewport().gui_get_focus_owner())
+
+
+## Gives the focus back after a rebuild: to the same place in the list, or the
+## last row when that one is gone. Keyboard and gamepad would lose it otherwise.
+func _refocus_row(buttons: Dictionary, row: int) -> void:
+	if row != -1 and not buttons.is_empty():
+		(buttons.values()[mini(row, buttons.size() - 1)] as Button).grab_focus()
+
+
+## An item as its row shows it: while a rune is being struck into it, still
+## without that rune.
+func _contents_on_show(contents: Dictionary) -> Dictionary:
+	if contents.is_empty() or _striking_instance_id == -1 or contents["instance_id"] != _striking_instance_id:
+		return contents
+	var before: Dictionary = contents.duplicate()
+	var runes: Array = (contents.get("imbued_runes", []) as Array).duplicate()
+	runes.pop_back()
+	before["imbued_runes"] = runes
+	return before
 
 
 func _create_item_button(instance_id: int, contents: Dictionary) -> Button:
@@ -472,25 +510,59 @@ func _create_item_button(instance_id: int, contents: Dictionary) -> Button:
 	button.text = tr("FORGE_ITEM_SLOTS_FREE") % [_item_display_name(StringName(contents["item_id"])), rune_slot_count - imbued_count, rune_slot_count]
 	var sockets := RuneSocketRow.new()
 	sockets.show_contents(contents)
-	sockets.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	sockets.offset_left = SOCKET_ROW_INSET
-	sockets.offset_right = SOCKET_ROW_INSET + sockets.row_width()
+	sockets.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	sockets.offset_right = -SOCKET_ROW_INSET
+	sockets.offset_left = -SOCKET_ROW_INSET - sockets.row_width()
 	button.add_child(sockets)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_style_imbue_row(button, 14.0, SOCKET_ROW_INSET * 2.0 + sockets.row_width(), instance_id == _selected_instance_id)
 	button.pressed.connect(_on_item_pressed.bind(instance_id))
 	_wire_focus_ring(button)
 	return button
 
 
+## Room for a row's sockets or rune, and a filled look for the chosen item.
+func _style_imbue_row(button: Button, left: float, right: float, chosen: bool) -> void:
+	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+		var box: StyleBoxTexture = ShellChromeStyle.skin_button(&"active" if chosen else state)
+		box.content_margin_left = left
+		box.content_margin_right = right
+		button.add_theme_stylebox_override(state, box)
+
+
 func _on_item_pressed(instance_id: int) -> void:
-	_selected_instance_id = instance_id
-	_imbue_cancel_button.visible = true
-	_refresh_add_rune_slot_button()
+	_select_item(instance_id)
 
 
 func _on_cancel_item_selection_pressed() -> void:
-	_selected_instance_id = -1
-	_imbue_cancel_button.visible = false
+	_select_item(-1)
+
+
+## Puts an item on the anvil and marks its row; -1 clears both.
+func _select_item(instance_id: int) -> void:
+	_selected_instance_id = instance_id
+	_anvil.show_item(GInventory.get_slot_contents_by_instance_id(instance_id) if instance_id != -1 else {})
+	_imbue_cancel_button.visible = instance_id != -1
+	_rebuild_item_list()
 	_refresh_add_rune_slot_button()
+	_refresh_anvil_hint()
+
+
+func _has_free_rune_slot(contents: Dictionary) -> bool:
+	return (contents.get("imbued_runes", []) as Array).size() < int(contents.get("rune_slot_count", 0))
+
+
+## What to do next, under the anvil.
+func _refresh_anvil_hint() -> void:
+	var key: String = "FORGE_ANVIL_CHOOSE_ITEM"
+	if _selected_instance_id != -1:
+		if not _has_free_rune_slot(GInventory.get_slot_contents_by_instance_id(_selected_instance_id)):
+			key = "FORGE_ANVIL_FULL"
+		elif _rune_buttons.is_empty():
+			key = "FORGE_ANVIL_NO_RUNES"
+		else:
+			key = "FORGE_ANVIL_CHOOSE_RUNE"
+	_anvil.set_hint(tr(key) % SanctuaryGold.IMBUE_COST if key == "FORGE_ANVIL_CHOOSE_RUNE" else tr(key))
 
 
 # ---------------------------------------------------------------------------
@@ -549,7 +621,7 @@ func _on_add_rune_slot_confirmed() -> void:
 	if _selected_instance_id == -1:
 		return
 	equipment_forge.resolve_add_rune_slot(_selected_instance_id)
-	_refresh_add_rune_slot_button()
+	_select_item(_selected_instance_id)
 
 
 func get_add_rune_slot_button() -> Button:
@@ -565,6 +637,7 @@ func get_selected_instance_id() -> int:
 # ---------------------------------------------------------------------------
 
 func _rebuild_rune_list() -> void:
+	var focused: int = _focused_row(_rune_buttons)
 	for child: Node in _rune_list.get_children():
 		child.queue_free()
 	_rune_buttons.clear()
@@ -582,41 +655,139 @@ func _rebuild_rune_list() -> void:
 		var button: Button = _create_rune_button(rune_id, entry)
 		_rune_list.add_child(button)
 		_rune_buttons[rune_id] = button
+	if _rune_buttons.is_empty():
+		_add_empty_label(_rune_list, tr("FORGE_RUNES_EMPTY"))
+	_refocus_row(_rune_buttons, focused)
 
 
+## A rune's row: its frame (which tells the source by shape), its name, where it
+## came from and what it does.
 func _create_rune_button(rune_id: StringName, entry: Dictionary) -> Button:
 	var button := Button.new()
 	button.name = "Rune_%s" % String(rune_id)
 	button.focus_mode = Control.FOCUS_ALL
-	button.clip_text = true
-	button.text = "%s  ·  %s" % [tr("FORGE_RUNE_ENTRY") % [String(rune_id).capitalize(), String(entry.get("rune_source", "")).capitalize()],
-			tr("FORGE_GOLD_COST") % SanctuaryGold.IMBUE_COST]
+	button.custom_minimum_size.y = RUNE_ROW_HEIGHT
 	button.disabled = not GSanctuaryGold.can_afford(SanctuaryGold.IMBUE_COST)
+	_style_imbue_row(button, 0.0, 0.0, false)
+
+	var row := HBoxContainer.new()
+	row.name = "Row"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 12.0
+	row.offset_right = -14.0
+	row.add_theme_constant_override("separation", 10)
+	row.modulate.a = UNAVAILABLE_RECIPE_ALPHA if button.disabled else 1.0
+	button.add_child(row)
+
+	var frame := RuneFrame.new()
+	frame.name = "Frame"
+	frame.source = String(entry.get("rune_source", ""))
+	frame.custom_minimum_size = RUNE_ROW_FRAME_SIZE
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(frame)
+
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lines.add_theme_constant_override("separation", -3)
+	row.add_child(lines)
+	var title := HBoxContainer.new()
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_child(title)
+	_add_rune_label(title, "RuneName", _rune_display_name(rune_id), 17, 1.0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_add_rune_label(title, "Source", frame.source.capitalize(), 13, 0.65)
+	_add_rune_label(lines, "Effect", _rune_effect_text(rune_id), 14, 0.8)
+
 	button.pressed.connect(_on_rune_pressed.bind(rune_id))
 	_wire_focus_ring(button)
 	return button
 
 
+func _add_rune_label(parent: Control, label_name: String, text: String, font_size: int, alpha: float) -> Label:
+	var label := Label.new()
+	label.name = label_name
+	label.text = text
+	if label_name != "Source":
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", Color(ShellChromeStyle.UI_PARCHMENT, alpha))
+	parent.add_child(label)
+	return label
+
+
+## "rune_apex_predator" -> "Apex Predator".
+func _rune_display_name(rune_id: StringName) -> String:
+	return String(rune_id).trim_prefix("rune_").capitalize()
+
+
+func _rune_effect_text(rune_id: StringName) -> String:
+	return EquipmentInfoPanel.delta_text(EquipmentForge.resolve_rune_stat_delta(rune_id))
+
+
 ## GDD: selecting a rune (step 3 of the original 3-way flow, step 2 here)
-## opens the two-step confirmation modal -- never imbues directly on this
-## press. Requires an item already selected (step 1); a rune press with no
-## item selected is a no-op, matching the project's "confirm on non-
-## actionable target" pattern rather than a silent crash.
+## brings it to the anvil and opens the two-step confirmation modal -- never
+## imbues directly on this press. Without an item that can take it, the hint
+## under the anvil says what is missing instead.
 func _on_rune_pressed(rune_id: StringName) -> void:
-	if _selected_instance_id == -1:
+	var contents: Dictionary = GInventory.get_slot_contents_by_instance_id(_selected_instance_id) if _selected_instance_id != -1 else {}
+	if not _has_free_rune_slot(contents):
+		_anvil.nudge_hint()
 		return
 	_pending_imbue_rune_id = rune_id
-	_imbue_confirm_dialog.dialog_text = tr("EQUIPFORGE_IMBUE_CONFIRM_TEXT") % SanctuaryGold.IMBUE_COST
+	var button: Button = _rune_buttons[rune_id]
+	_anvil.stage_rune(String(equipment_forge.get_available_rune(rune_id).get("rune_source", "")), button.global_position + Vector2(27.0, button.size.y / 2.0))
+	button.modulate.a = UNAVAILABLE_RECIPE_ALPHA
+	_imbue_confirm_dialog.dialog_text = tr("EQUIPFORGE_IMBUE_CONFIRM_TEXT") % [_rune_display_name(rune_id), _rune_effect_text(rune_id),
+			_item_display_name(StringName(contents["item_id"])), SanctuaryGold.IMBUE_COST]
+	_imbue_confirm_dialog.reset_size()  # or it stays as wide as the longest text so far
 	_imbue_confirm_dialog.popup_centered()
+	_place_under_the_item(_imbue_confirm_dialog)
 
 
+## Moves the dialog down so that it leaves the item and its rune in view.
+func _place_under_the_item(dialog: Window) -> void:
+	var room: Vector2 = get_viewport_rect().size
+	var left: float = _anvil.global_position.x + (_anvil.size.x - float(dialog.size.x)) / 2.0
+	dialog.position = Vector2i(roundi(clampf(left, 0.0, maxf(room.x - float(dialog.size.x), 0.0))),
+			roundi(maxf(room.y - float(dialog.size.y) - DIALOG_BOTTOM_GAP, 0.0)))
+
+
+const DIALOG_BOTTOM_GAP: float = 12.0
+
+
+func _on_imbue_canceled() -> void:
+	if _rune_buttons.has(_pending_imbue_rune_id):
+		_rune_buttons[_pending_imbue_rune_id].modulate.a = 1.0
+	_pending_imbue_rune_id = &""
+	_anvil.unstage_rune()
+
+
+## The rune is spent here and now; the anvil then plays how it goes in.
 func _on_imbue_confirmed() -> void:
 	if _selected_instance_id == -1 or _pending_imbue_rune_id == &"":
 		return
-	equipment_forge.resolve_imbue(_selected_instance_id, _pending_imbue_rune_id)
-	_pending_imbue_rune_id = &""
-	_selected_instance_id = -1
-	_imbue_cancel_button.visible = false
+	_striking_instance_id = _selected_instance_id
+	if equipment_forge.resolve_imbue(_selected_instance_id, _pending_imbue_rune_id):
+		_pending_imbue_rune_id = &""
+		_anvil.strike(GInventory.get_slot_contents_by_instance_id(_selected_instance_id))
+	else:
+		_striking_instance_id = -1
+		_on_imbue_canceled()
+
+
+## The mark is lit: the item's row catches up. An item that can still take a
+## rune stays chosen; a finished one leaves the list and only stays on the anvil.
+func _on_rune_set() -> void:
+	var instance_id: int = _striking_instance_id
+	_striking_instance_id = -1
+	_rebuild_item_list()
+	if _selected_instance_id == instance_id and not _item_buttons.has(instance_id):
+		_selected_instance_id = -1
+		_imbue_cancel_button.visible = false
+		_refresh_add_rune_slot_button()
+		_refresh_anvil_hint()
 
 
 # ---------------------------------------------------------------------------
