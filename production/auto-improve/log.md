@@ -1305,3 +1305,15 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 567364fc
 - Follow-ups: Found: the sound has not been listened to, no try with a real gamepad, no Menagerie rune can reach the rune list because nothing in the game calls the sacrifice recipes, and the Craft tab could use the same anvil.
+
+## 2026-12-28 06:08 done — Towers earn new looks to wear
+- Item: Queue, Sanctuary and progression: "Cosmetic tower skins unlocked through Mastery"; the item is complete. The Hero respawn item above it is still `needs-user`.
+- Change: every tower earns mastery (1 per kill, 5 per one built, 20 for Support towers) and opens three looks: Mossgrown at 100, Snowbound at 400, Gilded at 1,200. They are picked on a new Towers tab in the Castle's Hall of Deeds, where a locked look can be previewed. The look shows on placed towers, build icons, the placement picture and the Records tab. Earning one gives a message, a chime and a line on the end screen. Only colours change: glowing parts and the gold rank flourishes stay, and there are no stats. New: src/core/tower_skins/, tower_looks_page.gd, tower_skin_catalog.tres; colours in painted_tower.gdshader. Spec: design/quick-specs/tower-looks-2026-12-28.md.
+- Design call: the GDD's Tower Mastery (stand near a tower) is in no scene, so it has never run, and switching it on would also hand out skill tree points. Mastery reads the kill and build numbers of the Records tab instead, so older saves already have theirs.
+- Also fixed: the end screen kept its "New tower to build" line when the mission was started again.
+- Saves: one new key, `tower_skins`, with the picks only. Saves without it load as before.
+- Proof: import pass run. 11 new test cases. Affected test folders run (1,604 cases): one failure, the new tab made the panel 4 px too tall; fixed, and that file passes (7 of 7), the rest was not run again after that size change. Live and silent in a real window at 1280x720, with mastery set and towers placed by the driver: eight towers in all four looks, the Towers and Records tabs, and The Gap with nine towers. The screenshots led to patchier moss and shaded snow. No errors in the final run apart from Godot's "resources still in use" note at exit.
+- Not checked: the marks are an estimate (about 2, 7 and 20 missions), no wave was fought, and the end screen line and the placement picture were not looked at live.
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: 3bef3803
+- Follow-ups: Found: thrown things keep the old colours, no gamepad try, looks not seen at night or on snow and lava maps, towers that share a model look alike on the tab.

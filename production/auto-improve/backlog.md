@@ -142,7 +142,7 @@ Sanctuary and progression
 - [x] Rune and socket glow effects on equipment. Spec: design/quick-specs/rune-marks-2026-12-28.md. Slices:
   - [x] 1. The lasting marks: glowing lines on worn 3D gear, socket stones on item tiles. Done 2026-12-28.
   - [x] 2. The imbuing moment in the Forge: the rune flies onto the item, breaks open, the item flashes; rune frames by source. Done 2026-12-28.
-- [ ] Cosmetic tower skins unlocked through Mastery.
+- [x] Cosmetic tower skins unlocked through Mastery. Done 2026-12-28: every tower earns mastery from its kills and builds and opens three looks (Mossgrown, Snowbound, Gilded), picked on the new Towers tab of the Hall of Deeds. The GDD's stand-near-a-tower Mastery is not running in any scene, so mastery reads the lifetime numbers of the Records tab instead. Spec: design/quick-specs/tower-looks-2026-12-28.md.
 - [ ] Menagerie interactions: feed and pet creatures, with reactions.
 - [ ] Sanctuary time of day that changes as missions are completed.
 - [ ] Lore snippets per map unlocked in the Encyclopedia.
@@ -330,6 +330,7 @@ Controls, comfort and accessibility
 - [ ] Bonus objective follow-ups: how hard each of the six is has only been seen on The Gap (a driver met "at most 5 towers" and "never below 50% health" there); no sound when one is met or missed; the Daily card and the launch recap don't name it.
 - [ ] Difficulty rule follow-ups (2026-12-26): how hard each rule makes its map is unmeasured (no real Hard or Nightmare win was played); Mission Select shows a rule only once that difficulty is selected, and the difficulty buttons don't hint at it; Restless Dead and Blood Bond have no sound of their own.
 - [ ] Campaign map follow-ups: the road grows to the newest map every time the screen opens, not only after a new one is won; it has no sound; a locked stop names the map that opens it only in a mouse tooltip; the medallion art repeats between maps (it did on the cards too) (found 2026-12-26).
+- [ ] Tower looks: what a tower throws or keeps (boulders, hatchlings, the emberwing moth) stays in its old colours; no try with a real gamepad; the marks (100 / 400 / 1,200) are an estimate; the looks were not seen in a night mission or on snowy or lava maps; Barrier Ward, Rally Banner and other towers that share a model can only be told apart by their tooltip on the Towers tab (found 2026-12-28).
 
 ## Needs user
 
