@@ -20,6 +20,8 @@ const PROFILE_PATH: String = "res://assets/data/hd2d/sanctuary_town_scenery.tres
 ## narrow lanes rather than roads).
 const CELL: float = 40.0
 const CASTLE_ID: StringName = &"castle"
+## No bush or log this close to a street lamp (town px).
+const LAMP_CLEARANCE_PX: float = 26.0
 const MENAGERIE_ID: StringName = &"menagerie"
 
 var _scenery: Hd2dScenery
@@ -29,6 +31,8 @@ var _hero_walker: TownHeroWalker
 var _creature_roamer: TownCreatureRoamer
 ## The townsfolk (2026-12-26); the diorama sets how many live here.
 var _villagers: TownVillagers
+## The time of day (2026-12-28); the diorama sets it.
+var _daylight: TownDaylight
 var _built_size: Vector2i = Vector2i.ZERO
 
 
@@ -60,6 +64,9 @@ func setup(size_px: Vector2, buildings: Array[SanctuaryBuildingResource],
 	var rows: int = ceili(target.y / CELL)
 	_scenery.keep_out = building_keep_out(buildings)
 	_scenery.keep_out.append(TownTrophies.AREA)
+	var day: TownDayResource = load(TownDayResource.PATH) as TownDayResource
+	for spot: Vector2 in day.lamp_spots:
+		_scenery.keep_out.append(Rect2(spot, Vector2.ZERO).grow(LAMP_CLEARANCE_PX))
 	var cells: Dictionary = town_cells(cols, rows, CELL, buildings)
 	_scenery.build(cols, rows, CELL, cells)
 	_scenery.frame_rect(Rect2(Vector2.ZERO, Vector2(target)))
@@ -88,8 +95,23 @@ func setup(size_px: Vector2, buildings: Array[SanctuaryBuildingResource],
 	for b: SanctuaryBuildingResource in buildings:
 		doors.append(b.position)
 	_villagers.setup(_scenery, cells, CELL, hero_blockers, doors, _hero_walker)
+	if _daylight == null:
+		_daylight = TownDaylight.new()
+		_daylight.name = "TownDaylight"
+		add_child(_daylight)
+	_daylight.setup(_scenery, day, doors)
 	_built_size = target
 	return true
+
+
+func _process(_delta: float) -> void:
+	if _daylight == null:
+		return
+	var folk: Array[UnitModel3D] = _villagers.get_models()
+	folk.append_array(_creature_roamer.get_models())
+	if _hero_walker.get_model() != null:
+		folk.append(_hero_walker.get_model())
+	_daylight.light_folk(folk)
 
 
 func get_scenery() -> Hd2dScenery:
@@ -109,6 +131,11 @@ func get_creature_roamer() -> TownCreatureRoamer:
 ## The townsfolk, or null before the first setup().
 func get_villagers() -> TownVillagers:
 	return _villagers
+
+
+## The time of day, or null before the first setup().
+func get_daylight() -> TownDaylight:
+	return _daylight
 
 
 ## Pure layout: Vector2i -> Grid.CellType for a cols x rows town.

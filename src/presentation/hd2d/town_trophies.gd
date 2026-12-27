@@ -60,6 +60,8 @@ var _statues: Array[UnitModel3D] = []
 var _materials: Array[ShaderMaterial] = []
 var _fit: Array[float] = []
 var _tweens: Array[Tween] = []
+## The time of day's wash over the statues, which light themselves.
+var _tint: Color = Color(0.0, 0.0, 0.0, 0.0)
 
 
 func _exit_tree() -> void:
@@ -90,6 +92,14 @@ func setup(scenery: Hd2dScenery, bosses: Array[StringName]) -> void:
 		_materials.append(null)
 		_fit.append(1.0)
 		_tweens.append(null)
+
+
+## Puts the statues in the light of a time of day.
+func set_daylight(time: TownTimeResource) -> void:
+	_tint = time.folk_tint
+	for statue: UnitModel3D in _statues:
+		if statue != null:
+			statue.set_base_tint(_tint)
 
 
 ## Stands the statue of boss `index` on its plinth in `metal` (1 bronze to 3
@@ -201,6 +211,7 @@ func _build(index: int) -> bool:
 	statue.set_body_scale(_fit[index])
 	_statues[index] = statue
 	_materials[index] = _cast(statue)
+	statue.set_base_tint(_tint)
 	return true
 
 

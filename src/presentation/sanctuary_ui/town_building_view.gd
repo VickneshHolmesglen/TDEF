@@ -118,6 +118,14 @@ func get_model() -> MeshInstance3D:
 	return _model
 
 
+## Lights the 3D model's windows and roofs for a time of day.
+func set_daylight(time: TownTimeResource) -> void:
+	if _model != null:
+		var paint := _model.material_override as ShaderMaterial
+		paint.set_shader_parameter(&"glow_energy", time.window_glow)
+		paint.set_shader_parameter(&"sky_color", time.sky_color)
+
+
 ## The model shares the button's pops and squashes.
 func _process(_delta: float) -> void:
 	if _model != null:

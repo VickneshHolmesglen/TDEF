@@ -323,6 +323,8 @@ func _build_town() -> void:
 ## only when the diorama's size changes; with no profile the painted image
 ## stays.
 var _town_backdrop: Hd2dTownBackdrop
+## The town's time of day; null until its 3D ground is built.
+var _time_of_day: TownTimeResource = null
 
 
 func _setup_hd2d_backdrop() -> void:
@@ -342,11 +344,33 @@ func _setup_hd2d_backdrop() -> void:
 	if _town_backdrop.setup(size, buildings, _town_hero_blockers(), TownCreatureRoamer.habitat_creatures()):
 		background.texture = _town_backdrop.get_texture()
 		background.stretch_mode = TextureRect.STRETCH_SCALE
-		_town_backdrop.get_villagers().set_count(_town_villager_count())
 		_trophy_court.show_in(_town_backdrop.get_scenery())
 		_creature_touch.follow(_town_backdrop.get_creature_roamer())
 		for view: TownBuildingView in _town_views.values() + [_bounty_view]:
 			view.show_in(_town_backdrop.get_scenery())
+		var daylight: TownDaylight = _town_backdrop.get_daylight()
+		if not daylight.shone.is_connected(_on_daylight_shone):
+			daylight.shone.connect(_on_daylight_shone)
+		_refresh_time_of_day()
+		_on_daylight_shone(daylight.get_current())
+
+
+## Every mission won moves the town on by one time of day (town-time spec 2026-12-28).
+func _refresh_time_of_day() -> void:
+	if _town_backdrop == null or _town_backdrop.get_daylight() == null:
+		return
+	var prompt_shown: bool = _town_info_label.text == get_town_prompt()
+	_town_backdrop.get_daylight().show_wins(GAchievements.get_total(Achievements.WINS))
+	_time_of_day = _town_backdrop.get_daylight().get_target()
+	_town_backdrop.get_villagers().set_count(_town_villager_count())
+	if prompt_shown:
+		_show_town_prompt()
+
+
+func _on_daylight_shone(time: TownTimeResource) -> void:
+	for view: TownBuildingView in _town_views.values() + [_bounty_view]:
+		view.set_daylight(time)
+	_trophy_court.get_statues().set_daylight(time)
 
 
 ## Re-scores every building. With `animate`, a building whose tier rose plays
@@ -377,7 +401,8 @@ func _town_villager_count() -> int:
 	var tier_sum: int = 0
 	for id: StringName in _town_views:
 		tier_sum += _town_views[id].tier
-	return TownVillagers.count_for(tier_sum, _town_views.size())
+	var living_here: int = TownVillagers.count_for(tier_sum, _town_views.size())
+	return ceili(living_here * _time_of_day.folk_out) if _time_of_day != null else living_here
 
 
 ## What each building covers on screen, plus the overlays drawn over the
@@ -513,6 +538,7 @@ func _on_achievement_medal_won(_achievement_id: StringName, _medal: int) -> void
 ## A loaded save brings its own bounties, medals and trophies.
 func _on_sanctuary_state_restored(_save_slot: int) -> void:
 	_refresh_badges()
+	_refresh_time_of_day()
 	_trophy_court.refresh()
 
 
@@ -620,7 +646,14 @@ func _show_town_info(building_id: StringName) -> void:
 
 func _show_town_prompt() -> void:
 	if _town_info_label != null:
-		_town_info_label.text = tr("SANCTUARY_BUILDING_PROMPT")
+		_town_info_label.text = get_town_prompt()
+
+
+## What the strip says while nothing in the town is pointed at.
+func get_town_prompt() -> String:
+	if _time_of_day == null:
+		return tr("SANCTUARY_BUILDING_PROMPT")
+	return tr("SANCTUARY_TIME_PROMPT") % tr(_time_of_day.name_key)
 
 
 ## The town building views by id (for tests and the shell).

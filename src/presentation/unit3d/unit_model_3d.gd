@@ -743,8 +743,14 @@ func play_tint(color: Color, seconds: float) -> void:
 
 ## A lasting colour wash (a necromancer's risen body); flashes from play_tint
 ## fade back to it. A transparent overlay pass, so only for a few units.
+## Alpha 0 takes the wash, and its pass, away again.
 ## Example: `model.set_base_tint(Color(0.7, 1.0, 0.8, 0.35))`
 func set_base_tint(color: Color) -> void:
+	if color.a <= 0.0:
+		_base_overlay = null
+		if _overlay_tween == null or not _overlay_tween.is_valid():
+			_set_overlay(null)
+		return
 	if _base_overlay == null:
 		_base_overlay = StandardMaterial3D.new()
 		_base_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

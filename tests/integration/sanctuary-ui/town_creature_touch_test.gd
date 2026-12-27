@@ -69,7 +69,7 @@ func test_the_info_line_says_whether_it_is_waiting() -> void:
 	_touch.get_button(0).pressed.emit()
 	assert_str(_info()).is_equal(tr("TOWN_CREATURE_PETTED") % ["Duskfang Fox", tr("MENAGERIE_BOND_0")])
 	_touch.get_button(0).focus_exited.emit()
-	assert_str(_info()).is_equal(tr("SANCTUARY_BUILDING_PROMPT"))
+	assert_str(_info()).is_equal(_shell.get_diorama().call("get_town_prompt"))
 
 
 func test_a_creature_that_moves_out_loses_its_button() -> void:

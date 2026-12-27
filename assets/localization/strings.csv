@@ -807,6 +807,11 @@ BOUNTY_THE_HARD_WAY_TASK,Win a mission on Hard or above
 BOUNTY_WANTED_TITLE,Wanted: %s
 BOUNTY_WANTED_TASK,Defeat it once. Seen on %s.
 BOUNTY_BOARD_NAME,Bounty Board
+SANCTUARY_TIME_PROMPT,"%s in the Sanctuary. Each mission you win moves the day on. Hover or select a building to see its progress."
+TOWN_TIME_MORNING,Morning
+TOWN_TIME_DAY,Midday
+TOWN_TIME_EVENING,Evening
+TOWN_TIME_NIGHT,Night
 BOUNTY_BOARD_INFO,Bounty Board: three jobs that pay gold and materials.
 BOUNTY_BOARD_INFO_DONE,Bounty Board: %d finished. Click to collect.
 BOUNTY_GROUP_HUNT,Hunt

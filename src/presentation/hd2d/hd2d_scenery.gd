@@ -81,6 +81,7 @@ var keep_out: Array[Rect2] = []
 var _camera: Camera3D
 var _sun: DirectionalLight3D = null
 var _mirror: PlanarReflection = null
+var _shafts: ShaderMaterial = null
 var _follow: Camera2D
 ## Fixed 2D rect to frame instead of following a Camera2D (frame_rect()).
 var _frame: Rect2 = Rect2()
@@ -149,6 +150,7 @@ func build(cols: int, rows: int, cell_size: float, cells: Dictionary) -> void:
 	_plant_tints.clear()
 	_tall_props.clear()
 	_mirror = null
+	_shafts = null
 	_cols = cols
 	_rows = rows
 	_cell = cell_size
@@ -687,26 +689,11 @@ func _build_volumetric_light() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = SHAFTS_SHADER
 	mat.render_priority = Material.RENDER_PRIORITY_MAX
-	mat.set_shader_parameter(&"to_sun", _sun.basis.z)
-	var slant: float = deg_to_rad(BEAM_SLANT_DEGREES)
-	mat.set_shader_parameter(&"streak", Vector2(signf(_sun.basis.z.x) * cos(slant), -sin(slant) * _z_stretch).normalized())
-	mat.set_shader_parameter(&"tint", profile.sun_color)
-	mat.set_shader_parameter(&"strength", BEAM_STRENGTH * profile.light_beams)
 	mat.set_shader_parameter(&"ceiling_px", BEAM_CEILING)
 	mat.set_shader_parameter(&"drift", 0.0 if ReduceMotion.enabled() else 1.0)
-	var spots := PackedVector4Array()
-	var colors := PackedVector3Array()
-	for node: Node in find_children("*", "OmniLight3D", false, false):
-		var lamp := node as OmniLight3D
-		if spots.size() < HALO_LIMIT:
-			spots.append(Vector4(lamp.position.x, lamp.position.y, lamp.position.z, lamp.omni_range * 0.6))
-			var glow: Color = lamp.light_color * HALO_STRENGTH * profile.light_beams
-			colors.append(Vector3(glow.r, glow.g, glow.b))
-	mat.set_shader_parameter(&"halo_count", spots.size())
-	spots.resize(HALO_LIMIT)
-	colors.resize(HALO_LIMIT)
-	mat.set_shader_parameter(&"halo_at", spots)
-	mat.set_shader_parameter(&"halo_color", colors)
+	_shafts = mat
+	_aim_beams(profile.sun_color, profile.light_beams)
+	_place_halos(profile.light_beams)
 	var quad := MeshInstance3D.new()
 	quad.name = "LightShafts"
 	quad.mesh = QuadMesh.new()
@@ -715,6 +702,50 @@ func _build_volumetric_light() -> void:
 	quad.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)  # the shader places it: never cull
 	_own(quad)
 	quad.layers = SUN_LAYER
+
+
+## Lines the sunbeams up with the sun as it stands now.
+func _aim_beams(tint: Color, strength: float) -> void:
+	var slant: float = deg_to_rad(BEAM_SLANT_DEGREES)
+	_shafts.set_shader_parameter(&"to_sun", _sun.basis.z)
+	_shafts.set_shader_parameter(&"streak", Vector2(signf(_sun.basis.z.x) * cos(slant), -sin(slant) * _z_stretch).normalized())
+	_shafts.set_shader_parameter(&"tint", tint)
+	_shafts.set_shader_parameter(&"strength", BEAM_STRENGTH * strength)
+
+
+## A soft halo around every lamp, fire and crystal standing in the scenery.
+func _place_halos(strength: float) -> void:
+	var spots := PackedVector4Array()
+	var colors := PackedVector3Array()
+	for node: Node in find_children("*", "OmniLight3D", false, false):
+		var lamp := node as OmniLight3D
+		if spots.size() < HALO_LIMIT:
+			spots.append(Vector4(lamp.position.x, lamp.position.y, lamp.position.z, lamp.omni_range * 0.6))
+			var glow: Color = lamp.light_color * HALO_STRENGTH * strength
+			colors.append(Vector3(glow.r, glow.g, glow.b))
+	_shafts.set_shader_parameter(&"halo_count", spots.size())
+	spots.resize(HALO_LIMIT)
+	colors.resize(HALO_LIMIT)
+	_shafts.set_shader_parameter(&"halo_at", spots)
+	_shafts.set_shader_parameter(&"halo_color", colors)
+
+
+## Puts the built scenery in another light than its profile's (the Sanctuary's time of
+## day). `halo`: strength of the halos around its lamps.
+func set_daylight(time: TownTimeResource, halo: float) -> void:
+	if _camera == null:
+		return
+	_sun.light_color = time.sun_color
+	_sun.light_energy = time.sun_energy
+	_sun.rotation_degrees = time.sun_rotation_deg
+	var env: Environment = _camera.environment
+	env.ambient_light_color = time.ambient_color
+	env.ambient_light_energy = time.ambient_energy
+	env.tonemap_exposure = time.exposure
+	env.adjustment_saturation = time.saturation
+	if _shafts != null:
+		_aim_beams(time.sun_color, time.beams)
+		_place_halos(halo)
 
 
 # --- Cards ----------------------------------------------------------------
@@ -1806,10 +1837,16 @@ func _build_clouds() -> void:
 ## Floating motes over the whole map: tiny square billboards drifting on
 ## turbulence and twinkling through their colour ramp.
 func _build_motes() -> void:
-	if profile.motes_amount <= 0:
-		return
+	if profile.motes_amount > 0:
+		add_motes(profile.motes_amount, profile.mote_color, profile.mote_glow, profile.mote_size_px)
+
+
+## Adds motes over the whole built map (glow > 0: fireflies). The next build() clears them.
+func add_motes(amount: int, c: Color, glow: float, size_px: float) -> GPUParticles3D:
 	var map := Vector2(_cols, _rows) * _cell
-	var motes := _particles("Motes", profile.motes_amount, 9.0, profile.mote_glow, profile.mote_size_px)
+	var motes := _particles("Motes", amount, 9.0, glow, size_px)
+	if glow > 0.0:
+		((motes.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_texture = _soft_dot_texture()
 	var pm := motes.process_material as ParticleProcessMaterial
 	var ext := Vector3(map.x * 0.5 + _cell * 2.0, 45.0, (map.y * 0.5 + _cell * 2.0) * _z_stretch)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -1824,13 +1861,13 @@ func _build_motes() -> void:
 	pm.turbulence_noise_scale = 6.0
 	pm.turbulence_influence_min = 0.02
 	pm.turbulence_influence_max = 0.06
-	var c: Color = profile.mote_color
 	var off := Color(c, 0.0)
 	pm.color_ramp = _gradient_texture([0.0, 0.15, 0.35, 0.5, 0.7, 0.88, 1.0], [off, c, Color(c, c.a * 0.25), c, Color(c, c.a * 0.4), c, off])
 	motes.preprocess = 9.0
 	motes.position = to_world(map * 0.5, 50.0)
 	var pad := ext + Vector3(60, 60, 60)
 	motes.visibility_aabb = AABB(-pad, pad * 2.0)
+	return motes
 
 
 ## Embers rising per 1.0 of `weather_density` (Ashfields).
@@ -1948,7 +1985,7 @@ func _build_ash() -> void:
 ## Wide, faint fog banks lying low over the whole map and creeping slowly
 ## sideways, fading in and out so the mist never pops. Kept thin (peak alpha
 ## 0.2) so monsters and towers stay readable through overlapping banks.
-func _build_fog_banks() -> void:
+func _build_fog_banks() -> GPUParticles3D:
 	var amount: int = maxi(1, roundi(WEATHER_FOG_BANKS * profile.weather_density))
 	var banks := _weather_particles("WeatherFog", amount, 28.0, 0.0, 1.0)
 	(banks.draw_pass_1 as QuadMesh).size = Vector2(_cell * 5.0, _cell * 1.8)
@@ -1970,11 +2007,12 @@ func _build_fog_banks() -> void:
 	pm.color_ramp = _gradient_texture([0.0, 0.25, 0.75, 1.0], [
 		Color(mist, 0.0), mist, mist, Color(mist, 0.0)])
 	banks.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 12.0)
+	return banks
 
 
 ## Thin mist wisps drifting a little faster just above the banks, so the
 ## fog visibly moves.
-func _build_fog_wisps() -> void:
+func _build_fog_wisps() -> GPUParticles3D:
 	var amount: int = maxi(1, roundi(WEATHER_FOG_WISPS * profile.weather_density))
 	var wisps := _weather_particles("WeatherFogWisps", amount, 14.0, 0.0, 1.0)
 	(wisps.draw_pass_1 as QuadMesh).size = Vector2(_cell * 2.4, _cell * 0.7)
@@ -1995,6 +2033,19 @@ func _build_fog_wisps() -> void:
 	pm.color_ramp = _gradient_texture([0.0, 0.3, 0.7, 1.0], [
 		Color(wisp, 0.0), wisp, wisp, Color(wisp, 0.0)])
 	wisps.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 26.0)
+	return wisps
+
+
+## Adds drifting ground mist to the built map, whatever its profile's weather. The next
+## build() clears it.
+func add_mist() -> Array[GPUParticles3D]:
+	var layers: Array[GPUParticles3D] = [_build_fog_banks(), _build_fog_wisps()]
+	for layer: GPUParticles3D in layers:
+		# Melt into walls and the ground instead of ending in a hard line there.
+		var mat := (layer.draw_pass_1 as QuadMesh).material as StandardMaterial3D
+		mat.proximity_fade_enabled = true
+		mat.proximity_fade_distance = 40.0
+	return layers
 
 
 ## Leaves drifting down through the whole map on a light breeze, spinning

@@ -80,7 +80,7 @@ func test_pressed_statue_wakes_and_the_strip_names_it() -> void:
 	var strip: Label = _shell.get_diorama().find_child("TownInfo", true, false)
 	assert_str(strip.text).contains("Cairn Ogre")
 	court.get_button(OGRE).mouse_exited.emit()
-	assert_str(strip.text).is_equal(tr("SANCTUARY_BUILDING_PROMPT"))
+	assert_str(strip.text).is_equal(_shell.get_diorama().call("get_town_prompt"))
 
 
 func test_court_stands_clear_of_every_building_at_full_size() -> void:

@@ -1018,6 +1018,20 @@ def bounty_board(m, _t):
     bush(m, -26, 13, 4), bush(m, 24, 13, 3.6)
 
 
+# -- street lamp -------------------------------------------------------------
+def lamp_post(m):
+    """Stands at every lamp spot of town_day.tres, at town size: one unit is one town px."""
+    m.cyl(0, 0, 0, 5.4, 4.6, 3.2, STONE_LITE, MASONRY, n=8, foot=0.7, smooth=False)
+    m.cyl(0, 3.2, 0, 2.3, 1.5, 34, WOOD_DARK, PLANKS, n=8, foot=0.8)
+    m.cyl(0, 24, 0, 2.6, 2.6, 1.6, IRON, METAL, n=8)
+    m.cyl(0, 36.4, 0, 2.6, 4.6, 2.6, IRON, METAL, n=8)
+    lantern(m, 0, 40.4, 0, s=2.3)
+    for k in range(4):
+        a = math.tau * (k + 0.5) / 4
+        m.beam((math.sin(a) * 4.7, 39, math.cos(a) * 4.7), (math.sin(a) * 4.7, 51, math.cos(a) * 4.7), 0.9, IRON, METAL)
+    m.ball(0, 57, 0, 1.5, IRON, METAL, n=6, rows=4)
+
+
 BUILDERS = {f.__name__: f for f in (castle, seers_tower, armoury, blacksmith, training_hall, menagerie, keep)}
 
 
@@ -1055,6 +1069,11 @@ def main():
                 export(name, builder, tier, size, share)
     if not wanted or "bounty_board" in wanted:
         export("bounty_board", bounty_board, 1, footprint(ROOT / "assets/data/bounties/bounty_board_plot.tres"), 1.0)
+    if not wanted or "lamp_post" in wanted:
+        m = Mesh(seed=3)
+        lamp_post(m)
+        verts, tris = m.write(OUT / "lamp_post.glb", "lamp_post", 1.0, (0, 0, 0))
+        print(f"lamp_post: {tris} triangles, {verts} vertices")
 
 
 if __name__ == "__main__":
