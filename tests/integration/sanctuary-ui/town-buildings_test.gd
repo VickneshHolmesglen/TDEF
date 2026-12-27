@@ -303,3 +303,12 @@ func test_building_press_dispatches_its_cue_instead_of_the_generic_click() -> vo
 	assert_that(dispatcher.get_last_played_event()).is_equal(&"town_building_keep")
 	var view := _make_view(_make_resource())
 	assert_that(UiAudioBinder.cue_for(view.get_meta(UiAudioBinder.META_KEY))).is_equal(&"")
+
+
+func test_tilt_point_leans_the_top_forward_and_leaves_the_base() -> void:
+	var pivot := Vector2(50, 100)
+	assert_vector(TownBuildingView.tilt_point(Vector2(10, 100), pivot, deg_to_rad(30.0), 300.0)).is_equal_approx(Vector2(10, 100), Vector2.ONE * 0.01)
+	var corner: Vector2 = TownBuildingView.tilt_point(Vector2(10, 0), pivot, deg_to_rad(30.0), 300.0)
+	assert_float(corner.x).is_less(10.0)  # nearer the viewer: wider
+	assert_float(corner.y).is_equal_approx(100.0 - 100.0 * cos(deg_to_rad(30.0)) * 1.2, 0.01)
+	assert_vector(TownBuildingView.tilt_point(Vector2(10, 0), pivot, 0.0, 300.0)).is_equal_approx(Vector2(10, 0), Vector2.ONE * 0.01)

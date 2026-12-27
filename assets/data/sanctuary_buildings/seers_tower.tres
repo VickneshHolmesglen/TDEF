@@ -11,5 +11,6 @@ hint_key = "SANCTUARY_BUILDING_SEERS_TOWER_HINT"
 target_state = &"DEPARTING_TO_LOADOUT"
 position = Vector2(800, 280)
 footprint = Vector2(130, 210)
+tilt_degrees = 10.0
 placeholder_color = Color(0.48, 0.36, 0.62, 1)
 tier_texture_paths = Array[String](["res://assets/art/sanctuary/town/seers_tower_tier_1.png", "res://assets/art/sanctuary/town/seers_tower_tier_2.png", "res://assets/art/sanctuary/town/seers_tower_tier_3.png", "res://assets/art/sanctuary/town/seers_tower_tier_4.png", "res://assets/art/sanctuary/town/seers_tower_tier_5.png"])

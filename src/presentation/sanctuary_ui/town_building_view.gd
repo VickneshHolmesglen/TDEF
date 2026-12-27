@@ -31,6 +31,11 @@ const BADGE_RADIUS: float = 13.0
 const BADGE_BOB_PX: float = 4.0
 const BADGE_BOB_SECONDS: float = 0.7
 
+const TILT_SHADER: Shader = preload("res://src/shaders/building_tilt.gdshader")
+## Viewer's distance for the tilt's perspective, in heights of the building: far enough
+## that a small tilt does not make a building grow into its neighbours.
+const TILT_EYE_HEIGHTS: float = 6.0
+
 var building: SanctuaryBuildingResource = null
 var tier: int = 1
 var score: float = 0.0
@@ -208,6 +213,7 @@ func _apply_tier_visual() -> void:
 	_art.visible = _art.texture != null
 	_art_rect = _visible_art_rect() if has_tier_art() else Rect2()
 	_ground.set_art(_art.texture, _art_fit())
+	_apply_tilt()
 	_name_label.size = Vector2(size.x, 18.0)
 	if has_tier_art():
 		# Under the base: real art has no flat roof band to sit on.
@@ -232,6 +238,36 @@ func _visible_art_rect() -> Rect2:
 	var px: Vector2 = fit.size / Vector2(tex.get_size())
 	var used := Rect2(image.get_used_rect())
 	return Rect2(fit.position + used.position * px, used.size * px)
+
+
+## Leans the art forward by the building's tilt_degrees, and the hover, click and badge
+## area with it.
+func _apply_tilt() -> void:
+	_art.material = null
+	if not has_tier_art() or building.tilt_degrees <= 0.0:
+		return
+	var fit: Rect2 = _art_fit()
+	var pivot := Vector2(_art_rect.get_center().x, _art_rect.end.y)
+	var angle: float = deg_to_rad(building.tilt_degrees)
+	var eye: float = _art_rect.size.y * TILT_EYE_HEIGHTS
+	var mat := ShaderMaterial.new()
+	mat.shader = TILT_SHADER
+	mat.set_shader_parameter(&"fit_pos", fit.position)
+	mat.set_shader_parameter(&"fit_size", fit.size)
+	mat.set_shader_parameter(&"pivot", pivot)
+	mat.set_shader_parameter(&"angle", angle)
+	mat.set_shader_parameter(&"eye", eye)
+	_art.material = mat
+	var top_left: Vector2 = tilt_point(_art_rect.position, pivot, angle, eye)
+	_art_rect = Rect2(top_left, Vector2((pivot.x - top_left.x) * 2.0, pivot.y - top_left.y))
+
+
+## Where `point` of the upright art lands once it is pitched forward by `angle` (radians)
+## about `pivot`, seen from `eye` px away.
+static func tilt_point(point: Vector2, pivot: Vector2, angle: float, eye: float) -> Vector2:
+	var height: float = pivot.y - point.y
+	var nearer: float = eye / (eye - height * sin(angle))
+	return Vector2(pivot.x + (point.x - pivot.x) * nearer, pivot.y - height * cos(angle) * nearer)
 
 
 ## The whole art canvas as the TextureRect draws it, local px.

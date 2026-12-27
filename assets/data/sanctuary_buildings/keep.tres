@@ -11,5 +11,6 @@ hint_key = "SANCTUARY_BUILDING_KEEP_HINT"
 target_state = &"ROOM_DEFENSE_BUILDING"
 position = Vector2(650, 585)
 footprint = Vector2(126, 150)
+tilt_degrees = 40.0
 placeholder_color = Color(0.5, 0.5, 0.52, 1)
 tier_texture_paths = Array[String](["res://assets/art/sanctuary/town/keep_tier_1.png", "res://assets/art/sanctuary/town/keep_tier_2.png", "res://assets/art/sanctuary/town/keep_tier_3.png", "res://assets/art/sanctuary/town/keep_tier_4.png", "res://assets/art/sanctuary/town/keep_tier_5.png"])

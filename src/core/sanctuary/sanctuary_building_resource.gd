@@ -15,6 +15,8 @@ extends Resource
 ## Bottom-centre of the footprint, in diorama world coordinates.
 @export var position: Vector2 = Vector2.ZERO
 @export var footprint: Vector2 = Vector2(120, 120)
+## How far the art is pitched forward (toward the viewer) about its base, in degrees.
+@export_range(0.0, 60.0) var tilt_degrees: float = 0.0
 ## Placeholder body colour (until tier art exists).
 @export var placeholder_color: Color = Color(0.5, 0.45, 0.4)
 ## Tier 1..5 art file paths, index 0..4. "" = placeholder for that tier.
