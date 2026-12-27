@@ -11,6 +11,6 @@ hint_key = "SANCTUARY_BUILDING_TRAINING_HALL_HINT"
 target_state = &"ROOM_HERO_SKILLS"
 position = Vector2(560, 440)
 footprint = Vector2(146, 150)
-tilt_degrees = 25.0
 placeholder_color = Color(0.66, 0.56, 0.38, 1)
 tier_texture_paths = Array[String](["res://assets/art/sanctuary/town/training_hall_tier_1.png", "res://assets/art/sanctuary/town/training_hall_tier_2.png", "res://assets/art/sanctuary/town/training_hall_tier_3.png", "res://assets/art/sanctuary/town/training_hall_tier_4.png", "res://assets/art/sanctuary/town/training_hall_tier_5.png"])
+tier_model_paths = Array[String](["res://assets/art/sanctuary/town3d/training_hall_tier_1.glb", "res://assets/art/sanctuary/town3d/training_hall_tier_2.glb", "res://assets/art/sanctuary/town3d/training_hall_tier_3.glb", "res://assets/art/sanctuary/town3d/training_hall_tier_4.glb", "res://assets/art/sanctuary/town3d/training_hall_tier_5.glb"])

@@ -305,10 +305,35 @@ func test_building_press_dispatches_its_cue_instead_of_the_generic_click() -> vo
 	assert_that(UiAudioBinder.cue_for(view.get_meta(UiAudioBinder.META_KEY))).is_equal(&"")
 
 
-func test_tilt_point_leans_the_top_forward_and_leaves_the_base() -> void:
-	var pivot := Vector2(50, 100)
-	assert_vector(TownBuildingView.tilt_point(Vector2(10, 100), pivot, deg_to_rad(30.0), 300.0)).is_equal_approx(Vector2(10, 100), Vector2.ONE * 0.01)
-	var corner: Vector2 = TownBuildingView.tilt_point(Vector2(10, 0), pivot, deg_to_rad(30.0), 300.0)
-	assert_float(corner.x).is_less(10.0)  # nearer the viewer: wider
-	assert_float(corner.y).is_equal_approx(100.0 - 100.0 * cos(deg_to_rad(30.0)) * 1.2, 0.01)
-	assert_vector(TownBuildingView.tilt_point(Vector2(10, 0), pivot, 0.0, 300.0)).is_equal_approx(Vector2(10, 0), Vector2.ONE * 0.01)
+# ---------------------------------------------------------------------------
+# 3D models (ADR-0047)
+# ---------------------------------------------------------------------------
+
+func test_every_tier_has_a_model_that_fills_more_of_its_footprint() -> void:
+	for id: StringName in SanctuaryProgress.BUILDING_IDS + ([&"castle"] as Array[StringName]):
+		var view := _make_view(load("res://assets/data/sanctuary_buildings/%s.tres" % id) as SanctuaryBuildingResource)
+		var last: float = 0.0
+		for tier: int in range(1, SanctuaryProgress.TIER_COUNT + 1):
+			view.set_progress((tier - 0.5) / SanctuaryProgress.TIER_COUNT)
+			var body: Rect2 = view._body_rect()
+			assert_object(view.building.get_tier_mesh(tier)).override_failure_message("%s tier %d" % [id, tier]).is_not_null()
+			assert_bool(Rect2(Vector2.ZERO, view.size).grow(2.5).encloses(body)).override_failure_message(
+					"%s tier %d covers %s of %s" % [id, tier, body, view.size]).is_true()
+			assert_float(body.end.y).is_equal_approx(view.size.y, 2.5)  # its front edge on the plot
+			assert_float(body.size.length()).is_greater(last)
+			last = body.size.length()
+
+
+func test_model_stands_in_the_scenery_and_shares_the_buttons_squash() -> void:
+	var view := _make_view(load("res://assets/data/sanctuary_buildings/castle.tres") as SanctuaryBuildingResource)
+	var scenery := auto_free(Hd2dScenery.new()) as Hd2dScenery
+	add_child(scenery)
+	view.show_in(scenery)
+	view.set_progress(1.0)
+	var model: MeshInstance3D = view.get_model()
+	assert_object(model.mesh).is_same(view.building.get_tier_mesh(5))
+	assert_float(model.position.x).is_equal_approx(view.building.position.x, 0.01)
+	assert_bool((view.get_node("Art") as TextureRect).visible).is_false()
+	view.scale = Vector2(1.1, 0.9)
+	view._process(0.0)
+	assert_vector(model.scale).is_equal_approx(Vector3(1.1, 0.9, 1.1), Vector3.ONE * 0.001)

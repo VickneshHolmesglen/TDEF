@@ -11,6 +11,6 @@ hint_key = "SANCTUARY_BUILDING_ARMOURY_HINT"
 target_state = &"ROOM_INVENTORY_CRAFTING"
 position = Vector2(110, 440)
 footprint = Vector2(121, 150)
-tilt_degrees = 15.0
 placeholder_color = Color(0.42, 0.5, 0.6, 1)
 tier_texture_paths = Array[String](["res://assets/art/sanctuary/town/armoury_tier_1.png", "res://assets/art/sanctuary/town/armoury_tier_2.png", "res://assets/art/sanctuary/town/armoury_tier_3.png", "res://assets/art/sanctuary/town/armoury_tier_4.png", "res://assets/art/sanctuary/town/armoury_tier_5.png"])
+tier_model_paths = Array[String](["res://assets/art/sanctuary/town3d/armoury_tier_1.glb", "res://assets/art/sanctuary/town3d/armoury_tier_2.glb", "res://assets/art/sanctuary/town3d/armoury_tier_3.glb", "res://assets/art/sanctuary/town3d/armoury_tier_4.glb", "res://assets/art/sanctuary/town3d/armoury_tier_5.glb"])

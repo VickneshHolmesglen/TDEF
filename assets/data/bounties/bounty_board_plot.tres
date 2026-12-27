@@ -9,5 +9,5 @@ name_key = "BOUNTY_BOARD_NAME"
 hint_key = "BOUNTY_BOARD_INFO"
 position = Vector2(370, 585)
 footprint = Vector2(92, 98)
-tilt_degrees = 35.0
 tier_texture_paths = Array[String](["res://assets/art/sanctuary/town/bounty_board.png", "", "", "", ""])
+tier_model_paths = Array[String](["res://assets/art/sanctuary/town3d/bounty_board_tier_1.glb"])

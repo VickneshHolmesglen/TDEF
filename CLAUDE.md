@@ -107,6 +107,10 @@ tunables in `terrain_tuning.tres`) and drawn by `Hd2dScenery` as a heightfield
 Blender-rendered (`tools/asset-pipeline/blender/sanctuary_buildings.py` and then
 `compose_sanctuary_buildings.py`, written to `assets/art/sanctuary/town/`).
 
+**2026-12-28 -- 3D town buildings (ADR-0047).** The town shows generated 3D models
+(`tools/asset-pipeline/town_buildings.py`, written to `assets/art/sanctuary/town3d/`);
+the flat art above is only the fallback.
+
 **Active art overhaul (2026-08-23 onward)**: read
 `design/art/codex-art-overhaul.md` — it's written for Codex but Claude Code is
 equally bound by it. Short version: Codex now generates art (drafts prompts,

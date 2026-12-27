@@ -11,6 +11,6 @@ hint_key = "SANCTUARY_BUILDING_BLACKSMITH_HINT"
 target_state = &"ROOM_EQUIPMENT_FORGE"
 position = Vector2(330, 440)
 footprint = Vector2(139, 150)
-tilt_degrees = 20.0
 placeholder_color = Color(0.62, 0.36, 0.26, 1)
 tier_texture_paths = Array[String](["res://assets/art/sanctuary/town/blacksmith_tier_1.png", "res://assets/art/sanctuary/town/blacksmith_tier_2.png", "res://assets/art/sanctuary/town/blacksmith_tier_3.png", "res://assets/art/sanctuary/town/blacksmith_tier_4.png", "res://assets/art/sanctuary/town/blacksmith_tier_5.png"])
+tier_model_paths = Array[String](["res://assets/art/sanctuary/town3d/blacksmith_tier_1.glb", "res://assets/art/sanctuary/town3d/blacksmith_tier_2.glb", "res://assets/art/sanctuary/town3d/blacksmith_tier_3.glb", "res://assets/art/sanctuary/town3d/blacksmith_tier_4.glb", "res://assets/art/sanctuary/town3d/blacksmith_tier_5.glb"])

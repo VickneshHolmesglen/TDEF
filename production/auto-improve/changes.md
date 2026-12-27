@@ -176,3 +176,4 @@ Details for each are in `log.md`.
 171. The maps have a richer look: stone, wood, metal, earth, grass and leaves have a real surface that catches the light, sunbeams drift over the ground, and fires, crystals and lava glow. Every map has its own colour grading
 172. Rivers belong to their map: earthen banks, shallow edges with a line of foam, shadows falling on the water, and trees and towers mirrored in it. Roads have worn edges instead of ruled ones
 173. The Sanctuary's buildings stand on the ground instead of floating above it, and the grass, lanes, trees and trophy plinths are painted in the same tones as the buildings
+174. The Sanctuary's buildings are real 3D models now, at all five levels, seen from the same angle as the ground: they cast shadows, their windows and fires glow, and villagers walk behind and in front of them. The bounty board is 3D too

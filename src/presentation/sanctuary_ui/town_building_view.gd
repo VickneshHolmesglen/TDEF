@@ -2,8 +2,10 @@ class_name TownBuildingView
 extends Button
 
 ## One Sanctuary town building in the OVERVIEW diorama (sanctuary town
-## buildings spec, 2026-10-07, §4). Shows its current tier's art when the
-## SanctuaryBuildingResource has a texture for it; otherwise draws a clearly-
+## buildings spec, 2026-10-07, §4). This button is the building's hit area, name and
+## badge; its current tier stands behind it as a 3D model in the town's scenery
+## (show_in, ADR-0047). Without a model it shows the tier's flat art, and without
+## that draws a clearly-
 ## placeholder block whose height grows with the tier, a roof band, its name
 ## and 5 tier pips, so growth already reads before Codex art lands. Focusable
 ## (keyboard/gamepad) as well as clickable; the Diorama owns what a press does.
@@ -31,15 +33,18 @@ const BADGE_RADIUS: float = 13.0
 const BADGE_BOB_PX: float = 4.0
 const BADGE_BOB_SECONDS: float = 0.7
 
-const TILT_SHADER: Shader = preload("res://src/shaders/building_tilt.gdshader")
-## Viewer's distance for the tilt's perspective, in heights of the building: far enough
-## that a small tilt does not make a building grow into its neighbours.
-const TILT_EYE_HEIGHTS: float = 6.0
+const MODEL_SHADER: Shader = preload("res://src/shaders/town_building.gdshader")
+## The town camera's pitch the models are fitted to (CAMERA_PITCH in town_buildings.py).
+const MODEL_PITCH_DEG: float = 50.0
 
 var building: SanctuaryBuildingResource = null
 var tier: int = 1
 var score: float = 0.0
 
+## The current tier's 3D model (ADR-0047), or null for a building of flat art.
+var _mesh: Mesh = null
+## Shows _mesh in the town's scenery; null until show_in().
+var _model: MeshInstance3D = null
 var _art: TextureRect = null
 var _ground: BuildingGround = null
 var _name_label: Label = null
@@ -92,6 +97,31 @@ func setup(res: SanctuaryBuildingResource) -> void:
 	_reaction = TownBuildingReaction.new()
 	add_child(_reaction)
 	_apply_tier_visual()
+
+
+## Stands the 3D model in the town's scenery. Call after each rebuild of it.
+func show_in(scenery: Hd2dScenery) -> void:
+	if _model == null:
+		_model = MeshInstance3D.new()
+		_model.name = "TownBuilding_%s" % building.building_id
+		_model.layers = Hd2dScenery.RENDER_LAYER
+		var paint := ShaderMaterial.new()
+		paint.shader = MODEL_SHADER
+		_model.material_override = paint
+		scenery.get_dynamic_root().add_child(_model)
+	_model.position = scenery.to_world(building.position, scenery.ground_height(building.position))
+	_model.mesh = _mesh
+
+
+## The building's model in the scenery, or null (for tests and live checks).
+func get_model() -> MeshInstance3D:
+	return _model
+
+
+## The model shares the button's pops and squashes.
+func _process(_delta: float) -> void:
+	if _model != null:
+		_model.scale = Vector3(scale.x, scale.y, scale.x)
 
 
 ## Updates the score and tier (tier_for). Returns true when the tier rose.
@@ -156,7 +186,7 @@ func _place_badge() -> void:
 
 ## True when the current tier shows real art rather than the placeholder.
 func has_tier_art() -> bool:
-	return building != null and building.has_tier_texture(tier)
+	return building != null and (_mesh != null or building.has_tier_texture(tier))
 
 
 ## Height of the placeholder block for the current tier, in pixels.
@@ -209,11 +239,16 @@ func _restart_pop_tween() -> void:
 func _apply_tier_visual() -> void:
 	if building == null:
 		return
-	_art.texture = building.get_tier_texture(tier) if has_tier_art() else null
+	_mesh = building.get_tier_mesh(tier)
+	if _model != null:
+		_model.mesh = _mesh
+	_art.texture = building.get_tier_texture(tier) if _mesh == null else null
 	_art.visible = _art.texture != null
-	_art_rect = _visible_art_rect() if has_tier_art() else Rect2()
+	if _mesh != null:
+		_art_rect = _model_rect(_mesh)
+	else:
+		_art_rect = _visible_art_rect() if has_tier_art() else Rect2()
 	_ground.set_art(_art.texture, _art_fit())
-	_apply_tilt()
 	_name_label.size = Vector2(size.x, 18.0)
 	if has_tier_art():
 		# Under the base: real art has no flat roof band to sit on.
@@ -240,34 +275,18 @@ func _visible_art_rect() -> Rect2:
 	return Rect2(fit.position + used.position * px, used.size * px)
 
 
-## Leans the art forward by the building's tilt_degrees, and the hover, click and badge
-## area with it.
-func _apply_tilt() -> void:
-	_art.material = null
-	if not has_tier_art() or building.tilt_degrees <= 0.0:
-		return
-	var fit: Rect2 = _art_fit()
-	var pivot := Vector2(_art_rect.get_center().x, _art_rect.end.y)
-	var angle: float = deg_to_rad(building.tilt_degrees)
-	var eye: float = _art_rect.size.y * TILT_EYE_HEIGHTS
-	var mat := ShaderMaterial.new()
-	mat.shader = TILT_SHADER
-	mat.set_shader_parameter(&"fit_pos", fit.position)
-	mat.set_shader_parameter(&"fit_size", fit.size)
-	mat.set_shader_parameter(&"pivot", pivot)
-	mat.set_shader_parameter(&"angle", angle)
-	mat.set_shader_parameter(&"eye", eye)
-	_art.material = mat
-	var top_left: Vector2 = tilt_point(_art_rect.position, pivot, angle, eye)
-	_art_rect = Rect2(top_left, Vector2((pivot.x - top_left.x) * 2.0, pivot.y - top_left.y))
-
-
-## Where `point` of the upright art lands once it is pitched forward by `angle` (radians)
-## about `pivot`, seen from `eye` px away.
-static func tilt_point(point: Vector2, pivot: Vector2, angle: float, eye: float) -> Vector2:
-	var height: float = pivot.y - point.y
-	var nearer: float = eye / (eye - height * sin(angle))
-	return Vector2(pivot.x + (point.x - pivot.x) * nearer, pivot.y - height * cos(angle) * nearer)
+## What `mesh` covers on screen, local px: its origin stands on the middle of the
+## footprint's bottom edge and the town camera looks down on it.
+func _model_rect(mesh: Mesh) -> Rect2:
+	var pitch: float = deg_to_rad(MODEL_PITCH_DEG)
+	var low := Vector2.INF
+	var high := -Vector2.INF
+	for surface: int in mesh.get_surface_count():
+		for v: Vector3 in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+			var p := Vector2(v.x, v.z * sin(pitch) - v.y * cos(pitch))
+			low = low.min(p)
+			high = high.max(p)
+	return Rect2(low + Vector2(size.x * 0.5, size.y), high - low)
 
 
 ## The whole art canvas as the TextureRect draws it, local px.
@@ -330,9 +349,11 @@ func _draw() -> void:
 		draw_rect(outline, Color(1.0, 0.9, 0.55, 0.9), false, 2.0)
 
 
-## Real art sits on its plinth's outline (BuildingGround); a placeholder block gets
+## A model casts a real one. Flat art sits on its plinth's outline (BuildingGround); a placeholder block gets
 ## the units' round shadow.
 func _draw_ground_shadow() -> void:
+	if _mesh != null:
+		return
 	if has_tier_art():
 		BuildingGround.draw_behind(self, _ground)
 		return

@@ -1274,3 +1274,8 @@ One entry per `game-improver` run, newest last.
 - Item: user requests: PBR textures, planar reflections, emissive bloom, volumetric lights, colour grading; buildings float and clash with the terrain; river looks mismatched
 - Change: ADR-0046. generate_pbr_surfaces.py, painted_surface.gdshaderinc, PlanarReflection, light_shafts.gdshader, ColorGrade, BuildingGround; new profile fields grade_*, light_beams, water_reflection, surface_relief
 - Follow-ups: mission towers and characters were not repainted per map
+
+## 2026-12-28 done — 3D Sanctuary buildings (user request, ADR-0047)
+- Change: 7 buildings x 5 tiers and the bounty board as generated 3D models in the town scenery; per-building tilt comparison removed.
+- Proof: sanctuary-ui 162 tests and 16 scenery/light tests, 0 failures; the town rendered silently at low, mixed and full tiers.
+- Follow-ups: none.

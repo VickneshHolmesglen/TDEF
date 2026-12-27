@@ -339,6 +339,8 @@ func _setup_hd2d_backdrop() -> void:
 		background.stretch_mode = TextureRect.STRETCH_SCALE
 		_town_backdrop.get_villagers().set_count(_town_villager_count())
 		_trophy_court.show_in(_town_backdrop.get_scenery())
+		for view: TownBuildingView in _town_views.values() + [_bounty_view]:
+			view.show_in(_town_backdrop.get_scenery())
 
 
 ## Re-scores every building. With `animate`, a building whose tier rose plays

@@ -10,6 +10,6 @@ hint_key = "SANCTUARY_BUILDING_CASTLE_HINT"
 target_state = &""
 position = Vector2(480, 280)
 footprint = Vector2(159, 260)
-tilt_degrees = 5.0
 placeholder_color = Color(0.62, 0.58, 0.52, 1)
 tier_texture_paths = Array[String](["res://assets/art/sanctuary/town/castle_tier_1.png", "res://assets/art/sanctuary/town/castle_tier_2.png", "res://assets/art/sanctuary/town/castle_tier_3.png", "res://assets/art/sanctuary/town/castle_tier_4.png", "res://assets/art/sanctuary/town/castle_tier_5.png"])
+tier_model_paths = Array[String](["res://assets/art/sanctuary/town3d/castle_tier_1.glb", "res://assets/art/sanctuary/town3d/castle_tier_2.glb", "res://assets/art/sanctuary/town3d/castle_tier_3.glb", "res://assets/art/sanctuary/town3d/castle_tier_4.glb", "res://assets/art/sanctuary/town3d/castle_tier_5.glb"])

@@ -15,14 +15,15 @@ extends Resource
 ## Bottom-centre of the footprint, in diorama world coordinates.
 @export var position: Vector2 = Vector2.ZERO
 @export var footprint: Vector2 = Vector2(120, 120)
-## How far the art is pitched forward (toward the viewer) about its base, in degrees.
-@export_range(0.0, 60.0) var tilt_degrees: float = 0.0
 ## Placeholder body colour (until tier art exists).
 @export var placeholder_color: Color = Color(0.5, 0.45, 0.4)
 ## Tier 1..5 art file paths, index 0..4. "" = placeholder for that tier.
 ## Paths, not textures (2026-10-11, VRAM step B): only the tier on screen is
 ## ever loaded -- see get_tier_texture().
 @export_file("*.png") var tier_texture_paths: Array[String] = ["", "", "", "", ""]
+## Tier 1..5 3D models (ADR-0047), index 0..4; they stand in the town's scenery and
+## stand in for the art above. Empty = this building shows its flat art.
+@export_file("*.glb") var tier_model_paths: Array[String] = []
 ## Loaded-texture cache, filled on demand by get_tier_texture(). A texture
 ## assigned here directly (tests) wins over the path.
 var tier_textures: Array[Texture2D] = [null, null, null, null, null]
@@ -46,6 +47,17 @@ func get_tier_texture(tier: int) -> Texture2D:
 	if tier_textures[i] == null:
 		tier_textures[i] = load(tier_texture_paths[i]) as Texture2D
 	return tier_textures[i]
+
+
+## Tier `tier` (1-based) 3D model's mesh, or null when it has none.
+func get_tier_mesh(tier: int) -> Mesh:
+	var i: int = tier - 1
+	if i < 0 or i >= tier_model_paths.size() or not ResourceLoader.exists(tier_model_paths[i]):
+		return null
+	var source: Node = (load(tier_model_paths[i]) as PackedScene).instantiate()
+	var mesh: Mesh = (source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	source.free()
+	return mesh
 
 
 ## Load-time validation (registry convention: returns error strings).
