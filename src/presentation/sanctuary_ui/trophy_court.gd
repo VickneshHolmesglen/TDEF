@@ -10,7 +10,7 @@ extends Control
 ##
 ## Example:
 ##   var court := TrophyCourt.new()
-##   court.info_changed.connect(_on_trophy_info_changed)
+##   court.info_changed.connect(_on_spot_info_changed)
 ##   town.add_child(court)
 ##   court.show_in(backdrop.get_scenery())
 

@@ -47,6 +47,14 @@ static func fill(index: int, bond_points: int) -> float:
 	return clampf(float(bond_points - from) / float(marks[index] - from), 0.0, 1.0)
 
 
+## A small red heart with a dark rim, `height` px tall, drawn on `canvas`. The rim
+## is a larger heart behind it: a line would spike into the notch and make it
+## look broken.
+static func paint(canvas: CanvasItem, centre: Vector2, height: float, alpha: float = 1.0) -> void:
+	canvas.draw_colored_polygon(heart(centre, height + 3.0), Color(TreatIcon.INK, alpha))
+	canvas.draw_colored_polygon(heart(centre, height), Color(FULL, alpha))
+
+
 ## A heart's outline, `height` px tall, around `centre`.
 static func heart(centre: Vector2, height: float) -> PackedVector2Array:
 	var points := PackedVector2Array()

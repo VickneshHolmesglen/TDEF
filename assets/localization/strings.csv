@@ -1015,3 +1015,5 @@ MENAGERIE_BOND_2,Trusting
 MENAGERIE_BOND_3,Devoted
 MENAGERIE_BOND_CONTENT,content for now
 MENAGERIE_BOND_HINT,"Bond grows when you feed and pet it, a little after each mission. Its favourite treat counts double. Each heart readies its mission ability %d%% faster."
+TOWN_CREATURE_WAITING,"%s (%s) has been waiting for you. Click to pet it."
+TOWN_CREATURE_PETTED,"%s (%s) is happy. Your bond grows again after the next mission."

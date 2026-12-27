@@ -31,4 +31,8 @@ The treat flies to the mouth and goes in three bites. After its favourite, each 
 ## Slices
 
 1. The Menagerie room: everything above. Done 2026-12-28.
-2. The town: click a creature wandering near the Menagerie and it stops, turns to you and gets petted by the same rule.
+2. The town. Done 2026-12-28.
+   - A creature wandering near the Menagerie stops and looks up when you point at it, and a click pets it by the same rule. It works with keyboard and gamepad focus too.
+   - A small heart floats over a creature that has not been petted since the last mission, so a glance at the town shows who is waiting. Petted then, it also does its species' joy.
+   - The line at the bottom of the town gives its name, its rank and whether it is waiting.
+   - Code: `town_creature_touch.gd`, `town_creature_care_view.gd` (sanctuary_ui); `TownCreatureRoamer` now follows creatures by id.

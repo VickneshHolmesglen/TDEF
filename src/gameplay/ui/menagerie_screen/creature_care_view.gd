@@ -8,7 +8,8 @@ extends Control
 ## figure with the mouse button held pets it too.
 ##
 ## Sits over the figure's SubViewportContainer; only shows things. The owner
-## decides what a stroke or a treat is worth.
+## decides what a stroke or a treat is worth. TownCreatureCareView shows the
+## same over a creature walking in the town, through _model(), _point(), _face().
 ##
 ## Example:
 ##     var care := CreatureCareView.new()
@@ -58,6 +59,11 @@ const CUFF: Color = Color(0.83, 0.68, 0.38)
 
 ## The figure's viewport; must be the same size as this control.
 var view: UnitViewport3D = null
+## Size of the hearts and words, and of the glove; the town's creatures are smaller.
+var mark_scale: float = 1.0
+var glove_scale: float = 1.0
+## How far above the back the glove strokes, in pixels.
+var glove_lift: float = 0.0
 
 var _species: StringName = &""
 var _treat: StringName = &""
@@ -91,12 +97,16 @@ func play_feed(species: StringName, treat: StringName, loved: bool) -> void:
 	_start(FACE_S)
 
 
-## A glove strokes the creature's back once, and it leans into it.
-func play_pet(species: StringName) -> void:
+## A glove strokes the creature's back once, and it leans into it. `missed`: it
+## was waiting for this, so it celebrates too.
+func play_pet(species: StringName, missed: bool = false) -> void:
 	_species = species
 	_hand_t = 0.0
 	_start(FACE_S)
-	_model_motion(CreatureMotions.nuzzle())
+	var beats: Array[Dictionary] = CreatureMotions.nuzzle()
+	if missed:
+		beats.append_array(CreatureMotions.joy(species))
+	_model_motion(beats)
 
 
 ## The creature thanks the player for a stroke of the mouse (no glove).
@@ -137,8 +147,7 @@ func _gui_input(event: InputEvent) -> void:
 	var moved: float = motion.relative.length()
 	_stroke += moved
 	_heart_stroke += moved
-	if view != null:
-		view.face_viewer(FACE_YAW_DEG, FACE_S)
+	_face(FACE_S)
 	if _heart_stroke >= STROKE_HEART_PX:
 		_heart_stroke = 0.0
 		_hearts(motion.position, 1)
@@ -150,8 +159,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _start(face_s: float) -> void:
-	if view != null:
-		view.face_viewer(FACE_YAW_DEG, face_s)
+	_face(face_s)
 	set_process(true)
 
 
@@ -205,8 +213,25 @@ func _tick_treat(delta: float) -> void:
 
 
 func _model_motion(beats: Array[Dictionary]) -> void:
-	if view != null and view.model != null:
-		view.model.play_motion(beats)
+	var model: UnitModel3D = _model()
+	if model != null:
+		model.play_motion(beats)
+
+
+## The creature's model, or null.
+func _model() -> UnitModel3D:
+	return view.model if view != null else null
+
+
+## Turns the creature to the player for `seconds`.
+func _face(seconds: float) -> void:
+	if view != null:
+		view.face_viewer(FACE_YAW_DEG, seconds)
+
+
+## Where a spot on the creature shows in this control (UnitViewport3D.figure_point).
+func _point(share: Vector2) -> Vector2:
+	return view.figure_point(share) if view != null else size / 2.0
 
 
 func _hearts(at: Vector2, count: int) -> void:
@@ -216,17 +241,17 @@ func _hearts(at: Vector2, count: int) -> void:
 		_bits.append({
 			"at": at + Vector2(side * spread, _rng.randf_range(-0.2, 0.2) * spread),
 			"speed": Vector2(side * 16.0, _rng.randf_range(-62.0, -38.0)),
-			"age": -0.05 * (i % 4), "life": _rng.randf_range(0.9, 1.3), "px": _rng.randf_range(11.0, 19.0),
+			"age": -0.05 * (i % 4), "life": _rng.randf_range(0.9, 1.3), "px": _rng.randf_range(11.0, 19.0) * mark_scale,
 		})
 
 
 func _mouth() -> Vector2:
-	return view.figure_point(MOUTH.get(_species, MOUTH_DEFAULT)) if view != null else size / 2.0
+	return _point(MOUTH.get(_species, MOUTH_DEFAULT))
 
 
 ## A spot along the back, 0 at the neck to 1 at the tail.
 func _back(along: float) -> Vector2:
-	return view.figure_point(Vector2(lerpf(0.7, 0.2, along), BACK.get(_species, BACK_DEFAULT))) if view != null else size / 2.0
+	return _point(Vector2(lerpf(0.7, 0.2, along), BACK.get(_species, BACK_DEFAULT)))
 
 
 func _draw() -> void:
@@ -244,18 +269,17 @@ func _draw() -> void:
 		else:
 			var grown: float = bit.px * smoothstep(0.0, 0.15, bit.age)
 			if grown > 1.0:
-				var shape: PackedVector2Array = BondHearts.heart(bit.at, grown)
-				draw_colored_polygon(shape, Color(BondHearts.FULL, fade))
-				shape.append(shape[0])
-				draw_polyline(shape, Color(TreatIcon.INK, fade), 1.5, true)
+				BondHearts.paint(self, bit.at, grown, fade)
 	if _hand_t >= 0.0:
-		_draw_glove(_back(smoothstep(0.1, 0.9, _hand_t)), 1.0 - smoothstep(0.85, 1.0, _hand_t))
+		_draw_glove(_back(smoothstep(0.1, 0.9, _hand_t)) + Vector2.UP * glove_lift, 1.0 - smoothstep(0.85, 1.0, _hand_t))
 	if _rank_text != "" and _rank_t >= 0.0:
 		_draw_rank_text()
 
 
 ## The hero's leather glove, palm down, fingers pointing left.
-func _draw_glove(at: Vector2, alpha: float) -> void:
+func _draw_glove(centre: Vector2, alpha: float) -> void:
+	draw_set_transform(centre, 0.0, Vector2.ONE * glove_scale)
+	var at := Vector2.ZERO
 	for pass_ink: bool in [true, false]:
 		var grow: float = 2.0 if pass_ink else 0.0
 		var leather: Color = Color(TreatIcon.INK if pass_ink else GLOVE, alpha)
@@ -266,6 +290,7 @@ func _draw_glove(at: Vector2, alpha: float) -> void:
 		draw_circle(at + Vector2(3.0, 0.0), 10.0 + grow, leather, true, -1.0, true)
 		_capsule(at + Vector2(13.0, -7.0), at + Vector2(13.0, 7.0), 4.5 + grow,
 				leather if pass_ink else Color(CUFF, alpha))
+	draw_set_transform(Vector2.ZERO)
 
 
 func _capsule(a: Vector2, b: Vector2, radius: float, color: Color) -> void:
@@ -276,8 +301,9 @@ func _capsule(a: Vector2, b: Vector2, radius: float, color: Color) -> void:
 
 func _draw_rank_text() -> void:
 	var font: Font = get_theme_default_font()
+	var font_px: int = roundi(22.0 * mark_scale)
 	var t: float = _rank_t / RANK_UP_S
 	var alpha: float = 1.0 - smoothstep(0.75, 1.0, t)
 	var y: float = lerpf(size.y * 0.32, size.y * 0.16, smoothstep(0.0, 0.3, t))
-	draw_string_outline(font, Vector2(0.0, y), _rank_text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, 7, Color(TreatIcon.INK, alpha))
-	draw_string(font, Vector2(0.0, y), _rank_text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1.0, 0.86, 0.55, alpha))
+	draw_string_outline(font, Vector2(0.0, y), _rank_text, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_px, 7, Color(TreatIcon.INK, alpha))
+	draw_string(font, Vector2(0.0, y), _rank_text, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_px, Color(1.0, 0.86, 0.55, alpha))

@@ -146,6 +146,8 @@ var _bounty_view: BountyBoardView = null
 var _bounty_panel: BountyPanel = null
 ## A plinth per boss, with statues of the beaten ones (2026-12-27).
 var _trophy_court: TrophyCourt = null
+## Petting the creatures that wander the town (2026-12-28).
+var _creature_touch: TownCreatureTouch = null
 ## What the Castle opens instead of a room: the achievements (2026-12-26).
 var _hall_panel: HallOfDeedsPanel = null
 ## Progress events that can raise a building's tier (spec §4).
@@ -280,7 +282,7 @@ func _build_town() -> void:
 	_world.add_child(town)
 	_world.move_child(town, 0)  # beneath every built-structure sprite/shadow
 	_trophy_court = TrophyCourt.new()
-	_trophy_court.info_changed.connect(_on_trophy_info_changed)
+	_trophy_court.info_changed.connect(_on_spot_info_changed)
 	town.add_child(_trophy_court)  # first, so the Castle draws over it
 	for path: String in TOWN_BUILDING_PATHS:
 		var res: SanctuaryBuildingResource = load(path) as SanctuaryBuildingResource
@@ -296,6 +298,9 @@ func _build_town() -> void:
 		town.add_child(view)
 		_town_views[res.building_id] = view
 	_build_bounty_board(town)
+	_creature_touch = TownCreatureTouch.new()
+	_creature_touch.info_changed.connect(_on_spot_info_changed)
+	town.add_child(_creature_touch)
 	add_child(_build_town_info_strip())
 	_show_town_prompt()
 	_town_refresh_signals = [
@@ -334,11 +339,12 @@ func _setup_hd2d_backdrop() -> void:
 	for id: StringName in _town_views:
 		buildings.append(_town_views[id].building)
 	buildings.append(_bounty_view.building)
-	if _town_backdrop.setup(size, buildings, _town_hero_blockers(), TownCreatureRoamer.habitat_species()):
+	if _town_backdrop.setup(size, buildings, _town_hero_blockers(), TownCreatureRoamer.habitat_creatures()):
 		background.texture = _town_backdrop.get_texture()
 		background.stretch_mode = TextureRect.STRETCH_SCALE
 		_town_backdrop.get_villagers().set_count(_town_villager_count())
 		_trophy_court.show_in(_town_backdrop.get_scenery())
+		_creature_touch.follow(_town_backdrop.get_creature_roamer())
 		for view: TownBuildingView in _town_views.values() + [_bounty_view]:
 			view.show_in(_town_backdrop.get_scenery())
 
@@ -358,7 +364,7 @@ func refresh_town(animate: bool = true) -> void:
 		_town_backdrop.get_hero_walker().set_blockers(_town_hero_blockers())
 	if _town_backdrop != null and _town_backdrop.get_creature_roamer() != null:
 		_town_backdrop.get_creature_roamer().set_blockers(_town_hero_blockers())
-		_town_backdrop.get_creature_roamer().set_species(TownCreatureRoamer.habitat_species())
+		_town_backdrop.get_creature_roamer().set_creatures(TownCreatureRoamer.habitat_creatures())
 	if _town_backdrop != null and _town_backdrop.get_villagers() != null:
 		_town_backdrop.get_villagers().set_blockers(_town_hero_blockers())
 		_town_backdrop.get_villagers().set_count(_town_villager_count())
@@ -492,8 +498,8 @@ func _on_trophy_raised(_boss_id: StringName, _metal: int) -> void:
 		_town_backdrop.get_villagers().cheer()
 
 
-## `text` is empty when no plinth is pointed at any more.
-func _on_trophy_info_changed(text: String) -> void:
+## `text` is empty when no plinth or creature is pointed at any more.
+func _on_spot_info_changed(text: String) -> void:
 	if text.is_empty():
 		_show_town_prompt()
 	else:
@@ -515,6 +521,7 @@ func _set_town_focusable(focusable: bool) -> void:
 	for view: TownBuildingView in _town_views.values() + [_bounty_view]:
 		view.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
 	_trophy_court.set_focusable(focusable)
+	_creature_touch.set_focusable(focusable)
 
 
 func _show_bounty_info() -> void:
@@ -533,6 +540,10 @@ func get_bounty_panel() -> BountyPanel:
 
 func get_trophy_court() -> TrophyCourt:
 	return _trophy_court
+
+
+func get_creature_touch() -> TownCreatureTouch:
+	return _creature_touch
 
 
 func get_hall_panel() -> HallOfDeedsPanel:

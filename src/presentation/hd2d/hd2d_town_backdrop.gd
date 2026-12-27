@@ -36,10 +36,10 @@ var _built_size: Vector2i = Vector2i.ZERO
 ## on every resize: it only rebuilds when the pixel size actually changed.
 ## `hero_blockers`: screen rects the strolling hero keeps clear of
 ## (TownBuildingView.occupied_rect()); the roaming creatures keep clear of
-## them too. `creature_species`: one roaming creature per entry, near the
-## Menagerie (TownCreatureRoamer.habitat_species()); none without a Menagerie.
+## them too. `creatures`: the ones roaming near the
+## Menagerie (TownCreatureRoamer.habitat_creatures()); none without a Menagerie.
 func setup(size_px: Vector2, buildings: Array[SanctuaryBuildingResource],
-		hero_blockers: Array[Rect2] = [], creature_species: Array[StringName] = []) -> bool:
+		hero_blockers: Array[Rect2] = [], creatures: Array[CreatureInstance] = []) -> bool:
 	var target := Vector2i(maxi(1, roundi(size_px.x)), maxi(1, roundi(size_px.y)))
 	if target == _built_size:
 		return false
@@ -79,7 +79,7 @@ func setup(size_px: Vector2, buildings: Array[SanctuaryBuildingResource],
 	if home == null:
 		_creature_roamer.setup(_scenery, cells, CELL, hero_blockers, Vector2.ZERO, [])
 	else:
-		_creature_roamer.setup(_scenery, cells, CELL, hero_blockers, home, creature_species)
+		_creature_roamer.setup(_scenery, cells, CELL, hero_blockers, home, creatures)
 	if _villagers == null:
 		_villagers = TownVillagers.new()
 		_villagers.name = "TownVillagers"

@@ -265,6 +265,12 @@ func to_world(p2d: Vector2, height: float = 0.0) -> Vector3:
 	return Vector3(p2d.x, height, p2d.y * _z_stretch)
 
 
+## Where a scenery point shows in this scenery's viewport, in pixels.
+## Example: scenery.to_screen(scenery.to_world(Vector2(200, 120), 10.0))
+func to_screen(world: Vector3) -> Vector2:
+	return _camera.unproject_position(world) if _camera != null else Vector2(world.x, world.z / _z_stretch)
+
+
 ## Terrain for the next build() (spec 2026-11-07-3d-terrain §6). null = flat.
 ## Example: scenery.set_terrain(TerrainSurface.from_config(config, TerrainTuning.load_default()))
 func set_terrain(surface: TerrainSurface) -> void:
