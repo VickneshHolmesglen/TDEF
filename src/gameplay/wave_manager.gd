@@ -109,16 +109,17 @@ var _spawn_cell: Vector2i = Vector2i(-1, -1)
 var _wave_spawn_entries: Array[WaveSpawnEntry] = []
 var _wave_reward_scalar: float = 1.0
 
-## Early-call spec (design/quick-specs/early-wave-call-2026-11-04.md): Ready
-## pressed in INTERMISSION with at least this much time left emits
-## wave_called_early. Below it the skip is too small to be worth a reward.
+## Each run owns its pressure, streaks and spawn cancellation generation.
+const WaveDirector = preload("res://src/gameplay/wave_director.gd")
+var director: WaveDirector = WaveDirector.new()
+var _spawn_generation: int = 0
+var _forced_clear: bool = false
 const EARLY_CALL_MIN_SECONDS: float = 1.0
 
 
-## Read-only: the most recent wave's reward scalar (1.0 before wave 1). The
-## HUD previews the early-call bonus with it.
+## The HUD and payout use the same projected early-call bonus.
 func get_wave_reward_scalar() -> float:
-	return _wave_reward_scalar
+	return _wave_reward_scalar * director.preview_early_multiplier() if _phase == Phase.INTERMISSION else _wave_reward_scalar
 
 ## ADR-0036 (Rule 7/F2/F3): Formula F2's unclamped running multiplicative
 ## product across all equipped tarot_reward_scalar_mult cards. Reset in
@@ -301,6 +302,8 @@ func _transition_to(new_phase: Phase) -> void:
 	var previous_phase: Phase = _phase
 	if previous_phase == Phase.WAVE_ACTIVE and new_phase != Phase.WAVE_ACTIVE:
 		_spawn_active = false
+		_spawn_generation += 1
+		director.finish_wave(_forced_clear)
 	_stop_phase_timers()
 	_phase = new_phase
 	# Rule 10c / AC-5 (Story 002): wave_started must fire strictly before
@@ -332,12 +335,15 @@ func _transition_to(new_phase: Phase) -> void:
 		# is equipped); compute_rune_bonus() is read fresh here rather than
 		# cached at SCOUT entry -- rune discovery only happens at mission end,
 		# so it cannot change mid-mission and a fresh read is always correct.
-		var wave_reward_scalar_natural: float = pow(1.0 + difficulty_growth_rate, float(_wave_index))
+		var wave_reward_scalar_natural: float = pow(1.0 + difficulty_growth_rate, float(mini(_wave_index, 256)))
 		var rune_reward_bonus: float = GTarot.compute_rune_bonus(&"tarot_reward_scalar_mult")
 		_wave_reward_scalar = clamp(
 				wave_reward_scalar_natural * _tarot_reward_multiplier_raw + rune_reward_bonus,
 				1.00, 4.768)
-		GEventBus.wave_started.emit(_wave_index + 1, _wave_scripts_count, _wave_reward_scalar)
+		var total: int = _wave_scripts_count
+		if director.mode == WaveDirector.Mode.ENDLESS:
+			total = maxi(_wave_scripts_count, _wave_index + 2)  # always at least one wave ahead
+		GEventBus.wave_started.emit(_wave_index + 1, total, _wave_reward_scalar)
 	GEventBus.mission_phase_changed.emit(
 			_phase_name(previous_phase), _phase_name(new_phase), Time.get_unix_time_from_system())
 	_enter_phase(new_phase)
@@ -404,6 +410,8 @@ func _enter_pre_wave() -> void:
 
 
 func _enter_wave_active() -> void:
+	_spawn_generation += 1
+	_forced_clear = false
 	_wave_index += 1
 	_enemies_alive = 0
 	_all_spawns_fired = false
@@ -432,8 +440,9 @@ func _enter_wave_active() -> void:
 	# unaffected: only overwrite _wave_spawn_entries when a real WaveConfig with a
 	# script for this wave index is actually loaded; otherwise the
 	# test-injection seam continues to work exactly as before.
-	if _wave_config != null and _wave_index >= 1 and _wave_index <= _wave_config.wave_scripts.size():
-		_wave_spawn_entries = (_wave_config.wave_scripts[_wave_index - 1] as WaveScript).entries
+	var script_number: int = director.script_number(_wave_index, _wave_scripts_count)
+	if _wave_config != null and script_number >= 1 and script_number <= _wave_config.wave_scripts.size():
+		_wave_spawn_entries = (_wave_config.wave_scripts[script_number - 1] as WaveScript).entries
 	_run_spawn_sequence()
 
 
@@ -460,6 +469,7 @@ func _enter_intermission() -> void:
 ## (not per-frame), so it does not add iteration cost to the per-frame
 ## EventBus budget the ADR-0012 guardrail is protecting.
 func _build_composition_preview(wave_number: int) -> Array[Dictionary]:
+	wave_number = director.script_number(wave_number, _wave_scripts_count)
 	var composition: Array[Dictionary] = []
 	var entries: Array = []
 	if _wave_config != null and wave_number >= 1 and wave_number <= _wave_config.wave_scripts.size():
@@ -500,6 +510,7 @@ func _build_composition_preview(wave_number: int) -> Array[Dictionary]:
 ## Returns Vector2i(-1,-1) if the wave has no BOSS-tier entry, spawn cells
 ## are empty, or wave_number has no known composition yet.
 func _preview_boss_spawn_cell(wave_number: int) -> Vector2i:
+	wave_number = director.script_number(wave_number, _wave_scripts_count)
 	var entries: Array = []
 	if _wave_config != null and wave_number >= 1 and wave_number <= _wave_config.wave_scripts.size():
 		entries = (_wave_config.wave_scripts[wave_number - 1] as WaveScript).entries
@@ -638,11 +649,15 @@ func _on_path_invalidated(_affected_cells: Array) -> void:
 # =============================================================================
 
 func _run_spawn_sequence() -> void:
+	# A delayed spawn from an abandoned mission can wake during another
+	# WAVE_ACTIVE phase. Phase checks alone cannot distinguish the two.
+	var generation: int = _spawn_generation
 	if _wave_index == 1 and not _templates_ready:
 		await GEventBus.templates_ready
 		if not is_instance_valid(self): return
 		if not _spawn_active: return
 		if _phase != Phase.WAVE_ACTIVE: return
+		if generation != _spawn_generation: return
 
 	# Story 005: waves-2+ gate, mutually exclusive with the wave-1 gate above —
 	# _wave_index == 1 never reaches this branch, and vice versa (wave 1's
@@ -654,6 +669,7 @@ func _run_spawn_sequence() -> void:
 		if not is_instance_valid(self): return
 		if not _spawn_active: return
 		if _phase != Phase.WAVE_ACTIVE: return
+		if generation != _spawn_generation: return
 		# Early-fire guard (per the GDD's explicit wording): if
 		# `path_invalidated` already fired during the PRE_WAVE countdown,
 		# before this coroutine started, `_on_path_invalidated()` (a normal,
@@ -675,18 +691,20 @@ func _run_spawn_sequence() -> void:
 		# throw an error.
 
 	for entry: WaveSpawnEntry in _wave_spawn_entries:
-		if not _spawn_active: return
+		if not _spawn_active or generation != _spawn_generation: return
 		if entry.pre_delay > 0.0:
 			# process_always: false (ADR-0014) — without this, the timer ignores
 			# SceneTree.paused and keeps firing scheduled spawns while "paused".
-			await get_tree().create_timer(entry.pre_delay, false).timeout
+			await get_tree().create_timer(director.delay(entry.pre_delay, _wave_index), false).timeout
 			if not is_instance_valid(self): return
 			if not _spawn_active: return
 			if _phase != Phase.WAVE_ACTIVE: return
+			if generation != _spawn_generation: return
 		var spawn_cell: Vector2i = _resolve_spawn_cell(entry)
 		GEventBus.monster_spawn_requested.emit(
 				entry.to_payload(_wave_index, _wave_reward_scalar, spawn_cell, _is_penultimate_wave()))
 
+	if generation != _spawn_generation: return
 	_all_spawns_fired = true
 	_check_wave_clear_or_start_watchdog()
 
@@ -774,7 +792,7 @@ func _check_wave_clear_or_start_watchdog() -> void:
 ## placeholder for the total wave count (see field comment — Story 006
 ## supersedes it with the real WaveConfig.wave_scripts.size()).
 func _is_final_wave() -> bool:
-	return _wave_index >= _wave_scripts_count
+	return director.mode != WaveDirector.Mode.ENDLESS and _wave_index >= _wave_scripts_count
 
 
 ## Rule 15c / AC-12 (Story 004): penultimate = second-to-last wave, ONLY for
@@ -782,7 +800,7 @@ func _is_final_wave() -> bool:
 ## (the sub-5-wave exemption). O(1) per call; invoked once per spawn entry
 ## (from _run_spawn_sequence()'s per-entry loop), not per frame.
 func _is_penultimate_wave() -> bool:
-	return _wave_index == _wave_scripts_count - 1 and _wave_scripts_count >= 5
+	return director.script_number(_wave_index, _wave_scripts_count) == _wave_scripts_count - 1 and _wave_scripts_count >= 5
 
 
 ## Story 004: validates the authored difficulty_growth_rate is within the
@@ -820,6 +838,7 @@ func _validate_difficulty_growth_rate() -> void:
 ## never entered. See this story's test file and final report for detail.
 func _on_mission_launched(mission_id: String, _modifiers: PackedStringArray, difficulty_tier: int) -> void:
 	_reset_all_state()
+	director.configure(_modifiers, OS.get_cmdline_user_args())
 	_difficulty_tier = difficulty_tier
 	_current_mission_id = mission_id  # ADR-0036: needed by tarot_wave_config_override's content-error log format
 	_wave_config = _load_wave_config(mission_id)
@@ -875,8 +894,11 @@ func _on_mission_launched(mission_id: String, _modifiers: PackedStringArray, dif
 ## elsewhere in this file (never a bare disconnect() — double-disconnecting
 ## an already-disconnected signal pushes an error).
 func _reset_all_state() -> void:
+	_spawn_active = false
+	_spawn_generation += 1
 	_stop_phase_timers()
 	_wave_index = 0
+	_wave_reward_scalar = 1.0
 	_round_robin_counter = 0
 	_enemies_alive = 0
 	_all_spawns_fired = false
@@ -950,6 +972,7 @@ func _on_watchdog_force_timeout() -> void:
 	if _phase != Phase.WAVE_ACTIVE: return
 	# Rule 23 (Story 002): force-clear reports the ACTUAL stuck count, not 0.
 	_wave_clear_fired = true
+	_forced_clear = true
 	GEventBus.wave_completed.emit(_wave_index, _enemies_alive, false)
 	_transition_to(Phase.MISSION_COMPLETE if _is_final_wave() else Phase.INTERMISSION)
 
@@ -999,6 +1022,7 @@ func _on_intermission_timer_timeout() -> void:
 	if _phase_locked: return
 	if _phase != Phase.INTERMISSION: return
 	_check_rebuild_gate()
+	director.early_multiplier(false)
 	_transition_to(Phase.PRE_WAVE)
 
 # =============================================================================
@@ -1020,8 +1044,10 @@ func _on_player_ready() -> void:
 			# must gate here too, not just on the timer-driven path.
 			# Early-call spec 2026-11-04: Ready with time left calls the wave early.
 			var seconds_skipped: float = _intermission_timer.time_left
-			if seconds_skipped >= EARLY_CALL_MIN_SECONDS:
-				GEventBus.wave_called_early.emit(_wave_index + 1, seconds_skipped, _wave_reward_scalar)
+			var early: bool = seconds_skipped >= EARLY_CALL_MIN_SECONDS
+			var bonus: float = director.early_multiplier(early)
+			if early:
+				GEventBus.wave_called_early.emit(_wave_index + 1, seconds_skipped, _wave_reward_scalar * bonus)
 			_check_rebuild_gate()
 			_transition_to(Phase.PRE_WAVE)
 		Phase.PRE_WAVE:
@@ -1219,6 +1245,7 @@ func _on_boss_died(_entity_id: int, _monster_id: StringName, _wave_index_param: 
 func _on_monster_breached(_entity_id: int, _monster_id: StringName, tier: int) -> void:
 	if _phase_locked: return
 	if _phase != Phase.WAVE_ACTIVE: return
+	director.breaches += 1
 	if tier == 2:
 		if _wave_clear_fired: return
 		_wave_clear_fired = true

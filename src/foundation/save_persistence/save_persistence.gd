@@ -30,20 +30,10 @@ extends Node
 ## `has_pending_checkpoint()`/`restore_from_checkpoint()` — the two real
 ## choices `save-persistence.md`'s own Interface Requirements note names as
 ## Main Menu/Mission Select's UI responsibility to present, not this
-## system's. Both `load_slot()` and `restore_from_checkpoint()` delete any
-## pending checkpoint afterward ("the checkpoint is deleted after either
-## choice"); `save_slot()` also now deletes it on an ordinary successful
-## save, per Rule 5's own already-documented-but-previously-unimplemented
-## "normal flow" cleanup ("when any post-mission save fires... the
-## checkpoint file for that slot is deleted immediately after").
-##
-## This pass is backend only — no new Main Menu/UI dialog was built for
-## EC-3's recovery choice or EC-5's player-facing warning. Both existing
-## `load_slot()` call sites (Main Menu's Continue/Load Game) already ignore
-## their return value, so this change is non-breaking there; wiring the
-## actual recovery-choice/warning UI on top of this real API is a natural,
-## separately-scoped follow-up.
+## system's. A successful save or load clears compatible checkpoints. Future
+## versions remain on disk and use the existing version warning in the menu.
 
+const MAX_SAVE_BYTES: int = 64 * 1024 * 1024
 const CURRENT_FORMAT_VERSION: int = 1
 ## Rooted at UserDataPaths.root() (2026-10-04) so gdUnit4 runs write to a
 ## sandbox, never the real profile. static var, not const, because the root is
@@ -280,19 +270,16 @@ func has_pending_checkpoint(slot: int) -> bool:
 	return FileAccess.file_exists(CHECKPOINT_PATH % slot)
 
 
-## EC-3's "Restore from checkpoint" choice. A corrupt checkpoint does NOT
-## reset registered systems to defaults the way a corrupt main save does
-## (EC-5) — the checkpoint is explicitly "advisory" (Rule 5) and a good
-## save_slot_N.dat likely still exists, so the caller should fall back to
-## load_slot() instead of losing the player's real progress over a bad
-## crash-recovery artifact. The checkpoint is deleted regardless of outcome
-## ("the checkpoint is deleted after either choice").
+## Restore and consume a compatible checkpoint. A newer one remains available
+## to a compatible build. A corrupt one falls back to the main slot in the menu.
 func restore_from_checkpoint(slot: int) -> LoadResult:
 	var checkpoint_path: String = CHECKPOINT_PATH % slot
 	if not FileAccess.file_exists(checkpoint_path):
 		return LoadResult.NOT_FOUND
 	var data := _read_checkpoint_file(slot)
 	if data.is_empty():
+		if _classify_read_failure(checkpoint_path) == _ReadFailureReason.VERSION_TOO_NEW:
+			return LoadResult.VERSION_TOO_NEW
 		_delete_checkpoint_if_exists(slot)
 		return LoadResult.CHECKPOINT_CORRUPT
 	_active_slot = slot
@@ -337,6 +324,9 @@ func _begin_fresh_session() -> void:
 func _delete_checkpoint_if_exists(slot: int) -> void:
 	var checkpoint_path: String = CHECKPOINT_PATH % slot
 	if not FileAccess.file_exists(checkpoint_path):
+		return
+	# A normal slot load or autosave must not discard a newer checkpoint.
+	if _classify_read_failure(checkpoint_path) == _ReadFailureReason.VERSION_TOO_NEW:
 		return
 	var dir := DirAccess.open(SAVE_DIR)
 	if dir != null:
@@ -411,8 +401,8 @@ func _restore_all_systems(data: Dictionary, slot: int) -> void:
 ## (register(), above) so the two code paths can never drift out of sync.
 func _restore_one(system_ref: Object) -> void:
 	var key: String = system_ref.get_save_key()
-	var sys_data: Dictionary = _last_loaded_data.get(key, {})
-	if sys_data.is_empty():
+	var sys_data: Variant = _last_loaded_data.get(key, {})
+	if not sys_data is Dictionary or sys_data.is_empty():
 		system_ref.reset_to_defaults()
 		return
 	if not system_ref.restore_save_data(sys_data):
@@ -430,8 +420,18 @@ func _emit_state_restored(slot: int) -> void:
 # ---------------------------------------------------------------------------
 
 func _write_slot(slot: int, data: Dictionary) -> bool:
-	var tmp_path := TMP_PATH % slot
-	var dat_path := SAVE_PATH % slot
+	return _write_atomic(TMP_PATH % slot, SAVE_PATH % slot, data)
+
+
+func _write_checkpoint(slot: int, data: Dictionary) -> bool:
+	var destination: String = CHECKPOINT_PATH % slot
+	return _write_atomic(destination + ".tmp", destination, data)
+
+
+## Keep the last committed file intact until the entire replacement is on disk.
+func _write_atomic(tmp_path: String, dat_path: String, data: Dictionary) -> bool:
+	if FileAccess.file_exists(dat_path) and _classify_read_failure(dat_path) == _ReadFailureReason.VERSION_TOO_NEW:
+		return false
 	var file := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if file == null:
 		push_error("SavePersistence: cannot open '%s' for write" % tmp_path)
@@ -444,29 +444,16 @@ func _write_slot(slot: int, data: Dictionary) -> bool:
 		push_error("SavePersistence: failed to write data to '%s'" % tmp_path)
 		file.close()
 		return false
+	file.flush()
+	var written: int = file.get_position()
+	var ok: bool = file.get_error() == OK and written == file.get_length()
 	file.close()
-	var dir := DirAccess.open(SAVE_DIR)
-	if dir == null or not dir.rename(tmp_path, dat_path) == OK:
-		push_error("SavePersistence: atomic rename '%s' → '%s' failed" % [tmp_path, dat_path])
+	if not ok or written > MAX_SAVE_BYTES:
 		return false
-	return true
-
-
-func _write_checkpoint(slot: int, data: Dictionary) -> bool:
-	var path := CHECKPOINT_PATH % slot
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		push_error("SavePersistence: cannot open checkpoint '%s' for write" % path)
+	var dir: DirAccess = DirAccess.open(SAVE_DIR)
+	if dir == null or dir.rename(tmp_path, dat_path) != OK:
+		push_error("SavePersistence: cannot replace '%s'" % dat_path)
 		return false
-	if _force_store_32_failure or not file.store_32(CURRENT_FORMAT_VERSION):
-		push_error("SavePersistence: failed to write checkpoint version header")
-		file.close()
-		return false
-	if _force_store_var_failure or not file.store_var(data, false):
-		push_error("SavePersistence: failed to write checkpoint data")
-		file.close()
-		return false
-	file.close()
 	return true
 
 
@@ -493,6 +480,11 @@ func _read_save_file(path: String) -> Dictionary:
 		push_error("SavePersistence: version %d > current %d — cannot load '%s'" % [format_version, CURRENT_FORMAT_VERSION, path])
 		file.close()
 		return {}
+	# Validate store_var's size prefix before asking Godot to allocate the payload.
+	if file.get_length() < 12 or file.get_length() > MAX_SAVE_BYTES or file.get_32() != file.get_length() - 8:
+		file.close()
+		return {}
+	file.seek(4)
 	var data: Variant = file.get_var(false)
 	file.close()
 	if not data is Dictionary:
@@ -511,7 +503,7 @@ func _read_save_file(path: String) -> Dictionary:
 ## completely untouched rather than threading a reason code through it.
 func _classify_read_failure(path: String) -> _ReadFailureReason:
 	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
+	if file == null or file.get_length() < 4:
 		return _ReadFailureReason.CORRUPT
 	var format_version: int = file.get_32()
 	file.close()

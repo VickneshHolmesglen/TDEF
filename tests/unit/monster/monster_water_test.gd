@@ -51,3 +51,33 @@ func test_flying_monster_ignores_water() -> void:
 
 func test_monster_out_of_water_full_speed() -> void:
 	assert_float(_mm._effective_speed(_entity(Vector2i(0, 1)))).is_equal_approx(2.0, 0.0001)
+
+
+func test_water_reactions_require_hp_loss_and_cannot_permanently_stun() -> void:
+	var e: MonsterEntity = _entity(Vector2i(4, 2))
+	e.lifecycle_state = MonsterEntity.State.ACTIVE
+	e.entity_id = 4
+	e.current_hp = 50.0
+	e.scaled_hp = 50.0
+	e.shield_hp = 5.0
+	_mm._entity_lookup[e.entity_id] = e
+	var hit: MonsterDamageTaken = MonsterDamageTaken.new()
+	hit.entity_id = e.entity_id
+	hit.amount = 5
+	hit.element = &"lightning"
+	_mm._pending_damage.append(hit)
+	_mm._pass1_damage()
+	assert_float(e.stun_remaining).is_equal(0.0)
+	_mm._pending_damage.append(hit)
+	_mm._pass1_damage()
+	assert_float(e.stun_remaining).is_equal_approx(0.35, 0.001)
+	e.stun_remaining = 0.0
+	_mm._resolve_water_hit(e, &"lightning")
+	assert_float(e.stun_remaining).is_equal(0.0)
+	_mm._resolve_water_hit(e, &"frost")
+	_mm._resolve_water_hit(e, &"ice")
+	assert_int(e.active_slow_effects.size()).is_equal(1)
+	e.resource.movement_type = "flying"
+	e.conduction_cooldown = 0.0
+	_mm._resolve_water_hit(e, &"lightning")
+	assert_float(e.stun_remaining).is_equal(0.0)

@@ -433,3 +433,72 @@ func test_cooldown_broadcast_emits_for_ultimate_slot_index_four_on_cooldown() ->
 	var args: Array = (_spy.emissions["hero_skill_cooldown_updated"] as Array)[0] as Array
 	assert_int(args[0]).is_equal(Hero.ULTIMATE_SLOT_INDEX)
 	assert_float(args[2]).is_equal_approx(45.0, 0.0001)
+
+
+func test_near_ready_press_recasts_once_and_swap_cancels() -> void:
+	_seed_skill_cooldowns()
+	_hero._on_mission_phase_changed("SCOUT", "WAVE_ACTIVE", 0.0)
+	_hero._on_active_skill_equipped(0, "FIREBALL")
+	var timer: Timer = _hero._skill_cooldown_timers[0]
+	timer.start(0.08)
+	_hero.activate_skill(0)
+	_hero.activate_skill(0)
+	timer.stop()
+	timer.timeout.emit()
+	assert_bool(timer.is_stopped()).is_false()
+	timer.start(0.08)
+	_hero.activate_skill(0)
+	_hero._on_active_skill_equipped(0, "FROST_NOVA")
+	timer.stop()
+	timer.timeout.emit()
+	assert_bool(timer.is_stopped()).is_true()
+
+
+func test_full_cooldown_and_phase_change_drop_buffered_input() -> void:
+	_hero._on_mission_phase_changed("SCOUT", "WAVE_ACTIVE", 0.0)
+	_hero._on_active_skill_equipped(0, "FIREBALL")
+	var timer: Timer = _hero._skill_cooldown_timers[0]
+	timer.start(1.0)
+	_hero.activate_skill(0)
+	assert_bool(_hero.controls.consume(0)).is_false()
+	timer.start(0.06)
+	_hero.activate_skill(0)
+	_hero._on_mission_phase_changed("WAVE_ACTIVE", "INTERMISSION", 0.0)
+	assert_bool(_hero.controls.consume(0)).is_false()
+
+
+func test_active_slot_shortcut_respects_phase_and_ignores_echo() -> void:
+	_seed_skill_cooldowns()
+	_hero._on_active_skill_equipped(2, "FIREBALL")
+	var key: InputEventKey = InputEventKey.new()
+	key.keycode = KEY_3
+	key.pressed = true
+	_hero._unhandled_key_input(key)
+	assert_bool(_hero._skill_cooldown_timers[2].is_stopped()).is_true()
+	_hero._on_mission_phase_changed("SCOUT", "WAVE_ACTIVE", 0.0)
+	key.echo = true
+	_hero._unhandled_key_input(key)
+	assert_bool(_hero._skill_cooldown_timers[2].is_stopped()).is_true()
+	key.echo = false
+	_hero._unhandled_key_input(key)
+	assert_bool(_hero._skill_cooldown_timers[2].is_stopped()).is_false()
+
+
+func test_resolved_build_refreshes_skills_and_finishes_hud_countdown() -> void:
+	_hero._on_mission_phase_changed("SCOUT", "WAVE_ACTIVE", 0.0)
+	_hero._on_active_skill_equipped(0, "fireball")
+	_hero._on_ultimate_skill_changed("elemental_ascendant")
+	_hero.activate_skill(0)
+	_hero._on_hero_ultimate_activated()
+	assert_bool(_hero._skill_cooldown_timers[0].is_stopped()).is_true()
+	assert_bool(_hero._ultimate_cooldown_timer.is_stopped()).is_false()
+	assert_bool(_hero.has_timed_flat_buff(&"ultimate")).is_true()
+	_spy = EventBusSpy.new()
+	_spy.watch(GEventBus.hero_skill_cooldown_updated)
+	_hero._ultimate_cooldown_timer.stop()
+	_hero._ultimate_cooldown_timer.timeout.emit()
+	var args: Array = _spy.emissions["hero_skill_cooldown_updated"][0]
+	assert_int(args[0]).is_equal(Hero.ULTIMATE_SLOT_INDEX)
+	assert_float(args[1]).is_equal(0.0)
+	_hero._tick_timed_flat_buffs(6.1)
+	assert_bool(_hero.has_timed_flat_buff(&"ultimate")).is_false()

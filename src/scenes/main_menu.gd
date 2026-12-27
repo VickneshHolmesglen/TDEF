@@ -536,6 +536,10 @@ func _on_recovery_restore_checkpoint_pressed() -> void:
 	match result:
 		SavePersistence.LoadResult.SUCCESS:
 			GSceneManager.transition_to_sanctuary()
+		SavePersistence.LoadResult.VERSION_TOO_NEW:
+			_show_save_warning(tr("MAIN_MENU_SAVE_WARNING_VERSION_TOO_NEW"), false)
+		SavePersistence.LoadResult.NOT_FOUND:
+			_on_recovery_cancel_pressed()
 		SavePersistence.LoadResult.CHECKPOINT_CORRUPT:
 			# EC-3's own spec: a corrupt checkpoint does NOT trigger EC-5's
 			# reset-to-defaults -- it's discarded and we fall back to

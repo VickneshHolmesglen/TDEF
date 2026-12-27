@@ -222,53 +222,40 @@ func test_d2_zero_base_damage_suppresses_emission() -> void:
 
 
 # ---------------------------------------------------------------------------
-# AC-9: D3 lifesteal — fraction=0.20, absorbed=150 → hero_healed(30)
-# ---------------------------------------------------------------------------
-func test_lifesteal_emits_hero_healed_with_correct_amount() -> void:
-	_ds._lifesteal_pending[42] = 0.20
-	_ds._on_monster_hp_absorbed(42, 150)  # synchronous
-
-	assert_bool(_spy.was_emitted("hero_healed")).is_true()
-	var emissions: Array = _spy.emissions.get("hero_healed", []) as Array
-	assert_int(int(emissions[0][0])).is_equal(30)
-	assert_bool(_ds._lifesteal_pending.has(42)).is_false()
-
-
-# ---------------------------------------------------------------------------
-# AC-10: D3 suppressed — fraction=0.10, absorbed=2 → floor(0.2)=0 → NOT fired
-# ---------------------------------------------------------------------------
-func test_lifesteal_suppressed_when_heal_rounds_to_zero() -> void:
-	_ds._lifesteal_pending[42] = 0.10
-	_ds._on_monster_hp_absorbed(42, 2)
-
-	assert_bool(_spy.was_emitted("hero_healed")).is_false()
-	assert_bool(_ds._lifesteal_pending.has(42)).is_false()
-
-
-# ---------------------------------------------------------------------------
-# AC-11: fraction=0.0 fast path — no entry registered, hero_healed never fires
-# ---------------------------------------------------------------------------
-func test_lifesteal_zero_fraction_skips_pending_registration() -> void:
-	var ev := HeroAutoAttackEvent.new()
-	ev.base_damage = 100.0
-	ev.is_crit = false
-	ev.target_id = 7
-	ev.crit_multiplier_effective = 1.0
-	ev.hero_lifesteal_fraction = 0.0
-	ev.hero_bonus_tier = 0
-
-	_ds._on_hero_auto_attacked(ev)
-	assert_bool(_ds._lifesteal_pending.has(7)).is_false()
-
+# AC-9 to AC-11 exercise a real outgoing hit instead of seeding a private
+# dictionary. Each receipt can be consumed exactly once.
+func _auto_hit(fraction: float) -> MonsterDamageTaken:
+	var attack: HeroAutoAttackEvent = HeroAutoAttackEvent.new()
+	attack.base_damage = 100.0
+	attack.target_id = 42
+	attack.hero_lifesteal_fraction = fraction
+	_ds._on_hero_auto_attacked(attack)
 	await get_tree().process_frame
-	assert_bool(_ds._lifesteal_pending.has(7)).is_false()
+	var emissions: Array = _spy.emissions.get("monster_damage_taken", [])
+	assert_int(emissions.size()).is_equal(1)
+	return emissions[0][0] as MonsterDamageTaken
+
+
+func test_lifesteal_emits_hero_healed_with_correct_amount() -> void:
+	var hit: MonsterDamageTaken = await _auto_hit(0.20)
+	hit.hp_resolved.emit(150.0)
+	hit.hp_resolved.emit(150.0)
+	assert_int(_spy.count("hero_healed")).is_equal(1)
+	assert_int(_spy.emissions["hero_healed"][0][0] as int).is_equal(30)
+
+
+func test_lifesteal_suppressed_when_heal_rounds_to_zero() -> void:
+	var hit: MonsterDamageTaken = await _auto_hit(0.10)
+	hit.hp_resolved.emit(2.0)
 	assert_bool(_spy.was_emitted("hero_healed")).is_false()
-	# Fast path skips lifesteal entry only — damage must still be emitted
-	assert_bool(_spy.was_emitted("monster_damage_taken")).is_true()
-	var dmg_emissions: Array = _spy.emissions.get("monster_damage_taken", []) as Array
-	var dmg_payload: MonsterDamageTaken = dmg_emissions[0][0] as MonsterDamageTaken
-	# ±5% combat variance (Hero Combat & Stats Redesign, 2026-09-18): floor(100*0.95)=95, floor(100*1.05)=105
-	assert_int(dmg_payload.amount).is_between(95, 105)
+	assert_bool(hit.hp_resolved.has_connections()).is_false()
+
+
+func test_lifesteal_zero_fraction_skips_pending_registration() -> void:
+	var hit: MonsterDamageTaken = await _auto_hit(0.0)
+	assert_bool(hit.hp_resolved.has_connections()).is_false()
+	assert_bool(_spy.was_emitted("hero_healed")).is_false()
+	assert_int(hit.amount).is_between(95, 105)
 
 
 # ---------------------------------------------------------------------------
@@ -284,49 +271,45 @@ func test_freed_node_emits_no_signal_after_frame_boundary() -> void:
 
 
 # ---------------------------------------------------------------------------
-# AC-13: hero_healed fires synchronously from _on_monster_hp_absorbed
-# Verified by checking spy immediately after the call — no await needed
-# ---------------------------------------------------------------------------
-func test_hero_healed_is_synchronous_from_monster_hp_absorbed() -> void:
-	_ds._lifesteal_pending[10] = 0.50
-	_ds._on_monster_hp_absorbed(10, 100)
-
-	# No await — synchronous emission means spy already has it
-	assert_bool(_spy.was_emitted("hero_healed")).is_true()
-	var emissions: Array = _spy.emissions.get("hero_healed", []) as Array
-	assert_int(int(emissions[0][0])).is_equal(50)
+# AC-13: only the exact resolved attack can trigger a synchronous heal.
+func test_hero_healed_is_synchronous_from_resolved_hit() -> void:
+	var hit: MonsterDamageTaken = await _auto_hit(0.4)
+	GEventBus.monster_hp_absorbed.emit(42, 900)
+	assert_bool(_spy.was_emitted("hero_healed")).is_false()
+	hit.hp_resolved.emit(100.0)
+	assert_int(_spy.emissions["hero_healed"][0][0] as int).is_equal(40)
 
 
-# ---------------------------------------------------------------------------
-# AC-14: _lifesteal_pending cleared on wave_completed (deferred)
-# ---------------------------------------------------------------------------
-func test_wave_completed_clears_lifesteal_pending() -> void:
-	_ds._lifesteal_pending[99] = 0.30
-	_ds._lifesteal_pending[100] = 0.15
-	assert_int(_ds._lifesteal_pending.size()).is_equal(2)
-
+# AC-14: a late receipt must never heal into the next wave.
+func test_wave_completed_invalidates_outstanding_receipts() -> void:
+	var hit: MonsterDamageTaken = await _auto_hit(0.30)
 	_ds._on_wave_completed(1, 0, false)
 	await get_tree().process_frame
+	hit.hp_resolved.emit(100.0)
+	assert_bool(_spy.was_emitted("hero_healed")).is_false()
 
-	assert_int(_ds._lifesteal_pending.size()).is_equal(0)
 
-# ---------------------------------------------------------------------------
-# Regression (Story 002, epic-04-wave-manager code review): the test above
-# calls _on_wave_completed() directly, bypassing GEventBus.wave_completed
-# entirely — it cannot catch a future arity mismatch between the real signal
-# and this handler. This test goes through the REAL signal instead, so a
-# future change to wave_completed's signature that this handler doesn't
-# follow surfaces here as a runtime "Method expected N argument(s)" error,
-# not just via someone manually re-running the full suite.
-# ---------------------------------------------------------------------------
 func test_wave_completed_real_signal_wiring_survives_current_arity() -> void:
-	_ds._lifesteal_pending[42] = 0.25
-	assert_int(_ds._lifesteal_pending.size()).is_equal(1)
-
+	var hit: MonsterDamageTaken = await _auto_hit(0.25)
 	GEventBus.wave_completed.emit(1, 0, false)
-	await get_tree().process_frame
+	hit.hp_resolved.emit(80.0)
+	assert_bool(_spy.was_emitted("hero_healed")).is_false()
 
-	assert_int(_ds._lifesteal_pending.size()).is_equal(0)
+
+func test_retry_invalidates_deferred_damage_before_entity_id_reuse() -> void:
+	var attack: HeroAutoAttackEvent = HeroAutoAttackEvent.new()
+	attack.base_damage = 100.0
+	attack.target_id = 1
+	_ds._on_hero_auto_attacked(attack)
+	_ds._on_tower_attacked(1, 1, 100.0, false, false, "", 0.0, 0.0, 0.0, false)
+	var skill: HeroSkillAttackEvent = HeroSkillAttackEvent.new()
+	skill.target_id = 1
+	skill.skill_power = 100.0
+	skill.skill_power_coefficient = 1.0
+	_ds._on_hero_skill_attacked(skill)
+	_ds._on_mission_launched("the_gap", PackedStringArray(), 1)
+	await get_tree().process_frame
+	assert_bool(_spy.was_emitted("monster_damage_taken")).is_false()
 
 
 # ---------------------------------------------------------------------------

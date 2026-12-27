@@ -162,3 +162,38 @@ func test_recreating_the_binder_revives_a_dead_one() -> void:
 	_dispatcher._create_ui_binder()
 	assert_int(_dispatcher.get_children().filter(func(n: Node) -> bool: return n is UiAudioBinder).size()).is_equal(1)
 	assert_bool(binder._dispatch.is_valid()).is_true()
+
+
+func test_player_finish_and_family_replacement_release_real_voices() -> void:
+	var cue: AudioCueEntry = _entry(&"tower_attacked", &"SFX")
+	cue.polyphony_group = &"combat_impact"
+	cue.stream = AudioStreamGenerator.new()
+	var map: AudioCueMap = AudioCueMap.new()
+	map.entries = [cue]
+	_dispatcher.set_cue_map(map)
+	_dispatcher.voice_limiter.set_family_cap(cue.polyphony_group, 1)
+	_dispatcher.dispatch_cue(cue.event_name)
+	var first: AudioStreamPlayer = _dispatcher._players[0]
+	assert_float(first.pitch_scale).is_between(0.969, 1.031)
+	_dispatcher.dispatch_cue(cue.event_name)
+	assert_bool(first.playing).is_false()
+	assert_int(_dispatcher.voice_limiter.get_total_active_voice_count()).is_equal(1)
+	var second: AudioStreamPlayer = _dispatcher._players[1]
+	second.stop()
+	second.finished.emit()
+	assert_int(_dispatcher.voice_limiter.get_total_active_voice_count()).is_equal(0)
+
+
+func test_repeated_impacts_cannot_cut_off_warning_pool() -> void:
+	var warning: AudioCueEntry = _entry(&"monster_windup_warning", &"SFX")
+	var attack: AudioCueEntry = _entry(&"tower_attacked", &"SFX")
+	warning.stream = AudioStreamGenerator.new()
+	attack.stream = AudioStreamGenerator.new()
+	var map: AudioCueMap = AudioCueMap.new()
+	map.entries = [warning, attack]
+	_dispatcher.set_cue_map(map)
+	for i: int in _dispatcher._players.size():
+		_dispatcher.dispatch_cue(warning.event_name)
+	_dispatcher.dispatch_cue(attack.event_name)
+	for player: AudioStreamPlayer in _dispatcher._players:
+		assert_bool(player.stream == warning.stream).is_true()

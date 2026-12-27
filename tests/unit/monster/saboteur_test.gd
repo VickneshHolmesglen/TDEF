@@ -274,3 +274,12 @@ func test_sabotage_effect_crown_height_defaults_without_a_3d_tower() -> void:
 	var plain := Node2D.new()
 	assert_float(SabotageEffect.crown_y_for(plain)).is_equal(SabotageEffect.CROWN_Y)
 	plain.free()
+
+
+func test_exposed_overcharge_draws_sabotage_even_behind_near_tower() -> void:
+	var ts: TowerSystem = TowerSystem.new()
+	_tower(ts, 1, Vector2(100, 0))
+	var boosted: TowerMissionState = _tower(ts, 2, Vector2(145, 0))
+	boosted.overcharge_remaining = 3.0
+	assert_int(ts.sabotage_nearest_tower(Vector2.ZERO, 2.0, 1.0)).is_equal(2)
+	ts.free()

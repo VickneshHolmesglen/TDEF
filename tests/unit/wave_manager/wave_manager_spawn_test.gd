@@ -186,3 +186,19 @@ func test_templates_already_ready_fires_first_spawn_with_no_extra_delay() -> voi
 	_wm._run_spawn_sequence()
 
 	assert_int(_spy.count("monster_spawn_requested")).is_equal(1)
+
+
+func test_old_delay_cannot_spawn_into_restarted_mission() -> void:
+	_wm._phase = WaveManager.Phase.WAVE_ACTIVE
+	_wm._wave_index = 1
+	_wm._templates_ready = true
+	_wm._spawn_active = true
+	_wm._wave_spawn_entries = [WaveSpawnEntry.new(&"goblin", 0.04)]
+	_wm._run_spawn_sequence()
+	_wm._reset_all_state()
+	_wm._phase = WaveManager.Phase.WAVE_ACTIVE
+	_wm._wave_index = 1
+	_wm._spawn_active = true
+	await get_tree().create_timer(0.08).timeout
+	assert_int(_spy.count("monster_spawn_requested")).is_equal(0)
+	assert_bool(_wm._all_spawns_fired).is_false()

@@ -138,7 +138,7 @@ func hit_stop(seconds: float) -> void:
 	if seconds <= 0.0:
 		return
 	_stop_left = maxf(_stop_left, seconds)
-	Engine.time_scale = _base_scale() * HIT_STOP_SCALE
+	_set_impact_factor(HIT_STOP_SCALE)
 
 
 ## Advances shake and hit stop by `real_delta` real seconds (capped at MAX_STEP).
@@ -150,7 +150,7 @@ func step(real_delta: float) -> void:
 		_stop_left -= real_delta
 		if _stop_left <= 0.0:
 			_stop_left = 0.0
-			Engine.time_scale = _base_scale()
+			_set_impact_factor(1.0)
 	if _trauma > 0.0:
 		_trauma = maxf(_trauma - TRAUMA_DECAY * real_delta, 0.0)
 		_noise_time += NOISE_SPEED * real_delta
@@ -172,7 +172,7 @@ func reset() -> void:
 	_trauma = 0.0
 	if _stop_left > 0.0:
 		_stop_left = 0.0
-		Engine.time_scale = _base_scale()
+		_set_impact_factor(1.0)
 	_apply_offset()
 
 
@@ -187,11 +187,8 @@ func _apply_offset() -> void:
 
 
 ## The speed to restore after a stop: GameSpeed's setting, or 1x without one.
-func _base_scale() -> float:
-	if not is_inside_tree():
-		return 1.0
-	var speed: GameSpeed = GameSpeed.find(get_tree())
-	return speed.get_multiplier() if speed != null else 1.0
+func _set_impact_factor(factor: float) -> void:
+	GameSpeed.apply_impact(get_tree() if is_inside_tree() else null, factor)
 
 
 func _on_monster_damage_number_requested(entity_id: int, _world_position: Vector2, amount: int, is_crit: bool) -> void:

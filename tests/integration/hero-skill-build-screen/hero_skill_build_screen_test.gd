@@ -283,10 +283,8 @@ func test_unlock_conditions_sit_below_the_skill_description() -> void:
 func test_unlock_tier_maps_to_its_choice_node() -> void:
 	var opener: String = GHeroSkillTree.get_tier_skill_ids("ranged", 1)[0]
 	var core: String = GHeroSkillTree.get_tier_skill_ids("ranged", 2)[0]
-	assert_str(_hover(opener)).contains("Unlock: Skill Tree, Ranged Choice I
-")
-	assert_str(_hover(core)).contains("Unlock: Skill Tree, Ranged Choice II
-")
+	assert_str(_hover(opener)).contains("Unlock: Skill Tree, Ranged Choice I\n")
+	assert_str(_hover(core)).contains("Unlock: Skill Tree, Ranged Choice II\n")
 
 
 func test_requires_line_names_the_first_locked_node_in_the_chain() -> void:

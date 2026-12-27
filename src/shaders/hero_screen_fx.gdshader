@@ -8,12 +8,12 @@ shader_type canvas_item;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear, repeat_disable;
 uniform float vignette_strength : hint_range(0.0, 1.0) = 0.0;
 uniform float desaturate : hint_range(0.0, 1.0) = 0.0;
-uniform float inset : hint_range(0.01, 0.5) = 0.15;
+uniform float inset : hint_range(0.01, 0.5) = 0.18;
 
 void fragment() {
 	vec2 d = min(UV, 1.0 - UV);
 	float edge = 1.0 - smoothstep(0.0, inset, min(d.x, d.y));
-	vec3 tint = vec3(0.45, 0.02, 0.02);
+	vec3 tint = vec3(0.43, 0.035, 0.026);
 	if (desaturate <= 0.0005) {
 		COLOR = vec4(tint, edge * vignette_strength);
 	} else {

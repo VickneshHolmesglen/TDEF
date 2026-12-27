@@ -756,7 +756,7 @@ func count_by_material_id(item_id: StringName) -> int:
 ## calling Menagerie.request_sacrifice() so creature_sacrificed's
 ## target_item_id matches the item this call subsequently creates. Default -1
 ## (auto-generate) leaves every pre-existing call site unaffected.
-func add_unique_item(definition: ItemDefinitionResource, stat_overrides: Dictionary[StringName, float] = {}, rune_slot_count: int = 0, reserved_instance_id: int = -1) -> int:
+func add_unique_item(definition: ItemDefinitionResource, stat_overrides: Dictionary[StringName, float] = {}, rune_slot_count: int = 0, reserved_instance_id: int = -1, emit_events: bool = true) -> int:
 	if definition == null:
 		push_error("[Inventory] add_unique_item: definition must not be null.")
 		return -1
@@ -780,7 +780,8 @@ func add_unique_item(definition: ItemDefinitionResource, stat_overrides: Diction
 	slot.stat_overrides = stat_overrides.duplicate(true)
 	slot.rune_slot_count = rune_slot_count
 	_slots[idx] = slot
-	GEventBus.item_added.emit(String(slot.item_id), String(definition.item_type), STACK_CAP_UNIQUE)
+	if emit_events:
+		GEventBus.item_added.emit(String(slot.item_id), String(definition.item_type), STACK_CAP_UNIQUE)
 	return idx
 
 
@@ -828,7 +829,7 @@ func reserve_instance_id() -> int:
 ## definition null/wrong-type rejection (caller error, not "inventory full")
 ## is unchanged: push_error(), full `quantity` returned as leftover, NO
 ## EventBus emission of either signal.
-func add_stackable(definition: ItemDefinitionResource, quantity: int) -> int:
+func add_stackable(definition: ItemDefinitionResource, quantity: int, emit_events: bool = true) -> int:
 	if definition == null:
 		push_error("[Inventory] add_stackable: definition must not be null.")
 		return quantity
@@ -861,7 +862,7 @@ func add_stackable(definition: ItemDefinitionResource, quantity: int) -> int:
 		remaining -= _try_add_to_slot(new_slot, cap, remaining)
 
 	var placed: int = quantity - remaining
-	if placed > 0:
+	if placed > 0 and emit_events:
 		GEventBus.item_added.emit(String(definition.item_id), String(definition.item_type), placed)
 	if remaining > 0:
 		GEventBus.item_pickup_rejected.emit(String(definition.item_id), String(definition.item_type), remaining, REASON_INVENTORY_FULL)
@@ -1246,46 +1247,90 @@ func consume_by_material_id(item_id: StringName, quantity: int, emit_events: boo
 	return quantity - remaining
 
 
-## Read-only dry run of paying a recipe cost: true if consuming `costs` would
-## empty at least one slot, freeing it for the craft's output (player-
-## requested 2026-10-10 -- a full bag holding exactly a recipe's cost can
-## still craft). Lets Crafting/EquipmentForge widen their has_room_for()
-## pre-check without consuming first, so a rejection still spends nothing.
-##
-## `costs` uses the recipe-input vocabulary both crafting systems share: each
-## key is an item_type (routed like consume_by_type()), else a rarity (like
-## consume_by_rarity()), else a specific item_id (like
-## consume_by_material_id()). Keys are walked in Dictionary order and slots
-## in slot order against a scratch copy of each quantity, with each consume
-## method's own filters -- lives here beside those three methods because it
-## must stay in lockstep with them. Does not check affordability (callers
-## already gate on has_items*()), mutate state, or emit events.
-##
-## Usage:
-##     if GInventory.has_room_for(slot_type, 1) or GInventory.consuming_would_free_a_slot(recipe.inputs):
-func consuming_would_free_a_slot(costs: Dictionary) -> bool:
-	var scratch_quantities: Array[int] = []
-	for slot: InventorySlot in _slots:
-		var consumable: bool = slot != null and slot.instance_id == -1 and not slot.locked
-		scratch_quantities.append(slot.quantity if consumable else 0)
+const RecipePayment = preload("res://src/core/inventory/recipe_payment.gd")
 
-	for key: Variant in costs:
-		var remaining: int = costs[key]
-		for i: int in range(_slots.size()):
-			if remaining <= 0:
-				break
-			if scratch_quantities[i] <= 0 or not _slot_pays_cost_key(_slots[i], StringName(key)):
-				continue
-			var take: int = mini(scratch_quantities[i], remaining)
-			scratch_quantities[i] -= take
-			remaining -= take
-			if scratch_quantities[i] == 0:
-				return true
+
+func plan_payment(costs: Dictionary) -> RecipePayment:
+	return RecipePayment.new(_slots, costs, _slot_pays_cost_key)
+
+
+func consuming_would_free_a_slot(costs: Dictionary) -> bool:
+	return plan_payment(costs).frees_slot
+
+
+func _can_place_after(payment: RecipePayment, output: ItemDefinitionResource, quantity: int) -> bool:
+	if not payment.valid or output == null or quantity <= 0:
+		return false
+	if output.is_unique_instance:
+		return quantity == 1 and (payment.frees_slot or _find_first_empty_slot() >= 0)
+	var cap: int = stack_cap_for(output)
+	var remaining: int = quantity
+	for i: int in _slots.size():
+		var slot: InventorySlot = _slots[i]
+		var debit: int = payment.debits.get(i, 0)
+		if slot == null or (debit > 0 and debit == slot.quantity):
+			remaining -= cap
+		elif not slot.locked and slot.instance_id == -1 and slot.item_id == output.item_id:
+			remaining -= cap - slot.quantity + debit
+		if remaining <= 0:
+			return true
 	return false
 
 
-## consuming_would_free_a_slot()'s per-key routing -- the same filter the
-## matching consume_by_*() method applies to a slot.
+func can_exchange(costs: Dictionary, output: ItemDefinitionResource, quantity: int) -> bool:
+	return _can_place_after(plan_payment(costs), output, quantity)
+
+
+## No signals between the preflight and committing all slot changes. This
+## prevents a listener from taking the last output slot during item_removed.
+func exchange(costs: Dictionary, output: ItemDefinitionResource, quantity: int,
+		stats: Dictionary[StringName, float] = {}, rune_slots: int = 0, gold: int = 0) -> bool:
+	var payment: RecipePayment = plan_payment(costs)
+	if not payment.valid or output == null or quantity <= 0 or gold < 0 or not GSanctuaryGold.can_afford(gold):
+		return false
+	if not _can_place_after(payment, output, quantity):
+		if not output.is_unique_instance:
+			GEventBus.item_pickup_rejected.emit(String(output.item_id), String(output.item_type), quantity, REASON_INVENTORY_FULL)
+		return false
+	var removed: Dictionary[int, InventorySlot] = _debit(payment)
+	if output.is_unique_instance:
+		add_unique_item(output, stats, rune_slots, -1, false)
+	else:
+		add_stackable(output, quantity, false)
+	if gold > 0:
+		GSanctuaryGold.spend(gold, &"forge_craft")
+	_notify_debits(payment, removed)
+	GEventBus.item_added.emit(String(output.item_id), String(output.item_type), quantity)
+	return true
+
+
+func consume_recipe(costs: Dictionary) -> bool:
+	var payment: RecipePayment = plan_payment(costs)
+	if not payment.valid:
+		return false
+	_notify_debits(payment, _debit(payment))
+	return true
+
+
+func _debit(payment: RecipePayment) -> Dictionary[int, InventorySlot]:
+	var removed: Dictionary[int, InventorySlot] = {}
+	for i: int in payment.debits:
+		var slot: InventorySlot = _slots[i]
+		removed[i] = slot
+		slot.quantity -= payment.debits[i]
+		if slot.quantity == 0:
+			_slots[i] = null
+	return removed
+
+
+func _notify_debits(payment: RecipePayment, removed: Dictionary[int, InventorySlot]) -> void:
+	for i: int in removed:
+		var id: StringName = removed[i].item_id
+		var definition: ItemDefinitionResource = GGameDataRegistry.get_item_definition(id)
+		if definition != null:
+			GEventBus.item_removed.emit(String(id), String(definition.item_type), payment.debits[i])
+
+
 func _slot_pays_cost_key(slot: InventorySlot, key: StringName) -> bool:
 	if ItemDefinitionResource.VALID_ITEM_TYPES.has(key):
 		var type_definition: ItemDefinitionResource = GGameDataRegistry.get_item_definition(slot.item_id)

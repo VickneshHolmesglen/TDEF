@@ -1,5 +1,21 @@
 # Art Overhaul — Shared Status
 
+## 2026-12-13 | The Living Stronghold
+
+User approved hybrid production (option A). Art pass delivered in the working
+tree. See [direction and rebuild](../design/art/stronghold.md) and the
+[review gallery](../design/art/stronghold-review.html).
+
+- 528 art PNGs, 12 skin PNGs, 76 rigged GLBs, 13 profiles and six shader
+  parameter adjustments. All 36 tower scenes use the shared texture set.
+  The 41 scenery kit meshes retain their geometry. The 83 extracted unit
+  textures remain importer-owned.
+- The Gap and Sanctuary dusk paintings are in assets/source/reference.
+  The latter is installed as the menu background. The Gap is concept art.
+- Godot 4.6.2 isolated import passed with a certificate-store error logged.
+  Live visual checks and performance measurements are outstanding.
+  No gameplay changes or commits.
+
 > Read `design/art/codex-art-overhaul.md` first — this file is the live
 > tracker that document's §4 describes. Both Codex and Claude Code read this
 > before starting work and update it immediately after finishing a step

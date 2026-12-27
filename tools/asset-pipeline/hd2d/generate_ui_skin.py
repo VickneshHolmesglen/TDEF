@@ -1,120 +1,78 @@
-"""Generate the HD-2D UI skin (2026-10-12): 9-slice frames for panels, buttons,
-tabs, focus rings and bars.
+"""Sanctuary brasswork. Preserve two-pixel grid and existing nine-slice insets."""
+from pathlib import Path
+from PIL import Image, ImageDraw
 
-The look: dark translucent navy panels with a thin double gold rule and small
-corner studs (the HD-2D menu idiom), drawn as pixel art on a 2x grid so the
-chrome matches the pixel sprites. Each image is designed at 1x and upscaled 2x
-with nearest-neighbour; 9-slice margins in the theme are in 2x pixels.
+OUT = Path(__file__).resolve().parents[3] / 'assets/ui/skin'
+INK = '#0b111d'
+LIGHT = '#ffe6a0'
+GOLD = '#d59e4d'
 
-    python tools/asset-pipeline/hd2d/generate_ui_skin.py
-Output: assets/ui/skin/*.png
-"""
-from __future__ import annotations
+def emit(name, im):
+    out = OUT / (name + '.png')
+    size = (im.width * 2, im.height * 2)
+    if out.exists():
+        assert Image.open(out).size == size
+    im.resize(size, Image.Resampling.NEAREST).save(out)
 
-import os
+def plate(name, top, foot, rim, alpha=255):
+    panel = name.startswith('panel')
+    n = 24 if panel else 16
+    im = Image.new('RGBA', (n,n))
+    d = ImageDraw.Draw(im)
+    def edge(i, c):
+        d.rounded_rectangle((i,i,n-i-1,n-i-1), radius=max(0,3-i), outline=c)
+    for y in range(1,n-1):
+        t = round(y/(n-1)*6)/6
+        rgb = tuple(round(a+(b-a)*t) for a,b in zip(top,foot))
+        d.line((1,y,n-2,y),fill=rgb+(alpha,))
+    edge(0, INK)
+    edge(1, rim)
+    pressed = name in ('inset','button_pressed')
+    disabled = name == 'button_disabled'
+    if not disabled:
+        d.line((3,2,n-4,2),INK if pressed else '#60728a')
+        d.line((3,n-3,n-4,n-3),rim if pressed else INK)
+        if panel:
+            edge(4,'#455366')
+        if name == 'button_active':
+            d.line((3,n-3,n-4,n-3), LIGHT)
+        for x,sx in ((1,1),(n-2,-1)):
+            for y,sy in ((1,1),(n-2,-1)):
+                d.point((x,y),INK)
+                d.point((x+sx,y+sy), LIGHT if panel or name=='button_hover' else rim)
+                if panel or name in ('button_active','button_hover'):
+                    d.line((x+sx,y+2*sy,x+2*sx,y+sy),GOLD)
+    emit(name,im)
 
-import numpy as np
-from PIL import Image
+def main():
+    plate('panel',(38,56,80),(14,24,40),GOLD,239)
+    plate('panel_solid',(38,56,80),(14,24,40),GOLD)
+    plate('inset',(7,14,27),(19,31,47),'#75624b',240)
+    plate('button_normal',(46,66,90),(21,34,52),'#ae8451')
+    plate('button_hover',(62,87,111),(28,48,72),LIGHT)
+    plate('button_pressed',(9,19,34),(35,51,68),GOLD)
+    plate('button_disabled',(40,46,54),(30,34,43),'#5f646c',216)
+    plate('button_active',(128,76,27),(81,44,20),LIGHT)
+    f = Image.new('RGBA',(16,16))
+    d = ImageDraw.Draw(f)
+    d.rounded_rectangle((0,0,15,15),3,outline=INK)
+    d.rounded_rectangle((1,1,14,14),2,outline=LIGHT)
+    for x in (2,13):
+        for y in (2,13):
+            d.point((x,y),'white')
+    emit('focus',f)
+    for name,rows in [('bar_fill',[224,255,242,234,234,230,210,176]),
+                      ('bar_back',['#786047','#070e19','#101929','#101929','#101929','#101929','#19273b','#a18960'])]:
+        b = Image.new('RGBA',(8,8))
+        for i,v in enumerate(rows):
+            ImageDraw.Draw(b).line((0,i,7,i), (v,v,v) if isinstance(v,int) else v)
+        emit(name,b)
+    div = Image.new('RGBA',(24,5))
+    d = ImageDraw.Draw(div)
+    d.line((0,2,23,2),'#a77840')
+    d.polygon([(8,2),(11,0),(12,0),(15,2),(12,4),(11,4)],GOLD)
+    d.line((10,2,13,2),LIGHT)
+    emit('divider',div)
 
-OUT = os.path.join("assets", "ui", "skin")
-SCALE = 2
-
-INK = (10, 10, 16, 255)
-GOLD = (206, 168, 96, 255)
-GOLD_DIM = (132, 104, 60, 255)
-GOLD_BRIGHT = (246, 216, 140, 255)
-BRONZE = (118, 92, 56, 255)
-
-
-def vgradient(w: int, h: int, top: tuple, bottom: tuple) -> np.ndarray:
-    t = np.linspace(0.0, 1.0, h)[:, None, None]
-    a = np.array(top, dtype=np.float32)[None, None, :]
-    b = np.array(bottom, dtype=np.float32)[None, None, :]
-    g = a * (1 - t) + b * t
-    # Quantise the gradient into hard bands: pixel art, not a smooth ramp.
-    g = np.round(g / 6.0) * 6.0
-    return np.repeat(g, w, axis=1).clip(0, 255).astype(np.uint8)
-
-
-def rect_outline(img: np.ndarray, inset: int, color: tuple) -> None:
-    h, w = img.shape[:2]
-    img[inset, inset:w - inset] = color
-    img[h - 1 - inset, inset:w - inset] = color
-    img[inset:h - inset, inset] = color
-    img[inset:h - inset, w - 1 - inset] = color
-
-
-def studs(img: np.ndarray, inset: int, color: tuple) -> None:
-    """Small diamond stud on each corner of the gold rule."""
-    h, w = img.shape[:2]
-    for cy, cx in ((inset, inset), (inset, w - 1 - inset), (h - 1 - inset, inset), (h - 1 - inset, w - 1 - inset)):
-        for dy, dx in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)):
-            y, x = cy + dy, cx + dx
-            if 0 <= y < h and 0 <= x < w:
-                img[y, x] = color
-        img[cy, cx] = GOLD_BRIGHT
-
-
-def frame(size: int, top: tuple, bottom: tuple, rule: tuple, inner: tuple | None, stud: bool) -> np.ndarray:
-    img = np.zeros((size, size, 4), dtype=np.uint8)
-    img[1:-1, 1:-1] = vgradient(size - 2, size - 2, top, bottom)
-    rect_outline(img, 0, INK)
-    rect_outline(img, 2, rule)
-    if inner is not None:
-        rect_outline(img, 4, inner)
-    if stud:
-        studs(img, 2, rule)
-    return img
-
-
-def save(a: np.ndarray, name: str) -> None:
-    im = Image.fromarray(a)
-    im = im.resize((im.width * SCALE, im.height * SCALE), Image.NEAREST)
-    path = os.path.join(OUT, name)
-    im.save(path)
-    print("wrote", path, im.size)
-
-
-def main() -> None:
-    os.makedirs(OUT, exist_ok=True)
-    navy_top = (34, 38, 56, 236)
-    navy_bot = (16, 18, 30, 236)
-    # Panels: double rule (gold + faint inner), corner studs.
-    save(frame(24, navy_top, navy_bot, GOLD, (64, 58, 52, 255), True), "panel.png")
-    # Opaque variant for always-on HUD panels that sit over live scenery.
-    save(frame(24, navy_top[:3] + (255,), navy_bot[:3] + (255,), GOLD, (64, 58, 52, 255), True), "panel_solid.png")
-    # Inset well (lists, bag, text areas): darker, single bronze rule.
-    save(frame(16, (12, 14, 22, 230), (10, 11, 18, 230), BRONZE, None, False), "inset.png")
-    # Buttons.
-    save(frame(16, (46, 48, 64, 255), (26, 28, 40, 255), BRONZE, None, False), "button_normal.png")
-    save(frame(16, (62, 62, 78, 255), (36, 36, 50, 255), GOLD, None, False), "button_hover.png")
-    save(frame(16, (20, 20, 30, 255), (30, 30, 42, 255), GOLD, None, False), "button_pressed.png")
-    save(frame(16, (38, 38, 44, 200), (26, 26, 32, 200), (70, 66, 60, 255), None, False), "button_disabled.png")
-    # Active / selected (current tab, primary action): warm amber fill.
-    save(frame(16, (150, 108, 46, 255), (100, 66, 26, 255), GOLD_BRIGHT, None, False), "button_active.png")
-    # Focus ring: bright gold double rule, transparent centre.
-    f = np.zeros((16, 16, 4), dtype=np.uint8)
-    rect_outline(f, 0, INK)
-    rect_outline(f, 1, GOLD_BRIGHT)
-    rect_outline(f, 2, GOLD)
-    save(f, "focus.png")
-    # Bars: inset trough and a neutral light fill the code tints.
-    trough = np.zeros((8, 8, 4), dtype=np.uint8)
-    trough[:] = (8, 9, 14, 255)
-    rect_outline(trough, 0, (60, 52, 40, 255))
-    save(trough, "bar_back.png")
-    fill = np.zeros((8, 8, 4), dtype=np.uint8)
-    fill[:] = (255, 255, 255, 255)
-    fill[1, :] = (255, 255, 255, 255)
-    fill[-2:, :] = (200, 200, 200, 255)  # darker lip along the bottom
-    save(fill, "bar_fill.png")
-    # Horizontal divider: gold rule with a centre stud.
-    d = np.zeros((5, 24, 4), dtype=np.uint8)
-    d[2, :] = GOLD_DIM
-    d[1:4, 11:13] = GOLD
-    d[2, 11:13] = GOLD_BRIGHT
-    save(d, "divider.png")
-
-
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

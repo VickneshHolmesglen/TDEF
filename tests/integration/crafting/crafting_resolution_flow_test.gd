@@ -171,22 +171,15 @@ func test_resolve_craft_rejected_by_stale_ui_insufficient_materials() -> void:
 
 
 # ---------------------------------------------------------------------------
-# AC-13: crafted_good skips the room pre-check — materials ARE consumed even
-# when the output-add attempt subsequently fails (genuinely no room).
-# ---------------------------------------------------------------------------
-
-func test_resolve_craft_crafted_good_consumes_materials_even_when_placement_fails() -> void:
+# A full inventory must leave every input intact, even for a stackable good.
+func test_full_inventory_preserves_inputs_when_salves_do_not_fit() -> void:
 	_crafting._discovery_ledger[RECIPE_HEALING_SALVE] = true
-	# Seed MORE than the recipe needs (10, not 3) so consuming exactly 3
-	# leaves 7 remaining in the same slot — the slot does NOT hit zero and
-	# free up, which would otherwise accidentally open room for the output
-	# and invalidate this "genuinely no room anywhere" scenario.
 	_seed_material(10)
-	_fill_all_slots_with_unrelated_unique_items()  # fills all remaining slots
-
-	var result: bool = _crafting.resolve_craft(RECIPE_HEALING_SALVE)
-
-	assert_bool(result).is_false()  # placement failed
-	assert_bool(_spy.was_emitted("item_removed")).is_true()  # materials WERE consumed (step c ran)
-	assert_bool(_spy.was_emitted("component_crafted")).is_false()  # no event for the failed placement
-	assert_bool(_spy.was_emitted("item_pickup_rejected")).is_true()  # Inventory's existing rejection policy
+	_fill_all_slots_with_unrelated_unique_items()
+	var before: int = GInventory.count_by_type(&"Material")
+	assert_bool(_crafting.has_room_for_output(RECIPE_HEALING_SALVE)).is_false()
+	assert_bool(_crafting.resolve_craft(RECIPE_HEALING_SALVE)).is_false()
+	assert_int(GInventory.count_by_type(&"Material")).is_equal(before)
+	assert_bool(_spy.was_emitted("item_removed")).is_false()
+	assert_bool(_spy.was_emitted("component_crafted")).is_false()
+	assert_bool(_spy.was_emitted("item_pickup_rejected")).is_true()

@@ -8,5 +8,24 @@ combos = {
 "chain_lightning,earth_slam,fireball,frost_nova": &"elemental_cataclysm"
 }
 ultimate_cooldowns = {
-"elemental_cataclysm": 45.0
+"elemental_cataclysm": 45.0,
+"convergence": 45.0,
+"elemental_ascendant": 45.0,
+"elemental_overload": 45.0,
+"elemental_physical_fusion": 45.0,
+"elemental_ranged_fusion": 45.0,
+"elemental_support_fusion": 45.0,
+"elemental_surge": 45.0,
+"physical_ascendant": 45.0,
+"physical_overload": 45.0,
+"physical_ranged_fusion": 45.0,
+"physical_support_fusion": 45.0,
+"physical_surge": 45.0,
+"ranged_ascendant": 45.0,
+"ranged_overload": 45.0,
+"ranged_support_fusion": 45.0,
+"ranged_surge": 45.0,
+"support_ascendant": 45.0,
+"support_overload": 45.0,
+"support_surge": 45.0
 }

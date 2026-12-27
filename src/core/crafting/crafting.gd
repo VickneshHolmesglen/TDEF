@@ -95,86 +95,28 @@ func is_craftable(recipe_id: StringName) -> bool:
 	return _has_recipe_inputs(recipe.inputs)
 
 
-## resolve_craft()'s step (b) room gate, exposed so the Crafting Panel can
-## tell a materials-ready recipe that is blocked only by a full bag apart
-## from a genuinely craftable one -- is_craftable() deliberately stays a
-## materials-only read (AC-3), so without this the Craft button looked live
-## but resolve_craft() rejected silently (2026-10-10 bug report). Always
-## true for crafted_good (its overflow is AC-13's own consume-then-fail path)
-## and for an unknown recipe_id (resolve_craft() rejects that separately).
-##
-## Counts a slot the craft's own cost would empty (player-requested
-## 2026-10-10, AC-4 amended): a full bag holding exactly the 5 Material a
-## recipe costs is NOT out of room, since step (c) frees that slot before
-## step (d) places the output. See Inventory.consuming_would_free_a_slot().
+## Account for space freed by the very same recipe, including partial stacks.
 func has_room_for_output(recipe_id: StringName) -> bool:
 	var recipe: RecipeResource = GGameDataRegistry.get_recipe(recipe_id)
-	if recipe == null or recipe.recipe_category != "tower_component":
+	if recipe == null:
 		return true
+	if recipe.recipe_category != "tower_component":
+		return GInventory.can_exchange(recipe.inputs, GGameDataRegistry.get_item_definition(recipe.output_item_id), recipe.output_quantity)
 	return GInventory.has_room_for(recipe.component_slot, 1) or GInventory.consuming_would_free_a_slot(recipe.inputs)
 
 
-## TD-craft-001 RESOLVED (Sprint 6, S6-06b): `RecipeResource.validate()`
-## accepts item_type keys (Equipment/TowerComponent/Material/CraftedGood),
-## rarity keys (Common/Uncommon/Rare — content-accurate to Formula 1-3, e.g.
-## `recipe_tier4_component`), AND (2026-08-17, blueprint-sourced recipes)
-## specific item_id keys (e.g. `foundation_surplus`) in `inputs`, per
-## recipe_resource.gd's own validate(). `has_items()`/`consume_by_type()`
-## only understand item_type; a rarity- or item_id-keyed recipe would
-## otherwise always fail affordability, identical to the bug this same
-## Sprint 6 pass fixed for repair's Common-material cost. This split routes
-## each key to the matching Inventory query, so a recipe may mix all three
-## vocabularies in one `inputs` Dictionary. Item_type is checked first since
-## it's a small fixed enum (ItemDefinitionResource.VALID_ITEM_TYPES) — any
-## key that ISN'T a recognized item_type or rarity string is assumed to be a
-## specific item_id (recipe_resource.gd's validate() already guarantees this
-## at load time, so no further cross-reference is needed here).
+## One payment plan covers item type, rarity and named materials together.
 func _has_recipe_inputs(inputs: Dictionary) -> bool:
-	var by_item_type: Dictionary = {}
-	var by_rarity: Dictionary = {}
-	var by_material_id: Dictionary = {}
-	for key: Variant in inputs:
-		if ItemDefinitionResource.VALID_ITEM_TYPES.has(key):
-			by_item_type[key] = inputs[key]
-		elif RecipeResource.VALID_RARITIES.has(key):
-			by_rarity[key] = inputs[key]
-		else:
-			by_material_id[key] = inputs[key]
-	return GInventory.has_items(by_item_type) and GInventory.has_items_by_rarity(by_rarity) and GInventory.has_items_by_material_id(by_material_id)
+	return GInventory.plan_payment(inputs).valid
 
 
-## Consumes a mixed item_type/rarity/item_id-keyed `inputs` Dictionary — see
-## _has_recipe_inputs()'s doc comment for the split rationale. Must only be
-## called after _has_recipe_inputs() has already confirmed affordability.
+## For material-only transactions, reject the entire debit on shortage.
 func _consume_recipe_inputs(inputs: Dictionary) -> void:
-	for key: StringName in inputs:
-		if ItemDefinitionResource.VALID_ITEM_TYPES.has(key):
-			GInventory.consume_by_type(String(key), inputs[key])
-		elif RecipeResource.VALID_RARITIES.has(key):
-			GInventory.consume_by_rarity(String(key), inputs[key])
-		else:
-			GInventory.consume_by_material_id(key, inputs[key])
+	GInventory.consume_recipe(inputs)
 
 
-## Crafting Resolution (Story 004, ADR-0023 Rule 8 / GDD Rule 8): synchronous,
-## atomic, guarded by `_craft_resolving` — set at the start, cleared on every
-## exit path, no queueing for a second confirmation received while true
-## (AC-7). Steps:
-##   (a) re-validate has_items(inputs) — stale-UI rejection (AC-12)
-##   (b) tower_component only: has_room_for(component_slot, 1) (AC-4)
-##   (c) batch-consume inputs (always runs once (a)/(b) pass — crafted_good
-##       skips (b) but still consumes here, per AC-13's explicit ordering)
-##   (d) construct output: add_unique_item() for tower_component,
-##       add_stackable() for crafted_good
-##   (e) component_crafted fires ONLY if the output was fully placed —
-##       AC-13's crafted_good-genuinely-no-room case consumes materials in
-##       (c) but must not fire this event since placement failed
-##
-## Returns true only on full success (materials consumed AND output fully
-## placed). Returns false on any rejection (a/b) with zero side effects, or
-## after a partial failure (c succeeded, d failed) where materials WERE
-## already spent — callers must not assume false means zero side effects
-## occurred; only a/b-rejections guarantee that.
+## Keep the guard active through notifications. Inventory validates the complete
+## output before spending any materials, including stackable goods.
 func resolve_craft(recipe_id: StringName) -> bool:
 	if _craft_resolving:
 		return false
@@ -185,30 +127,15 @@ func resolve_craft(recipe_id: StringName) -> bool:
 		_craft_resolving = false
 		return false
 
-	if not _has_recipe_inputs(recipe.inputs):
-		_craft_resolving = false
-		return false
-
-	if not has_room_for_output(recipe_id):
-		_craft_resolving = false
-		return false
-
-	_consume_recipe_inputs(recipe.inputs)
-
-	var output_definition: ItemDefinitionResource = GGameDataRegistry.get_item_definition(recipe.output_item_id)
+	var output: ItemDefinitionResource = GGameDataRegistry.get_item_definition(recipe.output_item_id)
+	var unique: bool = recipe.recipe_category == "tower_component"
 	var placed: bool = false
-	if output_definition != null:
-		if recipe.recipe_category == "tower_component":
-			# quality_tier is stored on the instance's stat_overrides (the
-			# only per-instance data channel InventorySlot has) so Story
-			# 005's repair cost formula can read back the ORIGINALLY-
-			# crafted tier later, never re-rolled (Formula 3's explicit
-			# requirement). Found and fixed while implementing Story 005 —
-			# this call originally passed no stat_overrides at all.
-			var crafted_stat_overrides: Dictionary[StringName, float] = {&"quality_tier": float(recipe.quality_tier)}
-			placed = GInventory.add_unique_item(output_definition, crafted_stat_overrides) != -1
-		else:
-			placed = GInventory.add_stackable(output_definition, recipe.output_quantity) == 0
+	if output != null and output.is_unique_instance == unique:
+		# Repair costs depend on the tower component's original tier.
+		var stats: Dictionary[StringName, float] = {}
+		if unique:
+			stats[&"quality_tier"] = float(recipe.quality_tier)
+		placed = GInventory.exchange(recipe.inputs, output, 1 if unique else recipe.output_quantity, stats)
 
 	if placed:
 		GEventBus.component_crafted.emit(String(recipe.output_item_id), recipe.recipe_category, recipe.quality_tier)

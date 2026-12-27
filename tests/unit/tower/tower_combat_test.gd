@@ -566,3 +566,19 @@ func test_tower_boons_eagle_eye_adds_one_range_cell() -> void:
 	assert_int(before).is_equal(4)
 	assert_int(_ts._get_effective_range(focus)).is_equal(5)
 	boons.free()
+
+
+func test_ready_tower_acquires_target_before_next_idle_interval() -> void:
+	var data: TowerBlueprintData = _make_data(35.0, 1.0, 1.0)
+	data.weapon.projectile_type = "BEAM"
+	var id: int = _place(_ts, data)
+	var state: TowerMissionState = _ts.placed_towers[id]
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	_ts._tick_combat(0.01)
+	assert_int(state.shots_fired).is_equal(0)
+	_ts._monster_cache[1] = {"cell": Vector2i(10, 6), "hp": 100.0, "is_armored": false}
+	_ts._tick_combat(0.07)
+	assert_int(state.shots_fired).is_equal(1)
+	assert_int(state.idle_ticks).is_equal(1)
+	_ts._tick_combat(0.07)
+	assert_int(state.shots_fired).is_equal(1)

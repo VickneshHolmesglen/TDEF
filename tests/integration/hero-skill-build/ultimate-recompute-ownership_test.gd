@@ -123,3 +123,33 @@ func test_hero_has_no_independent_derivation_path() -> void:
 	# profile or shape from raw skill IDs).
 	GEventBus.ultimate_skill_changed.emit("totally_synthetic_id_not_in_any_table")
 	assert_str(_hero._ultimate_id).is_equal(&"totally_synthetic_id_not_in_any_table")
+
+
+func test_every_four_slot_category_profile_has_a_playable_ultimate() -> void:
+	var options: Array[String] = ["phys_cleave", "rng_volley", "elem_frostbolt", "sup_rally"]
+	var ids: Dictionary[String, bool] = {}
+	var table: UltimateComboTable = GGameDataRegistry.get_ultimate_combo_table()
+	for code: int in range(256):
+		for slot: int in 4:
+			_hero_skill_build._active_slots[slot] = options[(code >> (slot * 2)) & 3]
+		var id: String = _hero_skill_build.get_all_slot_bindings()["U"]
+		ids[id] = true
+		assert_float(table.get_cooldown_for_ultimate(StringName(id))).is_greater(0.0)
+	assert_int(ids.size()).is_equal(19)
+
+
+func test_convergence_uses_every_category_and_cannot_double_cast() -> void:
+	_hero_skill_build.set_active_slot(0, "phys_cleave")
+	_hero_skill_build.set_active_slot(1, "rng_volley")
+	_hero_skill_build.set_active_slot(2, "elem_frostbolt")
+	_hero_skill_build.set_active_slot(3, "sup_rally")
+	_hero._on_mission_phase_changed("SCOUT", "WAVE_ACTIVE", 0.0)
+	_hero._on_hero_ultimate_activated()
+	assert_float(_hero._timed_flat_total(&"lifesteal")).is_equal_approx(0.04, 0.001)
+	assert_float(_hero._timed_flat_total(&"crit_chance")).is_equal_approx(0.06, 0.001)
+	assert_float(_hero._timed_flat_total(&"tower_affinity")).is_equal_approx(0.06, 0.001)
+	assert_float(_hero._timed_flat_total(&"cdr")).is_equal_approx(0.05, 0.001)
+	_hero._tick_timed_flat_buffs(4.0)
+	_hero._on_hero_ultimate_activated()
+	_hero._tick_timed_flat_buffs(2.1)
+	assert_bool(_hero.has_timed_flat_buff(&"ultimate")).is_false()

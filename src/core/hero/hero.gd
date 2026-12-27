@@ -399,9 +399,9 @@ var _shields: Dictionary[StringName, int] = {}
 ## a valid on-grid cell.
 var _prev_cell: Vector2i = Vector2i(-1, -1)
 
-## Rule 26: raw directional input, polled in _process() and consumed by
-## _physics_process(). Not normalized here — normalization happens at the point
-## of use (_handle_movement()) per the story's documented formula.
+## Keep analog magnitude until movement. Skills normalize their aim separately.
+const HeroInput = preload("res://src/core/hero/hero_input.gd")
+var controls: HeroInput = HeroInput.new()
 var _input_direction: Vector2 = Vector2.ZERO
 
 ## Story-003 (S4-05): local monster cache (ADR-0010 — Hero never holds direct Monster
@@ -420,6 +420,10 @@ var monster_position_source: Callable = Callable()
 ## Burrowers (2026-12-07): monster_targetable_source(entity_id) -> bool, false
 ## while the monster is underground. Injected by MissionScene; unset = all targetable.
 var monster_targetable_source: Callable = Callable()
+
+const CombatRegistry = preload("res://src/core/monster/combat_registry.gd")
+## Bound by the mission. Standalone consumers can still use event snapshots.
+var combat_registry: CombatRegistry
 
 ## Story-003 (S4-05): auto-attack cadence timer (ADR-0010 Engine Note — Timer node,
 ## not _physics_process). Built and started in _ready().
@@ -896,18 +900,20 @@ func _ready() -> void:
 		cooldown_timer.one_shot = true
 		cooldown_timer.autostart = false
 		add_child(cooldown_timer)
+		cooldown_timer.timeout.connect(_on_skill_ready.bind(_i))
 		_skill_cooldown_timers.append(cooldown_timer)
 
 	# TD-hero-003 (fixed): Ultimate's own cooldown timer + per-second broadcast timer.
 	_ultimate_cooldown_timer = Timer.new()
 	_ultimate_cooldown_timer.one_shot = true
+	_ultimate_cooldown_timer.timeout.connect(_on_ultimate_ready)
 	_ultimate_cooldown_timer.autostart = false
 	add_child(_ultimate_cooldown_timer)
 
 	_cooldown_broadcast_timer = Timer.new()
 	_cooldown_broadcast_timer.wait_time = COOLDOWN_BROADCAST_INTERVAL_S
 	_cooldown_broadcast_timer.one_shot = false
-	_cooldown_broadcast_timer.autostart = true
+	_cooldown_broadcast_timer.autostart = false
 	add_child(_cooldown_broadcast_timer)
 	_cooldown_broadcast_timer.timeout.connect(_on_cooldown_broadcast_timeout)
 
@@ -1043,7 +1049,7 @@ static func _fold_stat_entry(stat: StringName, value: float, new_flat: Dictionar
 ## Rule 26: input polling happens in _process() per the control manifest (Core Layer
 ## Rules, ADR-0002) — not inside _physics_process(), which owns movement only.
 func _process(delta: float) -> void:
-	_input_direction = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	_input_direction = HeroInput.movement()
 	_advance_model(delta)
 	_tick_wards(delta)
 
@@ -1059,12 +1065,9 @@ func _physics_process(delta: float) -> void:
 	_tick_timed_flat_buffs(delta)
 
 
-## Rule 26: omnidirectional movement, instantaneous velocity (no acceleration curve
-## at MVP). velocity = direction.normalized() x move_speed. move_and_slide() resolves
-## collision against COLLISION_LAYER_ENVIRONMENT (BLOCKED cells, towers — Rule 27)
-## once that geometry exists (S4-09 / tower placement).
+## Preserve analog stick magnitude and cap diagonal speed before collision.
 func _handle_movement() -> void:
-	velocity = _input_direction.normalized() * get_effective_stat(&"move_speed")
+	velocity = _input_direction.limit_length() * get_effective_stat(&"move_speed")
 	move_and_slide()
 	if velocity != Vector2.ZERO:
 		global_position = clamp_to_grid(global_position)
@@ -1076,11 +1079,7 @@ func _handle_movement() -> void:
 ## Returns `pos` unchanged before the grid is initialised.
 ## Example: `global_position = clamp_to_grid(global_position)`.
 func clamp_to_grid(pos: Vector2) -> Vector2:
-	var rect: Rect2 = GGrid.get_world_rect()
-	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
-		return pos
-	var inset: float = minf(_tuning().collision_radius, minf(rect.size.x, rect.size.y) * 0.5)
-	return pos.clamp(rect.position + Vector2.ONE * inset, rect.end - Vector2.ONE * inset)
+	return HeroInput.constrain(pos, GGrid.get_world_rect(), _tuning().collision_radius)
 
 
 ## Rule 28: determines the hero's current grid cell every physics frame via the sole
@@ -1182,6 +1181,7 @@ func _update_class_proximity(delta: float) -> void:
 ## way; Hero has no distinct "victory" pose/state at MVP).
 func _on_mission_phase_changed(_previous_phase: String, new_phase: String,
 		_timestamp: float) -> void:
+	controls.cancel()
 	match new_phase:
 		"WAVE_ACTIVE":
 			_proximity_active = true
@@ -1191,6 +1191,13 @@ func _on_mission_phase_changed(_previous_phase: String, new_phase: String,
 			_proximity_active = true
 			_phase = HeroPhase.INTERMISSION
 		"SCOUT":
+			# Empty slots are not broadcast at launch. Clear any stale hero
+			# save bindings and read the complete authoritative loadout.
+			if is_node_ready():
+				var slots: Array[String] = GHeroSkillBuild.get_active_slots()
+				for i: int in slots.size():
+					_on_active_skill_equipped(i, slots[i])
+				_on_ultimate_skill_changed(GHeroSkillBuild.get_all_slot_bindings()["U"])
 			_proximity_active = false
 			if _primary_class != &"":
 				_class_locked = true
@@ -1266,34 +1273,29 @@ func _on_attack_timer_timeout() -> void:
 	GEventBus.hero_auto_attacked.emit(payload)
 
 
-## Rule 4: target priority —
-##   (1) highest cached path_step (furthest along the route / closest to GOAL)
-##       among monsters within get_effective_stat(&"attack_range") world units of
-##       the hero's global_position (attack_range is a world-unit distance, not a
-##       cell count). The monster's live position comes from monster_position_source
-##       (gridless ranges, option C 2026-11-04); without one, the centre of its
-##       cached cell is used;
-##   (2) tie -> lower cached hp;
-##   (3) tie -> first in cache iteration order (Dictionary iteration order in
-##       GDScript 4.x is insertion order — satisfied naturally by only overwriting
-##       the current best on a strict improvement, never on an exact tie).
-## Returns -1 when no monster is in range.
+## Prefer the shortest remaining route, then lower current HP. Keep insertion
+## order on exact ties. A standalone event-only hero has only cell progress.
 func _select_target() -> int:
 	var attack_range: float = get_effective_stat(&"attack_range")
 	var best_id: int = -1
-	var best_step: int = -1
+	var best_distance: float = INF
 	var best_hp: float = INF
-	for entity_id: int in _monster_cache:
+	var indexed: bool = combat_registry != null and combat_registry.use_index()
+	var candidates: Array = combat_registry.nearby(global_position, attack_range) if indexed else _monster_cache.keys()
+	for entity_id: int in candidates:
+		if not _monster_cache.has(entity_id):
+			continue
 		var entry: Dictionary = _monster_cache[entity_id] as Dictionary
 		var world_pos: Vector2 = _monster_world_position(entity_id, entry["cell"] as Vector2i)
-		if global_position.distance_to(world_pos) > attack_range:
+		if global_position.distance_squared_to(world_pos) > attack_range * attack_range:
 			continue
 		if not _is_targetable(entity_id):
 			continue
-		var step: int = entry["path_step"] as int
-		var hp: float = entry["hp"] as float
-		if step > best_step or (step == best_step and hp < best_hp):
-			best_step = step
+		var distance: float = combat_registry.distance_to_goal(entity_id) if combat_registry != null \
+				else -float(entry["path_step"])
+		var hp: float = combat_registry.current_hp(entity_id) if combat_registry != null else float(entry["hp"])
+		if distance < best_distance or (distance == best_distance and hp < best_hp):
+			best_distance = distance
 			best_hp = hp
 			best_id = entity_id
 	return best_id
@@ -1301,6 +1303,8 @@ func _select_target() -> int:
 
 ## False while the monster is underground (see monster_targetable_source).
 func _is_targetable(entity_id: int) -> bool:
+	if combat_registry != null and not combat_registry.is_targetable(entity_id):
+		return false
 	return not monster_targetable_source.is_valid() or monster_targetable_source.call(entity_id)
 
 
@@ -1453,6 +1457,7 @@ func _inject_skill_data(cooldowns: Dictionary[StringName, float]) -> void:
 ## re-deriving it from raw skill IDs (Rule 9's ownership boundary).
 func _on_active_skill_equipped(slot_index: int, skill_id: String) -> void:
 	assert(slot_index >= 0 and slot_index < 4, "Slot index must be 0-3")
+	controls.cancel(slot_index)
 	_skill_slots[slot_index] = StringName(skill_id)
 
 
@@ -1466,32 +1471,36 @@ func _on_active_skill_equipped(slot_index: int, skill_id: String) -> void:
 ## without Hero needing to detect the change itself.
 func _on_ultimate_skill_changed(ultimate_id: String) -> void:
 	_ultimate_id = StringName(ultimate_id)
-	_ultimate_cooldown_timer.stop()
+	if not _ultimate_cooldown_timer.is_stopped():
+		_ultimate_cooldown_timer.stop()
+		_on_ultimate_ready()
 
 
-## Rule 12: activates the skill in the given slot (A-D). No-op if the slot is
-## empty (Rule 8 edge case — no event emitted, no timer started). No-op if the
-## slot's cooldown Timer is still running (code review fix — without this
-## guard the Timer was cosmetic: nothing enforced it, so a slot could be
-## reactivated instantly with zero rate-limiting). CDR is resolved fresh via
-## get_effective_stat(&"cdr") every activation — never cached (control manifest
-## requirement) — and applied per Rule 12's formula: effective_cooldown =
-## base_cooldown x (1 - cdr), floored at 0.5s.
-##
-## TD-hero-001 (Skill Power implementation, 2026-08-26): also resolves the
-## cast's damage via _resolve_skill_hit() — see that method's own doc comment.
-## This closes the previous "no consumer of hero_skill_activated" gap
-## (skill_resource.gd's original doc comment, and this method's own prior
-## comment below) — damage-status.md Rule IX/Formula D7 now exists and is
-## wired here as the emitting side.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if _phase != HeroPhase.COMBAT or not event is InputEventKey or get_tree().paused:
+		return
+	var slot: int = HeroInput.skill_slot(event as InputEventKey)
+	if slot >= 0 and _skill_slots[slot] != &"":
+		activate_skill(slot)
+		get_viewport().set_input_as_handled()
+
+
+## Only combat presses inside the final input window are queued. The timer
+## callback rechecks the phase, slot and current cooldown reduction on cast.
 func activate_skill(slot_index: int) -> void:
+	if slot_index < 0 or slot_index >= _skill_cooldown_timers.size():
+		return
 	if _phase == HeroPhase.DEAD:
 		return  # mission over (DEFEAT/MISSION_COMPLETE): no casts behind the outcome panel
 	var skill_id: StringName = _skill_slots[slot_index]
 	if skill_id == &"":
 		return
-	if not _skill_cooldown_timers[slot_index].is_stopped():
-		return  # still on cooldown — reject reactivation
+	var timer: Timer = _skill_cooldown_timers[slot_index]
+	if not timer.is_stopped():
+		if _phase == HeroPhase.COMBAT:
+			controls.queue(slot_index, timer.time_left, Engine.time_scale)
+		return
+	controls.cancel(slot_index)
 	var base_cooldown: float = _skill_cooldowns.get(skill_id, 0.0)
 	var cdr: float = get_effective_stat(&"cdr")  # capped at tuning.cdr_cap (0.75) by Formula 1
 	var effective_cooldown: float = maxf(0.5, base_cooldown * (1.0 - cdr))
@@ -1738,31 +1747,37 @@ func _build_skill_payload(skill: SkillDefinitionResource, skill_id: StringName, 
 	return payload
 
 
-## Rule 8: starts (restarting if already running) the given slot's dedicated
-## cooldown Timer — each slot's cooldown is fully independent of the other 3.
+## Consume once. An expired command cannot leak into the next cooldown.
+func _on_skill_ready(slot_index: int) -> void:
+	GEventBus.hero_skill_cooldown_updated.emit(slot_index, 0.0, _skill_cooldown_timers[slot_index].wait_time)
+	if controls.consume(slot_index) and _phase == HeroPhase.COMBAT:
+		activate_skill(slot_index)
+
+
 func _start_cooldown_timer(slot_index: int, effective_cooldown: float) -> void:
 	var timer: Timer = _skill_cooldown_timers[slot_index]
 	timer.stop()
 	timer.wait_time = effective_cooldown
 	timer.start()
+	_publish_cooldown_start(slot_index, timer)
 
 
-## TD-hero-003 (fixed): Hero SUBSCRIBES to hero_ultimate_activated (fired by
-## Mission HUD when the player presses the Ultimate button) — mirrors
-## activate_skill()'s no-op/reject-reactivation guard pattern. No-op if no
-## Ultimate is currently resolved (Rule 10 EC: empty slots or no table entry
-## -> _ultimate_id == &""). No-op if still on cooldown (reject reactivation).
-## Rule 12's CDR formula does NOT apply here — it is explicitly scoped to
-## "active skill cooldowns" only; the raw data-defined cooldown is used as-is.
-## No effect resolution — same gap as activate_skill() (no consumer of
-## hero_skill_activated/an Ultimate-effect signal exists anywhere yet).
+func _publish_cooldown_start(slot: int, timer: Timer) -> void:
+	if _cooldown_broadcast_timer.is_stopped():
+		_cooldown_broadcast_timer.start()
+	GEventBus.hero_skill_cooldown_updated.emit(slot, timer.time_left, timer.wait_time)
+
+
+func _on_ultimate_ready() -> void:
+	GEventBus.hero_skill_cooldown_updated.emit(ULTIMATE_SLOT_INDEX, 0.0, _ultimate_cooldown_timer.wait_time)
+
+
+## A completed build grants one immediate skill refresh and a short bonus
+## shaped by the four equipped categories. Ultimate cooldowns ignore CDR.
 func _on_hero_ultimate_activated() -> void:
-	# "EMPTY" is Hero Skill Build's own sentinel for "fewer than 4 slots
-	# filled" (ADR-0030) — never a real, cooldown-having ultimate_id. Guarded
-	# here alongside the pre-Hero-Skill-Build &"" default so a no-resolved-
-	# Ultimate activation attempt is a silent no-op, not a spurious
-	# "no cooldown data" error log (code review fix).
-	if _ultimate_id == &"" or _ultimate_id == &"EMPTY":
+	if _phase in [HeroPhase.DEAD, HeroPhase.SCOUT, HeroPhase.INTERMISSION]:
+		return
+	if _ultimate_id in [&"", &"EMPTY", &"NONE"]:
 		return
 	if not _ultimate_cooldown_timer.is_stopped():
 		return
@@ -1774,6 +1789,15 @@ func _on_hero_ultimate_activated() -> void:
 	_ultimate_cooldown_timer.stop()
 	_ultimate_cooldown_timer.wait_time = cooldown
 	_ultimate_cooldown_timer.start()
+	_publish_cooldown_start(ULTIMATE_SLOT_INDEX, _ultimate_cooldown_timer)
+	if _phase == HeroPhase.COMBAT:
+		controls.cancel()
+		for i: int in _skill_cooldown_timers.size():
+			var timer: Timer = _skill_cooldown_timers[i]
+			if not timer.is_stopped():
+				timer.stop()
+				_on_skill_ready(i)
+		add_timed_flat_buff(&"ultimate", table.bonuses_for(_skill_slots), table.bonus_seconds)
 
 
 ## TD-hero-003 (fixed): fires every COOLDOWN_BROADCAST_INTERVAL_S (1s) for
@@ -1782,13 +1806,17 @@ func _on_hero_ultimate_activated() -> void:
 ## mechanism as skill buttons" per the GDD's own UI Requirements note. Only
 ## slots currently on cooldown broadcast (the story's own recommended fix).
 func _on_cooldown_broadcast_timeout() -> void:
+	var active: bool = false
 	for i: int in range(_skill_cooldown_timers.size()):
 		var timer: Timer = _skill_cooldown_timers[i]
 		if not timer.is_stopped():
+			active = true
 			GEventBus.hero_skill_cooldown_updated.emit(i, timer.time_left, timer.wait_time)
 	if not _ultimate_cooldown_timer.is_stopped():
 		GEventBus.hero_skill_cooldown_updated.emit(
 				ULTIMATE_SLOT_INDEX, _ultimate_cooldown_timer.time_left, _ultimate_cooldown_timer.wait_time)
+	elif not active:
+		_cooldown_broadcast_timer.stop()
 
 
 # ---------------------------------------------------------------------------
@@ -1996,6 +2024,7 @@ func restore_save_data(data: Dictionary) -> bool:
 	_proximity_time = restored_proximity
 	_primary_class = StringName(primary_class_raw as String)
 	_class_locked = class_locked_raw as bool
+	controls.cancel()
 	_skill_slots = restored_slots
 	_current_level = level_raw as int
 	_current_xp = xp_raw as int
@@ -2018,6 +2047,7 @@ func reset_to_defaults() -> void:
 	_proximity_time.clear()
 	_primary_class = &""
 	_class_locked = false
+	controls.cancel()
 	_skill_slots = [&"", &"", &"", &""]
 	_phase = HeroPhase.IDLE_SANCTUARY
 	_current_level = 1

@@ -151,6 +151,10 @@ var _trap_visuals: Dictionary[int, PathTrapVisual] = {}
 
 
 func _ready() -> void:
+	_hero.combat_registry = _monster_manager.combat_registry
+	_tower_system.combat_registry = _monster_manager.combat_registry
+	_monster_manager.tower_threat_source = _tower_system.threat_value
+	_monster_manager.tower_element_source = _tower_system.attack_element
 	_dynamic_visuals_root = Node2D.new()
 	_dynamic_visuals_root.name = "DynamicVisuals"
 	_gameplay_root.add_child(_dynamic_visuals_root)

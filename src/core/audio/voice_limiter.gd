@@ -1,6 +1,9 @@
 class_name VoiceLimiter
 extends RefCounted
 
+## Wake the dispatcher only when a resting envelope starts.
+signal sidechain_started
+
 ## Per-family voice caps, oldest-voice stealing, and bus-wide concurrent-cue
 ## ducking — Story 004 (epic-12-audio-system).
 ##
@@ -200,6 +203,8 @@ func trigger_sidechain(relationship: StringName) -> void:
 		_sidechain_state[relationship] = SidechainState.HELD
 
 	_sidechain_release_timer[relationship] = config["release_delay"]
+	if state == SidechainState.RESTING:
+		sidechain_started.emit()
 
 
 ## Formula F3 — advances both sidechain relationships by `delta` seconds.

@@ -43,6 +43,23 @@ extends Resource
 
 @export var combos: Dictionary = {}
 @export var ultimate_cooldowns: Dictionary = {}
+@export var bonus_seconds: float = 6.0
+
+
+## Repeated categories specialize the burst. Mixed builds combine bonuses.
+## Values use the same capped stats as equipment and skill-tree passives.
+func bonuses_for(slots: Array[StringName]) -> Dictionary[StringName, float]:
+	var result: Dictionary[StringName, float] = {}
+	for skill_id: StringName in slots:
+		var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(skill_id)
+		if skill == null:
+			continue
+		match skill.category:
+			"physical": result[&"lifesteal"] = result.get(&"lifesteal", 0.0) + 0.04
+			"ranged": result[&"crit_chance"] = result.get(&"crit_chance", 0.0) + 0.06
+			"elemental": result[&"tower_affinity"] = result.get(&"tower_affinity", 0.0) + 0.06
+			"support": result[&"cdr"] = result.get(&"cdr", 0.0) + 0.05
+	return result
 
 
 ## Returns the Ultimate StringName for the given combo key, or &"" if no combo

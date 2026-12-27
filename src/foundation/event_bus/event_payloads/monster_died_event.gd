@@ -18,6 +18,7 @@ extends Resource
 ## IMPORTANT — kill_source values:
 ##   "tower"      — killed by tower damage
 ##   "hero"       — killed by hero damage
+##   "trap"       - killed by a path trap, no tower veterancy
 ##   "wave_end"   — force-removed at wave_completed
 ##   Resource Economy must filter kill_source == "wave_end" and suppress drop resolution.
 
@@ -29,8 +30,7 @@ extends Resource
 @export var world_position: Vector2 = Vector2.ZERO
 @export var kill_source: String = ""
 @export var wave_reward_scalar: float = 1.0
-## Tower veterancy: the tower credited with the kill (the last tower to hit
-## it, DoT ticks included), -1 when the kill was not a tower's.
+## The tower that owned the lethal hit, status or reaction. Other kills use -1.
 @export var killer_tower_id: int = -1
 ## Elite affix the monster carried (&"" for none). Reward consumers scale
 ## XP and drop quantity by MonsterManager.affix_reward_multiplier(affix).
