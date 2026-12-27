@@ -173,6 +173,8 @@ var swallowed_by: int = -1
 var spit_cells: float = 0.0
 ## Duskbinder (boss-blueprints spec 2026-12-27): the bond its shadow is in, or null.
 var bond: ShadowBond = null
+## Warden's Wall (boss-blueprints spec 2026-12-27): seconds walls have held it so far.
+var walled_seconds: float = 0.0
 ## Ambush burrowers (2026-12-19): seconds of tremor left before it surfaces
 ## mid-lane (> 0 while it waits underground, held in place).
 var ambush_surface_remaining: float = 0.0

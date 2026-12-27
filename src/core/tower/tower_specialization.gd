@@ -38,6 +38,8 @@ const STYLE_PATHS: Dictionary[StringName, Array] = {
 	AttackStyle.TONGUE: [&"second_stomach", &"strong_acid"],
 	AttackStyle.BROOD: [&"fat_clutch", &"early_hatch"],
 	AttackStyle.SHADOW: [&"long_shadows", &"deep_dusk"],
+	AttackStyle.WALL: [&"long_watch", &"iron_teeth"],
+	AttackStyle.SPORE: [&"swollen_caps", &"drifting_spores"],
 }
 
 ## path -> edits. Names and descriptions: TOWER_SPEC_<ID> / TOWER_SPEC_<ID>_DESC.
@@ -83,6 +85,12 @@ const PATH_EDITS: Dictionary[StringName, Array] = {
 	# Shadows: more monsters tied, or more of each hit passed on.
 	&"long_shadows": [{"stat": "bind_count", "add": 2, "max": 8}],
 	&"deep_dusk": [{"stat": "bind_share", "add": 0.1, "max": 0.5}],
+	# Wall: it stands longer, or its spikes bite deeper.
+	&"long_watch": [{"stat": "wall_seconds", "add": 1.5, "max": 6.0}],
+	&"iron_teeth": [{"stat": "weapon_damage", "mul": 1.7}],
+	# Spores: heavier bursts, or spores on more monsters sooner.
+	&"swollen_caps": [{"stat": "spore_burst", "add": 0.75, "max": 3.0}],
+	&"drifting_spores": [{"stat": "attack_speed", "mul": 1.4}, {"stat": "range", "add": 1}],
 }
 
 
@@ -102,6 +110,8 @@ const PATH_COLORS: Dictionary[StringName, Color] = {
 	&"second_stomach": Color(0.44, 0.66, 0.28), &"strong_acid": Color(0.74, 0.86, 0.2),
 	&"fat_clutch": Color(0.98, 0.7, 0.6), &"early_hatch": Color(0.72, 0.34, 0.54),
 	&"long_shadows": Color(0.42, 0.36, 0.78), &"deep_dusk": Color(0.42, 0.88, 0.78),
+	&"long_watch": Color(0.36, 0.56, 0.9), &"iron_teeth": Color(0.72, 0.7, 0.66),
+	&"swollen_caps": Color(0.88, 0.42, 0.2), &"drifting_spores": Color(0.78, 0.94, 0.38),
 }
 
 ## The style a placed tower specialises under: SUPPORT for AURA weapons,

@@ -123,6 +123,8 @@ const PATH_LOOKS: Dictionary[StringName, Dictionary] = {
 	&"restless_dead": {"head": 0.85, "motes": 2},
 	&"long_shadows": {"burst": 1.1},
 	&"deep_dusk": {"burst": 1.4},
+	&"swollen_caps": {"head": 1.35, "burst": 1.2},
+	&"drifting_spores": {"head": 0.85, "motes": 3},
 }
 const AXE_SPIN: float = 24.0      ## radians per second of a thrown axe
 const VOLLEY_SPREAD: float = 6.0   ## px between fanned volley arrows, sideways
@@ -290,6 +292,13 @@ func _draw() -> void:
 			TowerSpirits.draw_wisp(self, Vector2.ZERO, size, -_heading, 1.0)
 			for i: int in range(_look.get("motes", 0) as int):
 				draw_circle(Vector2.from_angle(_elapsed * 14.0 + PI * i) * MOTE_ORBIT, 2.2, TowerSpirits.CORE)
+		AttackStyle.SPORE:
+			var glow: Color = AttackStyle.params(AttackStyle.SPORE)["flash"]
+			draw_circle(Vector2.ZERO, size * 1.7, Color(glow, 0.28))
+			draw_circle(Vector2.ZERO, size, ToadstoolVisual.SPORE_DARK)
+			draw_circle(Vector2.ZERO, size * 0.72, glow)
+			for i: int in range(2 + (_look.get("motes", 0) as int)):
+				draw_circle(Vector2.from_angle(_elapsed * 9.0 + i * 2.4) * (MOTE_ORBIT + 2.0 * (i % 2)), 2.2, glow)
 		AttackStyle.AXE:
 			_draw_axe(Vector2.ZERO, size, _elapsed * AXE_SPIN)
 			for i: int in range(_look.get("extra_axes", 0) as int):

@@ -41,9 +41,18 @@ PALETTE.update({
     "shadow":     ((0.36, 0.30, 0.58), 0.05, 0.0, 0.8, 0.0),
     "bone":       ((0.86, 0.80, 0.66), 0.04, 0.0, 0.7, 0.0),
     "gloam":      ((0.55, 0.97, 0.86), 0.03, 0.0, 0.4, 0.0),
+    "hide":       ((0.46, 0.49, 0.56), 0.05, 0.0, 0.7, 0.0),
+    "clay":       ((0.56, 0.32, 0.25), 0.05, 0.0, 0.7, 0.0),
+    "warden":     ((0.32, 0.50, 0.80), 0.05, 0.0, 0.6, 0.0),
+    "toad":       ((0.32, 0.44, 0.27), 0.07, 0.0, 0.6, 0.0),
+    "cap":        ((0.78, 0.35, 0.17), 0.05, 0.0, 0.5, 0.0),
+    "cap_dark":   ((0.54, 0.24, 0.15), 0.05, 0.0, 0.5, 0.0),
+    "gill":       ((0.92, 0.86, 0.66), 0.04, 0.0, 0.7, 0.0),
+    "spore":      ((0.78, 0.96, 0.36), 0.03, 0.0, 0.4, 0.0),
 })
-EMISSIVE.update({"ember": 1.2, "egg": 0.7, "gloam": 2.2})
-OWN_TEXTURES = ("slime", "slime_lite", "ember", "chitin", "brood", "egg", "shadow", "gloam", "bone")
+EMISSIVE.update({"ember": 1.2, "egg": 0.7, "gloam": 2.2, "spore": 1.4})
+OWN_TEXTURES = ("slime", "slime_lite", "ember", "chitin", "brood", "egg", "shadow", "gloam", "bone",
+                "hide", "clay", "warden", "toad", "cap", "cap_dark", "gill", "spore")
 
 
 def plate(name, outline, thickness, mat, parent, loc=(0, 0, 0), tilt=0.0):
@@ -485,6 +494,164 @@ def build_weapon_gloamhart(x=0.0):
     return root
 
 
+def ogre_head(at, mat, parent, rng, eye, size=1.0):
+    """One head of the Twinhead Warden, looking out over the front: jaw, tusks, brow."""
+    def p(x, y, z):
+        return tuple(Vector(at) + Vector((x, y, z)) * size)
+
+    lump("head", p(0, 0, 0), 0.17 * size, mat, parent, rng, 0.03, 1.02)
+    lump("jaw", p(0, -0.08, -0.1), 0.14 * size, mat, parent, rng, 0.03, 0.62)
+    limb("brow", p(-0.13, -0.145, 0.05), p(0.13, -0.145, 0.05), 0.045 * size, 0.045 * size, mat, parent)
+    lump("nose", p(0, -0.19, -0.01), 0.045 * size, mat, parent, rng, 0.05, 0.9)
+    limb("mouth", p(-0.09, -0.2, -0.085), p(0.09, -0.2, -0.085), 0.02 * size, 0.02 * size, "stone_dark", parent, verts=5)
+    for side in (-1, 1):
+        lump("eye", p(side * 0.07, -0.165, 0.01), 0.033 * size, eye, parent, rng, 0.0)
+        limb("tusk", p(side * 0.085, -0.2, -0.1), p(side * 0.11, -0.25, 0.04), 0.03 * size, 0.003, "bone", parent, verts=6)
+        limb("ear", p(side * 0.15, 0.0, 0.0), p(side * 0.27, 0.03, 0.05), 0.05 * size, 0.004, mat, parent, verts=5)
+
+
+def gate_slab(parent, wide, tall, foot, tilt=0.0):
+    """The Warden's shield, a slab torn from a gate: planks, iron rim and bands, his blue chevron."""
+    w, h = wide / 2, tall
+    turn = lambda x, y, z: tuple(Vector(foot) + Vector((x, y * math.cos(tilt) - z * math.sin(tilt), y * math.sin(tilt) + z * math.cos(tilt))))
+    outline = [(-w, 0), (w, 0), (w * 1.05, h * 0.78), (w * 0.72, h), (-w * 0.72, h), (-w * 1.05, h * 0.78)]
+    plate("slab", outline, 0.09, "wood", parent, tuple(foot), tilt)
+    for k in range(6):  # the iron rim
+        (ax, az), (bx, bz) = outline[k], outline[(k + 1) % 6]
+        limb(f"rim{k}", turn(ax, 0, az), turn(bx, 0, bz), 0.052, 0.052, "iron", parent, verts=6)
+    for k in range(1, 5):  # gaps between the planks
+        x = (k / 5 - 0.5) * wide
+        plate(f"seam{k}", [(x - 0.008, 0.03), (x + 0.008, 0.03), (x + 0.008, h * 0.95), (x - 0.008, h * 0.95)], 0.1, "stone_dark",
+              parent, tuple(foot), tilt)
+    for z in (0.16, 0.84):
+        plate(f"band{z}", [(-w, h * z - 0.03), (w, h * z - 0.03), (w, h * z + 0.03), (-w, h * z + 0.03)], 0.13, "iron", parent, tuple(foot), tilt)
+        for k in range(4):
+            lump(f"rivet{z}{k}", turn((k / 3 - 0.5) * wide * 0.82, -0.07, h * z), 0.026, "stone_lite", parent, random.Random(k), 0.0)
+    for k, z in enumerate((0.36, 0.54)):
+        z *= h
+        chevron = [(-w * 0.72, z + 0.13), (0, z), (w * 0.72, z + 0.13), (w * 0.72, z + 0.045), (0, z - 0.09), (-w * 0.72, z + 0.045)]
+        # Two halves: the outline is hollow above.
+        for side in (0, 1):
+            half = [chevron[0], chevron[1], chevron[4], chevron[5]] if side == 0 else [chevron[1], chevron[2], chevron[3], chevron[4]]
+            plate(f"chevron{k}{side}", half, 0.125, "warden", parent, tuple(foot), tilt)
+    return turn
+
+
+def build_weapon_wardenwall(x=0.0):
+    """The Twinhead Warden's two heads, watching over his gate-slab shield."""
+    root = _root("weapon_wardenwall")
+    crown = empty("Crown", root)
+    rng = random.Random(12)
+    n, r = 8, 0.5
+    prism("rim", n, r * 1.03, 0.0, 0.05, "iron", crown)
+    prism("deck", n, r, 0.04, 0.06, "stone", crown)
+    lump("shoulders", (0, 0.14, 0.27), 0.33, "hide", crown, rng, 0.03, 0.72)
+    limb("strap", (-0.31, 0.02, 0.36), (0.31, 0.02, 0.36), 0.05, 0.05, "wood", crown)
+    for side, mat, eye in ((-1, "clay", "flame"), (1, "hide", "rune")):
+        at = Vector((side * 0.2, -0.02, 0.63))
+        limb(f"neck{side}", (side * 0.13, 0.12, 0.34), at, 0.13, 0.11, mat, crown)
+        ogre_head(at, mat, crown, rng, eye, 1.12)
+        lump(f"pauldron{side}", (side * 0.38, 0.13, 0.34), 0.135, "iron", crown, rng, 0.02, 0.75)
+        limb(f"spike{side}", (side * 0.4, 0.13, 0.4), (side * 0.47, 0.13, 0.56), 0.045, 0.003, "stone_lite", crown, verts=6)
+        lump(f"fist{side}", (side * 0.36, -0.34, 0.36), 0.075, mat, crown, rng, 0.05)  # holding on to the slab
+        limb(f"arm{side}", (side * 0.4, 0.08, 0.3), (side * 0.39, -0.3, 0.3), 0.075, 0.065, mat, crown)
+    # His horned helm on one head, a topknot on the other.
+    lump("helm", (0.2, 0.01, 0.75), 0.17, "iron", crown, rng, 0.0, 0.62)
+    for side in (-1, 1):
+        limb(f"helmhorn{side}a", (0.2 + side * 0.13, 0.02, 0.8), (0.2 + side * 0.23, 0.0, 0.92), 0.04, 0.03, "bone", crown, verts=6)
+        limb(f"helmhorn{side}b", (0.2 + side * 0.23, 0.0, 0.92), (0.2 + side * 0.22, -0.02, 1.05), 0.03, 0.003, "bone", crown, verts=6)
+    lump("knot", (-0.2, 0.04, 0.83), 0.055, "stone_dark", crown, rng, 0.0)
+    limb("topknot", (-0.2, 0.04, 0.85), (-0.24, 0.16, 0.98), 0.045, 0.004, "stone_dark", crown, verts=6)
+    gate_slab(crown, 0.68, 0.36, (0, -0.43, 0.07), -0.12)
+    _weapon_tiers(crown, n, r, 0.1)
+    root.location.x = x
+    return root
+
+
+def build_road_wall(x=0.0):
+    """What the tower raises across the road: a wide gate slab on a sill, spikes towards the monsters (-Y)."""
+    root = _root("road_wall")
+    turn = gate_slab(root, 1.0, 0.62, (0, 0, 0.0), 0.0)
+    for side in (-1, 1):  # posts it slides up between
+        limb(f"post{side}", (side * 0.56, 0, 0), (side * 0.56, 0, 0.74), 0.075, 0.065, "iron", root, verts=8)
+        limb(f"tip{side}", (side * 0.56, 0, 0.74), (side * 0.56, 0, 0.9), 0.07, 0.004, "stone_lite", root, verts=8)
+        limb(f"stay{side}", (side * 0.3, 0.3, 0.0), (side * 0.3, 0.05, 0.42), 0.045, 0.04, "wood", root)
+    for k in range(5):
+        for z in (0.12, 0.5):
+            if z > 0.4 and k % 2 == 0 or z < 0.4 and k % 2 == 1:
+                continue
+            at = ((k - 2) * 0.2, -0.05, z)
+            limb(f"spike{k}{z}", at, (at[0], -0.3, z + 0.05), 0.05, 0.003, "stone_lite", root, verts=6)
+    # Two small faces look out over the top.
+    rng = random.Random(3)
+    for side, mat, eye in ((-1, "clay", "flame"), (1, "hide", "rune")):
+        ogre_head((side * 0.23, 0.0, 0.7), mat, root, rng, eye, 0.62)
+    root.location.x = x
+    return root
+
+
+def toadstool(parent, foot, tall, wide, cap, rng, lean=(0.0, 0.0), sacs=0):
+    """A mushroom of the Sporemaw's garden: pale stalk and gills, spotted cap, glowing spore sacs under it."""
+    foot = Vector(foot)
+    top = foot + Vector((lean[0], lean[1], tall))
+    limb("stalk", foot, top, wide * 0.36, wide * 0.24, "gill", parent, verts=8)
+    lump("frill", tuple(foot.lerp(top, 0.66)), wide * 0.36, "gill", parent, rng, 0.06, 0.3)
+    lump("gills", tuple(top), wide * 0.94, "gill", parent, rng, 0.02, 0.22)
+    lump("cap", tuple(top + Vector((0, 0, wide * 0.1))), wide, cap, parent, rng, 0.03, 0.55)
+    for k in range(9):
+        a, out = k * 2.4 - 1.3, wide * 0.86 * math.sqrt((k + 0.4) / 9)
+        z = 0.55 * math.sqrt(max(0.0, wide * wide - out * out))
+        lump(f"dot{k}", tuple(top + Vector((math.cos(a) * out, math.sin(a) * out, wide * 0.1 + z))), wide * (0.17 - 0.03 * (k % 3)), "gill",
+             parent, rng, 0.1, 0.5)
+    for k in range(sacs):
+        a = k * math.tau / sacs - 1.2
+        lump(f"sac{k}", tuple(top + Vector((math.cos(a) * wide * 0.78, math.sin(a) * wide * 0.78, -wide * 0.2))), wide * 0.17, "spore",
+             parent, rng, 0.03, 1.15)
+
+
+def build_weapon_sporecap(x=0.0):
+    """A garden off the Sporemaw's back: one great cap among small ones, over its toothy maw."""
+    root = _root("weapon_sporecap")
+    crown = empty("Crown", root)
+    rng = random.Random(5)
+    n, r = 10, 0.5
+    prism("rim", n, r * 1.03, 0.0, 0.05, "stone_dark", crown)
+    prism("deck", n, r, 0.04, 0.05, "wood", crown)
+    lump("hump", (0, 0.05, 0.17), 0.41, "toad", crown, rng, 0.05, 0.5)
+    for k in range(7):  # warts and mottling
+        a = rng.uniform(0.2, 2.9)
+        lump(f"wart{k}", (math.cos(a) * 0.36, 0.05 + math.sin(a) * 0.32, rng.uniform(0.2, 0.28)), rng.uniform(0.04, 0.06), "toad", crown, rng, 0.1)
+    # The maw at the front, half sunk in the deck.
+    limb("lip_top", (-0.27, -0.32, 0.22), (0.27, -0.32, 0.22), 0.06, 0.06, "toad", crown)
+    limb("lip_low", (-0.24, -0.41, 0.11), (0.24, -0.41, 0.11), 0.06, 0.06, "toad", crown)
+    limb("throat", (-0.22, -0.35, 0.165), (0.22, -0.35, 0.165), 0.055, 0.055, "stone_dark", crown)
+    for k in range(6):
+        limb(f"tooth{k}", ((k - 2.5) * 0.083, -0.39, 0.215), ((k - 2.5) * 0.083, -0.42, 0.13), 0.028, 0.003, "bone", crown, verts=5)
+    for side in (-1, 1):
+        lump(f"lid{side}", (side * 0.2, -0.27, 0.32), 0.085, "toad", crown, rng, 0.02)
+        lump(f"eye{side}", (side * 0.2, -0.315, 0.345), 0.066, "spore", crown, rng, 0.0)
+        lump(f"pupil{side}", (side * 0.195, -0.372, 0.37), 0.026, "stone_dark", crown, rng, 0.0, 1.5)
+    toadstool(crown, (0, 0.1, 0.3), 0.5, 0.36, "cap", rng, (0.02, 0.0), 6)
+    for foot, tall, wide, cap, lean in (((-0.33, 0.1, 0.2), 0.3, 0.16, "cap_dark", (-0.1, 0.0)), ((0.34, 0.0, 0.2), 0.24, 0.15, "cap", (0.09, -0.03)),
+                                        ((0.24, 0.33, 0.2), 0.36, 0.14, "cap_dark", (0.12, 0.05)), ((-0.18, 0.36, 0.2), 0.3, 0.12, "cap", (-0.12, 0.05)),
+                                        ((-0.36, -0.14, 0.14), 0.16, 0.1, "cap", (-0.05, -0.04)), ((0.38, -0.2, 0.1), 0.14, 0.085, "cap_dark", (0.03, -0.04))):
+        toadstool(crown, foot, tall, wide, cap, rng, lean)
+    _weapon_tiers(crown, n, r, 0.09)
+    root.location.x = x
+    return root
+
+
+def build_toadstool(x=0.0):
+    """What grows where an infected monster falls."""
+    root = _root("toadstool")
+    rng = random.Random(31)
+    toadstool(root, (0, 0, 0), 0.5, 0.42, "cap", rng, (0.03, 0.0), 7)
+    toadstool(root, (0.32, -0.12, 0), 0.24, 0.17, "cap_dark", rng, (0.05, -0.02))
+    toadstool(root, (-0.27, -0.18, 0), 0.17, 0.13, "cap", rng, (-0.04, -0.03))
+    root.location.x = x
+    return root
+
+
 def export(root):
     name = root.name
     for group in root.children_recursive:  # preview the tier the towers ship at
@@ -509,7 +676,7 @@ def export(root):
 
 for builder in (build_weapon_headsman, build_weapon_maul, build_weapon_rockslide, build_weapon_wraithwood,
                 build_weapon_emberwing, build_ember_moth, build_weapon_miremaw, build_weapon_broodnest,
-                build_weapon_gloamhart):
+                build_weapon_gloamhart, build_weapon_wardenwall, build_road_wall, build_weapon_sporecap, build_toadstool):
     if ARGS[1:] and builder.__name__.rsplit("_", 1)[1] not in ARGS[1:]:
         continue
     clear_scene_objects()

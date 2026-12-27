@@ -178,6 +178,8 @@ var stealth_detection_source: Callable = Callable()
 var finish_below_source: Callable = Callable()
 ## Shadows a Duskbinder has tied together (bind_shadows).
 var _bonds: Array[ShadowBond] = []
+## Walls standing across the road (raise_wall).
+var _walls: Array[RoadWall] = []
 ## Two-gate missions (TwoGates.choose_gate): func(leader: bool) -> Vector2i, the
 ## gate a fresh wave spawn goes for, or TwoGates.NO_GATE for the nearest. Optional.
 var gate_source: Callable = Callable()
@@ -464,6 +466,82 @@ func _tick_bonds(delta: float) -> void:
 		for entity_id: int in left:
 			(_entity_lookup[entity_id] as MonsterEntity).bond = null
 		_bonds.remove_at(i)
+
+
+# ---------------------------------------------------------------------------
+# Walls across the road (Warden's Wall, boss-blueprints spec 2026-12-27)
+# ---------------------------------------------------------------------------
+
+## Raises a wall WALL_AHEAD_PX further along the road of this monster for `seconds`. Ground
+## monsters stop at it, from either side, but none is held longer than `seconds`
+## all in all, however many walls it meets. Flyers and burrowers get past, and a boss
+## smashes it. Emits road_wall_raised. Null, with nothing changed, if the monster
+## can't be held or is too close to the gate.
+## Example: var wall: RoadWall = manager.raise_wall(entity_id, tower_id, 3.0)
+func raise_wall(target_monster_id: int, tower_id: int, seconds: float) -> RoadWall:
+	var entity: MonsterEntity = _live_entity(target_monster_id)
+	if entity == null or entity.lifecycle_state != MonsterEntity.State.ACTIVE or not _stops_at_walls(entity) \
+			or entity.resource.tier == 2 or entity.walled_seconds >= seconds:
+		return null
+	var ahead: PackedVector2Array = _route_ahead(entity, WALL_AHEAD_PX)
+	if ahead.size() < 2:
+		return null
+	var length: float = 0.0
+	for i: int in range(1, ahead.size()):
+		length += ahead[i - 1].distance_to(ahead[i])
+	if length < WALL_AHEAD_PX - 1.0:
+		return null
+	var wall := RoadWall.new(tower_id, entity.path_anchor + ahead[-1], ahead[-2].direction_to(ahead[-1]), seconds)
+	_walls.append(wall)
+	GEventBus.road_wall_raised.emit(wall)
+	return wall
+
+
+func _stops_at_walls(entity: MonsterEntity) -> bool:
+	return not entity.resource.is_flying() and not entity.burrowed
+
+
+## How far (px) the monster may walk this frame before a wall stops it: `budget`,
+## or less. Marks it as pressed against the wall that holds it. A boss smashes the
+## wall instead of stopping.
+func _room_before_walls(entity: MonsterEntity, budget: float, delta: float) -> float:
+	if _walls.is_empty() or budget <= 0.0 or not _stops_at_walls(entity):
+		return budget
+	var way: Vector2 = entity.path_anchor.direction_to(_grid.cell_to_world(entity.current_path[entity.path_step_index]))
+	for wall: RoadWall in _walls:
+		if wall.down or entity.walled_seconds >= wall.seconds:
+			continue
+		var gap: float = wall.gap_before(entity.path_anchor, way)
+		if gap < 0.0:
+			continue  # past it, or on another stretch of road
+		if entity.resource.tier == 2:
+			if gap <= RoadWall.STANDOFF_PX:
+				wall.lower(true)
+			continue
+		# They stand a few deep, not all on one spot.
+		var room: float = maxf(0.0, gap - RoadWall.STANDOFF_PX - (entity.entity_id % WALL_ROWS) * WALL_ROW_PX)
+		if room < budget:
+			entity.walled_seconds += delta
+			wall.pressed.append(entity.entity_id)
+			return room
+	return budget
+
+
+## Walls come down once their time is up.
+func _tick_walls(delta: float) -> void:
+	for i: int in range(_walls.size() - 1, -1, -1):
+		_walls[i].pressed.clear()
+		_walls[i].advance(delta)
+		if _walls[i].down:
+			_walls.remove_at(i)
+
+
+## A wall rises this far ahead of the monster it is meant for, and the held
+## monsters stand in this many rows, this far apart (px): less than a cell in all, so
+## a wall never holds anyone on the next road over.
+const WALL_AHEAD_PX: float = 96.0
+const WALL_ROWS: int = 4
+const WALL_ROW_PX: float = 12.0
 
 
 ## An executioner tower's hit (boss-blueprints spec 2026-12-27) kills a monster
@@ -1603,6 +1681,7 @@ func _pass2b_hero_attacks(delta: float) -> void:
 # ---------------------------------------------------------------------------
 
 func _pass3_movement(delta: float) -> void:
+	_tick_walls(delta)
 	for entity in active_monsters:
 		# See _pass1b_status_effects()'s identical guard for the full
 		# rationale (live-caught 2026-08-26).
@@ -1637,6 +1716,8 @@ func _advance_entity(entity: MonsterEntity, delta: float) -> void:
 	# The anchor walks the exact cell-centre route; global_position follows it
 	# through _sync_flow_position() once the step loop is done.
 	var budget: float = _effective_speed(entity) * CELL_SIZE * delta
+	if entity.path_step_index < entity.current_path.size():
+		budget = _room_before_walls(entity, budget, delta)
 	while budget > 0.0 and entity.path_step_index < entity.current_path.size():
 		var target_world: Vector2 = _grid.cell_to_world(entity.current_path[entity.path_step_index])
 		var dist: float = entity.path_anchor.distance_to(target_world)
@@ -2511,7 +2592,14 @@ func clear_all_entities() -> void:
 	for bond: ShadowBond in _bonds:
 		bond.broken = true
 	_bonds.clear()
+	_lower_walls()
 	GEventBus.monsters_cleared.emit()
+
+
+func _lower_walls() -> void:
+	for wall: RoadWall in _walls:
+		wall.lower()
+	_walls.clear()
 
 
 ## Unregisters an entity's presenter handles and queue_free()s it.

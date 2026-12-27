@@ -30,9 +30,14 @@ const TONGUE: StringName = &"tongue"
 ## ties shadows (ShadowBondVisual).
 const BROOD: StringName = &"brood"
 const SHADOW: StringName = &"shadow"
+## A wall across the road (RoadWallVisual, no shot), and a glowing spore whose
+## victims leave toadstools (ToadstoolVisual).
+const WALL: StringName = &"wall"
+const SPORE: StringName = &"spore"
 const BOSS_FAMILIES: Dictionary[String, StringName] = {
 	"headsman": AXE, "maul": QUAKE, "rockslide": ROLL, "wraithwood": SPIRIT, "emberwing": MOTH, "miremaw": TONGUE,
 	"broodnest": BROOD, "gloamhart": SHADOW,
+	"wardenwall": WALL, "sporecap": SPORE,
 }
 
 ## Physical weapon families that loose arrows rather than shot. Weapon ids
@@ -106,6 +111,16 @@ const PARAMS: Dictionary[StringName, Dictionary] = {
 		"lob": 0.0, "head": 0.0, "trail_width": 6.0, "trail_color": Color(0.3, 0.24, 0.55, 0.9),
 		"muzzle": 16.0, "impact": 24.0, "debris": 5, "smoke": 2, "life": 0.4,
 		"flash": Color(0.62, 0.98, 0.88),
+	},
+	WALL: {
+		"lob": 0.0, "head": 0.0, "trail_width": 0.0, "trail_color": Color.WHITE,
+		"muzzle": 0.0, "impact": 30.0, "debris": 9, "smoke": 3, "life": 0.4,
+		"flash": Color(0.62, 0.78, 1.0),
+	},
+	SPORE: {
+		"lob": 0.0, "head": 6.0, "trail_width": 4.0, "trail_color": Color(0.7, 0.92, 0.36, 0.6),
+		"muzzle": 14.0, "impact": 20.0, "debris": 5, "smoke": 2, "life": 0.35,
+		"flash": Color(0.82, 1.0, 0.42),
 	},
 }
 

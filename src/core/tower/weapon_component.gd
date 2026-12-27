@@ -10,7 +10,7 @@ extends Resource
 
 @export var weapon_damage: float = 10.0     # [8.0, 120.0]
 @export var attack_speed: float = 1.0       # [0.5, 4.0]
-@export var projectile_type: String = "BALLISTIC"  # HOMING | BALLISTIC | BEAM | AURA | QUAKE (hits all in range) | ROLL (TowerBoulder) | HUNT (TowerMoth) | SWALLOW | BROOD (TowerHatchling)
+@export var projectile_type: String = "BALLISTIC"  # HOMING | BALLISTIC | BEAM | AURA | QUAKE (hits all in range) | ROLL (TowerBoulder) | HUNT (TowerMoth) | SWALLOW | BROOD (TowerHatchling) | WALL (RoadWall)
 ## Elemental archetype — "" | fire | frost | poison | lightning | arcane
 ## (design/gdd/tower.md "Elemental sub-type color language"). Drives
 ## ProjectileVisual's VFX color AND, as of the Tower Stats System Phase 1
@@ -78,6 +78,14 @@ extends Resource
 ## one of them loses to a hit the others lose too.
 @export var bind_count: int = 0             # 0 or [2, 8]
 @export var bind_share: float = 0.0         # [0.0, 0.5]
+## Warden's Wall (boss-blueprints spec 2026-12-27), WALL only: how long its wall
+## stands, and the longest it holds any one monster (seconds). It strikes the
+## monsters pressed against it at attack_speed.
+@export var wall_seconds: float = 0.0       # [0.0, 6.0]
+## Sporecap (boss-blueprints spec 2026-12-27), HOMING only: a monster it has hit
+## leaves a toadstool where it falls, and that bursts for this share of the
+## tower's hit. 0 = none.
+@export var spore_burst: float = 0.0        # [0.0, 3.0]
 @export var damaged: bool = false
 
 
@@ -131,6 +139,12 @@ func validate() -> bool:
 	if bind_share < 0.0 or bind_share > 0.5 or (bind_share > 0.0) != (bind_count > 0):
 		push_error("[WeaponComponent] bind_share %.2f outside [0.0, 0.5], or without a bind_count" % bind_share)
 		valid = false
+	if wall_seconds < 0.0 or wall_seconds > 6.0 or (projectile_type == "WALL") != (wall_seconds > 0.0):
+		push_error("[WeaponComponent] wall_seconds %.1f outside [0.0, 6.0], or not on a WALL weapon only" % wall_seconds)
+		valid = false
+	if spore_burst < 0.0 or spore_burst > 3.0 or (spore_burst > 0.0 and projectile_type != "HOMING"):
+		push_error("[WeaponComponent] spore_burst %.2f outside [0.0, 3.0], or not on a HOMING weapon" % spore_burst)
+		valid = false
 	return valid
 
 
@@ -153,6 +167,10 @@ func rule_summary() -> String:
 		return TranslationServer.translate(&"TOWER_RULE_BROOD") % clutch_size
 	if bind_count > 0:
 		return TranslationServer.translate(&"TOWER_RULE_BIND") % [bind_count, roundi(bind_share * 100.0)]
+	if projectile_type == "WALL":
+		return TranslationServer.translate(&"TOWER_RULE_WALL") % String.num(wall_seconds, 1)
+	if spore_burst > 0.0:
+		return TranslationServer.translate(&"TOWER_RULE_SPORES")
 	return ""
 
 

@@ -67,6 +67,12 @@ const GLYPHS: Dictionary[StringName, Array] = {
 	&"early_hatch": [{"ring": [Vector2(0, 0.1), 0.95]}, {"line": [Vector2(-0.9, 0.0), Vector2(-0.4, -0.3), Vector2(-0.05, 0.25), Vector2(0.4, -0.25), Vector2(0.9, 0.1)]}],
 	&"long_shadows": [{"dot": [Vector2(0, -0.75), 0.26]}, {"line": [Vector2(-0.95, 0.8), Vector2(0, -0.75), Vector2(0.95, 0.8)]}, {"line": [Vector2(0, -0.75), Vector2(0, 0.95)]}],
 	&"deep_dusk": [{"dot": [Vector2(0, 0.1), 0.5]}, {"ring": [Vector2(0, 0.1), 1.0]}, {"line": [Vector2(-0.6, -1.1), Vector2(0.6, -1.1)]}],
+	&"long_watch": [{"line": [Vector2(-0.8, -0.9), Vector2(0.8, -0.9), Vector2(0.8, 0.2), Vector2(0, 1.1), Vector2(-0.8, 0.2), Vector2(-0.8, -0.9)]},
+			{"line": [Vector2(-0.4, -0.3), Vector2(0, 0.1), Vector2(0.4, -0.3)]}],
+	&"iron_teeth": [{"line": [Vector2(-1.0, 0.8), Vector2(1.0, 0.8)]}, {"line": [Vector2(-0.9, 0.7), Vector2(-0.6, -0.8), Vector2(-0.3, 0.7), Vector2(0, -1.0), Vector2(0.3, 0.7), Vector2(0.6, -0.8), Vector2(0.9, 0.7)]}],
+	&"swollen_caps": [{"line": [Vector2(-1.0, 0.1), Vector2(-0.7, -0.6), Vector2(0, -0.95), Vector2(0.7, -0.6), Vector2(1.0, 0.1), Vector2(-1.0, 0.1)]},
+			{"line": [Vector2(0, 0.1), Vector2(0, 1.0)]}],
+	&"drifting_spores": [{"dot": [Vector2(-0.6, 0.6), 0.34]}, {"dot": [Vector2(0.1, -0.1), 0.26]}, {"dot": [Vector2(0.75, -0.75), 0.2]}],
 }
 
 ## The branch this emblem shows.

@@ -82,7 +82,7 @@ const CHAIN_RANGE_CELLS: int = 2
 const CHAIN_DAMAGE_FALLOFF: float = 0.65
 
 ## Projectile types that never reach a flying monster.
-const GROUND_ONLY_TYPES: Array[String] = ["BALLISTIC", "QUAKE", "ROLL", "SWALLOW", "BROOD"]
+const GROUND_ONLY_TYPES: Array[String] = ["BALLISTIC", "QUAKE", "ROLL", "SWALLOW", "BROOD", "WALL"]
 
 ## Boss towers (boss-blueprints spec 2026-12-27): how far from its middle a rolling
 ## boulder hits (px; the lane is a cell wide), and the share of the tower's hit
@@ -100,6 +100,15 @@ const HATCH_GAP: float = 0.16
 ## A Duskbinder ties its target to monsters up to this far from it, for this long.
 const BIND_REACH_PX: float = 2.5 * WorldRange.CELL_PX
 const BIND_SECONDS: float = 4.0
+## A Warden's Wall rests this long before it raises the next one, looks for
+## someone to stop this often, and strikes first this long after it rose.
+const WALL_REST: float = 5.0
+const WALL_LOOK_GAP: float = 0.2
+const WALL_FIRST_BLOW: float = 0.7
+## How far a Sporecap's toadstool bursts, and how many one tower keeps growing;
+## one more and its oldest withers.
+const TOADSTOOL_BURST_PX: float = 1.3 * WorldRange.CELL_PX
+const TOADSTOOL_CAP: int = 8
 
 ## Anti-air (backlog 2026-12-15): the FoundationComponent.bonus_damage_vs_tags
 ## key every flying monster matches, whatever its archetype tag.
@@ -176,6 +185,14 @@ var _hatchlings: Array[TowerHatchling] = []
 ## MonsterManager.bind_shadows: (entity_ids, tower_id, share, seconds) -> bool.
 ## Injected by MissionScene; without it a Duskbinder only strikes.
 var shadow_bind_sink: Callable = Callable()
+
+## MonsterManager.raise_wall: (entity_id, tower_id, seconds) -> RoadWall or null.
+## Injected by MissionScene; without it a Warden's Wall does nothing.
+var road_wall_sink: Callable = Callable()
+
+## Monsters with spores on them -> the Sporecap they are from.
+var _spored: Dictionary[int, int] = {}
+var _toadstools: Array[Toadstool] = []
 
 ## DI seams — untyped so RefCounted stubs work in unit tests.
 var _grid = null
@@ -271,6 +288,7 @@ func _tick_combat(delta: float) -> void:
 	_tick_moths(delta)
 	_tick_nests(delta)
 	_tick_hatchlings(delta)
+	_tick_toadstools(delta)
 	if _current_phase != Phase.WAVE_ACTIVE:
 		return
 	for id: int in placed_towers:
@@ -305,6 +323,9 @@ func _tick_combat(delta: float) -> void:
 			continue
 		if state.weapon.projectile_type in ["HUNT", "BROOD"]:
 			continue  # its moths or hatchlings attack
+		if state.weapon.projectile_type == "WALL":
+			_tick_wall(state, delta)
+			continue
 		state.attack_timer_remaining -= delta
 		if state.attack_timer_remaining <= 0.0:
 			_try_attack(state)
@@ -1426,6 +1447,113 @@ func _bind_shadows(state: TowerMissionState, target_id: int) -> void:
 	shadow_bind_sink.call(tied, state.tower_id, state.weapon.bind_share, BIND_SECONDS)
 
 
+## A WALL tower (boss-blueprints spec 2026-12-27) raises a wall in front of a
+## monster in range, strikes everything pressed against it at its attack speed, and
+## rests once it is down. Haste shortens the rest too.
+func _tick_wall(state: TowerMissionState, delta: float) -> void:
+	if state.wall == null:
+		state.wall_rest -= delta * _haste_of(state)
+		if state.wall_rest <= 0.0:
+			state.wall = _raise_wall(state)
+			state.wall_rest = 0.0 if state.wall != null else WALL_LOOK_GAP
+			state.attack_timer_remaining = WALL_FIRST_BLOW
+		return
+	if state.wall.down:
+		state.wall = null
+		state.wall_rest = WALL_REST
+		return
+	state.attack_timer_remaining -= delta
+	if state.attack_timer_remaining > 0.0 or state.wall.pressed.is_empty():
+		return
+	state.attack_timer_remaining = 1.0 / (state.weapon.attack_speed * _haste_of(state))
+	state.wall.blows += 1
+	state.shots_fired += 1
+	var is_crit: bool = _rolls_crit(state)
+	for entity_id: int in state.wall.pressed:
+		if _monster_cache.has(entity_id):
+			_strike_plain(state, entity_id, 1.0, is_crit)
+
+
+## The wall goes up before the monster the tower's aim setting picks, or the
+## furthest along of the others if that one can't be held. Null with none.
+func _raise_wall(state: TowerMissionState) -> RoadWall:
+	var wanted: int = _find_target(state)
+	if wanted == -1 or not road_wall_sink.is_valid():
+		return null
+	var in_reach: Array[int] = _candidates_in_range(state)
+	in_reach.sort_custom(func(a: int, b: int) -> bool:
+		if a == wanted or b == wanted:
+			return a == wanted
+		return _monster_cache[a]["path_step_index"] > _monster_cache[b]["path_step_index"])
+	for entity_id: int in in_reach:
+		var wall: RoadWall = road_wall_sink.call(entity_id, state.tower_id, state.weapon.wall_seconds)
+		if wall != null:
+			return wall
+	return null
+
+
+## One hit of the tower without a shot or an effect, times `share`.
+func _strike_plain(state: TowerMissionState, entity_id: int, share: float, is_crit: bool) -> void:
+	var entry: Dictionary = _monster_cache[entity_id] as Dictionary
+	var damage: float = _hit_damage(state, entry, is_crit) * share
+	GEventBus.tower_attacked.emit.call_deferred(state.tower_id, entity_id, damage, state.foundation.tier == 4,
+			entry["is_armored"] as bool, "", 0.0, 0.0, state.weapon.armor_penetration, is_crit)
+	state.damage_dealt += damage
+
+
+## A monster with spores on it fell: a toadstool grows there. Emits
+## toadstool_sprouted.
+func _sprout(entity_id: int, at: Vector2) -> void:
+	var tower_id: int = _spored.get(entity_id, -1)
+	_spored.erase(entity_id)
+	if not placed_towers.has(tower_id):
+		return
+	var own: Array[Toadstool] = _toadstools.filter(func(other: Toadstool) -> bool: return other.tower_id == tower_id)
+	if own.size() >= TOADSTOOL_CAP:
+		own[0].gone = true
+		_toadstools.erase(own[0])
+	var toadstool := Toadstool.new(tower_id, at)
+	_toadstools.append(toadstool)
+	GEventBus.toadstool_sprouted.emit(toadstool)
+
+
+## Toadstools grow, wither with their tower, and burst under monsters.
+func _tick_toadstools(delta: float) -> void:
+	for i: int in range(_toadstools.size() - 1, -1, -1):
+		var toadstool: Toadstool = _toadstools[i]
+		var state: TowerMissionState = placed_towers.get(toadstool.tower_id) as TowerMissionState
+		toadstool.age += delta
+		if state == null:
+			toadstool.gone = true
+		elif toadstool.is_ripe() and _is_stepped_on(toadstool):
+			_burst_toadstool(toadstool, state)
+		if toadstool.gone:
+			_toadstools.remove_at(i)
+
+
+func _is_stepped_on(toadstool: Toadstool) -> bool:
+	for entity_id: int in _monster_cache:
+		if not (_monster_cache[entity_id] as Dictionary).get("is_flying", false) \
+				and _monster_position(entity_id).distance_to(toadstool.at) <= Toadstool.TRIGGER_PX \
+				and (not monster_targetable_source.is_valid() or monster_targetable_source.call(entity_id)):
+			return true
+	return false
+
+
+## The burst hits every monster near it that isn't underground and leaves spores
+## on them, so one toadstool can lead to the next. Emits toadstool_burst.
+func _burst_toadstool(toadstool: Toadstool, state: TowerMissionState) -> void:
+	toadstool.gone = true
+	toadstool.burst = true
+	for entity_id: int in _monster_cache:
+		if _monster_position(entity_id).distance_to(toadstool.at) > TOADSTOOL_BURST_PX \
+				or monster_targetable_source.is_valid() and not monster_targetable_source.call(entity_id):
+			continue
+		_strike_plain(state, entity_id, state.weapon.spore_burst, false)
+		_spored[entity_id] = state.tower_id
+	GEventBus.toadstool_burst.emit(state.tower_id, toadstool.at, TOADSTOOL_BURST_PX)
+
+
 ## What tied shadows pass on counts as the Duskbinder's damage.
 func _on_shadow_echoed(tower_id: int, _entity_id: int, amount: float) -> void:
 	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
@@ -1833,7 +1961,7 @@ static func prefers_flyers(foundation: FoundationComponent) -> bool:
 
 ## Archetype counters (2026-11-02, enemy-variety pass), applied to every
 ## targeting mode through _candidates_in_range():
-##   * BALLISTIC (lobbed), QUAKE, ROLL, SWALLOW and BROOD weapons cannot hit flying monsters; HOMING/BEAM/HUNT can.
+##   * BALLISTIC (lobbed), QUAKE, ROLL, SWALLOW, BROOD and WALL weapons cannot hit flying monsters; HOMING/BEAM/HUNT can.
 ##   * A stealthed monster is only targetable while the Hero is within its
 ##     reveal radius (MonsterManager.is_revealed, the same rule the sprite fade uses)
 ##     or inside a detection tower's circle (is_detected).
@@ -2036,6 +2164,8 @@ func on_projectile_arrived(tower_id: int, target_entity_id: int, arrival_cell: V
 	if _monster_cache.has(target_entity_id):
 		var entry: Dictionary = _monster_cache[target_entity_id] as Dictionary
 		var is_armored: bool = entry["is_armored"] as bool
+		if state.weapon.spore_burst > 0.0:
+			_spored[target_entity_id] = tower_id
 		GEventBus.tower_attacked.emit.call_deferred(tower_id, target_entity_id, damage, is_siege, is_armored,
 				effect_type, effect_value, effect_duration, armor_penetration, is_crit)
 		if splash_eligible:
@@ -2169,6 +2299,8 @@ func _on_monster_cell_entered(entity_id: int, grid_cell: Vector2i, path_step_ind
 func _on_monster_died(payload: MonsterDiedEvent) -> void:
 	_monster_cache.erase(payload.entity_id)
 	_credit_kill(payload.killer_tower_id)
+	if payload.kill_source != "wave_end" and _spored.has(payload.entity_id):
+		_sprout(payload.entity_id, payload.world_position)
 	# The wave's last kill can end the wave before this runs: no spirit from it.
 	if payload.kill_source != "wave_end" and _current_phase == Phase.WAVE_ACTIVE:
 		_gather_spirit(payload.world_position)
@@ -2186,6 +2318,7 @@ func _on_monsters_died_batch(payloads: Array[MonsterDiedEvent]) -> void:
 ## Retry): forget them all so no tower keeps firing at a ghost id.
 func _on_monsters_cleared() -> void:
 	_monster_cache.clear()
+	_spored.clear()
 
 
 ## Tower veterancy damage multiplier for `rank` (1.0 at rank 0).
@@ -2247,6 +2380,7 @@ func _credit_kill(tower_id: int) -> void:
 ## longer on the grid until wave_completed eventually clears the cache.
 func _on_monster_breached(entity_id: int, _monster_id: StringName, _tier: int) -> void:
 	_monster_cache.erase(entity_id)
+	_spored.erase(entity_id)
 
 
 ## tower.md Rule 15 (SCATTER): scatter_index/last_scatter_target_id reset to
@@ -2260,6 +2394,8 @@ func _on_wave_started(_wave_number: int, _total_waves: int, _wave_difficulty: fl
 	for id: int in placed_towers:
 		var state: TowerMissionState = placed_towers[id] as TowerMissionState
 		state.scatter_index = 0
+		state.wall = null
+		state.wall_rest = 0.0
 		state.last_scatter_target_id = -1
 		state.shots_fired = 0
 		state.damage_dealt = 0.0

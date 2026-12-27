@@ -916,6 +916,20 @@ signal shadows_bound(bond: RefCounted)
 ## Emitted by: MonsterManager. Key subscribers: TowerSystem (damage tally).
 signal shadow_echoed(tower_id: int, entity_id: int, amount: float)
 
+## Boss towers: a Warden's Wall rose across the road; `wall` is a RoadWall (read
+## only). Emitted by: MonsterManager. Key subscribers: Mission Scene (its body),
+## audio.
+signal road_wall_raised(wall: RefCounted)
+
+## Boss towers: a toadstool grows where a monster with a Sporecap's spores fell;
+## `toadstool` is a Toadstool (read only). Emitted by: TowerSystem. Key
+## subscribers: Mission Scene (its body).
+signal toadstool_sprouted(toadstool: RefCounted)
+
+## Boss towers: a toadstool burst under a monster. Its tower_attacked hits follow.
+## Emitted by: TowerSystem. Key subscribers: audio.
+signal toadstool_burst(tower_id: int, at: Vector2, radius_px: float)
+
 ## An executioner tower's hit killed a weakened monster outright. The monster
 ## dies in the same frame. Emitted by: MonsterManager. Key subscribers: Mission
 ## Scene (slash and "Finished!").

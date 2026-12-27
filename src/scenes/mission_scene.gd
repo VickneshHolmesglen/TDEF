@@ -270,6 +270,7 @@ func _ready() -> void:
 	_tower_system.monster_trail_source = _monster_manager.get_monster_trail
 	_tower_system.monster_swallow_sink = _monster_manager.swallow
 	_tower_system.shadow_bind_sink = _monster_manager.bind_shadows
+	_tower_system.road_wall_sink = _monster_manager.raise_wall
 	# Between-wave boons (wave-boons spec 2026-12-07): towers read the picks;
 	# the HUD's BoonPickPanel finds it via MissionBoons.GROUP_NAME.
 	var mission_boons := MissionBoons.new()
@@ -420,6 +421,8 @@ func _ready() -> void:
 	GEventBus.tower_hatchling_sent.connect(_on_tower_hatchling_sent)
 	GEventBus.tower_hatchling_bit.connect(_on_tower_hatchling_bit)
 	GEventBus.shadows_bound.connect(_on_shadows_bound)
+	GEventBus.road_wall_raised.connect(_on_road_wall_raised)
+	GEventBus.toadstool_sprouted.connect(_on_toadstool_sprouted)
 	GEventBus.monster_finished.connect(_on_monster_finished)
 	GEventBus.elemental_reaction.connect(_on_elemental_reaction)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
@@ -521,6 +524,8 @@ func _exit_tree() -> void:
 	GEventBus.tower_hatchling_sent.disconnect(_on_tower_hatchling_sent)
 	GEventBus.tower_hatchling_bit.disconnect(_on_tower_hatchling_bit)
 	GEventBus.shadows_bound.disconnect(_on_shadows_bound)
+	GEventBus.road_wall_raised.disconnect(_on_road_wall_raised)
+	GEventBus.toadstool_sprouted.disconnect(_on_toadstool_sprouted)
 	GEventBus.monster_finished.disconnect(_on_monster_finished)
 	GEventBus.elemental_reaction.disconnect(_on_elemental_reaction)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
@@ -1095,6 +1100,28 @@ func _on_shadows_bound(bond: RefCounted) -> void:
 	fx.name = "ShadowBond"
 	_dynamic_visuals_root.add_child(fx)
 	fx.setup(bond as ShadowBond, _monster_foot_on_screen)
+
+
+## Boss towers (2026-12-27): the two heads roar and their wall bursts out of the road.
+func _on_road_wall_raised(wall: RefCounted) -> void:
+	var road_wall: RoadWall = wall as RoadWall
+	var tower_vis: TowerInstance = _tower_visuals.get(road_wall.tower_id) as TowerInstance
+	if tower_vis != null:
+		var color: Color = AttackStyle.params(AttackStyle.WALL)["flash"]
+		tower_vis.play_targeting_orientation(road_wall.at, color, road_wall.seconds)
+		tower_vis.play_attack_punch(color)
+	var fx := RoadWallVisual.new()
+	fx.name = "RoadWall"
+	_dynamic_visuals_root.add_child(fx)
+	fx.setup(road_wall, _terrain_lift, _scenery if _terrain_showing() else null)
+
+
+## Boss towers (2026-12-27): a toadstool pops up where an infected monster fell.
+func _on_toadstool_sprouted(toadstool: RefCounted) -> void:
+	var fx := ToadstoolVisual.new()
+	fx.name = "Toadstool"
+	_dynamic_visuals_root.add_child(fx)
+	fx.setup(toadstool as Toadstool, TowerSystem.TOADSTOOL_BURST_PX, _terrain_lift, _scenery if _terrain_showing() else null)
 
 
 ## Where a monster's feet are drawn on the map, Vector2.INF when it is gone.

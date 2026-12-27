@@ -664,9 +664,9 @@ static func resolve_shape_for_component(component_id: String, archetype: String)
 		return &"stonemound"
 	if "grandrally" in normalized_id or "standard" in normalized_id or "barrier" in normalized_id:
 		return &"tiered"
-	if "rally" in normalized_id or "wraithwood" in normalized_id or "miremaw" in normalized_id:
+	if "rally" in normalized_id or "wraithwood" in normalized_id or "miremaw" in normalized_id or "sporecap" in normalized_id:
 		return &"stump"
-	if "bulwark" in normalized_id or "warbreaker" in normalized_id:
+	if "bulwark" in normalized_id or "warbreaker" in normalized_id or "wardenwall" in normalized_id:
 		return &"square"
 	# "iron"/"reinforced" are this project's real, currently-shipped starter
 	# foundations (found_iron_t1, found_reinforced_t2 — both "physical"
@@ -782,7 +782,8 @@ static func _resolve_weapon_top_key(weapon_component_id: String) -> StringName:
 		return &"storm"
 	if "frost" in normalized_id:
 		return &"frost"
-	for boss_tower: String in ["headsman", "maul", "rockslide", "wraithwood", "emberwing", "miremaw", "broodnest", "gloamhart"]:
+	for boss_tower: String in ["headsman", "maul", "rockslide", "wraithwood", "emberwing", "miremaw", "broodnest", "gloamhart",
+			"wardenwall", "sporecap"]:
 		if boss_tower in normalized_id:
 			return StringName(boss_tower)
 	return &""

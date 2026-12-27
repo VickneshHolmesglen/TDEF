@@ -11,6 +11,8 @@ const ROOST: StringName = &"emberwing_roost"
 const MAW: StringName = &"mire_maw"
 const NEST: StringName = &"brood_nest"
 const BINDER: StringName = &"duskbinder"
+const WALL: StringName = &"wardens_wall"
+const CAP: StringName = &"sporecap"
 const ORIGIN: Vector2 = Vector2(1000.0, 1000.0)
 
 var _select: MissionSelect
@@ -118,7 +120,7 @@ func test_every_boss_blueprint_names_a_real_boss_has_a_model_and_its_own_branche
 		for path: StringName in TowerSpecialization.paths_for_style(TowerSpecialization.style_of(_state(blueprint.tower_id))):
 			assert_bool(TowerBranchEmblem.GLYPHS.has(path) and TowerSpecialization.PATH_COLORS.has(path)).is_true()
 			assert_str(TowerSpecialization.description(path)).not_contains("TOWER_SPEC")
-	assert_int(held.size()).is_greater_equal(8)
+	assert_int(held.size()).is_greater_equal(10)
 
 
 func test_quake_hits_everything_on_the_ground_in_range_at_full_strength() -> void:
@@ -564,3 +566,176 @@ func test_nest_shows_as_many_eggs_as_it_holds() -> void:
 	for egg: int in 10:
 		shown += int((model.find_child("Egg%d" % egg, true, false) as Node3D).visible)
 	assert_int(shown).is_equal(3)
+
+
+func test_wall_tower_strikes_what_is_pressed_and_rests_once_it_is_down() -> void:
+	var state: TowerMissionState = _state(WALL)
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	var asked: Array[int] = []
+	var wall := RoadWall.new(9, ORIGIN, Vector2.RIGHT, 3.0)
+	_ts.road_wall_sink = func(id: int, _tower: int, seconds: float) -> RoadWall:
+		asked.append(id)
+		assert_float(seconds).is_equal(3.0)
+		return wall if id == 2 else null
+	_monster(1, 0.2)
+	_monster(2, 0.3)
+	_monster(3, 0.4)  # furthest on, but it can't be held
+	_monster(4, 0.4, {"is_flying": true})
+	_ts._tick_combat(0.1)
+	assert_array(asked).is_equal([3, 2])
+	wall.pressed = [1, 2]
+	_hunt(0.8)
+	await get_tree().process_frame
+	assert_array(_hits.keys()).is_equal([1, 2])
+	assert_float(_hits[1]).is_equal_approx(24.0 * 1.6, 0.01)
+	assert_int(wall.blows).is_equal(1)
+	wall.lower()
+	_hunt(4.5)
+	assert_int(asked.size()).is_equal(2)
+	_hunt(1.0)
+	assert_int(asked.size()).is_equal(4)
+
+
+## A real manager with one monster of id 7 at the start of a straight ten-cell road.
+func _road(tier: int = 0) -> MonsterManager:
+	var manager: MonsterManager = auto_free(MonsterManager.new())
+	manager._grid = GGrid
+	var entity: MonsterEntity = _walker(manager, 7)
+	entity.resource.tier = tier
+	return manager
+
+
+func _walker(manager: MonsterManager, id: int) -> MonsterEntity:
+	var entity: MonsterEntity = auto_free(MonsterEntity.new())
+	entity.entity_id = id
+	entity.resource = MonsterResource.new()
+	entity.lifecycle_state = MonsterEntity.State.ACTIVE
+	for x: int in range(1, 11):
+		entity.current_path.append(Vector2i(x, 0))
+	entity.route_origin = GGrid.cell_to_world(Vector2i.ZERO)
+	entity.path_anchor = entity.route_origin
+	entity.scaled_speed = 2.0
+	entity.scaled_hp = 100.0
+	entity.current_hp = 100.0
+	manager._entity_lookup[id] = entity
+	manager.active_monsters.append(entity)
+	return entity
+
+
+func _walk(manager: MonsterManager, seconds: float) -> void:
+	for i: int in roundi(seconds * 60.0):
+		manager._pass3_movement(1.0 / 60.0)
+
+
+func test_wall_holds_a_monster_until_its_time_is_up_and_only_once() -> void:
+	var manager: MonsterManager = _road()
+	var entity: MonsterEntity = manager._entity_lookup[7]
+	var wall: RoadWall = manager.raise_wall(7, 9, 3.0)
+	assert_vector(wall.at).is_equal_approx(entity.path_anchor + Vector2(MonsterManager.WALL_AHEAD_PX, 0.0), Vector2.ONE)
+	_walk(manager, 2.0)
+	assert_array(wall.pressed).is_equal([7])
+	var held_at: float = wall.at.x - entity.path_anchor.x
+	assert_float(held_at).is_between(RoadWall.STANDOFF_PX, GGrid.cell_to_world(Vector2i(1, 0)).x - GGrid.cell_to_world(Vector2i.ZERO).x)
+	_walk(manager, 1.1)
+	assert_bool(wall.down).is_true()
+	assert_float(entity.path_anchor.x).is_greater(wall.at.x - held_at)
+	# What it has already been held counts: a second wall can hold it for the rest only.
+	var held: float = entity.walled_seconds
+	assert_float(held).is_greater(2.0)
+	var second: RoadWall = manager.raise_wall(7, 9, 3.0)
+	_walk(manager, 2.0)
+	assert_bool(second.down).is_false()
+	assert_float(entity.path_anchor.x).is_greater(second.at.x)
+	assert_object(manager.raise_wall(7, 9, 3.0)).is_null()
+
+
+func test_wall_lets_flyers_over_and_a_boss_smashes_it() -> void:
+	var manager: MonsterManager = _road()
+	var wall: RoadWall = manager.raise_wall(7, 9, 3.0)
+	var moth: MonsterEntity = _walker(manager, 8)
+	moth.resource.movement_type = "flying"
+	assert_bool(moth.resource.is_flying()).is_true()
+	assert_object(manager.raise_wall(8, 9, 3.0)).is_null()
+	_walk(manager, 1.0)
+	assert_float(moth.path_anchor.x).is_greater(wall.at.x)
+	assert_bool(wall.down).is_false()
+	var boss: MonsterEntity = _walker(manager, 9)
+	boss.resource.tier = 2
+	assert_object(manager.raise_wall(9, 9, 3.0)).is_null()
+	_walk(manager, 1.0)
+	assert_bool(wall.smashed).is_true()
+	assert_float(boss.path_anchor.x).is_greater(wall.at.x)
+
+
+func test_wall_only_blocks_the_road_it_stands_on() -> void:
+	var wall := RoadWall.new(9, Vector2(400.0, 200.0), Vector2.RIGHT, 3.0)
+	assert_float(wall.gap_before(Vector2(340.0, 200.0), Vector2.RIGHT)).is_equal(60.0)
+	assert_float(wall.gap_before(Vector2(460.0, 200.0), Vector2.LEFT)).is_equal(60.0)
+	assert_float(wall.gap_before(Vector2(460.0, 200.0), Vector2.RIGHT)).is_equal(-1.0)
+	assert_float(wall.gap_before(Vector2(340.0, 280.0), Vector2.RIGHT)).is_equal(-1.0)
+	assert_float(wall.gap_before(Vector2(396.0, 200.0), Vector2.RIGHT)).is_equal(-1.0)
+
+
+## Monster `id` falls where it stands, killed by nobody in particular.
+func _fell(id: int) -> void:
+	var event := MonsterDiedEvent.new()
+	event.entity_id = id
+	event.kill_source = &"hero"
+	event.world_position = _positions[id]
+	_ts._on_monster_died(event)
+
+
+func test_infected_monster_leaves_a_toadstool_that_bursts_and_infects() -> void:
+	var state: TowerMissionState = _state(CAP)
+	_ts._current_phase = TowerSystem.Phase.INTERMISSION
+	_monster(1, 0.5)
+	_monster(2, 1.9)
+	_fell(2)
+	assert_array(_ts._toadstools).is_empty()  # it never had spores on it
+	_ts.on_projectile_arrived(9, 1, Vector2i.ZERO, {"damage": 5.0, "is_siege": false, "effect_type": "",
+			"effect_value": 0.0, "effect_duration": 0.0, "armor_penetration": 0.0, "is_crit": false, "aoe_radius_cells": 0})
+	_fell(1)
+	var spot: Vector2 = _positions[1]
+	assert_int(_ts._toadstools.size()).is_equal(1)
+	var toadstool: Toadstool = _ts._toadstools[0]
+	_hunt(1.0)
+	assert_bool(toadstool.gone).is_false()
+	await get_tree().process_frame
+	_hits.clear()
+	for id: int in [3, 4, 5, 6]:
+		_monster(id, 0.5)
+	(_ts._monster_cache[6] as Dictionary)["is_flying"] = true
+	_positions[3] = spot + Vector2(Toadstool.TRIGGER_PX + 40.0, 0.0)
+	_positions[4] = spot + Vector2(0.0, TowerSystem.TOADSTOOL_BURST_PX - 2.0)
+	_positions[5] = spot + Vector2(0.0, TowerSystem.TOADSTOOL_BURST_PX + 2.0)
+	_hunt(0.1)
+	assert_bool(toadstool.gone).is_false()  # only the flyer is on it
+	_positions[3] = spot + Vector2(Toadstool.TRIGGER_PX - 2.0, 0.0)
+	_hunt(0.1)
+	assert_bool(toadstool.burst).is_true()
+	await get_tree().process_frame
+	assert_array(_hits.keys()).contains_exactly_in_any_order([3, 4, 6])
+	assert_float(_hits[3]).is_equal_approx(13.0 * 1.6 * 1.25, 0.01)
+	_fell(4)
+	_fell(5)
+	assert_int(_ts._toadstools.size()).is_equal(1)
+	assert_vector(_ts._toadstools[0].at).is_equal(_positions[4])
+	TowerSpecialization.apply(state, &"swollen_caps")
+	assert_float(state.weapon.spore_burst).is_equal_approx(2.0, 0.001)
+
+
+func test_toadstools_are_capped_and_wither_with_their_tower() -> void:
+	_state(CAP)
+	for id: int in range(1, TowerSystem.TOADSTOOL_CAP + 2):
+		_monster(id, 0.1 * id)
+		_ts._spored[id] = 9
+	var first: Toadstool = null
+	for id: int in range(1, TowerSystem.TOADSTOOL_CAP + 2):
+		_fell(id)
+		first = _ts._toadstools[0] if first == null else first
+	assert_int(_ts._toadstools.size()).is_equal(TowerSystem.TOADSTOOL_CAP)
+	assert_bool(first.gone).is_true()
+	assert_bool(first.burst).is_false()
+	_ts.placed_towers.clear()
+	_hunt(0.1)
+	assert_array(_ts._toadstools).is_empty()
