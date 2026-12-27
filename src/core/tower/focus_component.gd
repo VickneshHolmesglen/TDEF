@@ -22,6 +22,9 @@ extends Resource
 @export var detection_radius_cells: int = 0   # [0, 8]
 @export var cone_half_angle: float = 180.0    # [22.5, 180.0]
 @export var facing_direction: String = "N"    # N|NE|E|SE|S|SW|W|NW
+## Rift Obelisk (boss-blueprints spec 2026-12-27): it reaches the whole map, and
+## attack_range_cells, hills and range bonuses don't matter.
+@export var whole_map: bool = false
 @export var damaged: bool = false
 
 

@@ -10,7 +10,7 @@ extends Resource
 
 @export var weapon_damage: float = 10.0     # [8.0, 120.0]
 @export var attack_speed: float = 1.0       # [0.5, 4.0]
-@export var projectile_type: String = "BALLISTIC"  # HOMING | BALLISTIC | BEAM | AURA | QUAKE (hits all in range) | ROLL (TowerBoulder) | HUNT (TowerMoth) | SWALLOW | BROOD (TowerHatchling) | WALL (RoadWall)
+@export var projectile_type: String = "BALLISTIC"  # HOMING | BALLISTIC | BEAM | AURA | QUAKE (hits all in range) | ROLL (TowerBoulder) | HUNT (TowerMoth) | SWALLOW | BROOD (TowerHatchling) | WALL (RoadWall) | RIFT (RiftStrike)
 ## Elemental archetype — "" | fire | frost | poison | lightning | arcane
 ## (design/gdd/tower.md "Elemental sub-type color language"). Drives
 ## ProjectileVisual's VFX color AND, as of the Tower Stats System Phase 1
@@ -86,6 +86,17 @@ extends Resource
 ## leaves a toadstool where it falls, and that bursts for this share of the
 ## tower's hit. 0 = none.
 @export var spore_burst: float = 0.0        # [0.0, 3.0]
+## Prism Horn (boss-blueprints spec 2026-12-27), BEAM only: each hit on the same
+## monster adds this share to the next one, up to heat_cap; when it falls or gets
+## away, heat_kept of the heat stays for the next monster.
+@export var heat_step: float = 0.0          # [0.0, 1.0]
+@export var heat_cap: float = 0.0           # [0.0, 4.0]
+@export var heat_kept: float = 0.0          # [0.0, 1.0]
+## Rift Obelisk (boss-blueprints spec 2026-12-27), RIFT only: how many monsters one
+## attack strikes, and what each cell between tower and monster adds to the hit
+## (TowerSystem.RIFT_FAR_CELLS at most).
+@export var rift_count: int = 0             # [0, 3]
+@export var distance_step: float = 0.0      # [0.0, 0.3]
 @export var damaged: bool = false
 
 
@@ -145,6 +156,16 @@ func validate() -> bool:
 	if spore_burst < 0.0 or spore_burst > 3.0 or (spore_burst > 0.0 and projectile_type != "HOMING"):
 		push_error("[WeaponComponent] spore_burst %.2f outside [0.0, 3.0], or not on a HOMING weapon" % spore_burst)
 		valid = false
+	if heat_step < 0.0 or heat_step > 1.0 or heat_cap < 0.0 or heat_cap > 4.0 or heat_kept < 0.0 or heat_kept > 1.0 \
+			or (heat_step > 0.0) != (heat_cap > 0.0) or (heat_step > 0.0 and projectile_type != "BEAM"):
+		push_error("[WeaponComponent] heat %.2f/%.2f/%.2f out of range, or not on a BEAM weapon" % [heat_step, heat_cap, heat_kept])
+		valid = false
+	if rift_count < 0 or rift_count > 3 or (projectile_type == "RIFT") != (rift_count > 0):
+		push_error("[WeaponComponent] rift_count %d outside [0, 3], or not on a RIFT weapon only" % rift_count)
+		valid = false
+	if distance_step < 0.0 or distance_step > 0.3 or (distance_step > 0.0 and projectile_type != "RIFT"):
+		push_error("[WeaponComponent] distance_step %.2f outside [0.0, 0.3], or not on a RIFT weapon" % distance_step)
+		valid = false
 	return valid
 
 
@@ -171,6 +192,11 @@ func rule_summary() -> String:
 		return TranslationServer.translate(&"TOWER_RULE_WALL") % String.num(wall_seconds, 1)
 	if spore_burst > 0.0:
 		return TranslationServer.translate(&"TOWER_RULE_SPORES")
+	if heat_step > 0.0:
+		return TranslationServer.translate(&"TOWER_RULE_HEAT") % [roundi(heat_step * 100.0), roundi(heat_cap * 100.0)]
+	if projectile_type == "RIFT":
+		return TranslationServer.translate(&"TOWER_RULE_RIFT") % [roundi(distance_step * 100.0),
+				roundi(distance_step * TowerSystem.RIFT_FAR_CELLS * 100.0)]
 	return ""
 
 

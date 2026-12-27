@@ -977,3 +977,13 @@ TOWER_SPEC_SWOLLEN_CAPS,Swollen Caps
 TOWER_SPEC_SWOLLEN_CAPS_DESC,Toadstools burst 60% harder
 TOWER_SPEC_DRIFTING_SPORES,Drifting Spores
 TOWER_SPEC_DRIFTING_SPORES_DESC,"+40% attack speed, +1 range"
+TOWER_RULE_HEAT,"Its ray stays on one monster and burns hotter: +%d%% with every hit, up to +%d%%"
+TOWER_RULE_RIFT,"Strikes anywhere on the map. +%d%% damage per cell away, up to +%d%%"
+TOWER_SPEC_WHITE_HEAT,White Heat
+TOWER_SPEC_WHITE_HEAT_DESC,"Heats up to +300%, not +200%"
+TOWER_SPEC_AFTERGLOW,Afterglow
+TOWER_SPEC_AFTERGLOW_DESC,Keeps 60% of its heat for the next monster
+TOWER_SPEC_TWIN_RIFTS,Twin Rifts
+TOWER_SPEC_TWIN_RIFTS_DESC,"Strikes 2 monsters at once, -30% damage"
+TOWER_SPEC_LONG_FALL,Long Fall
+TOWER_SPEC_LONG_FALL_DESC,"Gains 16% per cell away, not 10%"

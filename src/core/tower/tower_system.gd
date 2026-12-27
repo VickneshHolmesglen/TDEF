@@ -111,6 +111,12 @@ const WALL_SMASH_SHARE: float = 3.0
 ## one more and its oldest withers.
 const TOADSTOOL_BURST_PX: float = 1.3 * WorldRange.CELL_PX
 const TOADSTOOL_CAP: int = 8
+## Reach of a FocusComponent.whole_map tower, in cells: farther than any map.
+const WHOLE_MAP_CELLS: int = 100
+## A Rift Obelisk's hit grows with distance up to this many cells.
+const RIFT_FAR_CELLS: float = 10.0
+## When its monster falls first, the blade takes another one this near.
+const RIFT_CATCH_PX: float = 1.0 * WorldRange.CELL_PX
 
 ## Anti-air (backlog 2026-12-15): the FoundationComponent.bonus_damage_vs_tags
 ## key every flying monster matches, whatever its archetype tag.
@@ -200,6 +206,10 @@ var road_wall_sink: Callable = Callable()
 ## Monsters with spores on them -> the Sporecap they are from.
 var _spored: Dictionary[int, int] = {}
 var _toadstools: Array[Toadstool] = []
+
+## The ray of each Prism Horn that has fired, by tower id.
+var _rays: Dictionary[int, PrismRay] = {}
+var _rift_strikes: Array[RiftStrike] = []
 
 ## DI seams — untyped so RefCounted stubs work in unit tests.
 var _grid = null
@@ -296,6 +306,8 @@ func _tick_combat(delta: float) -> void:
 	_tick_nests(delta)
 	_tick_hatchlings(delta)
 	_tick_toadstools(delta)
+	_tick_rays()
+	_tick_rifts(delta)
 	if _current_phase != Phase.WAVE_ACTIVE:
 		return
 	for id: int in placed_towers:
@@ -462,6 +474,8 @@ func set_targeting_mode(tower_id: int, mode: String) -> bool:
 	state.focus.targeting_mode = mode
 	state.scatter_index = 0
 	state.last_scatter_target_id = -1
+	if _rays.has(tower_id):
+		_drop_ray(_rays[tower_id], state)  # let it go after the monster it is now told to
 	GEventBus.tower_targeting_mode_changed.emit(tower_id, mode)
 	return true
 
@@ -1036,6 +1050,8 @@ func min_reach_cells(blueprint_id: StringName) -> int:
 ## Effective range after Shaft's range_bonus_cells, the cone bonus and the
 ## hill bonus (added last, on top of the 8-cell cap: spec 2026-11-07-3d-terrain §4.2).
 func _get_effective_range(focus: FocusComponent, shaft: ShaftComponent = null, terrain_level: int = 0) -> int:
+	if focus.whole_map:
+		return WHOLE_MAP_CELLS
 	var range_bonus: int = (shaft.range_bonus_cells if shaft != null else 0) + terrain_range_bonus(terrain_level) \
 		+ (boons.range_bonus_cells() if boons != null else 0)
 	if focus.cone_half_angle <= 30.0:
@@ -1108,7 +1124,10 @@ func _try_attack(state: TowerMissionState, ready_target: int = -1) -> bool:
 	if state.weapon.projectile_type == "SWALLOW":
 		_lash_tongue(state, target_id, is_crit)
 		return true
-	var damage: float = _hit_damage(state, entry, is_crit)
+	if state.weapon.projectile_type == "RIFT":
+		_open_rifts(state, target_id, is_crit)
+		return true
+	var damage: float = _hit_damage(state, entry, is_crit) * _burn_on(state, target_id)
 
 	var effect_type: String = state.power.effect_type
 	var effect_value: float = state.power.effect_value
@@ -1561,6 +1580,115 @@ func _burst_toadstool(toadstool: Toadstool, state: TowerMissionState) -> void:
 		_strike_plain(state, entity_id, state.weapon.spore_burst, false)
 		_spored[entity_id] = state.tower_id
 	GEventBus.toadstool_burst.emit(state.tower_id, toadstool.at, TOADSTOOL_BURST_PX)
+
+
+## The strength of a heating weapon's next hit on `target_id` (1.0 = plain, and for
+## every other weapon), which also makes the one after it stronger. Emits
+## prism_ray_lit the first time a tower fires.
+func _burn_on(state: TowerMissionState, target_id: int) -> float:
+	if state.weapon.heat_step <= 0.0:
+		return 1.0
+	var ray: PrismRay = _rays.get(state.tower_id)
+	if ray == null:
+		ray = PrismRay.new(state.tower_id)
+		_rays[state.tower_id] = ray
+		GEventBus.prism_ray_lit.emit(ray)
+	if ray.target_id != target_id:
+		_drop_ray(ray, state)
+		ray.target_id = target_id
+	ray.cap = state.weapon.heat_cap
+	var strength: float = 1.0 + ray.heat
+	ray.heat = minf(ray.heat + state.weapon.heat_step, ray.cap)
+	return strength
+
+
+## The ray goes dark and cools down to what the weapon keeps.
+func _drop_ray(ray: PrismRay, state: TowerMissionState) -> void:
+	if ray.target_id != -1:
+		ray.heat *= state.weapon.heat_kept
+	ray.target_id = -1
+
+
+## Rays let go of what fell, got away or hid, and go dark with a jammed tower.
+func _tick_rays() -> void:
+	for tower_id: int in _rays.keys():
+		var ray: PrismRay = _rays[tower_id]
+		var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+		if state == null:
+			ray.target_id = -1
+			ray.gone = true
+			_rays.erase(tower_id)
+		elif _current_phase != Phase.WAVE_ACTIVE:
+			ray.target_id = -1
+			ray.heat = 0.0
+		elif state.sabotaged_remaining > 0.0 or not _still_reaches(state, ray.target_id):
+			_drop_ray(ray, state)
+
+
+func _still_reaches(state: TowerMissionState, entity_id: int) -> bool:
+	return _monster_cache.has(entity_id) \
+			and WorldRange.within(_tower_center(state), _monster_position(entity_id), effective_range_of(state)) \
+			and can_target(state, _monster_cache[entity_id] as Dictionary, entity_id)
+
+
+## A RIFT attack (boss-blueprints spec 2026-12-27): a rift opens over the target and
+## over the next monsters along the road, rift_count in all. Emits rift_opened.
+func _open_rifts(state: TowerMissionState, target_id: int, is_crit: bool) -> void:
+	var targets: Array[int] = [target_id]
+	if state.weapon.rift_count > 1:
+		var others: Array[int] = _candidates_in_range(state)
+		others.erase(target_id)
+		others.sort_custom(func(a: int, b: int) -> bool:
+			return _monster_cache[a]["path_step_index"] > _monster_cache[b]["path_step_index"])
+		targets.append_array(others.slice(0, state.weapon.rift_count - 1))
+	_record_shot(state, target_id, 0.0)
+	for entity_id: int in targets:
+		var strike := RiftStrike.new(state.tower_id, entity_id, _monster_position(entity_id), is_crit)
+		_rift_strikes.append(strike)
+		GEventBus.rift_opened.emit(strike)
+
+
+## Blades follow their monster and land; farther from the tower they hit harder.
+func _tick_rifts(delta: float) -> void:
+	for i: int in range(_rift_strikes.size() - 1, -1, -1):
+		var strike: RiftStrike = _rift_strikes[i]
+		var state: TowerMissionState = placed_towers.get(strike.tower_id) as TowerMissionState
+		strike.age += delta
+		if _monster_cache.has(strike.target_id):
+			strike.at = _monster_position(strike.target_id)
+		if state == null:
+			strike.done = true
+		elif strike.age >= RiftStrike.FALL_SECONDS:
+			strike.done = true
+			strike.landed = true
+			var under: int = _under_blade(strike, state)
+			if under != -1:
+				_strike_plain(state, under, rift_strength(state, strike.at), strike.is_crit)
+		if strike.done:
+			_rift_strikes.remove_at(i)
+
+
+## The monster the blade was meant for, or the nearest one to where that fell.
+func _under_blade(strike: RiftStrike, state: TowerMissionState) -> int:
+	var best_id: int = -1
+	var best: float = RIFT_CATCH_PX
+	for entity_id: int in _monster_cache:
+		if not can_target(state, _monster_cache[entity_id] as Dictionary, entity_id):
+			continue
+		if entity_id == strike.target_id:
+			return entity_id
+		var away: float = strike.at.distance_to(_monster_position(entity_id))
+		if away <= best:
+			best = away
+			best_id = entity_id
+	return best_id
+
+
+## What distance makes of a Rift Obelisk's hit at `at` (1.0 = plain).
+## Example: rift_strength(state, ten cells away) -> 2.0
+func rift_strength(state: TowerMissionState, at: Vector2) -> float:
+	var cells: float = _tower_center(state).distance_to(at) / WorldRange.CELL_PX
+	return 1.0 + state.weapon.distance_step * minf(cells, RIFT_FAR_CELLS)
 
 
 ## What tied shadows pass on counts as the Duskbinder's damage.
@@ -2019,6 +2147,8 @@ func _find_target(state: TowerMissionState) -> int:
 	var doomed: int = _find_finishable_target(state)
 	if doomed != -1:
 		return doomed
+	if _rays.has(state.tower_id) and _still_reaches(state, _rays[state.tower_id].target_id):
+		return _rays[state.tower_id].target_id  # a ray stays where it is
 	return _target_for_mode(state, state.focus.targeting_mode)
 
 

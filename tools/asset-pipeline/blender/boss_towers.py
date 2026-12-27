@@ -10,7 +10,7 @@ and `Tier2`..`Tier4` detail groups. The gltfs use the kit's shared textures.
 A crown may also hold a `Slam` node, which TowerModel3D lifts and drops on
 every blow (TowerCrownMotion.slam_node), or a `Load` node, which is gone after a
 shot and grows back (TowerCrownMotion.load_node), or `Egg0`.. nodes, which
-TowerModel3D.show_parts shows one by one.
+TowerModel3D.show_parts shows one by one (`Glow0`.. on the Prism Horn).
 """
 import json
 import math
@@ -29,7 +29,7 @@ PREVIEW_DIR = ARGS[0] if ARGS else tempfile.mkdtemp()
 
 exec(open(f"{ROOT}/tools/asset-pipeline/blender/tower_kit.py").read())
 TEX_DIR = f"{PREVIEW_DIR}/textures"
-CONTAINER_NAMES = CONTAINER_NAMES + ("Slam", "Load", "WingL", "WingR", "Body") + tuple(f"Egg{k}" for k in range(10))
+CONTAINER_NAMES = CONTAINER_NAMES + ("Slam", "Load", "Spin", "WingL", "WingR", "Body") + tuple(f"Egg{k}" for k in range(10)) + tuple(f"Glow{k}" for k in range(6))
 # Colours only the boss towers use; export() ships their textures.
 PALETTE.update({
     "slime":      ((0.36, 0.56, 0.20), 0.05, 0.0, 0.35, 0.0),
@@ -49,10 +49,18 @@ PALETTE.update({
     "cap_dark":   ((0.54, 0.24, 0.15), 0.05, 0.0, 0.5, 0.0),
     "gill":       ((0.92, 0.86, 0.66), 0.04, 0.0, 0.7, 0.0),
     "spore":      ((0.78, 0.96, 0.36), 0.03, 0.0, 0.4, 0.0),
+    "geode":      ((0.25, 0.20, 0.32), 0.06, 0.0, 0.6, 0.0),
+    "prism":      ((0.28, 0.66, 0.78), 0.05, 0.0, 0.2, 0.1),
+    "prism_deep": ((0.50, 0.36, 0.82), 0.05, 0.0, 0.2, 0.1),
+    "prism_hot":  ((0.66, 0.96, 1.00), 0.02, 0.0, 0.2, 0.0),
+    "sandstone":  ((0.54, 0.46, 0.31), 0.06, 0.0, 0.8, 0.0),
+    "rift":       ((0.42, 0.40, 1.00), 0.04, 0.0, 0.3, 0.0),
+    "void":       ((0.10, 0.06, 0.24), 0.05, 0.0, 0.4, 0.0),
 })
-EMISSIVE.update({"ember": 1.2, "egg": 0.7, "gloam": 2.2, "spore": 1.4})
+EMISSIVE.update({"ember": 1.2, "egg": 0.7, "gloam": 2.2, "spore": 1.4, "prism": 0.35, "prism_deep": 0.35, "prism_hot": 1.3, "rift": 1.8, "void": 0.3})
 OWN_TEXTURES = ("slime", "slime_lite", "ember", "chitin", "brood", "egg", "shadow", "gloam", "bone",
-                "hide", "clay", "warden", "toad", "cap", "cap_dark", "gill", "spore")
+                "hide", "clay", "warden", "toad", "cap", "cap_dark", "gill", "spore",
+                "geode", "prism", "prism_deep", "prism_hot", "sandstone", "rift", "void")
 
 
 def plate(name, outline, thickness, mat, parent, loc=(0, 0, 0), tilt=0.0):
@@ -652,10 +660,103 @@ def build_toadstool(x=0.0):
     return root
 
 
+def shard(name, foot, tip, wide, mat, parent):
+    """A six-sided crystal from `foot` to its point at `tip`."""
+    foot, tip = Vector(foot), Vector(tip)
+    waist = foot.lerp(tip, 0.62)
+    limb(name, foot, waist, wide * 0.8, wide, mat, parent, verts=6)
+    limb(f"{name}_tip", foot.lerp(tip, 0.61), tip, wide, 0.002, mat, parent, verts=6)
+
+
+def build_weapon_prismhorn(x=0.0):
+    """The Prismhorn's head on a geode: one great crystal horn over the front, a crown of crystals behind it."""
+    root = _root("weapon_prismhorn")
+    crown = empty("Crown", root)
+    rng = random.Random(8)
+    n, r = 10, 0.5
+    prism("rim", n, r * 1.03, 0.0, 0.05, "brass", crown)
+    prism("deck", n, r, 0.04, 0.06, "stone_dark", crown)
+    lump("neck", (0, 0.16, 0.2), 0.32, "geode", crown, rng, 0.08, 0.7)
+    lump("head", (0, -0.1, 0.3), 0.27, "geode", crown, rng, 0.05, 0.75)
+    lump("brow", (0, -0.24, 0.35), 0.15, "geode", crown, rng, 0.04, 0.6)
+    for side in (-1, 1):
+        limb(f"jaw{side}a", (side * 0.13, -0.26, 0.2), (side * 0.2, -0.45, 0.17), 0.055, 0.045, "geode", crown, verts=6)
+        limb(f"jaw{side}b", (side * 0.2, -0.45, 0.17), (side * 0.07, -0.57, 0.16), 0.045, 0.004, "bone", crown, verts=6)
+        for k, (ex, ey, ez, size) in enumerate(((0.17, -0.3, 0.33, 0.05), (0.23, -0.2, 0.36, 0.036))):
+            lump(f"eye{side}{k}", (side * ex, ey, ez), size, "prism_hot", crown, rng, 0.0)
+        limb(f"seam{side}", (side * 0.12, 0.02, 0.485), (side * 0.27, 0.2, 0.36), 0.016, 0.01, "prism", crown, verts=5)
+    # The horn, tilted up over the road, in a collar of gold.
+    horn_foot, horn_tip = Vector((0, -0.16, 0.4)), Vector((0, -0.3, 1.22))
+    limb("collar", horn_foot, horn_foot.lerp(horn_tip, 0.14), 0.145, 0.125, "gold", crown, verts=8)
+    shard("horn", horn_foot, horn_tip, 0.115, "prism", crown)
+    # Six crystals round the back; each has a white-hot twin that TowerModel3D shows with the heat.
+    places = (((-0.12, 0.1, 0.36), (-0.2, 0.17, 0.98), 0.085), ((0.13, 0.12, 0.36), (0.2, 0.2, 0.9), 0.08),
+              ((-0.24, 0.16, 0.28), (-0.46, 0.24, 0.72), 0.07), ((0.25, 0.14, 0.28), (0.47, 0.2, 0.68), 0.068),
+              ((-0.02, 0.28, 0.3), (0.0, 0.42, 1.08), 0.09), ((0.0, 0.02, 0.42), (0.02, 0.06, 0.82), 0.06))
+    for k, (foot, tip, wide) in enumerate(places):
+        shard(f"crystal{k}", foot, tip, wide, "prism_deep" if k in (1, 2, 4) else "prism", crown)
+        glow = empty(f"Glow{k}", crown, foot)
+        shard(f"glow{k}", (0, 0, 0), tuple((Vector(tip) - Vector(foot)) * 1.05), wide * 1.14, "prism_hot", glow)
+    for k in range(9):
+        a = 0.2 + k * 0.35
+        at = Vector((math.cos(a) * 0.4, math.sin(a) * 0.4, 0.09))
+        shard(f"small{k}", at, at + Vector((math.cos(a) * 0.08, math.sin(a) * 0.08, rng.uniform(0.12, 0.22))), 0.032,
+              ("prism", "prism_deep")[k % 2], crown)
+    _weapon_tiers(crown, n, r, 0.1)
+    root.location.x = x
+    return root
+
+
+def build_weapon_riftsentinel(x=0.0):
+    """The Rift Sentinel's gate: a broken stone ring round a rift, between two obelisks, shards circling over it."""
+    root = _root("weapon_riftsentinel")
+    crown = empty("Crown", root)
+    rng = random.Random(21)
+    n, r = 8, 0.5
+    prism("rim", n, r * 1.03, 0.0, 0.05, "gold", crown)
+    prism("deck", n, r, 0.04, 0.06, "sandstone", crown)
+    prism("step", n, r * 0.7, 0.09, 0.05, "sandstone", crown)
+    middle, lean = Vector((0, 0.06, 0.58)), -0.3  # leans back to face the high camera
+    turn = lambda a, out, y=0.0: middle + Vector((
+        math.cos(a) * out, y * math.cos(lean) - math.sin(a) * out * math.sin(lean), y * math.sin(lean) + math.sin(a) * out * math.cos(lean)))
+    disc = [(math.cos(k * math.tau / 20) * 0.33, math.sin(k * math.tau / 20) * 0.33) for k in range(20)]
+    plate("rift", disc, 0.03, "void", crown, tuple(middle), lean)
+    for k in range(3):  # a swirl of light in it
+        for j in range(7):
+            a, out = k * math.tau / 3 + j * 0.42, 0.29 - j * 0.04
+            b, out2 = a + 0.42, out - 0.04
+            limb(f"swirl{k}{j}", turn(a, out, -0.03), turn(b, out2, -0.03), 0.026 - j * 0.0025, 0.0235 - j * 0.0025, "rift", crown, verts=5)
+    for k in range(12):  # the ring; two stones at the top right are missing
+        if k in (1, 2):
+            continue
+        a = k * math.tau / 12 + math.tau / 24
+        limb(f"stone{k}", turn(a - 0.235, 0.42), turn(a + 0.235, 0.42), 0.092, 0.092, "sandstone", crown, verts=6)
+        if k % 3 == 0:
+            limb(f"band{k}", turn(a - 0.06, 0.42), turn(a + 0.06, 0.42), 0.106, 0.106, "gold", crown, verts=6)
+        else:
+            lump(f"rune{k}", tuple(turn(a, 0.42, -0.088)), 0.026, "rift", crown, rng, 0.0)
+    for side in (-1, 1):
+        foot = Vector((side * 0.42, -0.1, 0.08))
+        limb(f"obelisk{side}", foot, foot + Vector((0, 0, 0.5)), 0.085, 0.06, "sandstone", crown, verts=4)
+        limb(f"cap{side}", foot + Vector((0, 0, 0.5)), foot + Vector((0, 0, 0.62)), 0.066, 0.002, "gold", crown, verts=4)
+        limb(f"glyph{side}", foot + Vector((0, -0.062, 0.12)), foot + Vector((0, -0.05, 0.4)), 0.016, 0.013, "rift", crown, verts=4)
+    spin = empty("Spin", crown, (0, 0.06, 0.0))
+    for k in range(5):  # what is left of the missing stones, and crystals off its back
+        a = k * math.tau / 5
+        at = Vector((math.cos(a) * 0.36, math.sin(a) * 0.36, 1.16 + 0.08 * (k % 2)))
+        if k % 2:
+            lump(f"debris{k}", tuple(at), 0.07, "sandstone", spin, rng, 0.2)
+        else:
+            shard(f"crystal{k}", at - Vector((0, 0, 0.11)), at + Vector((0, 0, 0.13)), 0.05, "rift", spin)
+    _weapon_tiers(crown, n, r, 0.1)
+    root.location.x = x
+    return root
+
+
 def export(root):
     name = root.name
     for group in root.children_recursive:  # preview the tier the towers ship at
-        if group.name in ("Tier3", "Tier4"):
+        if group.name in ("Tier3", "Tier4") or group.name.startswith("Glow"):
             for c in group.children_recursive:
                 c.hide_render = True
     render_piece(root, f"{PREVIEW_DIR}/{name}.png", None, CAMERA_PITCH_DEG, -20.0)
@@ -676,7 +777,8 @@ def export(root):
 
 for builder in (build_weapon_headsman, build_weapon_maul, build_weapon_rockslide, build_weapon_wraithwood,
                 build_weapon_emberwing, build_ember_moth, build_weapon_miremaw, build_weapon_broodnest,
-                build_weapon_gloamhart, build_weapon_wardenwall, build_road_wall, build_weapon_sporecap, build_toadstool):
+                build_weapon_gloamhart, build_weapon_wardenwall, build_road_wall, build_weapon_sporecap, build_toadstool,
+                build_weapon_prismhorn, build_weapon_riftsentinel):
     if ARGS[1:] and builder.__name__.rsplit("_", 1)[1] not in ARGS[1:]:
         continue
     clear_scene_objects()

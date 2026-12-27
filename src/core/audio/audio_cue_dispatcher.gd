@@ -574,6 +574,7 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.shadows_bound, func(_a: RefCounted) -> void: dispatch_cue(&"shadows_bound"))
 	_wire(GEventBus.road_wall_raised, func(_a: RefCounted) -> void: dispatch_cue(&"road_wall_raised"))
 	_wire(GEventBus.toadstool_burst, func(_a: int, _b: Vector2, _c: float) -> void: dispatch_cue(&"toadstool_burst"))
+	_wire(GEventBus.rift_opened, func(_a: RefCounted) -> void: dispatch_cue(&"rift_opened"))
 	_wire(GEventBus.tower_specialized, func(tower_id: int, _b: StringName) -> void:
 			_dispatch_spatial(&"tower_specialized", _tower_cells.get(tower_id, _hero_cell)))
 	_wire(GEventBus.tower_repaired, func(tower_id: int, _b: float, current_hp: float, max_hp: float) -> void:

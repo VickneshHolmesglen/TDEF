@@ -40,6 +40,8 @@ const STYLE_PATHS: Dictionary[StringName, Array] = {
 	AttackStyle.SHADOW: [&"long_shadows", &"deep_dusk"],
 	AttackStyle.WALL: [&"long_watch", &"iron_teeth"],
 	AttackStyle.SPORE: [&"swollen_caps", &"drifting_spores"],
+	AttackStyle.RAY: [&"white_heat", &"afterglow"],
+	AttackStyle.RIFT: [&"twin_rifts", &"long_fall"],
 }
 
 ## path -> edits. Names and descriptions: TOWER_SPEC_<ID> / TOWER_SPEC_<ID>_DESC.
@@ -91,6 +93,12 @@ const PATH_EDITS: Dictionary[StringName, Array] = {
 	# Spores: heavier bursts, or spores on more monsters sooner.
 	&"swollen_caps": [{"stat": "spore_burst", "add": 0.75, "max": 3.0}],
 	&"drifting_spores": [{"stat": "attack_speed", "mul": 1.4}, {"stat": "range", "add": 1}],
+	# Ray: hotter on one monster, or still hot when it moves on.
+	&"white_heat": [{"stat": "heat_cap", "add": 1.0, "max": 4.0}],
+	&"afterglow": [{"stat": "heat_kept", "add": 0.6, "max": 1.0}],
+	# Rift: two blades at once, or one that gains more from afar.
+	&"twin_rifts": [{"stat": "rift_count", "add": 1, "max": 3}, {"stat": "weapon_damage", "mul": 0.7}],
+	&"long_fall": [{"stat": "distance_step", "add": 0.06, "max": 0.3}],
 }
 
 
@@ -112,6 +120,8 @@ const PATH_COLORS: Dictionary[StringName, Color] = {
 	&"long_shadows": Color(0.42, 0.36, 0.78), &"deep_dusk": Color(0.42, 0.88, 0.78),
 	&"long_watch": Color(0.36, 0.56, 0.9), &"iron_teeth": Color(0.72, 0.7, 0.66),
 	&"swollen_caps": Color(0.88, 0.42, 0.2), &"drifting_spores": Color(0.78, 0.94, 0.38),
+	&"white_heat": Color(0.96, 0.98, 1.0), &"afterglow": Color(0.4, 0.86, 0.94),
+	&"twin_rifts": Color(0.62, 0.46, 1.0), &"long_fall": Color(0.92, 0.72, 0.34),
 }
 
 ## The style a placed tower specialises under: SUPPORT for AURA weapons,

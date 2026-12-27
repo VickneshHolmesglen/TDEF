@@ -930,6 +930,15 @@ signal toadstool_sprouted(toadstool: RefCounted)
 ## Emitted by: TowerSystem. Key subscribers: audio.
 signal toadstool_burst(tower_id: int, at: Vector2, radius_px: float)
 
+## Boss towers: a Prism Horn fired for the first time; `ray` is its PrismRay (read
+## only), which it keeps. Emitted by: TowerSystem. Key subscribers: Mission Scene.
+signal prism_ray_lit(ray: RefCounted)
+
+## Boss towers: a rift opened over a monster; `strike` is a RiftStrike (read only).
+## Its tower_attacked follows when the blade lands. Emitted by: TowerSystem. Key
+## subscribers: Mission Scene (the rift and the blade), audio.
+signal rift_opened(strike: RefCounted)
+
 ## An executioner tower's hit killed a weakened monster outright. The monster
 ## dies in the same frame. Emitted by: MonsterManager. Key subscribers: Mission
 ## Scene (slash and "Finished!").

@@ -157,6 +157,7 @@ func build_parts(base_shape: StringName, shaft_shape: StringName, crown_key: Str
 	_aim.z_stretch = z_stretch
 	_apply_layers(self)
 	set_tier(tier)
+	show_parts("Glow", 0)  # a Prism Horn starts cold
 	_apply_yaw(0.0)
 
 

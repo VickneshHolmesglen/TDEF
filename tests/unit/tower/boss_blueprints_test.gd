@@ -13,6 +13,8 @@ const NEST: StringName = &"brood_nest"
 const BINDER: StringName = &"duskbinder"
 const WALL: StringName = &"wardens_wall"
 const CAP: StringName = &"sporecap"
+const HORN: StringName = &"prism_horn"
+const OBELISK: StringName = &"rift_obelisk"
 const ORIGIN: Vector2 = Vector2(1000.0, 1000.0)
 
 var _select: MissionSelect
@@ -120,7 +122,7 @@ func test_every_boss_blueprint_names_a_real_boss_has_a_model_and_its_own_branche
 		for path: StringName in TowerSpecialization.paths_for_style(TowerSpecialization.style_of(_state(blueprint.tower_id))):
 			assert_bool(TowerBranchEmblem.GLYPHS.has(path) and TowerSpecialization.PATH_COLORS.has(path)).is_true()
 			assert_str(TowerSpecialization.description(path)).not_contains("TOWER_SPEC")
-	assert_int(held.size()).is_greater_equal(10)
+	assert_int(held.size()).is_equal(bosses.size())
 
 
 func test_quake_hits_everything_on_the_ground_in_range_at_full_strength() -> void:
@@ -752,3 +754,130 @@ func test_toadstools_are_capped_and_wither_with_their_tower() -> void:
 	_ts.placed_towers.clear()
 	_hunt(0.1)
 	assert_array(_ts._toadstools).is_empty()
+
+
+## Fires once and returns what `id` lost to it.
+func _burn(state: TowerMissionState, id: int) -> float:
+	_hits.erase(id)
+	_ts._try_attack(state)
+	await get_tree().process_frame
+	return _hits.get(id, 0.0)
+
+
+func test_prism_ray_heats_up_on_one_monster_and_starts_cold_on_the_next() -> void:
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	var state: TowerMissionState = _state(HORN)
+	var plain: float = 8.0 * 1.6
+	_monster(1, 0.5)
+	assert_float(await _burn(state, 1)).is_equal_approx(plain, 0.01)
+	assert_float(await _burn(state, 1)).is_equal_approx(plain * 1.25, 0.01)
+	_monster(2, 0.5)  # further along the road, but the ray stays where it is
+	assert_float(await _burn(state, 1)).is_equal_approx(plain * 1.5, 0.01)
+	for i: int in 10:
+		_ts._try_attack(state)
+	assert_float(await _burn(state, 1)).is_equal_approx(plain * 3.0, 0.01)
+	_ts._monster_cache.erase(1)
+	_ts._tick_rays()
+	assert_float(await _burn(state, 2)).is_equal_approx(plain, 0.01)
+
+
+func test_afterglow_keeps_heat_once_and_a_new_aim_or_a_new_wave_lets_go() -> void:
+	_ts._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	var state: TowerMissionState = _state(HORN)
+	TowerSpecialization.apply(state, &"afterglow")
+	_monster(1, 0.5)
+	for i: int in 9:
+		_ts._try_attack(state)
+	var ray: PrismRay = _ts._rays[9]
+	assert_float(ray.glow()).is_equal(1.0)
+	_ts._monster_cache.erase(1)
+	for i: int in 5:
+		_ts._tick_rays()
+	assert_float(ray.heat).is_equal_approx(1.2, 0.001)
+	assert_int(ray.target_id).is_equal(-1)
+	_monster(3, 0.3)
+	_monster(4, 0.6)
+	_ts._try_attack(state)
+	assert_int(ray.target_id).is_equal(4)
+	_ts.set_targeting_mode(9, "CLOSEST_TO_TOWER")
+	assert_int(_ts._find_target(state)).is_equal(3)
+	_ts._current_phase = TowerSystem.Phase.INTERMISSION
+	_ts._tick_rays()
+	assert_float(ray.heat).is_equal(0.0)
+	_ts.placed_towers.erase(9)
+	_ts._tick_rays()
+	assert_bool(ray.gone).is_true()
+	assert_dict(_ts._rays).is_empty()
+
+
+## Runs the rifts until every blade is down.
+func _fall_through() -> void:
+	_ts._tick_rifts(RiftStrike.FALL_SECONDS * 0.6)
+	_ts._tick_rifts(RiftStrike.FALL_SECONDS * 0.6)
+	await get_tree().process_frame
+
+
+func test_rift_reaches_the_whole_map_and_hits_harder_from_afar() -> void:
+	var state: TowerMissionState = _state(OBELISK)
+	var plain: float = 14.0 * 1.6
+	_monster(1, 0.0)
+	_positions[1] = ORIGIN + Vector2(5.0 * WorldRange.CELL_PX, 0.0)
+	_ts._try_attack(state)
+	assert_dict(_hits).is_empty()  # the blade is still falling
+	await _fall_through()
+	assert_float(_hits[1]).is_equal_approx(plain * 1.5, 0.01)
+	_positions[1] = ORIGIN + Vector2(0.0, 30.0 * WorldRange.CELL_PX)
+	_ts._try_attack(state)
+	await _fall_through()
+	assert_float(_hits[1]).is_equal_approx(plain * 2.0, 0.01)
+	assert_int(state.shots_fired).is_equal(2)
+	assert_float(state.damage_dealt).is_equal_approx(plain * 3.5, 0.01)
+
+
+func test_blade_takes_the_next_monster_when_its_own_falls_and_goes_with_its_tower() -> void:
+	var state: TowerMissionState = _state(OBELISK)
+	for id: int in [1, 2, 3]:
+		_monster(id, 0.0)
+	_positions[3] = ORIGIN + Vector2(700.0, 0.0)
+	_positions[2] = _positions[3] + Vector2(40.0, 0.0)
+	_ts._try_attack(state)
+	_ts._monster_cache.erase(3)
+	await _fall_through()
+	assert_array(_hits.keys()).is_equal([2])
+	TowerSpecialization.apply(state, &"twin_rifts")
+	_hits.clear()
+	_ts._try_attack(state)
+	assert_int(_ts._rift_strikes.size()).is_equal(2)
+	await _fall_through()
+	assert_array(_hits.keys()).contains_exactly_in_any_order([1, 2])
+	_hits.clear()
+	_ts._try_attack(state)
+	_ts.placed_towers.erase(9)
+	await _fall_through()
+	assert_dict(_hits).is_empty()
+	assert_array(_ts._rift_strikes).is_empty()
+
+
+func test_ray_grows_wide_and_lights_the_horn_and_the_blade_falls_in_time() -> void:
+	var ray := PrismRay.new(9)
+	ray.cap = 2.0
+	var beam: PrismRayVisual = auto_free(PrismRayVisual.new())
+	beam.setup(ray, Vector2.ZERO, func(_id: int) -> Vector2: return Vector2(100.0, 0.0))
+	assert_int(beam.lit_parts()).is_equal(0)
+	assert_float(beam.width()).is_equal(PrismRayVisual.THIN_PX)
+	ray.heat = 2.0
+	assert_int(beam.lit_parts()).is_equal(PrismRayVisual.GLOW_PARTS)
+	assert_float(beam.width()).is_equal(PrismRayVisual.BROAD_PX)
+	var model: TowerModel3D = auto_free(TowerModel3D.new())
+	add_child(model)
+	model.build(&"stonemound", &"prismhorn", 2, 1.0, 1)
+	var last: Node3D = model.find_child("Glow%d" % (PrismRayVisual.GLOW_PARTS - 1), true, false) as Node3D
+	assert_bool(last.visible).is_false()
+	model.show_parts("Glow", PrismRayVisual.GLOW_PARTS)
+	assert_bool(last.visible).is_true()
+	var strike := RiftStrike.new(9, 1, Vector2.ZERO, false)
+	var blade: RiftStrikeVisual = auto_free(RiftStrikeVisual.new())
+	blade.setup(strike, Callable())
+	assert_float(blade.fallen()).is_equal(0.0)
+	strike.age = RiftStrike.FALL_SECONDS
+	assert_float(blade.fallen()).is_equal_approx(1.0, 0.001)

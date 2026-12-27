@@ -1266,6 +1266,8 @@ func _on_tower_button_pressed(blueprint_id: StringName) -> void:
 ## zone (Focus.min_range_cells).
 ## Example: PlanningCluster.range_text(focus) -> "3-7 cells"
 static func range_text(focus: FocusComponent) -> String:
+	if focus.whole_map:
+		return "whole map"
 	if focus.min_range_cells > 0:
 		return "%d-%d cells" % [focus.min_range_cells, focus.attack_range_cells]
 	return "%d cells" % focus.attack_range_cells

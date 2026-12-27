@@ -427,6 +427,8 @@ func _ready() -> void:
 	GEventBus.shadows_bound.connect(_on_shadows_bound)
 	GEventBus.road_wall_raised.connect(_on_road_wall_raised)
 	GEventBus.toadstool_sprouted.connect(_on_toadstool_sprouted)
+	GEventBus.prism_ray_lit.connect(_on_prism_ray_lit)
+	GEventBus.rift_opened.connect(_on_rift_opened)
 	GEventBus.monster_finished.connect(_on_monster_finished)
 	GEventBus.elemental_reaction.connect(_on_elemental_reaction)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
@@ -530,6 +532,8 @@ func _exit_tree() -> void:
 	GEventBus.shadows_bound.disconnect(_on_shadows_bound)
 	GEventBus.road_wall_raised.disconnect(_on_road_wall_raised)
 	GEventBus.toadstool_sprouted.disconnect(_on_toadstool_sprouted)
+	GEventBus.prism_ray_lit.disconnect(_on_prism_ray_lit)
+	GEventBus.rift_opened.disconnect(_on_rift_opened)
 	GEventBus.monster_finished.disconnect(_on_monster_finished)
 	GEventBus.elemental_reaction.disconnect(_on_elemental_reaction)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
@@ -901,6 +905,10 @@ func _on_tower_projectile_fired(tower_id: int, target_monster_id: int, is_armore
 	# (upper part of the tower's on-screen bounds) with a style muzzle flash.
 	var style: StringName = AttackStyle.resolve(state.foundation.archetype, state.foundation.tier,
 			state.weapon.component_id)
+	if style == AttackStyle.RAY:  # PrismRayVisual draws it
+		tower_vis.play_targeting_orientation(target.global_position, AttackStyle.params(style)["flash"],
+				1.0 / state.weapon.attack_speed, target)
+		return
 	var muzzle: Vector2 = tower_vis.global_position - Vector2(0.0, _muzzle_height(tower_vis))
 	var projectile: ProjectileVisual = ProjectileVisualScene.instantiate()
 	_dynamic_visuals_root.add_child(projectile)
@@ -1126,6 +1134,30 @@ func _on_toadstool_sprouted(toadstool: RefCounted) -> void:
 	fx.name = "Toadstool"
 	_dynamic_visuals_root.add_child(fx)
 	fx.setup(toadstool as Toadstool, TowerSystem.TOADSTOOL_BURST_PX, _terrain_lift, _scenery if _terrain_showing() else null)
+
+
+## Boss towers (2026-12-28): the Prism Horn's ray, from its horn to its monster.
+func _on_prism_ray_lit(ray: RefCounted) -> void:
+	var prism: PrismRay = ray as PrismRay
+	var tower_vis: TowerInstance = _tower_visuals.get(prism.tower_id) as TowerInstance
+	if tower_vis == null:
+		return
+	var fx := PrismRayVisual.new()
+	fx.name = "PrismRay"
+	_dynamic_visuals_root.add_child(fx)
+	fx.setup(prism, tower_vis.position - Vector2(0.0, _muzzle_height(tower_vis)), _monster_foot_on_screen, tower_vis.get_model_3d())
+
+
+## Boss towers (2026-12-28): a rift opens over a monster and drops a stone blade.
+func _on_rift_opened(strike: RefCounted) -> void:
+	var rift: RiftStrike = strike as RiftStrike
+	var tower_vis: TowerInstance = _tower_visuals.get(rift.tower_id) as TowerInstance
+	if tower_vis != null:
+		tower_vis.play_attack_punch(AttackStyle.params(AttackStyle.RIFT)["flash"])
+	var fx := RiftStrikeVisual.new()
+	fx.name = "RiftStrike"
+	_dynamic_visuals_root.add_child(fx)
+	fx.setup(rift, _terrain_lift)
 
 
 ## Where a monster's feet are drawn on the map, Vector2.INF when it is gone.
@@ -2173,6 +2205,8 @@ func _update_range_overlay(center: Vector2, lift: float, valid: bool) -> void:
 	for tower_id: int in _tower_system.placed_towers:
 		var state: TowerMissionState = _tower_system.placed_towers[tower_id] as TowerMissionState
 		var vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+		if reach >= TowerSystem.WHOLE_MAP_CELLS or state.focus != null and state.focus.whole_map:
+			continue  # the whole map overlaps with everything
 		others.append({
 			"center": vis.position if vis != null else state.world_position,
 			"radius": WorldRange.radius_px(_tower_system.reach_cells_of(state)),
