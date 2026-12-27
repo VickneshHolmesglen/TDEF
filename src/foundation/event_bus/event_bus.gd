@@ -461,6 +461,15 @@ signal bounty_completed(bounty_id: StringName)
 ## subscribers: audio.
 signal bounty_collected(bounty_id: StringName)
 
+## The travelling merchant (travelling-merchant spec 2026-12-28) rolled into the
+## Sanctuary with a new stall. Emitted by: TravellingMerchant, as a mission ends. Key
+## subscribers: Mission Outcome screen.
+signal merchant_arrived()
+
+## He sold `item_id`, or traded it for the player's materials. Emitted by:
+## TravellingMerchant. Key subscribers: audio.
+signal merchant_dealt(item_id: StringName)
+
 ## Achievements (achievements spec 2026-12-26): a medal was won and waits in the
 ## Castle. `medal`: 0 bronze, 1 silver, 2 gold. Emitted by: Achievements, not for
 ## medals an older save already deserves on load. Key subscribers: MissionHud

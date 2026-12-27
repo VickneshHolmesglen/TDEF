@@ -1284,7 +1284,8 @@ func can_exchange(costs: Dictionary, output: ItemDefinitionResource, quantity: i
 ## No signals between the preflight and committing all slot changes. This
 ## prevents a listener from taking the last output slot during item_removed.
 func exchange(costs: Dictionary, output: ItemDefinitionResource, quantity: int,
-		stats: Dictionary[StringName, float] = {}, rune_slots: int = 0, gold: int = 0) -> bool:
+		stats: Dictionary[StringName, float] = {}, rune_slots: int = 0, gold: int = 0,
+		gold_source: StringName = &"forge_craft") -> bool:
 	var payment: RecipePayment = plan_payment(costs)
 	if not payment.valid or output == null or quantity <= 0 or gold < 0 or not GSanctuaryGold.can_afford(gold):
 		return false
@@ -1298,7 +1299,7 @@ func exchange(costs: Dictionary, output: ItemDefinitionResource, quantity: int,
 	else:
 		add_stackable(output, quantity, false)
 	if gold > 0:
-		GSanctuaryGold.spend(gold, &"forge_craft")
+		GSanctuaryGold.spend(gold, gold_source)
 	_notify_debits(payment, removed)
 	GEventBus.item_added.emit(String(output.item_id), String(output.item_type), quantity)
 	return true

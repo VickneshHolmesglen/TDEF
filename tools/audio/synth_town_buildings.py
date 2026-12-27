@@ -4,6 +4,7 @@ One short sound per building, town_building_<id>.wav:
 castle (brass fanfare), seers_tower (chimes), armoury (rattling steel),
 blacksmith (three anvil blows), training_hall (sword clash), menagerie
 (chirps, wings and a small growl), keep (a stone block thudding home).
+merchant (2026-12-28): a hand bell rung twice and a purse of coins shaken.
 And two for the Trophy Court (2026-12-27): town_trophy_raised (a statue lands
 on its plinth and rings) and town_trophy_woken (metal cracks and a beast roars).
 
@@ -121,6 +122,16 @@ def keep(rng: np.random.Generator) -> np.ndarray:
     return out + 0.25 * hiss(t, 0.05, 1500, 5000, 0.25, rng)
 
 
+def merchant(rng: np.random.Generator) -> np.ndarray:
+    t = timeline(1.2)
+    out = np.zeros_like(t)
+    for start, level in ((0.0, 1.0), (0.17, 0.8), (0.3, 0.45)):
+        out += level * (0.5 * metal(t, start, 1180.0, 0.3) + 0.3 * metal(t, start, 1770.0, 0.2))
+    for start in np.sort(rng.uniform(0.42, 0.8, 9)):
+        out += 0.28 * metal(t, start, rng.uniform(2600, 4200), 0.05)
+    return out
+
+
 def raised(rng: np.random.Generator) -> np.ndarray:
     t = timeline(1.4)
     out = 1.4 * knock(t, 0.0, 150, 42, 0.18, rng) + 0.7 * hiss(t, 0.0, 200, 1500, 0.08, rng)
@@ -147,3 +158,4 @@ if __name__ == "__main__":
         finish(build(np.random.default_rng(20261226 + index)), f"{OUT_DIR}/town_building_{build.__name__}.wav")
     for index, build in enumerate((raised, woken)):
         finish(build(np.random.default_rng(20261234 + index)), f"{OUT_DIR}/town_trophy_{build.__name__}.wav")
+    finish(merchant(np.random.default_rng(20261228)), f"{OUT_DIR}/town_building_merchant.wav")

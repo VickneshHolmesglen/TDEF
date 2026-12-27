@@ -182,6 +182,28 @@ def elder_props(arm):
                                     ellipsoid(0.12, -0.33, 1.44, 0.05, 0.05, 0.06, WOOD)))
 
 
+def merchant_props(arm):
+    """The travelling merchant: big, feathered hat, moustache, long coat, a pack taller than his head."""
+    face(arm, 1, 1)
+    hair(arm, 1, 0.95, "#8d8478")
+    skirt(arm, 1, "#7a3560", hem=0.29, foot=0.3, trim=STRAW)
+    on_bone(arm, "head", lambda: (
+        prism(-0.01, 0, 1.55, 0.25, 0.27, 0.03, "#3f7a3a", n=20, smooth=True),
+        prism(-0.02, 0, 1.57, 0.15, 0.11, 0.16, "#3f7a3a", n=16, smooth=True),
+        prism(-0.02, 0, 1.575, 0.158, 0.152, 0.04, STRAW, n=16, smooth=True),
+        limb((-0.03, 0.14, 1.6), (-0.2, 0.22, 1.9), 0.03, 0.045, "#e0582f"),
+        limb((0.155, 0.01, 1.4), (0.13, 0.14, 1.41), 0.032, 0.012, "#a89c8c"),
+        limb((0.155, -0.01, 1.4), (0.13, -0.14, 1.41), 0.032, 0.012, "#a89c8c")))
+    on_bone(arm, "chest", lambda: (
+        ellipsoid(0.01, 0, 1.27, 0.13, 0.15, 0.06, "#e0b04a"),
+        box(-0.27, 0, 1.0, 0.24, 0.4, 0.5, "#8a5a33"),
+        limb((-0.27, -0.27, 1.57), (-0.27, 0.27, 1.57), 0.085, 0.085, "#b8462f"),
+        limb((-0.27, -0.29, 1.0), (-0.27, 0.29, 1.0), 0.07, 0.07, "#4f7f9a"),
+        ellipsoid(-0.25, 0.26, 1.24, 0.07, 0.05, 0.08, "#c98a3a")))
+    on_bone(arm, "hips", lambda: (prism(0, 0, 0.8, 0.215, 0.215, 0.06, BOOT, n=16),
+                                  ellipsoid(0.1, 0.18, 0.74, 0.05, 0.05, 0.07, STRAW)))
+
+
 KID, KID_HEAD = 0.66, 1.4
 
 
@@ -233,6 +255,8 @@ _add("villager_smith", townsfolk(girth=1.2), clothes(1, "#8a8f96", "#4a4038", SK
      stroll(0.5, 0.3, {"upper_arm.R": 0.1}))
 _add("villager_elder", ADULT, clothes(1, "#5d6f86", "#46566b"), elder_props,
      stroll(0.25, 0.2, {"upper_arm.R": 0.0, "forearm.R": 0.0}, lean=0.12), skin=SKIN_OLD)
+_add("villager_merchant", townsfolk(girth=1.25), clothes(1, "#7a3560", "#4a4038", "#e6d9bd"), merchant_props,
+     stroll(0.4, 0.35, lean=0.04))
 _add("villager_boy", townsfolk(KID, KID_HEAD), clothes(KID, "#4d86b8", "#7a5a38"), boy_props, stroll(0.7, 0.8), k=KID)
 _add("villager_girl", townsfolk(KID, KID_HEAD), clothes(KID, "#d9912f", "#d9912f", LINEN), girl_props,
      stroll(0.55, 0.7), k=KID)

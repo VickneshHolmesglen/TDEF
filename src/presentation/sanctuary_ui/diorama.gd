@@ -144,6 +144,9 @@ var _town_info_label: Label = null
 ## no progress of its own: it opens a panel over the town.
 var _bounty_view: BountyBoardView = null
 var _bounty_panel: BountyPanel = null
+## The travelling merchant's wagon, there only while he visits (2026-12-28).
+var _merchant_view: MerchantWagonView = null
+var _merchant_panel: MerchantPanel = null
 ## A plinth per boss, with statues of the beaten ones (2026-12-27).
 var _trophy_court: TrophyCourt = null
 ## Petting the creatures that wander the town (2026-12-28).
@@ -298,6 +301,7 @@ func _build_town() -> void:
 		town.add_child(view)
 		_town_views[res.building_id] = view
 	_build_bounty_board(town)
+	_build_merchant(town)
 	_creature_touch = TownCreatureTouch.new()
 	_creature_touch.info_changed.connect(_on_spot_info_changed)
 	town.add_child(_creature_touch)
@@ -341,13 +345,17 @@ func _setup_hd2d_backdrop() -> void:
 	for id: StringName in _town_views:
 		buildings.append(_town_views[id].building)
 	buildings.append(_bounty_view.building)
+	if GMerchant.is_here():
+		buildings.append(_merchant_view.building)
 	if _town_backdrop.setup(size, buildings, _town_hero_blockers(), TownCreatureRoamer.habitat_creatures()):
 		background.texture = _town_backdrop.get_texture()
 		background.stretch_mode = TextureRect.STRETCH_SCALE
 		_trophy_court.show_in(_town_backdrop.get_scenery())
 		_creature_touch.follow(_town_backdrop.get_creature_roamer())
-		for view: TownBuildingView in _town_views.values() + [_bounty_view]:
+		for view: TownBuildingView in _all_views():
 			view.show_in(_town_backdrop.get_scenery())
+		if GMerchant.has_news():
+			_merchant_view.roll_in()
 		var daylight: TownDaylight = _town_backdrop.get_daylight()
 		if not daylight.shone.is_connected(_on_daylight_shone):
 			daylight.shone.connect(_on_daylight_shone)
@@ -368,7 +376,7 @@ func _refresh_time_of_day() -> void:
 
 
 func _on_daylight_shone(time: TownTimeResource) -> void:
-	for view: TownBuildingView in _town_views.values() + [_bounty_view]:
+	for view: TownBuildingView in _all_views():
 		view.set_daylight(time)
 	_trophy_court.get_statues().set_daylight(time)
 
@@ -413,6 +421,8 @@ func _town_hero_blockers() -> Array[Rect2]:
 	for id: StringName in _town_views:
 		rects.append(_town_views[id].occupied_rect())
 	rects.append(_bounty_view.occupied_rect())
+	if GMerchant.is_here():
+		rects.append(_merchant_view.occupied_rect())
 	rects.append(TownTrophies.AREA)
 	rects.append_array(town_overlay_rects(size))
 	return rects
@@ -445,6 +455,7 @@ func _on_town_visibility_changed() -> void:
 	for id: StringName in _town_views:
 		_town_views[id].stop_reaction()
 	_bounty_view.stop_reaction()
+	_merchant_view.stop_reaction()
 
 
 ## The building reacts, and its room opens a beat later. Pressing it again
@@ -492,6 +503,53 @@ func _build_bounty_board(town: Node2D) -> void:
 	GEventBus.sanctuary_state_restored.connect(_on_sanctuary_state_restored)
 
 
+## Everything in the town that is pressed like a building.
+func _all_views() -> Array[TownBuildingView]:
+	var views: Array[TownBuildingView] = _town_views.values()
+	views.append(_bounty_view)
+	views.append(_merchant_view)
+	return views
+
+
+func _build_merchant(town: Node2D) -> void:
+	_merchant_view = MerchantWagonView.new()
+	_merchant_view.setup(load(MerchantWagonView.PLOT_PATH) as SanctuaryBuildingResource)
+	_merchant_view.set_present(GMerchant.is_here())
+	_merchant_view.pressed.connect(_on_merchant_pressed)
+	_merchant_view.mouse_entered.connect(_show_merchant_info)
+	_merchant_view.focus_entered.connect(_show_merchant_info)
+	_merchant_view.mouse_exited.connect(_show_town_prompt)
+	_merchant_view.focus_exited.connect(_show_town_prompt)
+	town.add_child(_merchant_view)
+	_merchant_panel = MerchantPanel.new()
+	_merchant_panel.closed.connect(_on_panel_closed.bind(_merchant_view))
+	add_child(_merchant_panel)
+
+
+func _on_merchant_pressed() -> void:
+	_cancel_opening()
+	_merchant_view.play_reaction()
+	GEventBus.sanctuary_building_pressed.emit(_merchant_view.building.building_id)
+	_open_panel(_merchant_panel)
+
+
+func _show_merchant_info() -> void:
+	if GMerchant.has_news():
+		_town_info_label.text = tr("MERCHANT_INFO_NEW")
+	elif GMerchant.missions_left() == 1:
+		_town_info_label.text = tr("MERCHANT_INFO_LAST")
+	else:
+		_town_info_label.text = tr("MERCHANT_INFO") % GMerchant.missions_left()
+
+
+func get_merchant_view() -> MerchantWagonView:
+	return _merchant_view
+
+
+func get_merchant_panel() -> MerchantPanel:
+	return _merchant_panel
+
+
 func _on_bounty_board_pressed() -> void:
 	_cancel_opening()
 	_bounty_view.play_reaction()
@@ -512,8 +570,10 @@ func _on_panel_closed(from: TownBuildingView) -> void:
 		from.grab_focus()
 
 
-## How much waits at the board and in the Castle: medals and unread stories.
+## How much waits at the board and in the Castle (medals and unread stories), and the
+## merchant's goods while the player hasn't seen them.
 func _refresh_badges() -> void:
+	_merchant_view.set_waiting(GMerchant.ware_count() if GMerchant.has_news() else 0)
 	_bounty_view.set_waiting(GBountyBoard.done_count())
 	_town_views[&"castle"].set_waiting(GAchievements.waiting_count() + GEncyclopedia.get_unread().size())
 
@@ -535,8 +595,9 @@ func _on_achievement_medal_won(_achievement_id: StringName, _medal: int) -> void
 	_refresh_badges()
 
 
-## A loaded save brings its own bounties, medals and trophies.
+## A loaded save brings its own bounties, medals, trophies and merchant.
 func _on_sanctuary_state_restored(_save_slot: int) -> void:
+	_merchant_view.set_present(GMerchant.is_here())
 	_refresh_badges()
 	_refresh_time_of_day()
 	_trophy_court.refresh()
@@ -544,7 +605,7 @@ func _on_sanctuary_state_restored(_save_slot: int) -> void:
 
 ## Keyboard and gamepad focus stays off the town while the panel covers it.
 func _set_town_focusable(focusable: bool) -> void:
-	for view: TownBuildingView in _town_views.values() + [_bounty_view]:
+	for view: TownBuildingView in _all_views():
 		view.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
 	_trophy_court.set_focusable(focusable)
 	_creature_touch.set_focusable(focusable)

@@ -67,6 +67,7 @@ var _gold_banked: int = 0
 ## Sanctuary gold paid for the bonus objective (mission-objectives spec 2026-12-26).
 var _objective_gold: int = 0
 var _bounties_done: Array[StringName] = []
+var _merchant_arrived: bool = false
 ## More medals than this are only counted, or the line outgrows the panel.
 const MAX_NAMED_MEDALS: int = 2
 ## Achievement medals won this attempt, as shown.
@@ -146,6 +147,7 @@ func _ready() -> void:
 	GEventBus.gate_lost.connect(_on_gate_lost)
 	GEventBus.mission_objective_paid.connect(_on_mission_objective_paid)
 	GEventBus.bounty_completed.connect(_on_bounty_completed)
+	GEventBus.merchant_arrived.connect(_on_merchant_arrived)
 	GEventBus.achievement_medal_won.connect(_on_achievement_medal_won)
 	GEventBus.boss_blueprint_won.connect(_on_boss_blueprint_won)
 	GEventBus.tower_skin_earned.connect(_on_tower_skin_earned)
@@ -228,6 +230,10 @@ func _on_bounty_completed(bounty_id: StringName) -> void:
 	_bounties_done.append(bounty_id)
 
 
+func _on_merchant_arrived() -> void:
+	_merchant_arrived = true
+
+
 func _on_achievement_medal_won(achievement_id: StringName, medal: int) -> void:
 	_medals_won.append(GAchievements.medal_line(achievement_id, medal))
 
@@ -268,6 +274,8 @@ func outcome_lines(mode: Mode) -> PackedStringArray:
 		lines.append(tr("OUTCOME_ACHIEVEMENTS") % _medals_won.size())
 	elif not _medals_won.is_empty():
 		lines.append(tr("OUTCOME_ACHIEVEMENT") % ", ".join(_medals_won))
+	if _merchant_arrived:
+		lines.append(tr("OUTCOME_MERCHANT"))
 	if _gold_banked > 0:
 		lines.append(tr("OUTCOME_GOLD_BANKED") % _gold_banked)
 	return lines
@@ -341,6 +349,8 @@ func _exit_tree() -> void:
 		GEventBus.caravan_lost.disconnect(_on_caravan_lost)
 	if GEventBus.mission_objective_paid.is_connected(_on_mission_objective_paid):
 		GEventBus.mission_objective_paid.disconnect(_on_mission_objective_paid)
+	if GEventBus.merchant_arrived.is_connected(_on_merchant_arrived):
+		GEventBus.merchant_arrived.disconnect(_on_merchant_arrived)
 	if GEventBus.bounty_completed.is_connected(_on_bounty_completed):
 		GEventBus.bounty_completed.disconnect(_on_bounty_completed)
 	if GEventBus.achievement_medal_won.is_connected(_on_achievement_medal_won):
@@ -474,6 +484,7 @@ func _on_mission_launched(id: String, modifiers: PackedStringArray, tier: int) -
 	_gold_banked = 0
 	_objective_gold = 0
 	_bounties_done.clear()
+	_merchant_arrived = false
 	_medals_won.clear()
 	_blueprints_won.clear()
 	_skins_earned.clear()

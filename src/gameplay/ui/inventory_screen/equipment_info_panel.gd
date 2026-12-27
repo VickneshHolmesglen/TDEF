@@ -118,6 +118,11 @@ static func _stat_line(stat: StringName, value: float, suffix: String = "") -> S
 	return "%s %s%s" % [stat_label(stat), format_value(stat, value), suffix]
 
 
+## "Armor +25 (+10)": a stat with its difference to `worn`, in colour (BBCode).
+static func compared_line(stat: StringName, value: float, worn: float) -> String:
+	return _stat_line(stat, value, _delta_suffix(stat, value - worn))
+
+
 ## "Max HP +60, Armor +25" style text for a stat delta; additive_bonus_total
 ## renders as "All stats +X%". Static, so it uses TranslationServer, not tr().
 static func delta_text(delta: Dictionary) -> String:

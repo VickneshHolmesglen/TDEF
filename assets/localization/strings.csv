@@ -433,6 +433,8 @@ EQUIP_SLOT_BOOTS,Boots
 EQUIP_SLOT_MAIN_HAND,Main Hand
 EQUIP_SLOT_NECK,Neck
 EQUIP_SLOT_RING_1,Ring 1
+EQUIP_SLOT_WEAPON,Weapon
+EQUIP_SLOT_RING,Ring
 EQUIP_SLOT_RING_2,Ring 2
 EQUIP_SLOT_OFFHAND,Offhand
 HUD_PATH_UPDATE_QUEUED,Path update queued for next intermission.
@@ -1105,3 +1107,30 @@ LORE_THE_RIFTGATE_BOSS_TITLE,The Sentinel
 LORE_THE_RIFTGATE_BOSS_TEXT,"The Rift Sentinel was made to stand in the gate and let nothing pass. It is still trying. It has forgotten the Sanctuary's colours, and you come at it from the wrong side. Each time it falls it stands up again, and each time it turns to face the rift first."
 LORE_THE_RIFTGATE_LOG_TITLE,Wardens' Log: Day 1
 LORE_THE_RIFTGATE_LOG_TEXT,"No army came out. People did, goblins and beasts and a man in a green hat, all running, and none of them looked at us. We held the gate open for them. I would do it again. What they ran from came last, and it was quiet. If you read this, you walked our road the right way. Shut the gate behind you."
+MERCHANT_NAME,Travelling Merchant
+MERCHANT_INFO,"Pell, travelling merchant: gold for goods. He stays for %d more missions."
+MERCHANT_INFO_LAST,"Pell, travelling merchant: gold for goods. He moves on after your next mission."
+MERCHANT_INFO_NEW,"Pell, travelling merchant, has rolled in with a new stall. Click to see his goods."
+MERCHANT_STAYS,He stays for %d more missions. The stall is new on every visit.
+MERCHANT_STAYS_LAST,He moves on after your next mission. The stall is new on every visit.
+MERCHANT_BARGAIN,Bargain
+MERCHANT_WAS,was %d
+MERCHANT_PRICE,%d gold
+MERCHANT_SOLD,Sold
+MERCHANT_BUNDLE,%d x %s
+MERCHANT_OWNED,You have %d
+MERCHANT_GEAR_KIND,"%s, quality %d"
+MERCHANT_GEAR_NOTE,Coloured numbers: compared with what you wear.
+MERCHANT_TRADE,Trade
+MERCHANT_TRADE_BUTTON,Trade
+MERCHANT_TRADE_DONE,Traded
+MERCHANT_SAY_HELLO_1,"Mind the hat. It has come further than you have."
+MERCHANT_SAY_HELLO_2,"Everything here fell off a wagon. Mine, mostly."
+MERCHANT_SAY_HELLO_3,"I ran out of that gate once, you know. Now I walk the road the other way and sell what I find."
+MERCHANT_SAY_HELLO_4,"Look with your eyes, touch with your purse."
+MERCHANT_SAY_BOUGHT,"A pleasure. No refunds, no regrets."
+MERCHANT_SAY_TRADED,"Fair is fair. I had been looking for that."
+MERCHANT_SAY_NO_GOLD,"You are %d gold short, friend. I can wait. For a mission or so."
+MERCHANT_SAY_NO_ROOM,"And where would you put it? Your bag is full."
+MERCHANT_SAY_NO_GOODS,"You need %d of those. You have %d. I count everything twice."
+OUTCOME_MERCHANT,A merchant's wagon has rolled into the Sanctuary

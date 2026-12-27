@@ -1,0 +1,181 @@
+[gd_resource type="Resource" script_class="MerchantCatalog" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://src/core/merchant/merchant_catalog.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/merchant/merchant_ware_resource.gd" id="2"]
+
+[sub_resource type="Resource" id="goblin_hide"]
+script = ExtResource("2")
+item_id = &"goblin_hide"
+shelf = 0
+quantity = 60
+price = 60
+from_map = "the_gap"
+
+[sub_resource type="Resource" id="troll_hide"]
+script = ExtResource("2")
+item_id = &"troll_hide"
+shelf = 0
+quantity = 30
+price = 60
+from_map = "the_gap"
+
+[sub_resource type="Resource" id="warlord_iron"]
+script = ExtResource("2")
+item_id = &"warlord_iron"
+shelf = 0
+quantity = 15
+price = 60
+from_map = "the_gap"
+
+[sub_resource type="Resource" id="lurker_ichor"]
+script = ExtResource("2")
+item_id = &"lurker_ichor"
+shelf = 0
+quantity = 30
+price = 60
+from_map = "the_foothills"
+
+[sub_resource type="Resource" id="iron_plating"]
+script = ExtResource("2")
+item_id = &"iron_plating"
+shelf = 0
+quantity = 75
+price = 70
+from_map = "the_foothills"
+
+[sub_resource type="Resource" id="spore_dust"]
+script = ExtResource("2")
+item_id = &"spore_dust"
+shelf = 0
+quantity = 60
+price = 50
+from_map = "the_foothills"
+
+[sub_resource type="Resource" id="common_scrap"]
+script = ExtResource("2")
+item_id = &"common_scrap"
+shelf = 0
+quantity = 60
+price = 50
+from_map = "the_foothills"
+
+[sub_resource type="Resource" id="rift_shard"]
+script = ExtResource("2")
+item_id = &"rift_shard"
+shelf = 0
+quantity = 14
+price = 70
+from_map = "the_narrows"
+
+[sub_resource type="Resource" id="iron_ore"]
+script = ExtResource("2")
+item_id = &"iron_ore"
+shelf = 1
+quantity = 12
+price = 60
+from_map = "the_gap"
+
+[sub_resource type="Resource" id="refined_alloy"]
+script = ExtResource("2")
+item_id = &"refined_alloy"
+shelf = 1
+quantity = 14
+price = 70
+from_map = "the_gap"
+
+[sub_resource type="Resource" id="drum_hide"]
+script = ExtResource("2")
+item_id = &"drum_hide"
+shelf = 1
+quantity = 10
+price = 70
+from_map = "the_twinpass"
+
+[sub_resource type="Resource" id="goblin_fang"]
+script = ExtResource("2")
+item_id = &"goblin_fang"
+shelf = 2
+quantity = 14
+price = 70
+from_map = "the_gap"
+
+[sub_resource type="Resource" id="troll_marrow"]
+script = ExtResource("2")
+item_id = &"troll_marrow"
+shelf = 2
+quantity = 7
+price = 70
+from_map = "the_gap"
+
+[sub_resource type="Resource" id="warlord_emblem"]
+script = ExtResource("2")
+item_id = &"warlord_emblem"
+shelf = 2
+quantity = 3
+price = 80
+from_map = "the_gap"
+
+[sub_resource type="Resource" id="refined_essence"]
+script = ExtResource("2")
+item_id = &"refined_essence"
+shelf = 2
+quantity = 10
+price = 70
+from_map = "the_gap"
+
+[sub_resource type="Resource" id="brute_core"]
+script = ExtResource("2")
+item_id = &"brute_core"
+shelf = 2
+quantity = 8
+price = 80
+from_map = "the_foothills"
+
+[sub_resource type="Resource" id="bog_pearl"]
+script = ExtResource("2")
+item_id = &"bog_pearl"
+shelf = 2
+quantity = 5
+price = 80
+from_map = "the_foothills"
+
+[sub_resource type="Resource" id="sentinel_core"]
+script = ExtResource("2")
+item_id = &"sentinel_core"
+shelf = 2
+quantity = 3
+price = 80
+from_map = "the_narrows"
+
+[sub_resource type="Resource" id="rift_fang"]
+script = ExtResource("2")
+item_id = &"rift_fang"
+shelf = 2
+quantity = 10
+price = 100
+from_map = "the_twinpass"
+
+[sub_resource type="Resource" id="menagerie_lure"]
+script = ExtResource("2")
+item_id = &"menagerie_lure"
+shelf = 3
+quantity = 6
+price = 60
+from_map = "the_gap"
+
+[resource]
+script = ExtResource("1")
+wares = Array[ExtResource("2")]([SubResource("goblin_hide"), SubResource("troll_hide"), SubResource("warlord_iron"), SubResource("lurker_ichor"), SubResource("iron_plating"), SubResource("spore_dust"), SubResource("common_scrap"), SubResource("rift_shard"), SubResource("iron_ore"), SubResource("refined_alloy"), SubResource("drum_hide"), SubResource("goblin_fang"), SubResource("troll_marrow"), SubResource("warlord_emblem"), SubResource("refined_essence"), SubResource("brute_core"), SubResource("bog_pearl"), SubResource("sentinel_core"), SubResource("rift_fang"), SubResource("menagerie_lure")])
+missions_here = 2
+missions_away = 1
+gear_count = 2
+gear_tier_maps = PackedInt32Array(1, 3, 6, 9)
+gear_markup = 1.25
+rarity_worth = Dictionary[StringName, float]({
+&"Material": 1.0,
+&"Common": 1.0,
+&"Uncommon": 5.0,
+&"Rare": 7.0
+})
+bargain_cut = 0.4
+trade_share = 0.75

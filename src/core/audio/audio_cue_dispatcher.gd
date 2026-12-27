@@ -525,6 +525,7 @@ func _connect_all_events() -> void:
 	# Bounties (2026-12-26) reuse the discovery chime and the coins.
 	_wire(GEventBus.bounty_completed, func(_a: StringName) -> void: dispatch_cue(&"recipe_discovered"))
 	_wire(GEventBus.bounty_collected, func(_a: StringName) -> void: dispatch_cue(&"supply_cache_opened"))
+	_wire(GEventBus.merchant_dealt, func(_a: StringName) -> void: dispatch_cue(&"supply_cache_opened"))
 	# So do achievement medals.
 	_wire(GEventBus.achievement_medal_won, func(_a: StringName, _b: int) -> void: dispatch_cue(&"recipe_discovered"))
 	_wire(GEventBus.tower_skin_earned, func(_a: StringName, _b: StringName) -> void: dispatch_cue(&"recipe_discovered"))

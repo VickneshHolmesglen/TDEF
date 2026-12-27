@@ -332,3 +332,12 @@ func test_a_found_map_story_is_named_until_the_next_launch() -> void:
 	assert_array(Array(_screen.outcome_lines(MissionOutcomeScreen.Mode.VICTORY))).contains([line])
 	_screen._on_mission_launched("the_gap", PackedStringArray(), 1)
 	assert_array(Array(_screen.outcome_lines(MissionOutcomeScreen.Mode.VICTORY))).not_contains([line])
+
+
+func test_the_merchants_arrival_is_named_until_the_next_launch() -> void:
+	var line: String = tr("OUTCOME_MERCHANT")
+	assert_array(Array(_screen.outcome_lines(MissionOutcomeScreen.Mode.DEFEAT))).not_contains([line])
+	GEventBus.merchant_arrived.emit()
+	assert_array(Array(_screen.outcome_lines(MissionOutcomeScreen.Mode.DEFEAT))).contains([line])
+	_screen._on_mission_launched("the_gap", PackedStringArray(), 1)
+	assert_array(Array(_screen.outcome_lines(MissionOutcomeScreen.Mode.DEFEAT))).not_contains([line])

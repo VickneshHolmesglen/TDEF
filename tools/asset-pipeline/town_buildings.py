@@ -1,5 +1,5 @@
-"""The Sanctuary's buildings as 3D models (ADR-0047): 7 buildings x 5 tiers and the
-bounty board, modelled after the paintings in assets/art/sanctuary/town.
+"""The Sanctuary's buildings as 3D models (ADR-0047): 7 buildings x 5 tiers, the
+bounty board and the merchant's wagon, modelled after the paintings in assets/art/sanctuary/town.
 
     python tools/asset-pipeline/town_buildings.py [building_id ...]
 
@@ -1018,6 +1018,81 @@ def bounty_board(m, _t):
     bush(m, -26, 13, 4), bush(m, 24, 13, 3.6)
 
 
+# -- travelling merchant -----------------------------------------------------
+def wheel(m, x, z, r):
+    """A spoked cart wheel standing at the wagon's side."""
+    for t in (1.1, -1.1):
+        m.ring(x, r, z + t * 0.4, r - 0.8, 1.1, WOOD_DARK, PLANKS, n=16, pitch=90)
+    m.ring(x, r, z, r + 0.2, 0.5, IRON, METAL, n=16, pitch=90)
+    for k in range(4):
+        a = math.pi * k / 4 + 0.3
+        m.beam((x + math.cos(a) * r, r + math.sin(a) * r, z), (x - math.cos(a) * r, r - math.sin(a) * r, z), 1.2, WOOD)
+    m.ball(x, r, z, 2.0, GOLD, METAL, n=8, rows=4)
+
+
+def merchant_wagon(m, _t):
+    """A covered wagon with its long side let down as a counter, goods laid out before it."""
+    w, d, deck_y = 58, 26, 11
+    for z in (-d / 2 - 1.5, d / 2 + 1.5):
+        wheel(m, -19, z, 8.5), wheel(m, 19, z, 8.5)
+    for x in (-19, 19):
+        m.beam((x, 8.5, -d / 2 - 2), (x, 8.5, d / 2 + 2), 2.2, WOOD_DARK)
+    m.box(0, deck_y, 0, w, 3, d, WOOD_DARK, PLANKS)
+    m.box(0, deck_y + 3, -d / 2 + 1, w, 12, 2, "#2f7a72", PLANKS)
+    for sx in (-1, 1):
+        m.box(sx * (w / 2 - 1), deck_y + 3, 0, 2, 12, d, "#2f7a72", PLANKS)
+        m.box(sx * (w / 2 - 1), deck_y + 14.5, 0, 3, 1.6, d + 1, GOLD, METAL)
+    m.box(0, deck_y + 3, d / 2 - 1, w, 7, 2, "#2f7a72", PLANKS)
+    m.box(0, deck_y + 10, d / 2 + 3, w - 4, 1.5, 11, WOOD, PLANKS)  # the counter
+    for x in (-22, 22):
+        m.beam((x, deck_y + 3, d / 2), (x, deck_y + 10, d / 2 + 7), 1.4, WOOD_DARK)
+    # The tilt: striped cloth over hoops, open to the front above the counter.
+    n, r, foot = 10, d / 2 + 1, deck_y + 15
+    bays = 8
+    arc = lambda k: (-math.cos(math.pi * k / n) * r, foot + 8 + math.sin(math.pi * k / n) * 14)
+    for i in range(bays):
+        x0, x1 = -w / 2 - 2 + (w + 4) * i / bays, -w / 2 - 2 + (w + 4) * (i + 1) / bays
+        c = "#c9482f" if i % 2 else "#f0dfb8"
+        back = [(-r, foot)] + [arc(k) for k in range(n - 1)]
+        for (z0, y0), (z1, y1) in zip(back, back[1:]):
+            q = [(x0, y0, z0), (x0, y1, z1), (x1, y1, z1), (x1, y0, z0)]
+            m.poly(q, c, CLOTH), m.poly(q[::-1], shade(c, 0.55), CLOTH)
+    for x in (-w / 2 - 1, w / 2 + 1):
+        pts = [(x, y, z) for z, y in [(-r, foot)] + [arc(k) for k in range(n + 1)] + [(r, foot)]]
+        for a, b in zip(pts, pts[1:]):
+            m.beam(a, b, 1.8, WOOD_DARK)
+    z, y = arc(n - 2)
+    with m.at(0, y, z):
+        awning(m, w + 4, 13, 6, "#c9482f")
+    # On the counter and hanging over it.
+    cy = deck_y + 11.5
+    for x, c in ((-22, "#7443b0"), (-17, "#46b0c8"), (-12, "#c84a6a")):
+        m.cyl(x, cy, d / 2 + 4, 1.9, 1.5, 3.4, c, GLASS, n=8)
+        m.cyl(x, cy + 3.4, d / 2 + 4, 0.7, 0.9, 1.6, GOLD, METAL, n=6)
+    m.box(-2, cy, d / 2 + 4, 9, 4.5, 5.5, "#8a4a2c", PLANKS)
+    m.box(-2, cy + 4.5, d / 2 + 4, 8, 1.2, 4.5, GOLD, METAL)
+    for x, z, c in ((8, 3, GOLD), (10.5, 5, GOLD), (9, 5.6, GOLD)):
+        m.cyl(x, cy, d / 2 + z, 1.5, 1.5, 1.6, c, METAL, n=8)
+    with m.at(20, cy, d / 2 + 3.5):
+        m.ball(0, 2.6, 0, 2.7, "#8fd8f0", MAGIC, n=10, rows=6)
+        m.cyl(0, 0, 0, 2.2, 1.4, 1.0, GOLD, METAL, n=8)
+    for x, c in ((-25, "#d9a441"), (25, "#b0663a")):
+        m.cyl(x, foot + 1, d / 2 + 6, 2.6, 2.0, 3.4, c, METAL, n=8)
+        m.beam((x, foot + 4, d / 2 + 6), (x, foot + 12, d / 2 + 4), 0.6, IRON)
+    lantern(m, 0, foot + 2, d / 2 + 9, s=1.5, hang=True)
+    # Roof load, pennant and the goods on the ground.
+    m.cyl(-14, foot + 20, 0, 4.2, 4.2, 5, "#5f7d3a", CLOTH, n=10)
+    crate(m, 6, -1, 8, 14, foot + 20)
+    flag(m, w / 2 - 3, foot + 18, -4, "#2f9a8c", 18, 15)
+    m.box(w / 2 + 9, 4, -4, 20, 2, 2.4, WOOD_DARK, PLANKS)  # shafts, let down
+    m.box(w / 2 + 9, 4, 5, 20, 2, 2.4, WOOD_DARK, PLANKS)
+    m.poly([(-24, 0.3, 37), (4, 0.3, 37), (4, 0.3, 24), (-24, 0.3, 24)], "#7a3f6a", CLOTH)
+    m.poly([(-22, 0.5, 35.4), (2, 0.5, 35.4), (2, 0.5, 25.6), (-22, 0.5, 25.6)], "#c79a4a", CLOTH)
+    barrel(m, -17, 30, 3.4, 7), m.box(-7, 0.6, 30, 7, 5, 5, "#46566b", PLANKS)
+    m.cyl(-1.5, 0.6, 31, 2.4, 1.8, 5, "#b0663a", METAL, n=8)
+    crate(m, -32, 24, 9), crate(m, -31, 23, 6, 30, 9), barrel(m, -40, 17, 4, 10, top="#b8402e")
+
+
 # -- street lamp -------------------------------------------------------------
 def lamp_post(m):
     """Stands at every lamp spot of town_day.tres, at town size: one unit is one town px."""
@@ -1069,6 +1144,8 @@ def main():
                 export(name, builder, tier, size, share)
     if not wanted or "bounty_board" in wanted:
         export("bounty_board", bounty_board, 1, footprint(ROOT / "assets/data/bounties/bounty_board_plot.tres"), 1.0)
+    if not wanted or "merchant_wagon" in wanted:
+        export("merchant_wagon", merchant_wagon, 1, footprint(ROOT / "assets/data/merchant/merchant_pitch.tres"), 1.0)
     if not wanted or "lamp_post" in wanted:
         m = Mesh(seed=3)
         lamp_post(m)
