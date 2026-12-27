@@ -85,22 +85,30 @@ cloud_shadow_scale_px = 300.0
 motes_amount = 50
 mote_color = Color(1, 0.93, 0.7, 0.75)
 bloom = 0.3
+grade_shadows = Color(0.93, 0.97, 1.08, 1)
+grade_highlights = Color(1.05, 1.0, 0.93, 1)
+grade_vibrance = 0.15
+light_beams = 0.5
+water_reflection = 0
+surface_relief = 0.8
 
 art_style = "painted"
 
-painted_tier_low = Color(0.4118, 0.5137, 0.2824, 1)
+painted_tier_low = Color(0.3255, 0.3686, 0.1961, 1)
 
-painted_tier_high = Color(0.7882, 0.8078, 0.5098, 1)
+painted_tier_high = Color(0.5490, 0.5529, 0.3412, 1)
 
-painted_lane = Color(0.9176, 0.7608, 0.5490, 1)
+painted_lane = Color(0.6471, 0.5098, 0.3373, 1)
 
-painted_leaf_top = Color(0.5922, 0.7059, 0.3765, 1)
+painted_stone = Color(0.5647, 0.5098, 0.4353, 1)
 
-painted_leaf_bottom = Color(0.1725, 0.3804, 0.3333, 1)
+painted_leaf_top = Color(0.4549, 0.5176, 0.2588, 1)
 
-painted_tuft_top = Color(0.4, 0.7, 0.28, 1)
+painted_leaf_bottom = Color(0.1647, 0.2471, 0.1843, 1)
 
-painted_tuft_bottom = Color(0.2, 0.43, 0.21, 1)
+painted_tuft_top = Color(0.42, 0.5, 0.24, 1)
+
+painted_tuft_bottom = Color(0.22, 0.29, 0.15, 1)
 
 painted_water = Color(0.2039, 0.4824, 0.6275, 0.9)
 

@@ -147,6 +147,7 @@ func _build_sheet(grid: Grid, scenery: Hd2dScenery) -> void:
 	_material.set_shader_parameter(&"area_size", size)
 	_material.set_shader_parameter(&"z_stretch", scenery.get_z_stretch())
 	_material.set_shader_parameter(&"motion", 0.0 if _still else 1.0)
+	scenery.bind_reflection(_material)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(size.x, size.y * scenery.get_z_stretch())
 	plane.subdivide_width = area.size.x * TEXELS_PER_CELL - 1

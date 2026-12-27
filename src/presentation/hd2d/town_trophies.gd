@@ -21,8 +21,8 @@ const PLINTH_TOP: float = 0.56
 const PLINTH_PX: float = 38.0
 ## The kit's textures are too busy at this size: flat paint by material name.
 const PLINTH_PAINT: Dictionary[String, Color] = {
-	"tk_stone": Color(0.47, 0.45, 0.5), "tk_stone_lite": Color(0.7, 0.68, 0.67),
-	"tk_stone_dark": Color(0.36, 0.33, 0.38), "tk_brass": Color(0.72, 0.5, 0.2),
+	"tk_stone": Color(0.33, 0.29, 0.25), "tk_stone_lite": Color(0.42, 0.38, 0.32),
+	"tk_stone_dark": Color(0.24, 0.21, 0.19), "tk_brass": Color(0.6, 0.41, 0.17),
 }
 const COLUMNS: int = 6
 ## Where the front edge of the first plinth's row meets the ground (town px),

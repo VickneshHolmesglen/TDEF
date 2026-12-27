@@ -23,11 +23,8 @@ const POP_SECONDS: float = 0.18
 const PRESS_SQUASH: Vector2 = Vector2(1.07, 0.9)
 const PRESS_STRETCH: Vector2 = Vector2(0.97, 1.05)
 const PRESS_SECONDS: float = 0.34
-## Ground shadow width as a fraction of the visible art's width (ADR-0042):
-## narrower than the art so eaves and banners don't cast past the walls.
+## The placeholder block's round shadow (ADR-0042).
 const SHADOW_WIDTH_FRACTION: float = 0.8
-## Painted 3D tier art (ADR-0045) stands on its own stone/dirt pad, so the
-## contact shadow only needs to ground the pad: lighter than the old 1.9.
 const SHADOW_DARKNESS: float = 0.8
 ## The gold badge over the roof (set_waiting).
 const BADGE_RADIUS: float = 13.0
@@ -39,6 +36,7 @@ var tier: int = 1
 var score: float = 0.0
 
 var _art: TextureRect = null
+var _ground: BuildingGround = null
 var _name_label: Label = null
 var _reaction: TownBuildingReaction = null
 var _pop_tween: Tween = null
@@ -74,6 +72,8 @@ func setup(res: SanctuaryBuildingResource) -> void:
 	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_art)
+	_ground = BuildingGround.new()
+	add_child(_ground)
 	_name_label = Label.new()
 	_name_label.name = "NameLabel"
 	_name_label.text = tr(res.name_key)
@@ -207,6 +207,7 @@ func _apply_tier_visual() -> void:
 	_art.texture = building.get_tier_texture(tier) if has_tier_art() else null
 	_art.visible = _art.texture != null
 	_art_rect = _visible_art_rect() if has_tier_art() else Rect2()
+	_ground.set_art(_art.texture, _art_fit())
 	_name_label.size = Vector2(size.x, 18.0)
 	if has_tier_art():
 		# Under the base: real art has no flat roof band to sit on.
@@ -227,11 +228,19 @@ func _visible_art_rect() -> Rect2:
 		return Rect2(Vector2.ZERO, size)
 	if image.is_compressed():
 		image.decompress()
-	var tex_size := Vector2(tex.get_size())
-	var fit: float = minf(size.x / tex_size.x, size.y / tex_size.y)
-	var offset: Vector2 = (size - tex_size * fit) * 0.5
+	var fit: Rect2 = _art_fit()
+	var px: Vector2 = fit.size / Vector2(tex.get_size())
 	var used := Rect2(image.get_used_rect())
-	return Rect2(offset + used.position * fit, used.size * fit)
+	return Rect2(fit.position + used.position * px, used.size * px)
+
+
+## The whole art canvas as the TextureRect draws it, local px.
+func _art_fit() -> Rect2:
+	if _art.texture == null:
+		return Rect2()
+	var tex_size := Vector2(_art.texture.get_size())
+	var drawn: Vector2 = tex_size * minf(size.x / tex_size.x, size.y / tex_size.y)
+	return Rect2((size - drawn) * 0.5, drawn)
 
 
 ## What this view covers on screen, in its parent's space: the visible tier
@@ -285,15 +294,15 @@ func _draw() -> void:
 		draw_rect(outline, Color(1.0, 0.9, 0.55, 0.9), false, 2.0)
 
 
-## Contact shadow under the building's base, drawn here so it sits behind the
-## Art child; offset toward the lower right like the mission units' shadows.
+## Real art sits on its plinth's outline (BuildingGround); a placeholder block gets
+## the units' round shadow.
 func _draw_ground_shadow() -> void:
-	var base: Rect2 = _art_rect if has_tier_art() else Rect2(Vector2(size.x * 0.09, 0.0), Vector2(size.x * 0.82, size.y))
-	if base.size.x <= 0.0:
+	if has_tier_art():
+		BuildingGround.draw_behind(self, _ground)
 		return
-	var width: float = base.size.x * SHADOW_WIDTH_FRACTION
-	var centre := Vector2(base.get_center().x, base.end.y) + width * GroundShadow.SUN_OFFSET
-	GroundShadow.draw_on(self, centre, width * 0.5, SHADOW_DARKNESS)
+	var width: float = size.x * 0.82 * SHADOW_WIDTH_FRACTION
+	GroundShadow.draw_on(self, Vector2(size.x * 0.5, size.y) + width * GroundShadow.SUN_OFFSET, width * 0.5, SHADOW_DARKNESS)
+
 
 
 func _notification(what: int) -> void:

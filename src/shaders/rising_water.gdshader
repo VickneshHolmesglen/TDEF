@@ -17,6 +17,11 @@ uniform float motion = 1.0;
 // How far the middle of the flood stands above the ground (px).
 uniform float swell = 7.0;
 
+// Planar mirror (PlanarReflection, ADR-0046): alpha 0 = open sky.
+uniform sampler2D reflection : source_color, filter_linear, repeat_disable, hint_default_transparent;
+uniform float reflectivity = 0.0;
+uniform vec3 sky_color : source_color = vec3(0.72, 0.84, 0.95);
+
 varying vec2 map_pos;
 
 void vertex() {
@@ -40,6 +45,11 @@ void fragment() {
 	float foam = 1.0 - smoothstep(0.035, 0.07, depth);
 	float inner = smoothstep(0.15, 0.17, depth) * (1.0 - smoothstep(0.18, 0.20, depth)) * 0.3;
 	vec3 col = mix(water_color.rgb, foam_color, clamp(stroke * 0.55 + foam * 0.9 + inner, 0.0, 1.0));
+	if (reflectivity > 0.0) {
+		vec2 ripple = vec2(sin(p.y * 0.21 + TIME * 1.1) + sin(p.y * 0.083 - TIME * 0.7), cos(p.x * 0.11 + TIME * 0.9)) * vec2(0.0016, 0.0022);
+		vec4 mirror = texture(reflection, vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + ripple);
+		col = mix(col, mix(sky_color, mirror.rgb, mirror.a), reflectivity * (1.0 - clamp(stroke + foam, 0.0, 1.0)));
+	}
 	float alpha = water * mix(0.62, 0.8, smoothstep(0.0, 0.6, depth));
 	alpha = max(alpha, water * foam * 0.9);
 	float dash = step(0.0, sin((p.x + p.y) * 0.28));

@@ -163,6 +163,18 @@ extends Resource
 @export var haze_color: Color = Color(0.7, 0.78, 0.9)
 ## Bloom on emissive and sunlit highlights; 0 = off.
 @export var bloom: float = 0.0
+## Colour grade (ColorGrade): what dark and light tones are multiplied toward (white =
+## unchanged), and how far dull colours are lifted.
+@export var grade_shadows: Color = Color.WHITE
+@export var grade_highlights: Color = Color.WHITE
+@export_range(-1.0, 1.0) var grade_vibrance: float = 0.0
+## Volumetric light, painted style: sunbeams over the map and halos around fires and
+## crystals; 0 = off.
+@export_range(0.0, 3.0) var light_beams: float = 0.0
+## How strongly water mirrors the world, painted style; 0 = off.
+@export_range(0.0, 1.0) var water_reflection: float = 0.0
+## PBR relief on ground, rocks and leaves, painted style; 0 = flat fills.
+@export_range(0.0, 2.0) var surface_relief: float = 0.0
 ## Tilt-shift blur on the top and bottom screen edges (HD-2D's miniature
 ## look); 0 = off. Only the 3D scenery blurs -- units stay sharp.
 @export_range(0.0, 0.3) var tilt_shift: float = 0.0

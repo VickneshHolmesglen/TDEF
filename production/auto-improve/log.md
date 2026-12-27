@@ -1269,3 +1269,8 @@ One entry per `game-improver` run, newest last.
 - Walks: 16 model files carry other models' walk actions and UnitModel3D kept the last one alphabetically; the hero crawled on spore_skitterling_walk. It now takes "<id>_walk".
 - Title: the drift moved a Control, which snaps to whole pixels. Now a shader (menu_breath.gdshader).
 - Proof: visual presentation, monsters, hero, main menu, mission scene and town suites, 0 failures. Live and silent: 12 maps, two missions, title screen, hero and warlord walks.
+
+## 2026-12-27 done (interactive) — Painted lighting, rivers and the town's ground
+- Item: user requests: PBR textures, planar reflections, emissive bloom, volumetric lights, colour grading; buildings float and clash with the terrain; river looks mismatched
+- Change: ADR-0046. generate_pbr_surfaces.py, painted_surface.gdshaderinc, PlanarReflection, light_shafts.gdshader, ColorGrade, BuildingGround; new profile fields grade_*, light_beams, water_reflection, surface_relief
+- Follow-ups: mission towers and characters were not repainted per map

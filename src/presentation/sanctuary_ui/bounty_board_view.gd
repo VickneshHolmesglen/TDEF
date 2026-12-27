@@ -12,3 +12,11 @@ extends TownBuildingView
 ##   view.set_waiting(GBountyBoard.done_count())
 
 const PLOT_PATH: String = "res://assets/data/bounties/bounty_board_plot.tres"
+## The board's art is flat and pale next to the buildings' painting: weathered down to
+## their wood and stone tones.
+const WEATHERED: Color = Color(0.74, 0.65, 0.55)
+
+
+func setup(res: SanctuaryBuildingResource) -> void:
+	super(res)
+	_art.self_modulate = WEATHERED

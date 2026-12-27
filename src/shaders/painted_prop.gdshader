@@ -4,6 +4,13 @@ shader_type spatial;
 // units), tinted by the vertex / MultiMesh instance colour, lit in soft bands.
 render_mode specular_disabled;
 
+#include "res://src/shaders/painted_surface.gdshaderinc"
+
+// PBR relief (ADR-0046), laid on in world space; 0 = the flat painted fill.
+uniform sampler2D surface : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform float relief = 0.0;
+uniform float surface_px = 90.0; // size of one tile
+
 uniform vec3 top_color : source_color = vec3(0.6, 0.85, 0.42);
 uniform vec3 bottom_color : source_color = vec3(0.25, 0.55, 0.28);
 uniform float grad_bottom = 0.0;
@@ -22,11 +29,16 @@ uniform float bend_strength = 0.9;
 
 varying float h01;
 varying vec3 tint;
+varying vec3 world_pos;
+varying vec3 world_n;
+varying float surface_rough;
 
 void vertex() {
 	float y = world_gradient ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).y - MODEL_MATRIX[3].y : VERTEX.y;
 	h01 = clamp((y - grad_bottom) / grad_height, 0.0, 1.0);
 	tint = COLOR.rgb;
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	if (bender_count > 0) {
 		vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		vec2 base = MODEL_MATRIX[3].xz;
@@ -52,6 +64,14 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = mix(bottom_color, top_color, h01) * tint;
+	surface_rough = 1.0;
+	if (relief > 0.0) {
+		vec2 rough_cavity;
+		vec3 n = triplanar_surface(surface, world_pos / surface_px, normalize(world_n), relief, rough_cavity);
+		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+		surface_rough = rough_cavity.x;
+		ALBEDO *= mix(1.0, rough_cavity.y, 0.6);
+	}
 	ROUGHNESS = 1.0;
 }
 
@@ -65,4 +85,5 @@ void light() {
 		// Point lights (campfires) stay smooth: banding their falloff draws hard steps.
 		DIFFUSE_LIGHT += d * LIGHT_COLOR / PI;
 	}
+	SPECULAR_LIGHT += ggx_highlight(NORMAL, VIEW, LIGHT, surface_rough, vec3(0.04)) * ATTENUATION * LIGHT_COLOR;
 }

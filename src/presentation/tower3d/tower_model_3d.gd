@@ -464,6 +464,18 @@ static func repaint(root: Node) -> void:
 				mi.set_surface_override_material(i, _painted_for(src as BaseMaterial3D))
 
 
+## The PBR surface (Hd2dScenery.surface_texture) a kit material gets, "" for none:
+## glowing and soft parts stay smooth.
+static func surface_for(src: BaseMaterial3D) -> String:
+	if src.emission_enabled:
+		return ""
+	if src.metallic >= 0.5:
+		return "metal"
+	if src.resource_name.contains("stone") or src.resource_name.contains("clay"):
+		return "rock"
+	return "wood" if src.resource_name.contains("wood") else ""
+
+
 static func _painted_for(src: BaseMaterial3D) -> ShaderMaterial:
 	var key: int = src.get_instance_id()
 	if _painted_cache.has(key):
@@ -472,6 +484,12 @@ static func _painted_for(src: BaseMaterial3D) -> ShaderMaterial:
 	m.shader = PAINTED_TOWER_SHADER
 	m.set_shader_parameter(&"albedo_tex", src.albedo_texture)
 	m.set_shader_parameter(&"albedo_color", src.albedo_color)
+	m.set_shader_parameter(&"metal", src.metallic)
+	m.set_shader_parameter(&"roughness", src.roughness)
+	var surface: String = surface_for(src)
+	if surface != "":
+		m.set_shader_parameter(&"surface", Hd2dScenery.surface_texture(surface))
+		m.set_shader_parameter(&"relief", 1.0)
 	if src.emission_enabled:
 		m.set_shader_parameter(&"emission_color", src.emission)
 		m.set_shader_parameter(&"emission_energy", src.emission_energy_multiplier)

@@ -23,6 +23,9 @@ extends Node3D
 
 ## VisualInstance3D layer bit for every scenery node (layer 12; unused elsewhere).
 const RENDER_LAYER: int = 1 << 11
+## The sun alone: the water's mirror leaves this layer out and lights itself, so shadows
+## are drawn once (PlanarReflection).
+const SUN_LAYER: int = 1 << 13
 const GROUND_SHADER: Shader = preload("res://src/shaders/hd2d_ground.gdshader")
 const CARD_SHADER: Shader = preload("res://src/shaders/hd2d_foliage_card.gdshader")
 const WATER_SHADER: Shader = preload("res://src/shaders/hd2d_water.gdshader")
@@ -58,6 +61,16 @@ const FOREST_SPACING_CELLS: float = 0.62
 ## Half the width of a crown (px): how far a trunk keeps from the field beside it.
 const FOREST_CROWN_PX: float = 34.0
 const CAMERA_DISTANCE: float = 3000.0
+const SURFACE_DIR: String = "res://assets/art/hd2d/pbr/"
+const SHAFTS_SHADER: Shader = preload("res://src/shaders/light_shafts.gdshader")
+## Volumetric light: height of the lit air, and the brightness of a full beam and of a
+## halo at strength 1.
+const BEAM_CEILING: float = 260.0
+const BEAM_STRENGTH: float = 0.5
+const HALO_STRENGTH: float = 0.16
+const HALO_LIMIT: int = 24  # MAX_HALOS in light_shafts.gdshader
+## Slant of the beams on screen, degrees above the horizontal.
+const BEAM_SLANT_DEGREES: float = 38.0
 
 @export var profile: Hd2dSceneryProfile
 ## 2D-map rects that in-field debris must avoid (set before build()). The
@@ -66,6 +79,8 @@ const CAMERA_DISTANCE: float = 3000.0
 var keep_out: Array[Rect2] = []
 
 var _camera: Camera3D
+var _sun: DirectionalLight3D = null
+var _mirror: PlanarReflection = null
 var _follow: Camera2D
 ## Fixed 2D rect to frame instead of following a Camera2D (frame_rect()).
 var _frame: Rect2 = Rect2()
@@ -133,6 +148,7 @@ func build(cols: int, rows: int, cell_size: float, cells: Dictionary) -> void:
 	_plants.clear()
 	_plant_tints.clear()
 	_tall_props.clear()
+	_mirror = null
 	_cols = cols
 	_rows = rows
 	_cell = cell_size
@@ -167,6 +183,7 @@ func build(cols: int, rows: int, cell_size: float, cells: Dictionary) -> void:
 		_paint_props()
 		_plant_forest()
 		_build_plants()
+		_build_volumetric_light()
 	else:
 		_build_clouds()
 		_build_motes()
@@ -304,6 +321,8 @@ func _sync_camera() -> void:
 	var basis := Basis(Vector3.RIGHT, -deg_to_rad(profile.camera_pitch_deg))
 	_camera.global_transform = Transform3D(basis, to_world(centre) + basis.z * CAMERA_DISTANCE)
 	_sync_depth_effects()
+	if _mirror != null:
+		_mirror.sync()
 
 
 ## Haze and tilt-shift are depth based. The ground's depth grows by
@@ -422,7 +441,14 @@ func _build_camera_and_light() -> void:
 		# (forbidden, see technical-preferences.md).
 		env.glow_enabled = true
 		env.glow_intensity = profile.bloom
-		env.glow_hdr_threshold = 0.85
+		# Painted: only what gives off light blooms (sunlit ground stays below 1), wide and soft.
+		env.glow_hdr_threshold = 1.0 if _painted() else 0.85
+		if _painted():
+			env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+			for level: int in 7:
+				env.set_glow_level(level, [0.0, 0.6, 1.0, 1.0, 0.7, 0.3, 0.0][level])
+	if profile.grade_shadows != Color.WHITE or profile.grade_highlights != Color.WHITE or profile.grade_vibrance != 0.0:
+		env.adjustment_color_correction = ColorGrade.lut(profile.grade_shadows, profile.grade_highlights, profile.grade_vibrance)
 	if profile.haze_strength > 0.0:
 		env.fog_enabled = true
 		env.fog_mode = Environment.FOG_MODE_DEPTH
@@ -438,7 +464,7 @@ func _build_camera_and_light() -> void:
 	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	_camera.near = 1.0
 	_camera.far = CAMERA_DISTANCE * 2.0
-	_camera.cull_mask = RENDER_LAYER
+	_camera.cull_mask = RENDER_LAYER | SUN_LAYER
 	_camera.environment = env
 	if profile.tilt_shift > 0.0:
 		var attr := CameraAttributesPractical.new()
@@ -457,7 +483,7 @@ func _build_camera_and_light() -> void:
 	# A Light3D is itself culled by the camera's cull_mask via its own `layers`
 	# (live-found 2026-10-11: left on the default layer 1, the scenery camera
 	# dropped its own sun and only ambient light reached the ground).
-	sun.layers = RENDER_LAYER
+	sun.layers = SUN_LAYER
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = CAMERA_DISTANCE * 2.0
 	# One shadow map, not the default 4 depth splits: the camera is
@@ -467,6 +493,7 @@ func _build_camera_and_light() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.rotation_degrees = profile.sun_rotation_deg
 	add_child(sun)
+	_sun = sun
 
 
 func _build_ground() -> void:
@@ -501,6 +528,12 @@ func _build_ground() -> void:
 		mat.set_shader_parameter(&"level_height", TerrainTuning.load_default().height_per_level_cells * _cell)
 		mat.set_shader_parameter(&"max_level", float(GridConfig.MAX_HEIGHT_LEVEL))
 		mat.set_shader_parameter(&"rim_strength", profile.contour_strength)
+		mat.set_shader_parameter(&"relief", profile.surface_relief)
+		if _terrain != null and _terrain.water_bounds().size != Vector2.ZERO:
+			mat.set_shader_parameter(&"water_y", _terrain.water_level())
+			mat.set_shader_parameter(&"bank_color", profile.painted_lane.lerp(profile.painted_tier_low, 0.35).darkened(0.3))
+		for part: String in ["grass", "dirt", "stone"]:
+			mat.set_shader_parameter(StringName(part + "_surface"), surface_texture("flagstone" if part == "stone" else part))
 		_finish_ground(mat)
 		return
 	mat.shader = GROUND_SHADER
@@ -617,6 +650,65 @@ func _build_water() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_own(mi)
 	mi.position = to_world(bounds.get_center(), _terrain.water_level())
+	if _painted() and profile.water_reflection > 0.0:
+		_mirror = PlanarReflection.new()
+		add_child(_mirror)
+		_mirror.setup(_camera, _sun, _terrain.water_level())
+	bind_reflection(mat)
+
+
+## Lets a water material mirror the world; does nothing on a map without a mirror.
+## Example: `scenery.bind_reflection(flood_material)`
+func bind_reflection(mat: ShaderMaterial) -> void:
+	if _mirror == null:
+		return
+	mat.set_shader_parameter(&"reflection", _mirror.get_texture())
+	mat.set_shader_parameter(&"reflectivity", profile.water_reflection)
+	# The sky in the water keeps the water's own hue, so a warm map keeps a blue river.
+	mat.set_shader_parameter(&"sky_color", profile.painted_water.lightened(0.18))
+
+
+## A packed PBR surface (normal xy, roughness, cavity) of generate_pbr_surfaces.py.
+static func surface_texture(surface: String) -> Texture2D:
+	return load(SURFACE_DIR + surface + ".png") as Texture2D
+
+
+## Sunbeams over the map and a halo of lit air around every fire and crystal, as one
+## full-screen additive pass. It sits on the sun's layer so the water's mirror skips it.
+func _build_volumetric_light() -> void:
+	if profile.light_beams <= 0.0:
+		return
+	var mat := ShaderMaterial.new()
+	mat.shader = SHAFTS_SHADER
+	mat.render_priority = Material.RENDER_PRIORITY_MAX
+	mat.set_shader_parameter(&"to_sun", _sun.basis.z)
+	var slant: float = deg_to_rad(BEAM_SLANT_DEGREES)
+	mat.set_shader_parameter(&"streak", Vector2(signf(_sun.basis.z.x) * cos(slant), -sin(slant) * _z_stretch).normalized())
+	mat.set_shader_parameter(&"tint", profile.sun_color)
+	mat.set_shader_parameter(&"strength", BEAM_STRENGTH * profile.light_beams)
+	mat.set_shader_parameter(&"ceiling_px", BEAM_CEILING)
+	mat.set_shader_parameter(&"drift", 0.0 if ReduceMotion.enabled() else 1.0)
+	var spots := PackedVector4Array()
+	var colors := PackedVector3Array()
+	for node: Node in find_children("*", "OmniLight3D", false, false):
+		var lamp := node as OmniLight3D
+		if spots.size() < HALO_LIMIT:
+			spots.append(Vector4(lamp.position.x, lamp.position.y, lamp.position.z, lamp.omni_range * 0.6))
+			var glow: Color = lamp.light_color * HALO_STRENGTH * profile.light_beams
+			colors.append(Vector3(glow.r, glow.g, glow.b))
+	mat.set_shader_parameter(&"halo_count", spots.size())
+	spots.resize(HALO_LIMIT)
+	colors.resize(HALO_LIMIT)
+	mat.set_shader_parameter(&"halo_at", spots)
+	mat.set_shader_parameter(&"halo_color", colors)
+	var quad := MeshInstance3D.new()
+	quad.name = "LightShafts"
+	quad.mesh = QuadMesh.new()
+	quad.material_override = mat
+	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	quad.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)  # the shader places it: never cull
+	_own(quad)
+	quad.layers = SUN_LAYER
 
 
 # --- Cards ----------------------------------------------------------------
@@ -918,6 +1010,10 @@ func _painted_mat(key: String, top: Color, bottom: Color, grad_height: float, gr
 	m.set_shader_parameter(&"bottom_color", bottom)
 	m.set_shader_parameter(&"grad_height", grad_height)
 	m.set_shader_parameter(&"grad_bottom", grad_bottom)
+	# Leaves and stone get relief; tufts and blooms are too small to show any.
+	if key in ["leaf", "pine", "baked"] or key.begins_with("from|"):
+		m.set_shader_parameter(&"surface", surface_texture("rock" if key.begins_with("from|") else "leaf"))
+		m.set_shader_parameter(&"relief", profile.surface_relief)
 	_material_cache[cache_key] = m
 	return m
 
@@ -1491,7 +1587,7 @@ func _build_crystals() -> void:
 	mat.albedo_color = profile.crystal_color
 	mat.emission_enabled = true
 	mat.emission = profile.crystal_color
-	mat.emission_energy_multiplier = 1.6
+	mat.emission_energy_multiplier = 2.4 if _painted() else 1.6
 	mat.roughness = 0.25
 	for i in profile.crystal_clusters:
 		var centre: Vector2 = _border_spot(_cell)

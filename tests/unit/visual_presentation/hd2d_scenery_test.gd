@@ -67,8 +67,11 @@ func test_ortho_camera_projects_ground_onto_matching_2d_screen_offsets() -> void
 
 func test_camera_sun_and_every_visual_sit_on_the_scenery_layer_only() -> void:
 	var cam3d: Camera3D = _scenery.get_node("SceneryCamera")
-	assert_int(cam3d.cull_mask).is_equal(Hd2dScenery.RENDER_LAYER)
+	assert_int(cam3d.cull_mask).is_equal(Hd2dScenery.RENDER_LAYER | Hd2dScenery.SUN_LAYER)
 	for n: Node in _scenery.find_children("*", "VisualInstance3D", true, false):
+		if n.name in [&"Sun", &"LightShafts"]:
+			assert_int((n as VisualInstance3D).layers).is_equal(Hd2dScenery.SUN_LAYER)
+			continue
 		assert_int((n as VisualInstance3D).layers).is_equal(Hd2dScenery.RENDER_LAYER)
 
 

@@ -173,3 +173,6 @@ Details for each are in `log.md`.
 168. Real woods now surround every map: many more trees, tall and small, with undergrowth between them, thickest on The Duskwood and The Gap. They keep clear of the road, the gates and every building spot
 169. Your hero walks properly now, with a real stride and swinging arms, instead of gliding along with stiff legs. Ten monsters, among them the Goblin Warlord, the Forest Troll and the Iron Colossus, and five villagers also got their own walks back
 170. The title screen breathes: the painting swells and settles smoothly instead of moving in small steps, and its fireflies are round, glowing lights
+171. The maps have a richer look: stone, wood, metal, earth, grass and leaves have a real surface that catches the light, sunbeams drift over the ground, and fires, crystals and lava glow. Every map has its own colour grading
+172. Rivers belong to their map: earthen banks, shallow edges with a line of foam, shadows falling on the water, and trees and towers mirrored in it. Roads have worn edges instead of ruled ones
+173. The Sanctuary's buildings stand on the ground instead of floating above it, and the grass, lanes, trees and trophy plinths are painted in the same tones as the buildings

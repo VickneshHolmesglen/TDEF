@@ -12,6 +12,8 @@ uniform float pool : hint_range(0.0, 1.0) = 0.0;
 uniform float ring : hint_range(0.0, 1.0) = 0.0;
 uniform float flow_time = 0.0;
 uniform float seed = 0.0;
+// Above 1 the scenery's bloom picks the lava up.
+uniform float glow_energy = 1.7;
 uniform vec3 rock_color : source_color = vec3(0.23, 0.19, 0.20);
 uniform vec3 deep_color : source_color = vec3(0.78, 0.16, 0.05);
 uniform vec3 mid_color : source_color = vec3(1.0, 0.45, 0.08);
@@ -88,7 +90,7 @@ void fragment() {
 	col = mix(col, vec3(0.0), max(edge, fill * (1.0 - body)));
 
 	ALBEDO = col;
-	EMISSION = light;
+	EMISSION = light * glow_energy;
 	ROUGHNESS = 1.0;
 	ALPHA = max(max(body, edge), fill);
 }

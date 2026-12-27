@@ -97,4 +97,20 @@ func test_no_dressing_in_water() -> void:
 func test_every_visual_on_scenery_layer_with_terrain() -> void:
 	_make(true)
 	for n: Node in _scenery.find_children("*", "VisualInstance3D", true, false):
+		if n.name in [&"Sun", &"LightShafts"] or n.get_viewport() is PlanarReflection:
+			continue  # the main camera's alone, or the mirror's own sun
 		assert_int((n as VisualInstance3D).layers).is_equal(Hd2dScenery.RENDER_LAYER)
+
+
+func test_river_mirrors_the_world_and_colours_its_banks() -> void:
+	_make(true)
+	var water: ShaderMaterial = (_scenery.get_node("Water") as MeshInstance3D).material_override
+	assert_float(water.get_shader_parameter(&"reflectivity")).is_greater(0.0)
+	assert_object(_scenery.get_node_or_null("Reflection")).is_not_null()
+	var ground: ShaderMaterial = (_scenery.get_node("Ground") as MeshInstance3D).material_override
+	assert_float(ground.get_shader_parameter(&"water_y")).is_less(0.0)
+
+
+func test_dry_map_has_no_mirror() -> void:
+	_make(true, false)
+	assert_object(_scenery.get_node_or_null("Reflection")).is_null()
