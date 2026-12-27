@@ -1377,3 +1377,7 @@ One entry per `game-improver` run, newest last.
 ## 2026-12-28 done — Level 5 Seer's Tower rebuilt (user request)
 - Change: tiered purple roofs, domed observatory with telescope and a small crystal instead of the big glowing sphere; gilded edges no longer burn out, Menagerie shelter tiled, Keep front dressed, wall bands no longer poke through roofs.
 - Proof: 47 town, trophy and scenery tests, 0 failures; levels 3 and 5 rendered silently in the town.
+
+## 2026-12-28 done — Town at night, and lanes in five stages (user request)
+- Change: BuildingGlow reads the lit panes and fires from a building's mesh and town_building.gdshader lets their light fall on it; slate stays grey, flames orange; lanterns over the bounty posters. painted_ground.gdshader `paving` 1-5 follows the Castle's tier (Hd2dTownBackdrop.set_lanes); 0 = mission roads, unchanged.
+- Proof: sanctuary-ui, daylight and scenery suites; five lane stages and four times of day rendered silently.

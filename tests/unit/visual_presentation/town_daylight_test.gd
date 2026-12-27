@@ -115,3 +115,25 @@ func _villager(at: Vector2) -> UnitModel3D:
 	model.build(&"villager_farmer")
 	model.position = _scenery.to_world(at)
 	return model
+
+
+func test_building_light_comes_from_its_lit_windows_and_fires() -> void:
+	var smithy := load("res://assets/data/sanctuary_buildings/blacksmith.tres") as SanctuaryBuildingResource
+	for tier: int in range(1, 6):
+		var glow: BuildingGlow = BuildingGlow.of(smithy.get_tier_mesh(tier))
+		assert_int(glow.spots.size()).is_between(1, BuildingGlow.LIMIT)
+		assert_int(glow.colors.size()).is_equal(glow.spots.size())
+		var flickers: bool = false
+		for paint: Vector4 in glow.colors:
+			flickers = flickers or paint.w > 0.0
+		assert_bool(flickers).override_failure_message("tier %d has no fire" % tier).is_true()
+
+
+func test_lanes_are_paved_to_the_stage_asked_for() -> void:
+	var town: Hd2dTownBackdrop = auto_free(Hd2dTownBackdrop.new())
+	town._scenery = _scenery
+	town.set_lanes(4, false)
+	var ground := _scenery.find_child("Ground", false, false) as MeshInstance3D
+	assert_float((ground.material_override as ShaderMaterial).get_shader_parameter(&"paving")).is_equal(4.0)
+	assert_float(town.get_lanes()).is_equal(4.0)
+	town._scenery = null

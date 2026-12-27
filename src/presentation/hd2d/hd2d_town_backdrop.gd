@@ -19,6 +19,8 @@ const PROFILE_PATH: String = "res://assets/data/hd2d/sanctuary_town_scenery.tres
 ## Town grid cell in diorama px (smaller than a mission's 64 so paths are
 ## narrow lanes rather than roads).
 const CELL: float = 40.0
+## How long the villagers take to lay the next stage of the lanes.
+const LAY_S: float = 3.0
 const CASTLE_ID: StringName = &"castle"
 ## No bush or log this close to a street lamp (town px).
 const LAMP_CLEARANCE_PX: float = 26.0
@@ -33,6 +35,9 @@ var _creature_roamer: TownCreatureRoamer
 var _villagers: TownVillagers
 ## The time of day (2026-12-28); the diorama sets it.
 var _daylight: TownDaylight
+## Stage of the lanes on screen, see set_lanes().
+var _lanes: float = 1.0
+var _laying: Tween = null
 var _built_size: Vector2i = Vector2i.ZERO
 
 
@@ -69,6 +74,7 @@ func setup(size_px: Vector2, buildings: Array[SanctuaryBuildingResource],
 		_scenery.keep_out.append(Rect2(spot, Vector2.ZERO).grow(LAMP_CLEARANCE_PX))
 	var cells: Dictionary = town_cells(cols, rows, CELL, buildings)
 	_scenery.build(cols, rows, CELL, cells)
+	_scenery.set_paving(_lanes)
 	_scenery.frame_rect(Rect2(Vector2.ZERO, Vector2(target)))
 	if _hero_walker == null:
 		_hero_walker = TownHeroWalker.new()
@@ -112,6 +118,29 @@ func _process(_delta: float) -> void:
 	if _hero_walker.get_model() != null:
 		folk.append(_hero_walker.get_model())
 	_daylight.light_folk(folk)
+
+
+## Brings the lanes to `stage` (1 rough track .. 5 dressed stone). With `animate` the new
+## stones are laid one by one; under Reduce Motion they are simply there.
+func set_lanes(stage: int, animate: bool) -> void:
+	if _laying != null:
+		_laying.kill()
+	if not animate or ReduceMotion.enabled():
+		_lay_lanes(stage)
+		return
+	_laying = create_tween()
+	_laying.tween_method(_lay_lanes, _lanes, float(stage), LAY_S)
+
+
+## The lanes' stage; between two whole numbers while stones are being laid.
+func get_lanes() -> float:
+	return _lanes
+
+
+func _lay_lanes(stage: float) -> void:
+	_lanes = stage
+	if _scenery != null:
+		_scenery.set_paving(stage)
 
 
 func get_scenery() -> Hd2dScenery:

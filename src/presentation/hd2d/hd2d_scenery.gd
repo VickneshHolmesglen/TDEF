@@ -730,6 +730,14 @@ func _place_halos(strength: float) -> void:
 	_shafts.set_shader_parameter(&"halo_color", colors)
 
 
+## Paves the lanes (the Sanctuary's, which grow with the town): 1 a rough track to 5
+## dressed stone; in between, the next stage's stones are being laid. Again after build().
+func set_paving(stage: float) -> void:
+	var ground := find_child("Ground", false, false) as MeshInstance3D
+	if ground != null:
+		(ground.material_override as ShaderMaterial).set_shader_parameter(&"paving", stage)
+
+
 ## Puts the built scenery in another light than its profile's (the Sanctuary's time of
 ## day). `halo`: strength of the halos around its lamps.
 func set_daylight(time: TownTimeResource, halo: float) -> void:

@@ -186,3 +186,5 @@ Details for each are in `log.md`.
 181. The Sanctuary has a time of day: each mission you win moves the town on from midday to evening, night and morning, and you see the light change when you come home. Street lamps and windows light up after dark, fireflies come out, and mist drifts through in the morning
 182. Every map has a story to find now: three illustrated pages about the place, its boss and the Wardens who once built the road. You find them by winning, by winning with 3 stars and by winning on Hard, and read them in a book in the Castle's Hall of Deeds
 183. Added a travelling merchant whose wagon visits the Sanctuary with a new stall of materials and gear, a bargain and a trade each time
+184. The Sanctuary's lanes are upgraded with your town: from an overgrown track to firm earth, loose cobbles, a cobbled street with kerbs and at last dressed stone. They follow the Castle's level, and you see the new stones being laid
+185. The Sanctuary glows after dark: windows, lanterns and fires light up the walls around them, flames stay orange and flicker, slate roofs stay grey, and two lanterns hang over the bounty posters

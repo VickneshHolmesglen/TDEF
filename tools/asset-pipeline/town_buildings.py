@@ -1052,6 +1052,9 @@ def bounty_board(m, _t):
     gable(m, 0, 57, -7, 11, 60, 7, CLAY, 2.5, WOOD_DARK, WOOD, PLANKS, 90)
     m.beam((25, 40, 0), (35, 40, 0), 1.4, IRON, METAL)
     lantern(m, 34, 29, 0, s=1.5, hang=True)
+    for x in (-8, 8):  # and two over the posters, so they can be read at night
+        m.beam((x, 48, 0), (x, 48, 11), 1.2, IRON, METAL)
+        lantern(m, x, 40, 10.5, s=1.1, hang=True)
     barrel(m, -34, 8, 4, 10), crate(m, 33, 9, 7)
     bush(m, -26, 13, 4), bush(m, 24, 13, 3.6)
 

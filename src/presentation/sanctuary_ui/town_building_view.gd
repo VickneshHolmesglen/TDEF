@@ -110,7 +110,14 @@ func show_in(scenery: Hd2dScenery) -> void:
 		_model.material_override = paint
 		scenery.get_dynamic_root().add_child(_model)
 	_model.position = scenery.to_world(building.position, scenery.ground_height(building.position))
+	_wear_mesh()
+
+
+## Puts the tier's mesh on the model, with the light its windows and fires throw.
+func _wear_mesh() -> void:
 	_model.mesh = _mesh
+	if _mesh != null:
+		BuildingGlow.of(_mesh).apply_to(_model.material_override as ShaderMaterial)
 
 
 ## The building's model in the scenery, or null (for tests and live checks).
@@ -124,6 +131,7 @@ func set_daylight(time: TownTimeResource) -> void:
 		var paint := _model.material_override as ShaderMaterial
 		paint.set_shader_parameter(&"glow_energy", time.window_glow)
 		paint.set_shader_parameter(&"sky_color", time.sky_color)
+		paint.set_shader_parameter(&"dark", time.lamps)
 
 
 ## The model shares the button's pops and squashes.
@@ -249,7 +257,7 @@ func _apply_tier_visual() -> void:
 		return
 	_mesh = building.get_tier_mesh(tier)
 	if _model != null:
-		_model.mesh = _mesh
+		_wear_mesh()
 	_art.texture = building.get_tier_texture(tier) if _mesh == null else null
 	_art.visible = _art.texture != null
 	if _mesh != null:

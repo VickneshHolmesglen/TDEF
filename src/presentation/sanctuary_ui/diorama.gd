@@ -341,6 +341,7 @@ func _setup_hd2d_backdrop() -> void:
 		_town_backdrop = Hd2dTownBackdrop.new()
 		_town_backdrop.name = "Hd2dTownBackdrop"
 		add_child(_town_backdrop)
+		_refresh_lanes(false)
 	var buildings: Array[SanctuaryBuildingResource] = []
 	for id: StringName in _town_views:
 		buildings.append(_town_views[id].building)
@@ -392,6 +393,7 @@ func refresh_town(animate: bool = true) -> void:
 			_town_views[id].play_tier_up()
 			grew = true
 	_refresh_badges()
+	_refresh_lanes(animate)
 	if _town_backdrop != null and _town_backdrop.get_hero_walker() != null:
 		_town_backdrop.get_hero_walker().set_blockers(_town_hero_blockers())
 	if _town_backdrop != null and _town_backdrop.get_creature_roamer() != null:
@@ -402,6 +404,13 @@ func refresh_town(animate: bool = true) -> void:
 		_town_backdrop.get_villagers().set_count(_town_villager_count())
 		if grew:
 			_town_backdrop.get_villagers().cheer()
+
+
+## The lanes are paved stage by stage with the Castle, whose tier is the whole town's.
+func _refresh_lanes(animate: bool) -> void:
+	var castle: TownBuildingView = _town_views.get(Hd2dTownBackdrop.CASTLE_ID)
+	if _town_backdrop != null and castle != null and not is_equal_approx(_town_backdrop.get_lanes(), castle.tier):
+		_town_backdrop.set_lanes(castle.tier, animate)
 
 
 ## How many villagers the town has room for at its buildings' tiers.

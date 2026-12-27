@@ -24,9 +24,17 @@ uniform vec3 sky_color : source_color = vec3(0.72, 0.82, 0.95);
 uniform float brighten = 0.8;
 uniform float saturation = 0.88;
 uniform float glow_energy = 0.72;
+uniform float dark = 0.0; // 0 by day, 1 at night
+// Light the windows, lanterns and fires throw on the building itself (BuildingGlow).
+const int GLOW_LIMIT = 32;
+uniform float spill = 2.2;
+uniform int glow_count = 0;
+uniform vec4 glow_at[GLOW_LIMIT];    // xyz in the model, w reach
+uniform vec4 glow_color[GLOW_LIMIT]; // rgb linear, w flicker
 
 varying flat int kind;
 varying vec3 local_pos;
+varying vec3 local_normal;
 varying float shine;
 varying vec3 shine_f0;
 
@@ -50,6 +58,7 @@ float blocks(vec2 uv, vec2 size, float joint, out float id) {
 void vertex() {
 	kind = int(COLOR.a * 16.0);
 	local_pos = VERTEX;
+	local_normal = NORMAL;
 }
 
 void fragment() {
@@ -68,6 +77,11 @@ void fragment() {
 		float gap = blocks(UV, vec2(3.4, 3.0), 0.0, id);
 		float down = fract(UV.y / 3.0);  // each course shades the one below it
 		c *= (0.8 + 0.34 * id) * mix(0.58, 1.08, smoothstep(0.0, 0.45, down)) * (1.0 - gap * 0.2);
+		// Moonlight would turn grey slate as blue as the Castle's roofs: keep it grey.
+		float top = max(c.r, max(c.g, c.b));
+		float chroma = (top - min(c.r, min(c.g, c.b))) / max(top, 0.0001);
+		float slate = step(top, c.b) * (1.0 - smoothstep(0.65, 0.8, chroma)) * dark;
+		c = mix(c, dot(c, vec3(0.299, 0.587, 0.114)) * vec3(2.0, 1.75, 1.35), slate);
 	} else if (kind == PLANKS) {
 		vec2 cell = UV / 3.1;
 		float edge = min(fract(cell.x), 1.0 - fract(cell.x)) * 3.1;
@@ -92,13 +106,27 @@ void fragment() {
 		c *= 0.4;
 	} else if (kind == FIRE) {
 		float lick = 0.86 + 0.14 * sin(TIME * 7.0 + local_pos.x * 0.7) * sin(TIME * 4.3 + local_pos.y * 0.5);
-		emit = c * 1.5 * lick * glow_energy;
+		// Brighter would only burn out to yellow: at night the flame turns deeper instead.
+		emit = c * mix(vec3(1.5), vec3(1.7, 0.85, 0.4), dark) * lick * min(glow_energy, 0.9);
 		c *= 0.3;
 	} else if (kind == GLASS) {
 		shine = 0.35;
 		emit = c * 0.1;
 	}
 	c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, saturation) * brighten;
+	if (dark > 0.0 && emit == vec3(0.0)) {
+		vec3 n = normalize(local_normal);
+		vec3 fall = vec3(0.0);
+		for (int i = 0; i < glow_count; i++) {
+			vec3 to_glow = glow_at[i].xyz - local_pos;
+			float away = length(to_glow);
+			float near = max(1.0 - away / glow_at[i].w, 0.0);
+			float turned = clamp(dot(n, to_glow / max(away, 0.01)) * 0.7 + 0.3, 0.0, 1.0);
+			float flick = 1.0 + glow_color[i].w * 0.22 * sin(TIME * 7.0 + glow_at[i].x) * sin(TIME * 4.3 + glow_at[i].z);
+			fall += glow_color[i].rgb * near * near * turned * flick;
+		}
+		emit = c * fall * spill * dark;
+	}
 	shine_f0 = mix(vec3(0.04), c, shine);
 	// Metal and glass mirror the sky where they face up.
 	float up = dot(reflect(-VIEW, NORMAL), (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);

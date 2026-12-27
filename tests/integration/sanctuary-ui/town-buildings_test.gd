@@ -337,3 +337,15 @@ func test_model_stands_in_the_scenery_and_shares_the_buttons_squash() -> void:
 	view.scale = Vector2(1.1, 0.9)
 	view._process(0.0)
 	assert_vector(model.scale).is_equal_approx(Vector3(1.1, 0.9, 1.1), Vector3.ONE * 0.001)
+
+
+func test_lanes_are_paved_stage_by_stage_with_the_castle() -> void:
+	_open_shell()
+	var diorama: Control = _shell.get_diorama()
+	if diorama._town_backdrop == null:
+		diorama._town_backdrop = Hd2dTownBackdrop.new()
+		diorama.add_child(diorama._town_backdrop)
+	for tier: int in range(1, SanctuaryProgress.TIER_COUNT + 1):
+		_town_view(&"castle").set_progress(0.2 * tier - 0.1)
+		diorama._refresh_lanes(false)
+		assert_float(diorama._town_backdrop.get_lanes()).is_equal(float(tier))
