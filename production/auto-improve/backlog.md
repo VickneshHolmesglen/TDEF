@@ -139,9 +139,9 @@ Sanctuary and progression
   - [x] 4. Warren Queen (the_broodwarrens): Brood Nest. Gloamhart (the_duskwood): Duskbinder. Done 2026-12-27.
   - [x] 5. Twinhead Warden (the_twinpass): Warden's Wall. Sporemaw (the_coilmarsh): Sporecap. Done 2026-12-27.
   - [x] 6. Prismhorn (the_shardplain): Prism Horn. Rift Sentinel (the_riftgate): Rift Obelisk. Done 2026-12-28.
-- [ ] Rune and socket glow effects on equipment. Spec: design/quick-specs/rune-marks-2026-12-28.md. Slices:
+- [x] Rune and socket glow effects on equipment. Spec: design/quick-specs/rune-marks-2026-12-28.md. Slices:
   - [x] 1. The lasting marks: glowing lines on worn 3D gear, socket stones on item tiles. Done 2026-12-28.
-  - [ ] 2. The imbuing moment in the Forge: the rune flies onto the item, breaks open, the item flashes; rune frames by source.
+  - [x] 2. The imbuing moment in the Forge: the rune flies onto the item, breaks open, the item flashes; rune frames by source. Done 2026-12-28.
 - [ ] Cosmetic tower skins unlocked through Mastery.
 - [ ] Menagerie interactions: feed and pet creatures, with reactions.
 - [ ] Sanctuary time of day that changes as missions are completed.
@@ -196,6 +196,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Imbuing follow-ups: the sound has not been listened to, no try with a real gamepad, no Menagerie rune can reach the rune list (nothing in the game calls `EquipmentForge.resolve_sacrifice`, so the medallion frame is never seen), and the Craft tab could show its item on the same anvil (found 2026-12-28).
 - [ ] Rune mark follow-ups: from the mission camera the lines are one or two pixels wide, clear on a sword and faint on pale steel; on a curved helmet a line can bulge where the surface turns; a night mission, Reduce Motion and the hero's own fade were not looked at live (found 2026-12-28).
 - [ ] Prism Horn and Rift Obelisk follow-ups: the ray has no hum of its own (each hit uses the shared tower sound) and nothing sounds when it is white hot; the rift borrows the snare trap's sound; neither has been listened to; neither the damage bonus of a spot nor the horn's heat is shown as a number; branches measured only by sight; no gamepad or Reduce Motion try (found 2026-12-28).
 - [ ] Sporecap and Warden's Wall follow-ups: both sounds are borrowed from the path traps and have not been listened to, no gamepad or Reduce Motion try.
