@@ -1350,3 +1350,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 9bc866f0
 - Follow-ups: Found: the points above, no sounds for the time of day, and the rooms and Mission Select do not show it.
+
+## 2026-12-28 07:03 done — Every map has a story to find
+- Item: Queue, Sanctuary and progression: "Lore snippets per map unlocked in the Encyclopedia"; the item is complete. The Hero respawn item above it is still `needs-user`.
+- Change: each of the twelve maps has three pages: what the place was (any win), who its boss used to be (3 stars), and an entry of the old Wardens' log (a win on Hard). The Wardens fled down the road the campaign walks up, so their log is found backwards, from day 61 at The Gap to day 1 at The Rift Gate. The pages are read in a book on a new Encyclopedia tab in the Castle's Hall of Deeds, each with a picture: the painted country, the boss in 3D, or the retreat drawn across the valley. New pages are named on the victory screen, counted on the Castle's badge and marked red until opened. New: map_lore.gd, lore_page.gd; the Encyclopedia has a seventh category. Spec: design/quick-specs/map-lore-2026-12-28.md.
+- Design calls: the Encyclopedia had no screen at all, so the pages went into the Hall of Deeds and not into a new room. They pay nothing and do not count towards the Curious Mind achievement, whose marks were set without them. All 36 texts and the Wardens' story are new, so read them for tone.
+- Saves: one new optional key, `unread_lore`. Older saves load as before and find the pages they have already earned waiting, unread; clears from before star ratings existed do not open the boss page.
+- Proof: import pass run. 7 new test cases, one of which checks that all 36 pages fit the book. 14 affected test folders run (533 cases): 0 failures; four of them run again after the last text changes (65 cases): 0 failures. Live and silent in a real window at 1280x720, with pages found by the driver: the Castle's badge, all twelve boss pages, five other pages, and the victory screen after a win event sent by the driver. They led to a fixed width for the book, painted tiles in place of look-alike emblems, the retreat map, and one corrected word (the Gloamhart is a stag). No script errors, only Godot's "resources still in use" note at exit.
+- Not checked: no mission was played to earn a page, and the other place and log pages were checked for fit only.
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: 80eceff1
+- Follow-ups: Found: the Encyclopedia's other discoveries still have no page, Mission Select does not show missing pages, no page-turning sound, no gamepad or Reduce Motion try; the twelve mission cards share four emblems.

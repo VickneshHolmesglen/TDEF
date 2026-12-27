@@ -147,7 +147,7 @@ Sanctuary and progression
   - [x] 1. The Menagerie room: treats with a favourite per creature, petting by button or mouse, bond ranks that speed up the companion, a reaction per species. Done 2026-12-28.
   - [x] 2. The town: click a wandering creature to pet it; a heart floats over those still waiting. Done 2026-12-28.
 - [x] Sanctuary time of day that changes as missions are completed. Done 2026-12-28: each win moves the town on through midday, evening, night and morning, with street lamps, lit windows, fireflies and mist. Spec: design/quick-specs/town-time-2026-12-28.md.
-- [ ] Lore snippets per map unlocked in the Encyclopedia.
+- [x] Lore snippets per map unlocked in the Encyclopedia. Done 2026-12-28: three story pages per map (its place, its boss, the old Wardens' log), found by winning, by 3 stars and on Hard, read in a book on the new Encyclopedia tab of the Hall of Deeds. Spec: design/quick-specs/map-lore-2026-12-28.md.
 - [ ] Travelling merchant with rotating stock.
 
 Feel, effects and animation
@@ -198,6 +198,8 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Map story follow-ups: the Encyclopedia's other discoveries (runes, recipes, creatures, skills) still have no page to read them on; Mission Select does not show which pages of a map are missing; the book makes no page-turning sound; no try with a real gamepad or Reduce Motion (found 2026-12-28).
+- [ ] The twelve mission cards share four emblems (The Gap, The Duskwood and The Twinpass look the same, and so on), so the emblem does not tell maps apart; the painted country cut out around each map, as on the Encyclopedia tab, does (found 2026-12-28).
 - [ ] Time of day follow-ups: the town sounds the same at every hour (night crickets and morning birds would fit "Sanctuary town ambience" in the Queue), the rooms and Mission Select do not show the time, the Menagerie's creatures were not looked at in the town at night, and Reduce Motion was not tried live (found 2026-12-28).
 - [ ] Petting in the town, follow-ups: at most four creatures walk the town, so with a fuller habitat some must be petted in the Menagerie; when two stand on the same spot the click goes to the front one; they are only 10 to 20 px wide there, so their joy is hard to read; no try with a real gamepad or Reduce Motion (found 2026-12-28).
 - [ ] Creature care follow-ups: the seven sounds have not been listened to, stroking was tested with sent events and not by hand, no gamepad or Reduce Motion try, what the faster companion does to difficulty is unmeasured, the aurora stag's figure stands still between reactions (it has no idle), and the +20 happiness from a treat still reaches the reward bonus only when the next mission starts (found 2026-12-28).
