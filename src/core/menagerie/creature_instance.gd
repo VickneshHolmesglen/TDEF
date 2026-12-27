@@ -16,3 +16,11 @@ var missions_since_tended: int = 0
 ## the species tier's pool and a 1-5 star grade, rolled once at creation.
 var trait_id: StringName = &""
 var grade: int = 1
+## Bond (design/quick-specs/creature-care-2026-12-28.md): grows from feeding and
+## petting, never drops.
+var bond: int = 0
+## Whether the player has found out its favourite treat.
+var favourite_known: bool = false
+## Bond already earned from treats since the last mission began.
+var fed_bond: int = 0
+var petted: bool = false

@@ -127,7 +127,7 @@ func test_roster_changed_event_triggers_a_live_rebuild() -> void:
 # Tend interaction
 # ---------------------------------------------------------------------------
 
-func test_tend_button_disabled_for_non_habitat_focus() -> void:
+func test_menagerie_screen_care_row_hidden_for_non_habitat_focus() -> void:
 	var reserve_id: int = _add_creature(CreatureInstance.CreatureState.RESERVE)
 	@warning_ignore("unsafe_method_access")
 	_screen.call("_rebuild_roster")
@@ -135,19 +135,52 @@ func test_tend_button_disabled_for_non_habitat_focus() -> void:
 	@warning_ignore("unsafe_method_access")
 	_screen.call("_refresh_detail_panel")
 
-	var tend_button: Button = _screen.get_node("MainLayout/DetailPanel/ActionRow/TendButton") as Button
-	assert_bool(tend_button.disabled).is_true()
+	assert_bool((_screen.get_node("MainLayout/DetailPanel/CareRow") as Control).visible).is_false()
 
 
-func test_tend_pressed_increases_happiness_for_habitat_creature() -> void:
+func test_menagerie_screen_feeding_raises_happiness_and_bond_in_place() -> void:
 	var habitat_id: int = _add_creature(CreatureInstance.CreatureState.HABITAT, 50.0)
-	_screen.set("_focused_creature_id", habitat_id)
-
-	@warning_ignore("unsafe_method_access")
-	_screen.call("_on_tend_pressed")
-
+	_screen.call("_rebuild_roster")
+	_screen.call("_on_roster_entry_pressed", habitat_id)
 	var creature: CreatureInstance = GMenagerie.get_creature(habitat_id)
+	var treat: StringName = Menagerie.favourite_treat(creature)
+	var button: Button = _screen.call("get_treat_button", treat)
+	button.grab_focus()
+
+	button.pressed.emit()
+
 	assert_float(creature.happiness).is_equal(70.0)  # +20 tend boost
+	assert_int(creature.bond).is_equal(Menagerie.CARE.bond_favourite)
+	var card: Button = (_screen.get("_roster_buttons") as Dictionary)[habitat_id]
+	assert_str(card.text).contains("H:70")
+	assert_bool(button.has_focus()).is_true()  # the roster was not rebuilt
+	assert_bool((button.get_child(0) as TreatIcon).loved).is_true()
+
+
+func test_menagerie_screen_stroking_the_figure_pets_the_creature() -> void:
+	var fox: int = _add_creature(CreatureInstance.CreatureState.HABITAT, 70.0, &"duskfang_fox")
+	_screen.call("_rebuild_roster")
+	_screen.call("_on_roster_entry_pressed", fox)
+	var care: CreatureCareView = _screen.call("get_care_view")
+	var drag := InputEventMouseMotion.new()
+	drag.relative = Vector2(CreatureCareView.STROKE_PX * 0.6, 0.0)
+
+	care._gui_input(drag)  # moving without the button held is not stroking
+	care._gui_input(drag)
+	assert_bool(GMenagerie.get_creature(fox).petted).is_false()
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	care._gui_input(drag)
+	care._gui_input(drag)
+
+	assert_bool(GMenagerie.get_creature(fox).petted).is_true()
+	assert_bool(care.is_playing()).is_true()
+
+
+func test_menagerie_screen_bond_text_names_rank_and_progress() -> void:
+	var creature := CreatureInstance.new()
+	assert_str(str(_screen.call("bond_text", creature))).is_equal("%s  0/6" % tr("MENAGERIE_BOND_0"))
+	creature.bond = 40
+	assert_str(str(_screen.call("bond_text", creature))).is_equal(tr("MENAGERIE_BOND_3"))
 
 
 # ---------------------------------------------------------------------------

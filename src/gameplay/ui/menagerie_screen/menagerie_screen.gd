@@ -30,14 +30,10 @@ extends Control
 ## dependent." Simpler to implement and test correctly; revisit if a UX
 ## pass specifically requires the single-button variant.
 ##
-## Tend-cooldown, flagged: the GDD's UI Requirements section describes a
-## "ready-to-tend vs. on-cooldown" indicator, but menagerie.gd's own
-## tend_creature() (Formula 2) explicitly has no cooldown — "no cooldown, no
-## limit on repeat use." Implemented against the real, current core logic:
-## the Tend button is enabled for any HABITAT creature (the only real gate
-## tend_creature() enforces), with a secondary "no benefit" note shown at
-## happiness == 100 rather than a fabricated cooldown timer that doesn't
-## exist in the data layer.
+## Tending is feeding and petting (design/quick-specs/creature-care-2026-12-28.md):
+## three treats and a Pet button under the 3D figure, for HABITAT creatures
+## only. Neither has a cooldown; the bond line says when a creature is content,
+## which means no more bond until the next mission.
 
 const FOCUS_RING_COLOR: Color = FocusRingFactory.FOCUS_RING_COLOR  ## HD-2D skin gold
 
@@ -81,7 +77,6 @@ const CARD_FONT_SIZE: int = 14
 @onready var _detail_species_label: Label = $MainLayout/DetailPanel/SpeciesLabel
 @onready var _detail_state_label: Label = $MainLayout/DetailPanel/StateLabel
 @onready var _detail_happiness_label: Label = $MainLayout/DetailPanel/HappinessLabel
-@onready var _tend_button: Button = $MainLayout/DetailPanel/ActionRow/TendButton
 @onready var _breed_select_button: Button = $MainLayout/DetailPanel/ActionRow/BreedSelectButton
 @onready var _sacrifice_button: Button = $MainLayout/DetailPanel/ActionRow/SacrificeButton
 @onready var _confirm_breeding_button: Button = $MainLayout/DetailPanel/BreedRow/ConfirmBreedingButton
@@ -110,8 +105,10 @@ var _pending_rehome_id: int = -1
 ## The focused creature's rigged 3D model on a slow turntable (ADR-0045
 ## creatures amendment), at the top of the detail panel. Hidden when nothing
 ## is focused or the species has no model.
-const FIGURE_SIZE: Vector2 = Vector2(0, 220)
+const FIGURE_SIZE: Vector2 = Vector2(0, 178)
 const FIGURE_SPIN_DEG: float = 25.0
+## Room above the figure for its happy hops (CreatureMotions).
+const FIGURE_MARGIN: float = 1.28
 var _figure_holder: SubViewportContainer
 var _figure_view: UnitViewport3D
 var _figure_species: StringName = &""
@@ -121,7 +118,6 @@ func _ready() -> void:
 	if menagerie == null:
 		menagerie = GMenagerie
 
-	_tend_button.pressed.connect(_on_tend_pressed)
 	_breed_select_button.pressed.connect(_on_breed_select_pressed)
 	_sacrifice_button.pressed.connect(_on_sacrifice_pressed)
 	_confirm_breeding_button.pressed.connect(_on_confirm_breeding_pressed)
@@ -134,6 +130,7 @@ func _ready() -> void:
 	_build_rehome_controls()
 	_build_companion_controls()
 	_build_figure_view()
+	_build_care_controls()
 	_apply_room_styles()
 
 	GEventBus.creature_acquired.connect(_on_roster_changed)
@@ -143,6 +140,7 @@ func _ready() -> void:
 	GEventBus.creature_moved_to_breeding_pen.connect(_on_roster_changed)
 	GEventBus.creature_returned_from_breeding_pen.connect(_on_roster_changed)
 	GEventBus.creature_rehomed.connect(_on_creature_rehomed)
+	GEventBus.creature_bond_rank_up.connect(_on_bond_rank_up)
 	GEventBus.creature_companion_changed.connect(_on_roster_changed)
 	GEventBus.sanctuary_gold_changed.connect(_on_roster_changed)
 
@@ -159,6 +157,7 @@ func disconnect_own_subscriptions() -> void:
 	GEventBus.creature_moved_to_breeding_pen.disconnect(_on_roster_changed)
 	GEventBus.creature_returned_from_breeding_pen.disconnect(_on_roster_changed)
 	GEventBus.creature_rehomed.disconnect(_on_creature_rehomed)
+	GEventBus.creature_bond_rank_up.disconnect(_on_bond_rank_up)
 	GEventBus.creature_companion_changed.disconnect(_on_roster_changed)
 	GEventBus.sanctuary_gold_changed.disconnect(_on_roster_changed)
 
@@ -264,6 +263,13 @@ func _create_roster_button(creature: CreatureInstance) -> Button:
 	button.add_child(focus_ring)
 	_roster_focus_rings[creature.creature_id] = focus_ring
 
+	var hearts := BondHearts.new()
+	hearts.name = "BondHearts"
+	hearts.custom_minimum_size = CARD_HEARTS_SIZE
+	hearts.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 6)
+	hearts.bond = creature.bond
+	button.add_child(hearts)
+
 	button.pressed.connect(_on_roster_entry_pressed.bind(creature.creature_id))
 	button.focus_entered.connect(_on_roster_entry_focus_changed.bind(creature.creature_id, button, focus_ring))
 	button.focus_exited.connect(_on_roster_entry_focus_changed.bind(creature.creature_id, button, focus_ring))
@@ -338,7 +344,7 @@ func _apply_room_styles() -> void:
 	box.bg_color = ShellChromeStyle.UI_CHROME.darkened(0.25)
 	box.set_content_margin_all(16.0)
 	_roster_panel.add_theme_stylebox_override("panel", box)
-	for button: Button in [_tend_button, _breed_select_button, _sacrifice_button, _confirm_breeding_button, _cancel_selection_button]:
+	for button: Button in [_breed_select_button, _sacrifice_button, _confirm_breeding_button, _cancel_selection_button]:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.custom_minimum_size = Vector2(0, 36)
 		button.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
@@ -360,11 +366,15 @@ func _build_lure_panel() -> void:
 	header.name = "LureHeader"
 	header.text = tr("MENAGERIE_LURE_HEADER")
 	header.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
-	detail_panel.add_child(header)
+	var header_row := HBoxContainer.new()
+	header_row.name = "LureHeaderRow"
+	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_child(header)
+	detail_panel.add_child(header_row)
 
 	_lure_count_label = Label.new()
 	_lure_count_label.name = "LureCountLabel"
-	detail_panel.add_child(_lure_count_label)
+	header_row.add_child(_lure_count_label)
 
 	var registry_species: Dictionary[StringName, SpeciesResource] = GGameDataRegistry.get_all_species()
 	var species_ids: Array[StringName] = registry_species.keys()
@@ -479,7 +489,8 @@ func _refresh_detail_panel() -> void:
 		_detail_species_label.text = tr("MENAGERIE_NO_SELECTION")
 		_detail_state_label.text = ""
 		_detail_happiness_label.text = ""
-		_tend_button.disabled = true
+		_care_row.visible = false
+		_bond_row.visible = false
 		_sacrifice_button.disabled = true
 		_detail_temperament_label.text = ""
 		_rehome_button.visible = false
@@ -491,7 +502,7 @@ func _refresh_detail_panel() -> void:
 	_detail_species_label.text = _species_display_name(creature.species)
 	_detail_state_label.text = state_text(creature.state)
 	_detail_happiness_label.text = tr("MENAGERIE_HAPPINESS_SHORT") % int(creature.happiness)
-	_tend_button.disabled = creature.state != CreatureInstance.CreatureState.HABITAT
+	_refresh_care_controls(creature)
 	_sacrifice_button.disabled = creature.state == CreatureInstance.CreatureState.BREEDING_PEN \
 		or creature.state == CreatureInstance.CreatureState.SACRIFICED
 	_detail_temperament_label.text = temperament_text(creature)
@@ -507,16 +518,153 @@ static func state_text(state: CreatureInstance.CreatureState) -> String:
 	return TranslationServer.translate("MENAGERIE_STATE_" + key)
 
 
-## GDD: "confirm on a non-actionable target opens explanatory context" rather
-## than a silent no-op — tend_creature() itself already returns false/no-op
-## for a non-HABITAT creature, but the button is also disabled in that case
-## (see _refresh_detail_panel()) so this handler only ever fires for a
-## legitimately actionable creature.
-func _on_tend_pressed() -> void:
-	if _focused_creature_id == -1:
-		return
-	menagerie.tend_creature(_focused_creature_id)
+# ---------------------------------------------------------------------------
+# Feeding and petting (design/quick-specs/creature-care-2026-12-28.md)
+# ---------------------------------------------------------------------------
+
+const CARE_BUTTON_SIZE: Vector2 = Vector2(48, 42)
+const BOND_HEARTS_SIZE: Vector2 = Vector2(70, 20)
+const CARD_HEARTS_SIZE: Vector2 = Vector2(48, 14)
+var _care_row: HBoxContainer
+var _treat_buttons: Dictionary[StringName, Button] = {}
+var _treat_icons: Dictionary[StringName, TreatIcon] = {}
+var _pet_button: Button
+var _care_view: CreatureCareView
+var _bond_row: HBoxContainer
+var _bond_hearts: BondHearts
+var _bond_label: Label
+
+
+## The treats and the Pet button under the figure, the bond line under the
+## happiness line, and the effects on top of the figure.
+func _build_care_controls() -> void:
+	_care_view = CreatureCareView.new()
+	_care_view.view = _figure_view
+	_care_view.tooltip_text = tr("MENAGERIE_STROKE_HINT")
+	_care_view.stroked.connect(_on_stroked)
+	_figure_holder.add_child(_care_view)
+	var column: Node = _figure_holder.get_parent()
+	_care_row = HBoxContainer.new()
+	_care_row.name = &"CareRow"
+	_care_row.add_theme_constant_override("separation", 8)
+	column.add_child(_care_row)
+	column.move_child(_care_row, _figure_holder.get_index() + 1)
+	for treat: StringName in Menagerie.CARE.treats:
+		var button: Button = _make_care_button("Feed_%s" % treat)
+		button.pressed.connect(_on_feed_pressed.bind(treat))
+		var icon := TreatIcon.new()
+		icon.treat = treat
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
+		button.add_child(icon)
+		_treat_buttons[treat] = button
+		_treat_icons[treat] = icon
+	_pet_button = _make_care_button("PetButton")
+	_pet_button.text = tr("MENAGERIE_PET")
+	_pet_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pet_button.pressed.connect(_on_pet_pressed)
+	_bond_row = HBoxContainer.new()
+	_bond_row.name = &"BondRow"
+	_bond_hearts = BondHearts.new()
+	_bond_hearts.custom_minimum_size = BOND_HEARTS_SIZE
+	_bond_hearts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_bond_row.add_child(_bond_hearts)
+	_bond_label = Label.new()
+	_bond_label.name = &"BondLabel"
+	_bond_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bond_label.clip_text = true
+	_bond_row.mouse_filter = Control.MOUSE_FILTER_PASS
+	_bond_row.add_child(_bond_label)
+	column.add_child(_bond_row)
+	column.move_child(_bond_row, _detail_happiness_label.get_index() + 1)
+
+
+func _make_care_button(button_name: String) -> Button:
+	var button := Button.new()
+	button.name = button_name
+	button.focus_mode = Control.FOCUS_ALL
+	button.custom_minimum_size = CARE_BUTTON_SIZE
+	button.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
+	_care_row.add_child(button)
+	return button
+
+
+## Only creatures in the HABITAT can be cared for; the bond shows for all.
+func _refresh_care_controls(creature: CreatureInstance) -> void:
+	_care_row.visible = creature.state == CreatureInstance.CreatureState.HABITAT
+	_care_view.mouse_filter = Control.MOUSE_FILTER_STOP if _care_row.visible else Control.MOUSE_FILTER_IGNORE
+	for treat: StringName in _treat_buttons:
+		var loved: bool = creature.favourite_known and Menagerie.favourite_treat(creature) == treat
+		_treat_icons[treat].loved = loved
+		_treat_buttons[treat].tooltip_text = tr("MENAGERIE_FEED_LOVED" if loved else "MENAGERIE_FEED") \
+				% tr("TREAT_" + String(treat).to_upper())
+	_bond_row.visible = true
+	_bond_hearts.bond = creature.bond
+	_bond_label.text = bond_text(creature)
+	_bond_row.tooltip_text = tr("MENAGERIE_BOND_HINT") % roundi(Menagerie.CARE.recharge_cut_per_rank * 100.0)
+
+
+## "Friendly 8/18", without the count at the last rank; "Content" is added once
+## nothing more can be earned before the next mission.
+static func bond_text(creature: CreatureInstance) -> String:
+	var rank: int = Menagerie.bond_rank(creature)
+	var marks: PackedInt32Array = Menagerie.CARE.rank_marks
+	var text: String = TranslationServer.translate("MENAGERIE_BOND_%d" % rank)
+	if rank < marks.size():
+		text += "  %d/%d" % [creature.bond, marks[rank]]
+		if Menagerie.is_content(creature):
+			text += "  ·  " + TranslationServer.translate("MENAGERIE_BOND_CONTENT")
+	return text
+
+
+func _on_feed_pressed(treat: StringName) -> void:
+	var creature: CreatureInstance = menagerie.get_creature(_focused_creature_id)
+	if creature != null and menagerie.feed_creature(_focused_creature_id, treat):
+		_care_view.play_feed(creature.species, treat, Menagerie.favourite_treat(creature) == treat)
+		_after_care(creature)
+
+
+func _on_pet_pressed() -> void:
+	var creature: CreatureInstance = menagerie.get_creature(_focused_creature_id)
+	if creature != null and menagerie.pet_creature(_focused_creature_id):
+		_care_view.play_pet(creature.species)
+		_after_care(creature)
+
+
+## Stroked with the mouse: the pointer is the hand, so no glove.
+func _on_stroked() -> void:
+	var creature: CreatureInstance = menagerie.get_creature(_focused_creature_id)
+	if creature != null and menagerie.pet_creature(_focused_creature_id):
+		_care_view.play_stroke_thanks(creature.species)
+		_after_care(creature)
+
+
+## Updates the panel and this one card in place: a full rebuild would drop the
+## keyboard focus from the button just pressed.
+func _after_care(creature: CreatureInstance) -> void:
 	_refresh_detail_panel()
+	var card: Button = _roster_buttons.get(creature.creature_id)
+	if card != null:
+		card.text = _roster_entry_text(creature)
+		(card.get_node("BondHearts") as BondHearts).bond = creature.bond
+
+
+func _on_bond_rank_up(creature_id: int, rank: int) -> void:
+	var creature: CreatureInstance = menagerie.get_creature(creature_id)
+	if creature != null and creature_id == _focused_creature_id:
+		_care_view.play_rank_up(creature.species, tr("MENAGERIE_BOND_%d" % rank))
+
+
+## The effects over the figure, for tests.
+func get_care_view() -> CreatureCareView:
+	return _care_view
+
+
+func get_treat_button(treat: StringName) -> Button:
+	return _treat_buttons.get(treat)
+
+
+func get_pet_button() -> Button:
+	return _pet_button
 
 
 ## Enters breeding-selection mode: the confirm/cancel row becomes visible,
@@ -667,6 +815,8 @@ func _build_figure_view() -> void:
 	_figure_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	_figure_view.spin_speed_deg = FIGURE_SPIN_DEG
 	_figure_view.fit_turn_width = true
+	_figure_view.lively = true
+	_figure_view.frame_margin = FIGURE_MARGIN
 	_figure_holder.add_child(_figure_view)
 	_detail_species_label.get_parent().add_child(_figure_holder)
 	_detail_species_label.get_parent().move_child(_figure_holder, 0)
@@ -678,10 +828,13 @@ func _show_figure(species_id: StringName) -> void:
 	if species_id == _figure_species:
 		return
 	_figure_species = species_id
+	_care_view.clear()
 	if species_id == &"" or _figure_view.show_model(species_id) == null:
 		_figure_view.clear()
 		_figure_holder.visible = false
 		return
+	var ability: CompanionAbilityResource = CompanionAbilityResource.for_species(species_id)
+	_figure_view.model.set_flying(ability != null and ability.flies)
 	_figure_holder.visible = true
 
 

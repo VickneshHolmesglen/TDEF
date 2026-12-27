@@ -139,7 +139,7 @@ TEMPERAMENT_HOARDER,Hoarder
 TEMPERAMENT_SHARDBOUND,Shardbound
 MENAGERIE_REHOME,Rehome (%d gold)
 MENAGERIE_REHOME_LOCKED,Rehome: unlocks at Ascension %d
-MENAGERIE_REHOME_CONFIRM,"Release this %s (%s) and take in a new one with a fresh temperament for %d gold? Happiness resets to 70."
+MENAGERIE_REHOME_CONFIRM,"Release this %s (%s) and take in a new one with a fresh temperament for %d gold? Happiness resets to 70 and its bond is lost."
 MISSION_SELECT_LAUNCH,Launch Mission
 MISSION_SELECT_CONFIRM_LAUNCH,Confirm Launch
 DIORAMA_HABITAT_COUNT,Habitat: %d
@@ -196,7 +196,6 @@ INVENTORY_SLOT_TOP,Top
 INVENTORY_TAB_ASSEMBLED,Assembled
 INVENTORY_ASSEMBLED_HEADER,Assembled Towers
 FORGE_ASSEMBLE_CONFIRM_TITLE,Confirm Assembly
-MENAGERIE_TEND,Tend
 MENAGERIE_SELECT_FOR_BREEDING,Select for Breeding
 MENAGERIE_SACRIFICE,Sacrifice
 MENAGERIE_CONFIRM_BREEDING,Confirm Breeding
@@ -1003,3 +1002,16 @@ TOWER_SKIN_WORN,Wearing: %s
 TOWER_SKIN_LOCKED,Preview. %d more mastery to wear it.
 TOWER_SKIN_EARNED,New tower look! %s
 OUTCOME_TOWER_SKIN,New tower look: %s
+MENAGERIE_PET,Pet
+MENAGERIE_FEED,Feed %s
+MENAGERIE_FEED_LOVED,Feed %s: its favourite!
+MENAGERIE_STROKE_HINT,Hold the mouse button and stroke it
+TREAT_BERRIES,wild berries
+TREAT_HONEYCOMB,honeycomb
+TREAT_GLOWCAP,a glowcap
+MENAGERIE_BOND_0,Shy
+MENAGERIE_BOND_1,Friendly
+MENAGERIE_BOND_2,Trusting
+MENAGERIE_BOND_3,Devoted
+MENAGERIE_BOND_CONTENT,content for now
+MENAGERIE_BOND_HINT,"Bond grows when you feed and pet it, a little after each mission. Its favourite treat counts double. Each heart readies its mission ability %d%% faster."

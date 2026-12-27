@@ -46,6 +46,8 @@ var cell_size: float = 0.0
 
 var _ability: CompanionAbilityResource = null
 var _strength: float = 1.0
+## Its ability's recharge time after its bond with the player.
+var _cooldown_s: float = 1.0
 var _position: Vector2 = Vector2.INF
 var _cooldown_left: float = 0.0
 var _dart_target: MonsterEntity = null
@@ -79,7 +81,7 @@ func get_position() -> Vector2:
 
 ## 0..1: how far its ability has recharged.
 func get_readiness() -> float:
-	return 1.0 - _cooldown_left / _ability.cooldown_s if _ability != null else 0.0
+	return 1.0 - _cooldown_left / _cooldown_s if _ability != null else 0.0
 
 
 ## Brings `creature` along (null: nobody). Runs on mission_launched.
@@ -87,6 +89,8 @@ func get_readiness() -> float:
 func bring(creature: CreatureInstance) -> void:
 	_ability = CompanionAbilityResource.for_species(creature.species) if creature != null else null
 	_strength = CompanionAbilityResource.strength_for(creature.happiness) if creature != null else 1.0
+	if _ability != null:
+		_cooldown_s = _ability.cooldown_s * Menagerie.CARE.recharge_factor(Menagerie.bond_rank(creature))
 	_position = Vector2.INF
 	_dart_target = null
 	_cooldown_left = 0.0
@@ -118,7 +122,7 @@ func tick(delta: float) -> void:
 	if _ability.darts:
 		_dart_target = target
 		_dart_left = DART_MAX_SECONDS
-		_cooldown_left = _ability.cooldown_s
+		_cooldown_left = _cooldown_s
 	else:
 		_strike(target)
 
@@ -143,7 +147,7 @@ func _tick_dart(delta: float, fighting: bool) -> void:
 
 
 func _strike(target: MonsterEntity) -> void:
-	_cooldown_left = _ability.cooldown_s
+	_cooldown_left = _cooldown_s
 	var at: Vector2 = _position if _ability.around_self else target.global_position
 	var radius: float = _ability.radius_cells * _cell()
 	# The list is copied: a kill can change active_monsters while we go through it.

@@ -136,3 +136,6 @@ CC0 by default; a CC-BY source also needs its attribution in `LICENSE.txt`.
 | monster_footstep_stomp (monster_footstep_stomp_v1..v3.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_monster_footsteps.py: low sub thump dropping 95 -> 38 Hz, earthy knock and a gravel crunch; 44.1 kHz mono, peak -4 dBFS |
 | town_trophy_raised (town_trophy_raised.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_town_buildings.py: heavy thud with a long bronze ring; 44.1 kHz mono |
 | town_trophy_woken (town_trophy_woken.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_town_buildings.py: metal cracking, then a rough beast's roar; 44.1 kHz mono |
+| creature_fed (creature_fed.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_creature_care.py: three soft bites and a swallow, after 0.45 s of silence while the treat flies; 44.1 kHz mono |
+| creature_petted_<species> (5 files) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_creature_care.py: hare coo, toad croak, fox yip, moth trill, stag breath with a bell; 44.1 kHz mono |
+| creature_bond_rank_up (creature_bond_rank_up.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_creature_care.py: warm three-note rise after 0.5 s; 44.1 kHz mono |

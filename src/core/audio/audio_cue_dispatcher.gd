@@ -671,6 +671,10 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.tarot_rune_discovered, func(_a: String, _b: String) -> void: dispatch_cue(&"tarot_rune_discovered"))
 	_wire(GEventBus.constellation_rune_discovered, func(_a: String, _b: String) -> void: dispatch_cue(&"constellation_rune_discovered"))
 	_wire(GEventBus.constellation_deactivated, func(_a: String, _b: String) -> void: dispatch_cue(&"constellation_deactivated"))
+	_wire(GEventBus.creature_fed, func(_a: int, _b: StringName, _c: bool) -> void: dispatch_cue(&"creature_fed"))
+	_wire(GEventBus.creature_petted, func(_a: int, species: StringName) -> void:
+			_dispatch_with_variant(StringName("creature_petted_%s" % species), &"creature_petted_glimmer_hare"))
+	_wire(GEventBus.creature_bond_rank_up, func(_a: int, _b: int) -> void: dispatch_cue(&"creature_bond_rank_up"))
 	_wire(GEventBus.creature_acquired, func(_a: int, _b: String) -> void: dispatch_cue(&"creature_acquired"))
 	_wire(GEventBus.creature_bred, func(_a: int, _b: String) -> void: dispatch_cue(&"creature_bred"))
 	_wire(GEventBus.creature_sacrificed, func(_a: int, _b: int) -> void: dispatch_cue(&"creature_sacrificed"))

@@ -114,6 +114,10 @@ The Menagerie System is the sanctuary's living-care layer: it lets the player co
    often it can be used — the design lever is the decay rate itself, not an
    artificial tend cooldown, keeping the action simple (Alpha scope) rather
    than a full needs-simulation.
+   **2026-12-28:** Tend is now feeding (three treats, one favourite per
+   creature) and petting. Both also grow a bond, earned once between two
+   missions, that shortens the companion's recharge (Rule 15). Rules and
+   numbers: `design/quick-specs/creature-care-2026-12-28.md`.
 10. **Breeding requires two creatures of the identical species, both moved
     into the same breeding pen slot pair.** Cross-species pairing is rejected
     outright at the move-to-pen action (see Edge Cases) — there is no

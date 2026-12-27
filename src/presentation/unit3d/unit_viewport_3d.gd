@@ -31,6 +31,8 @@ const RESUME_SPIN_DELAY_SEC: float = 3.0
 const STICK_TURN_DEG_PER_SEC: float = 180.0
 ## Right-stick tilt below this is ignored (stick drift).
 const STICK_DEADZONE: float = 0.2
+## How quickly face_viewer() turns the figure (share of the way per second).
+const FACE_TURN_SPEED: float = 7.0
 
 ## Parent of the model; turned to spin the figure.
 var turntable: Node3D
@@ -51,6 +53,11 @@ var fit_turn_width: bool = false
 ## When true, the first gamepad's right stick turns the figure (the Inventory
 ## hero). Off by default so screens with several views don't all turn.
 var stick_turn: bool = false
+## When true, a standing figure breathes, looks about or flutters as it does in
+## the town. Off by default: small pictures of units hold still.
+var lively: bool = false
+## Turntable yaw it eases to while it looks at the player (NAN: none).
+var _face_yaw: float = NAN
 ## Seconds left before the turntable starts again after a player turn.
 var _spin_hold_sec: float = 0.0
 ## Camera angle above the horizon in degrees. Set it before `show_model`
@@ -95,12 +102,16 @@ func _process(delta: float) -> void:
 	if march_speed_px > 0.0:
 		model.advance(Vector3.ZERO, MARCH_DIRECTION.normalized() * march_speed_px * delta, delta, 1.0)
 		return
+	if lively:
+		model.advance(Vector3.ZERO, Vector2.ZERO, delta, 1.0)
 	if stick_turn:
 		var tilt: float = _right_stick_x()
 		if absf(tilt) > STICK_DEADZONE:
 			turn_by(tilt * STICK_TURN_DEG_PER_SEC * delta)
 	if _spin_hold_sec > 0.0:
 		_spin_hold_sec = maxf(_spin_hold_sec - delta, 0.0)
+		if not is_nan(_face_yaw):
+			turntable.rotation.y = lerp_angle(turntable.rotation.y, _face_yaw, minf(1.0, FACE_TURN_SPEED * delta))
 	elif spin_speed_deg != 0.0:
 		turntable.rotation.y = wrapf(turntable.rotation.y + deg_to_rad(spin_speed_deg) * delta, -PI, PI)
 
@@ -111,6 +122,27 @@ func _process(delta: float) -> void:
 func turn_by(degrees: float) -> void:
 	turntable.rotation.y = wrapf(turntable.rotation.y + deg_to_rad(degrees), -PI, PI)
 	_spin_hold_sec = RESUME_SPIN_DELAY_SEC
+	_face_yaw = NAN
+
+
+## Turns the figure toward the viewer, `yaw_deg` off straight on, and keeps it
+## there for `seconds` before the turntable goes on.
+## Example: `view.face_viewer(35.0, 2.0)`
+func face_viewer(yaw_deg: float, seconds: float) -> void:
+	_face_yaw = deg_to_rad(yaw_deg)
+	_spin_hold_sec = maxf(_spin_hold_sec, seconds)
+
+
+## Where a spot on the figure shows, in viewport pixels. `share` is measured in
+## the figure's box as built: x from tail (0) to nose (1), y from the ground (0)
+## to the top (1), on its middle line.
+## Example: `view.figure_point(Vector2(0.9, 0.7))  # about the mouth`
+func figure_point(share: Vector2) -> Vector2:
+	if model == null:
+		return Vector2(size) / 2.0
+	var box: AABB = model.bounds()  # in turntable space, nose toward +Z
+	var spot := Vector3(0.0, box.position.y + box.size.y * share.y, box.position.z + box.size.z * share.x)
+	return camera.unproject_position(turntable.transform * spot)
 
 
 ## True while a player turn is holding the turntable still.

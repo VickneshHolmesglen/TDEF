@@ -1391,6 +1391,18 @@ signal creature_rehomed(old_creature_id: int, new_creature_id: int, species_id: 
 ## Emitted by: Menagerie. Key subscribers: Menagerie screen.
 signal creature_companion_changed(creature_id: int)
 
+## A creature ate `treat`; `loved`: it was its favourite
+## (design/quick-specs/creature-care-2026-12-28.md).
+## Emitted by: Menagerie. Key subscribers: Audio.
+signal creature_fed(creature_id: int, treat: StringName, loved: bool)
+
+## A creature was petted. Emitted by: Menagerie. Key subscribers: Audio.
+signal creature_petted(creature_id: int, species_id: StringName)
+
+## A creature's bond with the player reached `rank`.
+## Emitted by: Menagerie. Key subscribers: Menagerie screen, Audio.
+signal creature_bond_rank_up(creature_id: int, rank: int)
+
 # =============================================================================
 # Tower Mastery System
 # =============================================================================

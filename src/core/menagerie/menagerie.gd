@@ -79,6 +79,9 @@ func _exit_tree() -> void:
 func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
 	_tick_decay()
 	_tick_breeding_pens()
+	for creature: CreatureInstance in _creatures:
+		creature.fed_bond = 0
+		creature.petted = false
 
 
 ## Decay pass (AC-19): only HABITAT creatures decay and have
@@ -437,6 +440,71 @@ func tend_creature(creature_id: int) -> bool:
 	return true
 
 
+# ---------------------------------------------------------------------------
+# Feeding, petting and bond (design/quick-specs/creature-care-2026-12-28.md)
+# ---------------------------------------------------------------------------
+
+const CARE: CreatureCareTuning = preload("res://assets/data/menagerie/creature_care.tres")
+
+
+## The treat this creature loves. Fixed for its life, different between two of
+## a kind.
+##     var loved: bool = Menagerie.favourite_treat(creature) == treat
+static func favourite_treat(creature: CreatureInstance) -> StringName:
+	return CARE.treats[hash("treat:%d" % creature.creature_id) % CARE.treats.size()]
+
+
+## Bond rank, 0 (shy) to CARE.rank_marks.size().
+static func bond_rank(creature: CreatureInstance) -> int:
+	return CARE.rank_for(creature.bond)
+
+
+## Feeds a HABITAT creature one treat: the tend rule (Formula 2), plus bond.
+## Bond counts once between two missions; finding its favourite after another
+## treat still earns the difference. Returns false, changing nothing, for any
+## other creature or an unknown treat.
+##     GMenagerie.feed_creature(creature.creature_id, &"berries")
+func feed_creature(creature_id: int, treat: StringName) -> bool:
+	if not CARE.treats.has(treat) or not tend_creature(creature_id):
+		return false
+	var creature: CreatureInstance = get_creature(creature_id)
+	var loved: bool = favourite_treat(creature) == treat
+	creature.favourite_known = creature.favourite_known or loved
+	var earned: int = CARE.bond_favourite if loved else CARE.bond_fed
+	var gain: int = maxi(0, earned - creature.fed_bond)
+	creature.fed_bond += gain
+	GEventBus.creature_fed.emit(creature_id, treat, loved)
+	_add_bond(creature, gain)
+	return true
+
+
+## Pets a HABITAT creature: bond the first time between two missions, and it
+## always enjoys it. Returns false for any other creature.
+##     GMenagerie.pet_creature(creature.creature_id)
+func pet_creature(creature_id: int) -> bool:
+	var creature: CreatureInstance = get_creature(creature_id)
+	if creature == null or creature.state != CreatureInstance.CreatureState.HABITAT:
+		return false
+	var gain: int = 0 if creature.petted else CARE.bond_petted
+	creature.petted = true
+	GEventBus.creature_petted.emit(creature_id, creature.species)
+	_add_bond(creature, gain)
+	return true
+
+
+## True when feeding and petting earn this creature no more bond until the next
+## mission.
+static func is_content(creature: CreatureInstance) -> bool:
+	return creature.petted and creature.fed_bond >= CARE.bond_favourite
+
+
+func _add_bond(creature: CreatureInstance, gain: int) -> void:
+	var before: int = bond_rank(creature)
+	creature.bond += gain
+	if bond_rank(creature) > before:
+		GEventBus.creature_bond_rank_up.emit(creature.creature_id, bond_rank(creature))
+
+
 func _habitat_count() -> int:
 	var count: int = 0
 	for creature: CreatureInstance in _creatures:
@@ -495,6 +563,10 @@ func get_save_data() -> Dictionary:
 			"missions_since_tended": creature.missions_since_tended,
 			"trait_id": String(creature.trait_id),
 			"grade": creature.grade,
+			"bond": creature.bond,
+			"favourite_known": creature.favourite_known,
+			"fed_bond": creature.fed_bond,
+			"petted": creature.petted,
 		})
 	var pens_data: Array = []
 	for pen: BreedingPen in _breeding_pens:
@@ -563,6 +635,13 @@ func restore_save_data(data: Dictionary) -> bool:
 			creature.grade = grade_raw as int
 		else:
 			_assign_legacy_temperament(creature)
+		# Optional: saves from before 2026-12-28 have no bond.
+		var bond_raw: Variant = entry.get("bond", 0)
+		var fed_raw: Variant = entry.get("fed_bond", 0)
+		creature.bond = maxi(0, bond_raw as int) if bond_raw is int else 0
+		creature.fed_bond = maxi(0, fed_raw as int) if fed_raw is int else 0
+		creature.favourite_known = entry.get("favourite_known", false) is bool and entry.get("favourite_known", false)
+		creature.petted = entry.get("petted", false) is bool and entry.get("petted", false)
 		restored_creatures.append(creature)
 
 	var pens_array: Array = pens_raw as Array

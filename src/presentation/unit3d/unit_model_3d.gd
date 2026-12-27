@@ -1064,6 +1064,29 @@ func play_gate_strike(flying: bool) -> void:
 	_death_tween.tween_callback(queue_free)
 
 
+## Plays `beats` on the rig, one after another, then settles in the rest pose. A
+## beat is {"to": rig properties, "s": seconds, "trans": Tween.TransitionType,
+## "ease": Tween.EaseType}; the last two are optional. Reduce Motion, an attack or
+## dying skips it; a new motion replaces the running one. See CreatureMotions.
+## Example: `model.play_motion(CreatureMotions.joy(&"glimmer_hare"))`
+func play_motion(beats: Array[Dictionary]) -> void:
+	if _dying or _rig == null or ReduceMotion.enabled() or not is_inside_tree():
+		return
+	if _attack_tween != null and _attack_tween.is_valid():
+		_attack_tween.kill()
+	_rest_rig()
+	_attack_tween = create_tween()
+	for beat: Dictionary in beats:
+		_tween_rig(beat["to"], beat["s"], beat.get("trans", Tween.TRANS_SINE), beat.get("ease", Tween.EASE_IN_OUT))
+	_attack_tween.tween_callback(_rest_rig)
+
+
+func _rest_rig() -> void:
+	_rig.position = Vector3.ZERO
+	_rig.rotation = Vector3.ZERO
+	_rig.scale = Vector3.ONE
+
+
 ## Two happy little hops on the spot (the companion joining in an emote).
 ## Skipped under Reduce Motion and while attacking or dying.
 ## Example: `companion_model.play_hop()`

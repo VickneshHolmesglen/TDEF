@@ -35,6 +35,7 @@ columns = 3
 
 [node name="DetailPanel" type="VBoxContainer" parent="MainLayout"]
 layout_mode = 2
+theme_override_constants/separation = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.0
 
@@ -50,10 +51,6 @@ layout_mode = 2
 [node name="ActionRow" type="HBoxContainer" parent="MainLayout/DetailPanel"]
 layout_mode = 2
 theme_override_constants/separation = 8
-
-[node name="TendButton" type="Button" parent="MainLayout/DetailPanel/ActionRow"]
-layout_mode = 2
-text = "MENAGERIE_TEND"
 
 [node name="BreedSelectButton" type="Button" parent="MainLayout/DetailPanel/ActionRow"]
 layout_mode = 2
