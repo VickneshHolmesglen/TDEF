@@ -56,6 +56,7 @@ const HERO_PORTRAIT: Texture2D = preload("res://assets/art/characters/hero_warde
 const SLOT_SIZE: Vector2 = Vector2(44, 44)  ## smaller than the old 48px tile -- 6 slots must fit one column's height
 const FALLBACK_LABEL_FONT_SIZE: int = 10  ## fits "Main Hand"/"Offhand" inside SLOT_SIZE (see _build_slot_frame)
 const PORTRAIT_SIZE: Vector2 = Vector2(160, 320)
+const SOCKET_ROW_HEIGHT: float = 15.0
 
 ## Left column top-to-bottom, right column top-to-bottom -- player-specified
 ## exact arrangement (2026-08-16 follow-up). Mirrors Inventory.EQUIPMENT_
@@ -96,6 +97,7 @@ signal slot_unequip_requested(slot_name: String)
 var _slot_frames: Dictionary[String, Panel] = {}
 var _slot_icons: Dictionary[String, TextureRect] = {}
 var _slot_labels: Dictionary[String, Label] = {}
+var _slot_sockets: Dictionary[String, RuneSocketRow] = {}
 
 
 func _ready() -> void:
@@ -282,6 +284,12 @@ func _build_slot_frame(slot_name: String, tile_size: Vector2) -> Panel:
 	frame.add_child(fallback_label)
 	_slot_labels[slot_name] = fallback_label
 
+	var sockets := RuneSocketRow.new()
+	sockets.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	sockets.offset_top = -SOCKET_ROW_HEIGHT
+	frame.add_child(sockets)
+	_slot_sockets[slot_name] = sockets
+
 	_slot_frames[slot_name] = frame
 	return frame
 
@@ -314,6 +322,7 @@ func _refresh_slot(slot_name: String) -> void:
 	var fallback_label: Label = _slot_labels[slot_name]
 	var contents: Dictionary = GInventory.get_equipped_item(slot_name)
 	var item_id: String = contents.get("item_id", "") as String
+	_slot_sockets[slot_name].show_contents(contents if item_id != "" else {})
 
 	if item_id == "":
 		icon.visible = false

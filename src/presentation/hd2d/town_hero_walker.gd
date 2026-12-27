@@ -44,11 +44,15 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	if not GEventBus.equipment_slot_changed.is_connected(_on_equipment_slot_changed):
 		GEventBus.equipment_slot_changed.connect(_on_equipment_slot_changed)
+	if not GEventBus.item_rune_imbued.is_connected(_on_item_rune_imbued):
+		GEventBus.item_rune_imbued.connect(_on_item_rune_imbued)
 
 
 func _exit_tree() -> void:
 	if GEventBus.equipment_slot_changed.is_connected(_on_equipment_slot_changed):
 		GEventBus.equipment_slot_changed.disconnect(_on_equipment_slot_changed)
+	if GEventBus.item_rune_imbued.is_connected(_on_item_rune_imbued):
+		GEventBus.item_rune_imbued.disconnect(_on_item_rune_imbued)
 
 
 ## Places the hero in `scenery` (built from `cells`, Vector2i -> Grid.CellType,
@@ -76,7 +80,7 @@ func setup(scenery: Hd2dScenery, cells: Dictionary, cell: float, blockers: Array
 	_model.name = "TownHero"
 	scenery.get_dynamic_root().add_child(_model)
 	_model.build(Hero.MODEL_ID, _scale)
-	_model.set_attachments(Hero.model_gear_ids())
+	Hero.dress_model(_model)
 	_model.advance(_world(_pos), Vector2(0.0, 1.0), 1.0, scenery.get_z_stretch())  # face the camera
 	_pause = _rng.randf_range(PAUSE_MIN_S, PAUSE_MAX_S)
 
@@ -219,8 +223,17 @@ func _world(p: Vector2) -> Vector3:
 
 
 func _on_equipment_slot_changed(_slot: String, _new_item_id: String, _previous_item_id: String) -> void:
+	_redress()
+
+
+## A rune imbued in the Forge shows on the hero outside at once.
+func _on_item_rune_imbued(_item_id: String, _rune_id: String, _rune_source: String) -> void:
+	_redress()
+
+
+func _redress() -> void:
 	if _model != null:
-		_model.set_attachments(Hero.model_gear_ids())
+		Hero.dress_model(_model)
 
 
 func _free_model() -> void:

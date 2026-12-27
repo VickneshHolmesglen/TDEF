@@ -314,6 +314,9 @@ var _alpha: float = 1.0
 var _base_scale: Vector3 = Vector3.ONE
 ## Attachment id -> the meshes it added under _skeleton.
 var _attachments: Dictionary[StringName, Array] = {}
+## Attachment id -> the glowing rune marks on it (RuneEngraving) and their count.
+var _rune_shells: Dictionary[StringName, MeshInstance3D] = {}
+var _rune_marks: Dictionary[StringName, int] = {}
 
 
 ## True when a model file exists for this monster id.
@@ -399,6 +402,7 @@ func set_attachments(ids: Array[StringName]) -> void:
 				_meshes.erase(mesh)
 				mesh.queue_free()
 			_attachments.erase(attachment_id)
+			_drop_rune_marks(attachment_id)
 	if _skeleton == null:
 		return
 	for attachment_id: StringName in ids:
@@ -409,6 +413,41 @@ func set_attachments(ids: Array[StringName]) -> void:
 ## Attachment ids currently worn.
 func get_attachments() -> Array[StringName]:
 	return _attachments.keys()
+
+
+## Marks worn attachments with one glowing line per imbued rune: `marks` is
+## attachment id -> rune count, everything else loses its marks. `held` is the
+## weapon, marked along its length. Call it after set_attachments.
+## Example: hero_model.set_rune_marks({&"iron_sword": 2}, &"iron_sword")
+func set_rune_marks(marks: Dictionary[StringName, int], held: StringName = &"") -> void:
+	for attachment_id: StringName in _rune_marks.keys():
+		if marks.get(attachment_id, 0) != _rune_marks[attachment_id]:
+			_drop_rune_marks(attachment_id)
+	for attachment_id: StringName in marks:
+		if marks[attachment_id] <= 0 or _rune_marks.has(attachment_id) or not _attachments.has(attachment_id):
+			continue
+		var worn: MeshInstance3D = _attachments[attachment_id][0]
+		var shell: MeshInstance3D = RuneEngraving.build(worn, attachment_id, marks[attachment_id], attachment_id == held)
+		if shell == null:
+			continue
+		_skeleton.add_child(shell)
+		shell.skeleton = NodePath("..")
+		shell.transparency = 1.0 - _alpha
+		_rune_shells[attachment_id] = shell
+		_rune_marks[attachment_id] = marks[attachment_id]
+
+
+## Attachment id -> glowing rune marks shown on it.
+func get_rune_marks() -> Dictionary[StringName, int]:
+	return _rune_marks.duplicate()
+
+
+func _drop_rune_marks(attachment_id: StringName) -> void:
+	if _rune_shells.has(attachment_id):
+		_skeleton.remove_child(_rune_shells[attachment_id])
+		_rune_shells[attachment_id].queue_free()
+		_rune_shells.erase(attachment_id)
+		_rune_marks.erase(attachment_id)
 
 
 ## Rest-pose bounds of the body and worn attachments in this model's parent
@@ -725,6 +764,8 @@ func set_alpha(alpha: float) -> void:
 	_alpha = alpha
 	for mesh: GeometryInstance3D in _meshes:
 		mesh.transparency = 1.0 - alpha
+	for shell: MeshInstance3D in _rune_shells.values():
+		shell.transparency = 1.0 - alpha
 
 
 ## The death style for a model id; flyers always fall.

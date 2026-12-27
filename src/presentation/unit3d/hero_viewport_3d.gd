@@ -27,13 +27,14 @@ func show_hero() -> UnitModel3D:
 	var shown: UnitModel3D = show_model(Hero.MODEL_ID, Hero.model_gear_ids())
 	if shown != null:
 		shown.name = "HeroModel3D"
+		refresh_gear()
 	return shown
 
 
 ## Re-dresses the shown model in the currently equipped gear.
 func refresh_gear() -> void:
 	if model != null:
-		model.set_attachments(Hero.model_gear_ids())
+		Hero.dress_model(model)
 
 
 func _on_equipment_slot_changed(_slot: String, _new_item_id: String, _previous_item_id: String) -> void:

@@ -91,6 +91,9 @@ const REQUIREMENT_CATEGORY_TAGS: Dictionary[String, String] = {
 @onready var _upgrade_list: VBoxContainer = $MainLayout/UpgradeView/UpgradeList
 @onready var _upgrade_confirm_dialog: ConfirmationDialog = $UpgradeConfirmDialog
 
+## Left edge of the rune sockets on an item's row, in px.
+const SOCKET_ROW_INSET: float = 12.0
+
 var _recipe_buttons: Dictionary[StringName, Button] = {}
 ## recipe_id -> its row in the "Next recipes" section (see _add_next_recipes()).
 var _locked_rows: Dictionary[StringName, Control] = {}
@@ -467,6 +470,12 @@ func _create_item_button(instance_id: int, contents: Dictionary) -> Button:
 	var rune_slot_count: int = contents.get("rune_slot_count", 0) as int
 	var imbued_count: int = (contents.get("imbued_runes", []) as Array).size()
 	button.text = tr("FORGE_ITEM_SLOTS_FREE") % [_item_display_name(StringName(contents["item_id"])), rune_slot_count - imbued_count, rune_slot_count]
+	var sockets := RuneSocketRow.new()
+	sockets.show_contents(contents)
+	sockets.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	sockets.offset_left = SOCKET_ROW_INSET
+	sockets.offset_right = SOCKET_ROW_INSET + sockets.row_width()
+	button.add_child(sockets)
 	button.pressed.connect(_on_item_pressed.bind(instance_id))
 	_wire_focus_ring(button)
 	return button

@@ -659,7 +659,39 @@ func set_scenery(scenery: Hd2dScenery) -> void:
 func refresh_model_gear() -> void:
 	if _model == null:
 		return
-	_model.set_attachments(model_gear_ids(MODEL_LONGSHOT_WEAPON if _longshot and not _repairing else &""))
+	dress_model(_model, MODEL_LONGSHOT_WEAPON if _longshot and not _repairing else &"")
+
+
+## Dresses any hero model in the equipped gear, runes included. `weapon`: see
+## model_gear_ids(). Shared by the mission, the Inventory and the town.
+## Example: Hero.dress_model(town_hero_model)
+static func dress_model(model: UnitModel3D, weapon: StringName = &"") -> void:
+	model.set_attachments(model_gear_ids(weapon))
+	model.set_rune_marks(model_rune_marks(weapon), held_model_id(weapon))
+
+
+## Runes imbued in the worn gear, as gear model id -> count. The main-hand
+## item's runes show on whatever the hero holds, the crossbow included.
+static func model_rune_marks(weapon: StringName = &"") -> Dictionary[StringName, int]:
+	var marks: Dictionary[StringName, int] = {}
+	for slot: String in MODEL_GEAR_SLOTS:
+		var equipped: Dictionary = GInventory.get_equipped_item(slot)
+		var runes: int = (equipped.get("imbued_runes", []) as Array).size()
+		if runes > 0:
+			var model_id: StringName = held_model_id(weapon) if slot == "main_hand" else StringName(equipped["item_id"])
+			marks[model_id] = runes
+	return marks
+
+
+## Gear model in the hero's right hand: `weapon` when it has a model, else the
+## main-hand item, else MODEL_DEFAULT_WEAPON.
+static func held_model_id(weapon: StringName = &"") -> StringName:
+	if weapon != &"" and UnitModel3D.has_attachment(weapon):
+		return weapon
+	var item_id := StringName(GInventory.get_equipped_item("main_hand").get("item_id", ""))
+	if item_id != &"" and UnitModel3D.has_attachment(item_id):
+		return item_id
+	return MODEL_DEFAULT_WEAPON
 
 
 ## Gear model ids for what GInventory has equipped: every MODEL_GEAR_SLOTS item
@@ -668,19 +700,11 @@ func refresh_model_gear() -> void:
 ## Shared by the mission model, the Inventory preview and the Sanctuary town.
 static func model_gear_ids(weapon: StringName = &"") -> Array[StringName]:
 	var ids: Array[StringName] = []
-	var has_weapon: bool = weapon != &"" and UnitModel3D.has_attachment(weapon)
-	if has_weapon:
-		ids.append(weapon)
 	for slot: String in MODEL_GEAR_SLOTS:
-		if slot == "main_hand" and has_weapon:
-			continue
-		var equipped: Dictionary = GInventory.get_equipped_item(slot)
-		var item_id := StringName(equipped.get("item_id", ""))
+		var item_id: StringName = held_model_id(weapon) if slot == "main_hand" \
+				else StringName(GInventory.get_equipped_item(slot).get("item_id", ""))
 		if item_id != &"" and UnitModel3D.has_attachment(item_id):
 			ids.append(item_id)
-			has_weapon = has_weapon or slot == "main_hand"
-	if not has_weapon and UnitModel3D.has_attachment(MODEL_DEFAULT_WEAPON):
-		ids.append(MODEL_DEFAULT_WEAPON)
 	return ids
 
 
@@ -1086,6 +1110,7 @@ func _on_equipment_slot_changed(_slot: String, _new_item_id: String, _previous_i
 
 func _on_item_rune_imbued(_item_id: String, _rune_id: String, _rune_source: String) -> void:
 	_recompute_equipment_bonuses()
+	refresh_model_gear()
 
 
 ## Equipment-stats-wiring spec §3.2: fully re-derives _flat_bonuses/

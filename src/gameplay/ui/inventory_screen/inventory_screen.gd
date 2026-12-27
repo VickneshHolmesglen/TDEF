@@ -1066,6 +1066,12 @@ func _create_slot_button(index: int) -> Button:
 	name_label.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
 	button.add_child(name_label)
 
+	var sockets := RuneSocketRow.new()
+	sockets.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	sockets.offset_top = -SLOT_NAME_STRIP_HEIGHT - 13.0
+	sockets.offset_bottom = -SLOT_NAME_STRIP_HEIGHT
+	button.add_child(sockets)
+
 	_apply_slot_visual(button, rarity_frame, item_icon, quantity_label, index)
 	_crafting_rarity_frames.append(rarity_frame)
 	_crafting_item_icons.append(item_icon)
@@ -1155,6 +1161,9 @@ func _apply_slot_visual(button: Button, rarity_frame: RarityFrame, item_icon: Te
 	var name_label: Label = button.get_node_or_null(^"NameLabel") as Label
 	if name_label != null:
 		name_label.text = ""
+	var sockets := button.get_node_or_null(^"RuneSockets") as RuneSocketRow
+	if sockets != null:
+		sockets.show_contents(contents if item_id != "" and quantity > 0 else {})
 	if contents.is_empty() or item_id == "" or quantity <= 0:
 		button.text = ""
 		rarity_frame.rarity = ""
