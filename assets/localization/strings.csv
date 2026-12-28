@@ -385,7 +385,8 @@ MISSION_SELECT_DAILY_TAG,Daily Challenge: %s
 OUTCOME_UNLOCKED_MAP,New map unlocked: %s
 OUTCOME_UNLOCKED_TIER,%s unlocked on %s
 OUTCOME_UNLOCKED_TAROT,Tarot card unlocked: %s
-OUTCOME_GOLD_BANKED,+%d Sanctuary gold banked
+OUTCOME_LOOT_GOLD,Sanctuary gold
+OUTCOME_LOOT_MORE,more kinds
 OUTCOME_SHARDS,+%d Ascendant Shards
 OUTCOME_SHARDS_FIRST_CLEAR,+%d Ascendant Shards (first-clear bonus included)
 OUTCOME_SHARDS_HELD,"Bag full: %d shards are held and will arrive when you free space"

@@ -341,3 +341,107 @@ func test_the_merchants_arrival_is_named_until_the_next_launch() -> void:
 	assert_array(Array(_screen.outcome_lines(MissionOutcomeScreen.Mode.DEFEAT))).contains([line])
 	_screen._on_mission_launched("the_gap", PackedStringArray(), 1)
 	assert_array(Array(_screen.outcome_lines(MissionOutcomeScreen.Mode.DEFEAT))).not_contains([line])
+
+
+# The staged reveal and the loot tray (2026-12-29).
+func test_outcome_loot_tray_shows_gold_first_and_the_best_piece_last() -> void:
+	GEventBus.item_added.emit("iron_sword", "Equipment", 1)
+	GEventBus.item_added.emit("goblin_hide", "Material", 2)
+	GEventBus.item_added.emit("goblin_hide", "Material", 3)
+	_screen._on_sanctuary_gold_changed(90, 90, SanctuaryGold.SOURCE_MISSION_BANK)
+	_screen._show(MissionOutcomeScreen.Mode.DEFEAT)
+
+	var tray: LootTray = _screen.get_loot_tray()
+	assert_array(tray.get_ids()).is_equal([LootTray.GOLD_ID, &"goblin_hide", &"iron_sword"])
+	assert_str((tray.get_child(1).find_child("Count", true, false) as Label).text).is_equal("5")
+	assert_bool(tray.visible).is_true()
+
+
+func test_outcome_loot_is_forgotten_at_the_next_launch() -> void:
+	GEventBus.item_added.emit("goblin_hide", "Material", 2)
+	_screen._on_mission_launched("the_gap", PackedStringArray(), 1)
+	_screen._show(MissionOutcomeScreen.Mode.DEFEAT)
+	assert_bool(_screen.get_loot_tray().visible).is_false()
+
+
+func test_outcome_loot_tiles_land_one_at_a_time_and_each_only_once() -> void:
+	var tray: LootTray = auto_free(LootTray.new())
+	add_child(tray)
+	var landed: Array[StringName] = []
+	tray.tile_landed.connect(func(id: StringName) -> void: landed.append(id))
+	tray.fill({&"goblin_hide": 1, &"goblin_fang": 1}, 10)
+	assert_array(landed).is_empty()
+	assert_float((tray.get_child(0) as Control).modulate.a).is_equal(0.0)
+	tray.time = 0.05
+	assert_int(landed.size()).is_equal(1)
+	tray.time = tray.length()
+	tray.time = tray.length() + 1.0
+	assert_array(landed).is_equal(tray.get_ids())
+	assert_vector((tray.get_child(2) as Control).scale).is_equal(Vector2.ONE)
+
+
+func test_outcome_loot_tray_counts_what_does_not_fit() -> void:
+	var items: Dictionary[StringName, int] = {}
+	for item_id: StringName in GGameDataRegistry.get_all_item_definitions():
+		items[item_id] = 1
+	var tray: LootTray = auto_free(LootTray.new())
+	add_child(tray)
+	tray.fill(items, 5)
+	assert_int(tray.get_child_count()).is_equal(LootTray.MAX_TILES)
+	assert_that(tray.get_ids()[1]).is_equal(LootTray.MORE_ID)
+	var named: int = LootTray.MAX_TILES - 2
+	assert_str((tray.get_child(1).find_child("Count", true, false) as Label).text).is_equal("+%d" % (items.size() - named))
+	assert_float(tray.length()).is_less_equal(LootTray.LONGEST_SECONDS + LootTray.POP_SECONDS + 0.001)
+
+
+func test_outcome_news_appears_line_by_line_after_the_loot() -> void:
+	assert_int(MissionOutcomeScreen.characters_in_lines("ab\ncd", -2)).is_equal(0)
+	assert_int(MissionOutcomeScreen.characters_in_lines("ab\ncd", 1)).is_equal(3)
+	assert_int(MissionOutcomeScreen.characters_in_lines("ab\ncd", 2)).is_equal(-1)
+	GEventBus.item_added.emit("goblin_hide", "Material", 2)
+	GEventBus.merchant_arrived.emit()
+	_screen._show(MissionOutcomeScreen.Mode.DEFEAT)
+	_screen._pose_reveal(_screen._lines_from)
+	assert_int(_label("UnlockLabel").visible_characters).is_equal(0)
+	_screen._pose_reveal(_screen._lines_from + MissionOutcomeScreen.LINE_SECONDS)
+	assert_int(_label("UnlockLabel").visible_characters).is_equal(-1)
+
+
+func test_outcome_reduce_motion_shows_everything_at_once() -> void:
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, true)
+	GEventBus.item_added.emit("goblin_hide", "Material", 2)
+	GEventBus.merchant_arrived.emit()
+	_screen._show(MissionOutcomeScreen.Mode.DEFEAT)
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, false)
+	assert_float((_screen.get_loot_tray().get_child(0) as Control).modulate.a).is_equal(1.0)
+	assert_int(_label("UnlockLabel").visible_characters).is_equal(-1)
+	assert_float(OutcomeBanner.drop(_screen.get_banner().time)).is_equal(0.0)
+	assert_bool(_screen._backdrop.is_processing()).is_false()
+
+
+func test_outcome_banner_is_gold_for_a_win_and_a_new_endless_best_only() -> void:
+	_screen._show(MissionOutcomeScreen.Mode.DEFEAT)
+	assert_bool(_screen.get_banner().bright).is_false()
+	_screen._show(MissionOutcomeScreen.Mode.VICTORY)
+	assert_bool(_screen.get_banner().bright).is_true()
+	_screen._endless = true
+	_screen._endless_best_before = 4
+	_screen._stats.waves_cleared = 5
+	_screen._show(MissionOutcomeScreen.Mode.DEFEAT)
+	assert_bool(_screen.get_banner().bright).is_true()
+	_screen._stats.waves_cleared = 4
+	_screen._show(MissionOutcomeScreen.Mode.DEFEAT)
+	assert_bool(_screen.get_banner().bright).is_false()
+
+
+## The fullest panel there can be still has its buttons on a 720 px screen.
+func test_outcome_panel_with_a_full_tray_and_long_news_fits_the_screen() -> void:
+	for item_id: StringName in GGameDataRegistry.get_all_item_definitions():
+		GEventBus.item_added.emit(String(item_id), "Material", 12)
+	_screen._stars_earned = 3
+	for i: int in 14:
+		_screen._unlock_lines.append("New map unlocked: The Foothills")
+	_screen._show(MissionOutcomeScreen.Mode.VICTORY)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_float((_screen.get_node("Root/Center/Panel") as Control).size.y).is_less(700.0)

@@ -53,17 +53,18 @@ static func create(star_size: float, vertical: bool = false) -> StarRow:
 	return row
 
 
-## Lands the earned stars one after the other; at rest at once with Reduce Motion.
-func pop_in() -> void:
+## Lands the earned stars one after the other, `delay` seconds from now; at rest at
+## once with Reduce Motion.
+func pop_in(delay: float = 0.0) -> void:
 	if _pop_tween != null and _pop_tween.is_valid():
 		_pop_tween.kill()
 	if ReduceMotion.enabled() or stars == 0 or not is_inside_tree():
 		_set_pop_time(INF)
 		return
 	var length: float = POP_SECONDS + POP_STAGGER_SECONDS * (stars - 1)
-	_set_pop_time(0.0)
+	_set_pop_time(-delay)
 	_pop_tween = create_tween()
-	_pop_tween.tween_method(_set_pop_time, 0.0, length, length)
+	_pop_tween.tween_method(_set_pop_time, -delay, length, delay + length)
 
 
 ## Size of a landing star `time` seconds after it starts: 0, past 1, then 1.

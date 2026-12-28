@@ -307,7 +307,8 @@ signal supply_cache_collected(cache_id: int, world_position: Vector2, gold: int,
 ## Key subscribers: MissionScene (loot burst that flies to the hero).
 signal loot_dropped(world_position: Vector2, material_id: StringName, quantity: int)
 
-## A loot gem from a loot_dropped burst reached the hero (cosmetic).
+## A loot gem from a loot_dropped burst reached the hero, or a loot tile landed on
+## the mission outcome screen (cosmetic; &"gold" for its gold tile).
 ## Key subscribers: audio (pickup chime).
 signal loot_picked_up(material_id: StringName)
 
