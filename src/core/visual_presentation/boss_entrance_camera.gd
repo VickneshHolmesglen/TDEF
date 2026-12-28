@@ -10,6 +10,7 @@ extends Node
 ## on real time (stepped from _process), so a hit stop can't stretch it.
 ## Presentation only: gameplay keeps running underneath. ReduceMotion skips the
 ## pan (the name card still shows). A second boss during a pan is ignored.
+## FinalKillMoment plays the same pan on the kill that wins the mission.
 ##
 ## Usage:
 ##   var entrance := BossEntranceCamera.new()

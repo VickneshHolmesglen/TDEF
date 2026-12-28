@@ -117,6 +117,31 @@ func test_impact_hit_stop_restores_the_game_speed_setting() -> void:
 	speed.free()
 
 
+func test_impact_slow_motion_holds_eases_back_and_keeps_the_game_speed_setting() -> void:
+	var speed := GameSpeed.new()
+	add_child(speed)
+	speed.set_speed_index(1)  # 2x
+	_impact.slow_motion()
+	assert_float(Engine.time_scale).is_equal_approx(2.0 * ImpactFeedback.SLOW_MOTION_SCALE, 0.0001)
+	_impact.hit_stop(0.1)  # a boss kill stops time inside its own slow motion
+	assert_float(Engine.time_scale).is_equal_approx(2.0 * ImpactFeedback.HIT_STOP_SCALE, 0.0001)
+	_run(0.3)
+	assert_float(Engine.time_scale).is_equal_approx(2.0 * ImpactFeedback.SLOW_MOTION_SCALE, 0.0001)
+	_run(ImpactFeedback.SLOW_MOTION_HOLD - 0.3 + ImpactFeedback.SLOW_MOTION_EASE * 0.5)
+	assert_float(Engine.time_scale).is_between(2.0 * ImpactFeedback.SLOW_MOTION_SCALE + 0.1, 1.9)
+	_run(ImpactFeedback.SLOW_MOTION_EASE)
+	assert_float(_impact.slow_motion_left()).is_equal(0.0)
+	assert_float(Engine.time_scale).is_equal(2.0)
+	speed.free()
+
+
+func test_impact_pausing_ends_the_slow_motion() -> void:
+	_impact.slow_motion()
+	_impact.notification(Node.NOTIFICATION_PAUSED)
+	assert_float(_impact.slow_motion_left()).is_equal(0.0)
+	assert_float(Engine.time_scale).is_equal(1.0)
+
+
 func test_impact_kills_shake_and_stop_by_tier() -> void:
 	GEventBus.monster_died.emit(_died(0))
 	assert_float(_impact.get_trauma()).is_equal(0.0)

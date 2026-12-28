@@ -247,6 +247,11 @@ func _ready() -> void:
 	boss_entrance.name = "BossEntranceCamera"
 	boss_entrance.setup(_camera)
 	_gameplay_root.add_child(boss_entrance)
+	# The kill that wins the mission: slow motion and a close-up.
+	var final_kill := FinalKillMoment.new()
+	final_kill.name = "FinalKillMoment"
+	final_kill.setup(impact, boss_entrance)
+	_gameplay_root.add_child(final_kill)
 	hero_feedback.set_impact(impact)
 	_gameplay_root.add_child(hero_feedback)
 	# Gridless ranges (option C, ADR-0005 amendment 2026-11-04): range, splash,

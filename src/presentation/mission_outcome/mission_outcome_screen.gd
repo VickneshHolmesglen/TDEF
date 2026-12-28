@@ -441,16 +441,17 @@ func _schedule_show(mode: Mode, delay: float) -> void:
 	_show_timer.timeout.connect(_show_callback)
 
 
-## A victory waits for a boss chest that is still opening and for the blueprint
-## that came out of it. Checked when the
+## A victory waits for the slow motion of the winning kill, for a boss chest that
+## is still opening and for the blueprint that came out of it. Checked when the
 ## delay ends, not when it starts: the final kill may finish the mission
 ## before its chest appears.
 func _show_when_ready(mode: Mode) -> void:
-	var chest_seconds: float = 0.0
+	var wait_seconds: float = 0.0
 	if mode == Mode.VICTORY:
-		chest_seconds = maxf(BossLootChest.seconds_left(get_tree()), BlueprintReveal.seconds_left(get_tree()))
-	if chest_seconds > 0.0:
-		_schedule_show(mode, chest_seconds)
+		wait_seconds = maxf(BossLootChest.seconds_left(get_tree()), BlueprintReveal.seconds_left(get_tree()))
+		wait_seconds = maxf(wait_seconds, FinalKillMoment.seconds_left(get_tree()))
+	if wait_seconds > 0.0:
+		_schedule_show(mode, wait_seconds)
 	else:
 		_show(mode)
 
