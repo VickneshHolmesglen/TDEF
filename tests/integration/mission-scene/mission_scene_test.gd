@@ -203,3 +203,20 @@ func test_an_endless_gate_shows_its_strength_and_falls_at_zero() -> void:
 	assert_bool(visual._fallen).is_false()
 	GEventBus.endless_gate_changed.emit(0, 25)
 	assert_bool(visual._fallen).is_true()
+
+
+func test_a_running_monster_raises_dust_and_the_next_map_starts_without() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect.confirm_launch()
+	var manager: MonsterManager = _scene._monster_manager
+	var dust: MonsterDustTrails = _scene._monster_dust
+	manager._is_wave_active = true
+	manager.spawn_monster(&"spore_skitterling", GGrid.get_spawn_cells()[0], 1, 1)
+	for i: int in 60:
+		manager._physics_process(1.0 / 60.0)
+		dust._process(1.0 / 60.0)
+	assert_int(dust.get_puff_count()).is_greater(0)
+
+	_scene._build_scenery(GGrid.get_grid_cols(), GGrid.get_grid_rows(), 64.0)
+	assert_object(_scene._monster_dust).is_same(dust)
+	assert_int(dust.get_puff_count()).is_equal(0)

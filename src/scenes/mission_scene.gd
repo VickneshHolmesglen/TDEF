@@ -211,6 +211,8 @@ var _ambush_visual: AmbushWarningVisual = null
 var _scenery_birds: SceneryBirds = null
 ## Living scenery (2026-12-11): rabbits and frogs near the map edges.
 var _scenery_critters: SceneryCritters = null
+## Running monsters (2026-12-29): the dust behind them; lives in the scenery.
+var _monster_dust: MonsterDustTrails = null
 ## Path traps (2026-12-13): the mission's trap owner, the trap kind armed in
 ## the build list (&"" = none; arming one disarms the blueprint and back),
 ## and trap_id -> its PathTrapVisual.
@@ -709,6 +711,12 @@ func _build_scenery(cols: int, rows: int, cell_size: float) -> void:
 	_monster_manager.scenery = _scenery  # 3D creatures (ADR-0045)
 	_hero.set_scenery(_scenery)
 	_companion_view.set_scenery(_scenery)
+	if _monster_dust == null:
+		_monster_dust = MonsterDustTrails.new()
+		_monster_dust.name = "MonsterDustTrails"
+		_monster_dust.setup(_scenery, func() -> Array[MonsterEntity]: return _monster_manager.active_monsters)
+	else:
+		_monster_dust.reset()
 	Hd2dScenery.apply_unit_light(_gameplay_root, profile.unit_tint)
 
 
