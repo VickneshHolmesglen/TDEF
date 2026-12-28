@@ -306,3 +306,28 @@ func test_two_gates_visual_bar_mark_and_fall() -> void:
 	assert_int(visual.find_children("*", "TowerHealthBar", true, false).size()).is_equal(1)
 	visual.fall()
 	assert_bool(visual.is_marked()).is_false()
+
+
+func test_gate_visual_wears_down_with_every_leak() -> void:
+	var visual: GateVisual = auto_free(GateVisual.new())
+	add_child(visual)
+	visual.setup(EAST, false, _grid, Callable())
+	assert_float(visual.get_damage()).is_equal(0.0)
+	visual.take_leak(1, 25)
+	assert_float(visual.get_damage()).is_equal_approx(0.04, 0.001)
+	visual.take_leak(10, 25)
+	assert_float(visual.get_damage()).is_equal_approx(0.44, 0.001)
+	visual.take_leak(40, 25)
+	assert_float(visual.get_damage()).is_equal(1.0)
+	# No strength to lose, so no bar.
+	assert_array(visual.find_children("*", "TowerHealthBar", true, false)).is_empty()
+
+
+func test_gate_visual_mends_with_its_strength() -> void:
+	var visual: GateVisual = auto_free(GateVisual.new())
+	add_child(visual)
+	visual.setup(EAST, false, _grid, Callable())
+	visual.show_strength(6, 15, -9)
+	assert_float(visual.get_damage()).is_equal_approx(0.6, 0.001)
+	visual.show_strength(8, 15, 2)
+	assert_float(visual.get_damage()).is_equal_approx(7.0 / 15.0, 0.001)

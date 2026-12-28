@@ -1,14 +1,15 @@
 class_name GateVisual
 extends Node2D
 
-## A gatehouse of a two-gate mission (two-gates spec 2026-12-26).
-##   1. show_strength(): a blow shakes it and splinters fly; the bar over it
-##      shows what is left, and a badly hit gate's doors hang in their hinges.
+## The gatehouse a mission defends (two-gates spec 2026-12-26; on every map since 2026-12-29).
+##   1. A blow shakes it, splinters fly and cracks spread over its stone; a badly
+##      hit gate's door hangs in its hinges. show_strength() is for gates that can
+##      fall and adds a bar with what is left; take_leak() for those that cannot.
 ##   2. show_marked(): the sign over the gate the next main attack goes for.
 ##   3. fall(): the doors are thrown down and the gatehouse sinks into rubble.
 ## The model lives in Hd2dScenery; bar, sign and splinters are drawn here.
 ## Without scenery the gate is a flat shape. Reduce Motion: no shaking or
-## bobbing, fewer splinters.
+## bobbing, fewer splinters. The cracks are drawn by painted_tower.gdshader.
 ##
 ## Example:
 ##   visual.setup(gate, false, GGrid, _terrain_lift, scenery)
@@ -16,12 +17,16 @@ extends Node2D
 const MODEL_PATH: String = "res://assets/art/props3d/gatehouse.gltf"
 ## World px per model unit; the gatehouse is about 1.7 units wide.
 const MODEL_PX: float = 74.0
-const SHAKE_SECONDS: float = 0.3
+const SHAKE_SECONDS: float = 0.45
+## Tilt of the gatehouse at the first swing (radians), and what each point of a
+## blow adds to it: a boss (10 points) shakes it twice as hard.
+const SHAKE_TILT: float = 0.07
+const SHAKE_TILT_PER_POINT: float = 0.007
 const FALL_SECONDS: float = 0.7
 const DOOR_FALL_DEGREES: float = 86.0
 const HANGING_DEGREES: float = 24.0
-## At or below this share of its strength one door hangs loose.
-const HANGING_SHARE: float = 0.4
+## From this much damage (0 whole, 1 broken) one door hangs loose.
+const HANGING_DAMAGE: float = 0.6
 const BAR_RISE: float = 104.0
 const SIGN_RISE: float = 134.0
 ## A gate this close to the top edge (world px) carries sign and bar below it.
@@ -41,9 +46,13 @@ var _sign: Label = null
 var _still: bool = false
 var _marked: bool = false
 var _sign_below: bool = false
-var _hanging: bool = false
+## The gatehouse's own copies of its stone and wood materials, which crack.
+var _cracking: Array[ShaderMaterial] = []
+var _damage: float = 0.0
+var _leaked: int = 0
 var _fallen: bool = false
 var _shake: float = 0.0
+var _shake_tilt: float = 0.0
 var _fall_time: float = 0.0
 var _time: float = 0.0
 var _base_y: float = 0.0
@@ -87,11 +96,36 @@ func show_strength(strength: int, max_strength: int, change: int) -> void:
 		add_child(_bar)
 		_bar.position.y = BAR_DROP if _sign_below else -BAR_RISE
 	_bar.set_health(strength, max_strength)
-	_hanging = float(strength) <= float(max_strength) * HANGING_SHARE
+	_set_damage(1.0 - float(strength) / float(max_strength))
 	if change < 0:
-		_shake = 0.0 if _still else SHAKE_SECONDS
-		_splinters.scatter(3 if _still else 7, 0.7)
+		_strike(-change)
+
+
+## A monster worth `points` got through a gate that cannot fall; it looks its
+## worst once `worst` points did. Example: visual.take_leak(1, 25)
+func take_leak(points: int, worst: int) -> void:
+	_leaked = mini(_leaked + points, worst)
+	_set_damage(float(_leaked) / float(worst))
+	_strike(points)
+
+
+## How battered the gate looks, 0 (whole) to 1.
+func get_damage() -> float:
+	return _damage
+
+
+func _set_damage(damage: float) -> void:
+	_damage = clampf(damage, 0.0, 1.0)
+	for material: ShaderMaterial in _cracking:
+		# The root makes the very first blow leave a mark.
+		material.set_shader_parameter(&"cracks", sqrt(_damage))
 	_pose()
+
+
+func _strike(points: int) -> void:
+	_shake = 0.0 if _still else SHAKE_SECONDS
+	_shake_tilt = SHAKE_TILT + SHAKE_TILT_PER_POINT * points
+	_splinters.scatter(3 if _still else 7 + points, 0.7)
 
 
 ## Shows or hides the sign of the main attack.
@@ -135,6 +169,7 @@ func _build_model(at: Vector2, gate: Vector2i, second: bool, grid: Grid) -> void
 	(_model.find_child("banner_blue" if not second else "banner_red", true, false) as Node3D).hide()
 	if _scenery.profile != null and _scenery.profile.art_style == "painted":
 		TowerModel3D.repaint(_model)
+		_own_cracking_materials()
 	_model.scale = Vector3.ONE * MODEL_PX
 	# The model's road runs along +X, out of the map.
 	if gate.y == 0:
@@ -145,6 +180,18 @@ func _build_model(at: Vector2, gate: Vector2i, second: bool, grid: Grid) -> void
 		_model.rotation.y = -PI * 0.5
 	_model.position = _scenery.to_world(at, _scenery.ground_height(at))
 	_base_y = _model.position.y
+
+
+## Towers share the repainted materials, so the gate cracks copies of its own.
+func _own_cracking_materials() -> void:
+	for node: Node in _model.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		for i: int in mi.mesh.get_surface_count():
+			if TowerModel3D.surface_for(mi.mesh.surface_get_material(i) as BaseMaterial3D) not in ["rock", "wood"]:
+				continue
+			var own: ShaderMaterial = mi.get_surface_override_material(i).duplicate() as ShaderMaterial
+			mi.set_surface_override_material(i, own)
+			_cracking.append(own)
 
 
 func _process(delta: float) -> void:
@@ -163,14 +210,15 @@ func _pose() -> void:
 	if _model == null:
 		return
 	var fallen: float = clampf(_fall_time / FALL_SECONDS, 0.0, 1.0)
-	var jolt: float = 0.06 * sin(TAU * 3.0 * _shake / SHAKE_SECONDS) * _shake / SHAKE_SECONDS
+	var jolt: float = _shake_tilt * sin(TAU * 4.0 * _shake / SHAKE_SECONDS) * _shake / SHAKE_SECONDS
+	var hanging: bool = _damage >= HANGING_DAMAGE
 	_model.rotation.z = jolt - 0.1 * fallen
 	_model.position.y = _base_y - 0.42 * MODEL_PX * fallen * fallen
 	for i: int in _leaves.size():
 		var swing: float = (1.0 if _leaves[i].name.ends_with("_l") else -1.0)
 		_leaves[i].rotation = Vector3(
-				deg_to_rad(10.0) * swing if _hanging and i == 0 else 0.0,
-				deg_to_rad(HANGING_DEGREES) * swing if _hanging and i == 0 else 0.0,
+				deg_to_rad(10.0) * swing if hanging and i == 0 else 0.0,
+				deg_to_rad(HANGING_DEGREES) * swing if hanging and i == 0 else 0.0,
 				-deg_to_rad(DOOR_FALL_DEGREES) * fallen * fallen)
 
 

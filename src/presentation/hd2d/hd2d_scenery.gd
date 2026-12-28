@@ -77,6 +77,9 @@ const BEAM_SLANT_DEGREES: float = 38.0
 ## Sanctuary town passes its buildings' art rects: the 2D buttons hide
 ## anything behind them, and a prop peeking out reads as clutter.
 var keep_out: Array[Rect2] = []
+## The host stands a gatehouse (GateVisual) on every GOAL cell, so no ruins are
+## built there (set before build()).
+var has_gatehouses: bool = false
 
 var _camera: Camera3D
 var _sun: DirectionalLight3D = null
@@ -92,7 +95,7 @@ var _rows: int = 0
 var _cell: float = 64.0
 var _lane: Dictionary = {}        # Vector2i -> true: path cells plus off-map run-outs
 var _landmarks: Array[Vector2i] = []
-## GOAL cells of a two-gate mission: GateVisual builds gatehouses there, not ruins.
+## GOAL cells left free for the host's gatehouses (has_gatehouses).
 var _gatehouses: Array[Vector2i] = []
 var _blocked: Array[Vector2i] = []
 var _rng := RandomNumberGenerator.new()
@@ -374,9 +377,9 @@ func _classify(cells: Dictionary) -> void:
 			_landmarks.append(c)
 		elif t == Grid.CellType.BLOCKED:
 			_blocked.append(c)
-	_gatehouses.assign(_landmarks.filter(func(c: Vector2i) -> bool: return cells[c] == Grid.CellType.GOAL))
-	if _gatehouses.size() < 2:
-		_gatehouses.clear()
+	_gatehouses.clear()
+	if has_gatehouses:
+		_gatehouses.assign(_landmarks.filter(func(c: Vector2i) -> bool: return cells[c] == Grid.CellType.GOAL))
 	# Run the road off the map past each landmark that sits on the grid edge,
 	# so monsters visibly arrive from (and leave into) the world beyond.
 	for lm: Vector2i in _landmarks:

@@ -174,3 +174,32 @@ func _place_selected_on_first_free_cell() -> bool:
 			if _scene.call("_attempt_placement_at", Vector2i(col, row)):
 				return true
 	return false
+
+
+func test_every_mission_has_a_gatehouse_that_shows_its_leaks() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect.confirm_launch()
+
+	var gate: Vector2i = GGrid.get_goal_cells()[0]
+	var visual: GateVisual = _scene._gate_visuals[gate]
+	assert_int(_scene._gate_visuals.size()).is_equal(1)
+	GEventBus.gate_reached.emit(gate, 0)
+	assert_float(visual.get_damage()).is_equal_approx(0.04, 0.001)
+	# A thief that got home leaves by its entrance.
+	GEventBus.gate_reached.emit(GGrid.get_spawn_cells()[0], 0)
+	assert_float(visual.get_damage()).is_equal_approx(0.04, 0.001)
+
+
+func test_an_endless_gate_shows_its_strength_and_falls_at_zero() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect._endless = true
+	GMissionSelect.confirm_launch()
+
+	var gate: Vector2i = GGrid.get_goal_cells()[0]
+	var visual: GateVisual = _scene._gate_visuals[gate]
+	GEventBus.gate_reached.emit(gate, 1)
+	GEventBus.endless_gate_changed.emit(5, 25)
+	assert_float(visual.get_damage()).is_equal_approx(0.8, 0.001)
+	assert_bool(visual._fallen).is_false()
+	GEventBus.endless_gate_changed.emit(0, 25)
+	assert_bool(visual._fallen).is_true()

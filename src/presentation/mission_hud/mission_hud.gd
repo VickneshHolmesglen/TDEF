@@ -163,7 +163,7 @@ var _retry_focus_ring: Panel = null
 ## edges. "One flash per event, no stacking" — each edge gets its own tween
 ## so a rapid second breach on the same edge restarts the fade rather than
 ## layering.
-const BREACH_FLASH_COLOR: Color = Color(1.0, 0.0, 0.0, 0.55)
+const BREACH_FLASH_COLOR: Color = Color(0.95, 0.06, 0.04, 0.85)  ## at the very edge; edge_glow.gdshader fades it inward
 const BREACH_FLASH_IN_DURATION: float = 0.25  ## within the GDD's 0.2-0.3s window
 const BREACH_FLASH_FADE_DURATION: float = 0.5
 const BREACH_COUNTER_PULSE_SCALE: float = 1.2

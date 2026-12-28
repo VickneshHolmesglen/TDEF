@@ -33,6 +33,10 @@ const float SKIN_MID = 0.42; // brightness of the kit's textures that gets exact
 const float GLINT_PX = 260.0; // height between two glints
 const float GLINT_SPEED = 60.0;
 
+// Battered stone and wood (GateVisual): 0 whole, 1 cracked all over.
+uniform float cracks = 0.0;
+const float CRACK_PX = 24.0; // size of the pieces between the cracks
+
 varying vec3 part_pos;
 varying vec3 part_n;
 varying float surface_rough;
@@ -44,6 +48,28 @@ float blotch(vec3 p) {
 	float wide = sin(p.x * 0.24 + 1.6 * sin(p.z * 0.17 + 0.8)) + sin(p.z * 0.27 + 1.4 * sin(p.x * 0.13 + p.y * 0.2));
 	float fine = sin(p.x * 1.1 + 1.7 * sin(p.z * 0.9)) + sin(p.z * 1.3 + p.y * 0.9);
 	return clamp(0.5 + 0.2 * wide + 0.07 * fine, 0.0, 1.0);
+}
+
+vec3 crack_seed(vec3 cell) {
+	vec3 p = fract(cell * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.xxy + p.yxx) * p.zyx);
+}
+
+// Distance (px, roughly) from `p` to the nearest edge between two pieces.
+float crack_distance(vec3 p) {
+	p += 3.0 * sin(p.yzx * 0.31) + 1.2 * sin(p.zxy * 0.9); // jagged, not straight
+	p /= CRACK_PX;
+	vec3 home = floor(p);
+	float nearest = 9.0;
+	float second = 9.0;
+	for (int i = 0; i < 27; i++) {
+		vec3 cell = home + vec3(float(i % 3), float((i / 3) % 3), float(i / 9)) - 1.0;
+		float d = distance(p, cell + crack_seed(cell));
+		second = min(second, max(d, nearest));
+		nearest = min(nearest, d);
+	}
+	return (second - nearest) * CRACK_PX;
 }
 
 void vertex() {
@@ -65,6 +91,14 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * n, 0.0)).xyz);
 		surface_rough = clamp(roughness * (0.55 + 0.75 * rough_cavity.x), 0.08, 1.0);
 		c *= mix(1.0, rough_cavity.y, 0.5);
+	}
+	if (cracks > 0.0) {
+		// They start in a few patches and spread and widen from there.
+		float reach = smoothstep(-0.12, 0.1, cracks - blotch(part_pos * 0.7 + 40.0));
+		float gap = crack_distance(part_pos);
+		float width = mix(2.2, 4.4, cracks) * reach;
+		c *= 1.0 + 0.35 * reach * (1.0 - smoothstep(width, width + 2.5, gap)); // chipped, lighter rim
+		c = mix(c, vec3(0.07, 0.05, 0.05), 0.9 * reach * (1.0 - smoothstep(width * 0.6, width, gap)));
 	}
 	float shine = metal;
 	if (skin_cover.a > 0.0) {

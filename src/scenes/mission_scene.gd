@@ -86,8 +86,8 @@ const RUBBLE_CLEARED_TRAUMA: float = 0.25
 const LANE_SWITCH_TRAUMA: float = 0.15
 ## A blow on the caravan of an escort mission (2026-12-25).
 const CARAVAN_HIT_TRAUMA: float = 0.12
-## A monster getting through a gate of a two-gate mission (2026-12-26).
-const GATE_HIT_TRAUMA: float = 0.2
+## A monster getting through a gate, by tier (standard, elite, boss).
+const GATE_HIT_TRAUMA: Array[float] = [0.2, 0.32, 0.7]
 ## Lava vents erupting (2026-12-25).
 const LAVA_ERUPT_TRAUMA: float = 0.35
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
@@ -153,8 +153,11 @@ var _night_overlay: NightOverlay = null
 ## Escort missions (2026-12-25): the caravan's rules and its wagon.
 var _escort_caravan: EscortCaravan = null
 var _caravan_visual: EscortCaravanVisual = null
-## Two-gate missions (2026-12-26): the gatehouse on each gate cell.
+## The gatehouse on each gate cell.
 var _gate_visuals: Dictionary[Vector2i, GateVisual] = {}
+## Two-gate and Endless missions, whose gates can fall. In all others the
+## gatehouse only shows how much got through.
+var _gates_have_strength: bool = false
 var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
@@ -488,6 +491,8 @@ func _ready() -> void:
 	GEventBus.gate_marked.connect(_on_gate_marked)
 	GEventBus.gate_strength_changed.connect(_on_gate_strength_changed)
 	GEventBus.gate_lost.connect(_on_gate_lost)
+	GEventBus.gate_reached.connect(_on_gate_reached)
+	GEventBus.endless_gate_changed.connect(_on_endless_gate_changed)
 	GEventBus.caravan_set_out.connect(_on_caravan_set_out)
 	GEventBus.caravan_strength_changed.connect(_on_caravan_strength_changed)
 	GEventBus.caravan_lost.connect(_on_caravan_lost)
@@ -593,6 +598,8 @@ func _exit_tree() -> void:
 	GEventBus.gate_marked.disconnect(_on_gate_marked)
 	GEventBus.gate_strength_changed.disconnect(_on_gate_strength_changed)
 	GEventBus.gate_lost.disconnect(_on_gate_lost)
+	GEventBus.gate_reached.disconnect(_on_gate_reached)
+	GEventBus.endless_gate_changed.disconnect(_on_endless_gate_changed)
 	GEventBus.caravan_set_out.disconnect(_on_caravan_set_out)
 	GEventBus.caravan_strength_changed.disconnect(_on_caravan_strength_changed)
 	GEventBus.caravan_lost.disconnect(_on_caravan_lost)
@@ -675,6 +682,7 @@ func _build_scenery(cols: int, rows: int, cell_size: float) -> void:
 	if _scenery == null:
 		_scenery = Hd2dScenery.new()
 		_scenery.name = "Hd2dScenery"
+		_scenery.has_gatehouses = true
 		$PresentationRoot3D.add_child(_scenery)
 	_scenery.profile = profile
 	var cells: Dictionary = {}
@@ -725,6 +733,7 @@ func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, dif
 	_hero.global_position = GGrid.cell_to_world(spawn_cells[0]) if not spawn_cells.is_empty() else Vector2.ZERO
 	if not modifiers.has(EscortCaravan.MODIFIER_ID) and is_instance_valid(_caravan_visual):
 		_caravan_visual.queue_free()
+	_gates_have_strength = modifiers.has(TwoGates.MODIFIER_ID) or modifiers.has(EndlessWaves.MODIFIER_ID)
 	_set_hero_placeholder_stats()
 	var reward_multiplier: float = DifficultyRewards.multiplier_for_tier(difficulty_tier) \
 			* NightLights.reward_mult_for(modifiers) * EscortCaravan.reward_mult_for(modifiers) \
@@ -1664,11 +1673,14 @@ func _on_lane_switch_denied(seconds_left: float) -> void:
 			tr("OVERCHARGE_NOTE_COOLING") % ceili(seconds_left) if seconds_left > 0.0 else tr("LANE_SWITCH_CARAVAN"))
 
 
-## Two-gate missions (2026-12-26): a gatehouse on each gate, red on the main lane.
+## A gatehouse on each gate, red on the main lane. `gates` is empty outside
+## two-gate missions; those get one on their only gate, unless the ground is flat 2D.
 func _on_gates_placed(gates: Array[Vector2i], _strength: int) -> void:
 	for visual: GateVisual in _gate_visuals.values():
 		visual.queue_free()
 	_gate_visuals.clear()
+	if gates.is_empty() and _terrain_showing():
+		gates = GGrid.get_goal_cells()
 	for gate: Vector2i in gates:
 		var visual := GateVisual.new()
 		visual.name = "GateVisual%d" % _gate_visuals.size()
@@ -1686,8 +1698,26 @@ func _on_gate_strength_changed(gate: Vector2i, strength: int, max_strength: int,
 	if not _gate_visuals.has(gate):
 		return
 	_gate_visuals[gate].show_strength(strength, max_strength, change)
-	if change < 0:
-		_shake(GATE_HIT_TRAUMA)
+
+
+## Endless missions: the run's one gate wears down and falls with the run.
+func _on_endless_gate_changed(strength: int, max_strength: int) -> void:
+	for visual: GateVisual in _gate_visuals.values():
+		visual.show_strength(strength, max_strength, -1)
+		if strength <= 0:
+			visual.fall()
+
+
+## A monster got through. Where the gate has no strength of its own, the damage
+## it shows follows the count that would break an Endless gate.
+func _on_gate_reached(gate: Vector2i, tier: int) -> void:
+	if not _gate_visuals.has(gate):
+		return  # a thief got home with its loot
+	_shake(GATE_HIT_TRAUMA[clampi(tier, 0, GATE_HIT_TRAUMA.size() - 1)])
+	if _gates_have_strength:
+		return
+	var tuning: EndlessTuning = load(EndlessTuning.PATH)
+	_gate_visuals[gate].take_leak(tuning.leak_cost(tier), tuning.gate_strength)
 
 
 func _on_gate_lost(gate: Vector2i) -> void:
