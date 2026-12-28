@@ -1453,3 +1453,13 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 5f30b547
 - Follow-ups: Found: a resumed mission starts with a whole gate, the doors are hard to see from the side, wooden splinters from a stone gate, a gate in the top rows is cut off, and Endless has no gate-hit sound.
+
+## 2026-12-29 06:11 done — Running monsters kick up dust
+- Item: Queue, Feel, effects and animation: "Dust trails behind running monsters". The Hero respawn item above it is still `needs-user`.
+- Change: monsters that run leave small clouds behind them, in a paler shade of the map's road and sized to their bodies. New: src/scenes/monster_dust_trails.gd. Also touched: mission_scene.gd.
+- Design calls: running means covering at least 1.35 cells a second, measured from the ground really covered. So runners, skitterlings, hounds and Bog Lurkers raise dust, brutes don't, a slowed runner stops and a hasted or charging walker starts. No dust from monsters that fly, burrow, hide, fall or wade, nor from a blink. The clouds stand in the 3D scenery, so bodies hide the ones behind them. At most 192 show at once, all in one MultiMesh. Reduce Motion turns them off.
+- Proof: import pass run. 8 new test cases (7 for the trails, 1 in a real mission). Three affected test folders run on the final code (324 cases): 0 failures. Live and silent in a real window at 1280x720 on The Gap, The Ashfields, The Mirefen and The Foothills, with 9 to 12 monsters spawned by the driver. The first clouds had nearly the road's colour and were hard to see, so they became bigger and paler with a darker rim; the last check on The Gap shows them clearly behind the runners and Bog Lurkers. No script errors, only the known notes at exit.
+- Not checked: a full crowd's cost on frame rate, night missions, and Reduce Motion live (a test covers it).
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: ff7c2c4e
+- Follow-ups: Found: still pale on the lightest roads, none on maps without 3D scenery, the same in fog as in the dry.
