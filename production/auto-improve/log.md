@@ -1431,3 +1431,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: a1ab92df
 - Follow-ups: Found: no sounds of its own, no way to skip, and nothing about loot the bag had no room for.
+
+## 2026-12-29 05:54 done — The gold counter rolls up and its coin hops
+- Item: Queue, Feel, effects and animation: "Gold counter rolls up and its icon bounces on gain". The Hero respawn item above it is still `needs-user`.
+- Change: when gold comes in during a mission, the number rolls up to the new balance in 0.6 seconds while the coin hops twice. The banked gold on the victory and defeat screens counts up on its tile. New: gold_counter.gd. Also touched: mission_hud.gd, loot_tray.gd.
+- Design calls: only income rolls. Spending shows at once, so the number never promises gold that is gone. Only the picture lags; what you can afford still follows the real balance. Game speed and pausing do not affect the roll. Reduce Motion shows the new number at once.
+- Not included: the Sanctuary's gold readout. Nothing in the code adds gold there, it is only spent; the bank at the end of a mission is what the outcome tile shows.
+- Proof: import pass run. 7 new test cases; 1 existing test of the gold label updated, because income no longer shows instantly. Five affected test folders run (298 cases): 0 failures. Live and silent in a real window at 1280x720 on The Gap, with gold changes sent by the driver: +85 while scouting, -40, +1,200 in a wave at 3x speed, then a defeat with 323 gold on its tile. The number ended on the real balance each time. The first screenshot showed the coin touching the "Breaches" line, so the hop was made smaller and checked again. No script errors, only Godot's "resources still in use" note at exit.
+- Not checked: gold from a real kill, sale or wave; pausing and Reduce Motion live (both are covered by tests).
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: a96ece81
+- Follow-ups: Found: no coin sound, and the Sanctuary's numbers still jump when spent.
