@@ -1399,3 +1399,13 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 2a5e82a6
 - Follow-ups: Found: the points above, their unmeasured effect on difficulty, and no sign on the HUD for Ruthless and Arcane Surge.
+
+## 2026-12-29 05:34 done — Damage numbers coloured by damage type
+- Item: Queue, Feel, effects and animation: "Damage numbers coloured by damage type, with a bigger pop for crits". The Hero respawn item above it is still `needs-user`.
+- Change: a number over a monster now has the colour of its damage: white physical, orange fire, blue ice, green poison, yellow lightning, violet arcane, red bleed. Shatter shows ice, Scald and Combust fire, a rupture bleed, the Duskbinder's echoes arcane, a lava vent fire. Crits have a larger and sharper font (30 instead of 18), a stronger pop and a short burst of rays behind them. Numbers are centred on the monster and no longer dulled by the theme's font colour. The signal carries a DamageNumberEvent now, since it has five fields. Files: damage_number_pop.gd, damage_number_event.gd (new), monster_manager.gd, event_bus.gd, mission_hud.gd, impact_feedback.gd, audio_cue_dispatcher.gd, lava_vents.gd; event-bus.md and damage-status.md updated.
+- Design call: crits lost their own red, which would have looked like fire or bleeding. Size, "!" and the rays mark them, so a crit does not depend on telling colours apart. Reduce Motion leaves out the rays and the pop. Damage itself is unchanged.
+- Proof: import pass run. 6 new test cases. Seven affected test folders, one more file and the mission-hud and mission-scene integration folders run on the final code (1,527 cases): 0 failures. Live and silent in a real window at 1280x720 on The Gap: seven towers against a wave of tough goblins placed by the driver, and all seven colours side by side as normal hits and crits. The first screenshots showed dull numbers, which led to the font colour fix. No script errors, only Godot's "resources still in use" note at exit.
+- Not checked: bleed, the hero's skills and the lava vents were not seen in a fight, nor were a night, snow or lava map; Reduce Motion is covered by a test only.
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: 2f3dd80a
+- Follow-ups: Found: numbers pile up in a crowd, damage over time shows no numbers, elites and bosses have no look of their own.
