@@ -346,8 +346,10 @@ func set_passive_slot(skill_id: String, slot_index: int, item_id: String) -> boo
 		return false
 	if slot_index < 0 or slot_index >= definition.passive_slot_count:
 		return false
-	if item_id != "" and not _is_skill_modifier_compatible(item_id, definition):
-		return false
+	if item_id != "":
+		if not is_modifier_compatible(item_id, definition):
+			return false
+		_take_out(item_id)
 	if not _passive_slots.has(skill_id):
 		_passive_slots[skill_id] = []
 	var loadout: Array = _passive_slots[skill_id]
@@ -357,6 +359,90 @@ func set_passive_slot(skill_id: String, slot_index: int, item_id: String) -> boo
 	return true
 
 
+## Where `item_id` is fitted now: a skill_id, or "" while it lies in the bag.
+func get_modifier_home(item_id: String) -> String:
+	for skill_id: String in _passive_slots:
+		if _passive_slots[skill_id].has(item_id):
+			return skill_id
+	return ""
+
+
+## Every modifier that is fitted to a skill, whichever it is.
+func get_fitted_modifiers() -> Array[String]:
+	var out: Array[String] = []
+	for skill_id: String in _passive_slots:
+		for item_id: String in _passive_slots[skill_id]:
+			if item_id != "":
+				out.append(item_id)
+	return out
+
+
+## Fits a modifier from the bag, or from another skill, to `skill_id`: into the first
+## free socket, or in place of the last one when all are taken. A fitted modifier
+## leaves the bag; the one it replaces goes back there. False, with nothing changed,
+## when it does not fit, is not the player's, or the bag has no room for the old one.
+func fit_modifier(skill_id: String, item_id: String) -> bool:
+	var definition: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(StringName(skill_id))
+	var bag_slot: int = GInventory.find_item(StringName(item_id))
+	if is_locked() or definition == null or not is_modifier_compatible(item_id, definition) \
+			or (bag_slot == -1 and get_modifier_home(item_id) == ""):
+		return false
+	var loadout: Array[String] = get_passive_loadout(skill_id)
+	loadout.resize(definition.passive_slot_count)
+	var socket: int = loadout.find("")
+	if socket == -1:
+		socket = loadout.size() - 1
+	var replaced: String = loadout[socket]
+	if replaced != "" and bag_slot == -1 and not GInventory.has_room_for("skill_modifier"):
+		return false
+	if bag_slot != -1:
+		GInventory.remove_item(bag_slot)
+	if replaced != "":
+		_put_in_bag(replaced)
+	return set_passive_slot(skill_id, socket, item_id)
+
+
+## Puts a fitted modifier back in the bag. False when it is not fitted or the bag
+## is full.
+func take_out_modifier(item_id: String) -> bool:
+	if is_locked() or get_modifier_home(item_id) == "" or not _put_in_bag(item_id):
+		return false
+	_take_out(item_id)
+	return true
+
+
+func _put_in_bag(item_id: String) -> bool:
+	return GInventory.add_unique_item(GGameDataRegistry.get_item_definition(StringName(item_id)), {}, 0, -1, false) != -1
+
+
+## A modifier is one piece: fitting it to a skill takes it out of the last one.
+func _take_out(item_id: String) -> void:
+	for skill_id: String in _passive_slots:
+		var loadout: Array = _passive_slots[skill_id]
+		for socket: int in loadout.size():
+			if loadout[socket] == item_id:
+				loadout[socket] = ""
+
+
+## `skill_id`'s data as cast now: a copy with every fitted modifier applied, or the catalogue's own when there is none. Null for an
+## unknown skill. Example: GHeroSkillBuild.get_effect(&"phys_cleave").reach_cells
+func get_effect(skill_id: StringName) -> HeroSkillEffectResource:
+	var definition: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(skill_id)
+	if definition == null or definition.effect_data == null:
+		return null
+	var data: HeroSkillEffectResource = definition.effect_data
+	for item_id: String in get_effective_passive_loadout(String(skill_id)):
+		if item_id.is_empty():
+			continue
+		var modifier: SkillModifierResource = GGameDataRegistry.get_item_definition(StringName(item_id)).skill_modifier
+		if modifier == null:
+			continue
+		if data == definition.effect_data:
+			data = data.duplicate()
+		modifier.apply(data)
+	return data
+
+
 ## Rule 13's typed-slot compatibility check — see set_passive_slot()'s own
 ## doc comment. False for a non-existent item or a non-skill_modifier item.
 ## Otherwise checks exactly whichever of the item's 3 mutually-exclusive
@@ -364,7 +450,7 @@ func set_passive_slot(skill_id: String, slot_index: int, item_id: String) -> boo
 ## comment) — TD-hero-skill-002's resolution (2026-09-02) added the latter
 ## two axes for the 4 catalogued items that gate on damage_type/
 ## secondary_effect rather than a tag.
-func _is_skill_modifier_compatible(item_id: String, skill: SkillDefinitionResource) -> bool:
+func is_modifier_compatible(item_id: String, skill: SkillDefinitionResource) -> bool:
 	var item: ItemDefinitionResource = GGameDataRegistry.get_item_definition(StringName(item_id))
 	if item == null or item.item_type != &"skill_modifier":
 		return false

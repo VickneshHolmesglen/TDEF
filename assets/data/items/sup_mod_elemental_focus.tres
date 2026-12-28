@@ -1,6 +1,13 @@
-[gd_resource type="Resource" script_class="ItemDefinitionResource" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ItemDefinitionResource" format=3]
 
 [ext_resource type="Script" path="res://src/core/inventory/item_definition_resource.gd" id="1"]
+
+[ext_resource type="Script" path="res://src/core/hero_skill_build/skill_modifier_resource.gd" id="modifier"]
+
+[sub_resource type="Resource" id="modifier_data"]
+script = ExtResource("modifier")
+power = 1.4
+removes_side_effect = true
 
 [resource]
 script = ExtResource("1")
@@ -14,3 +21,5 @@ equipment_category = ""
 requires_tag = ""
 requires_damage_type = Array[String](["fire", "ice", "poison", "lightning", "arcane"])
 requires_secondary_effect = Array[String]([])
+skill_modifier = SubResource("modifier_data")
+icon_path = "res://assets/art/items/sup_mod_elemental_focus.png"

@@ -151,21 +151,25 @@ The Hero Skill Build System is where the player converts the raw output of Tower
 
 14. **Support-modifier catalogue (new 2026-09-01).** 13 skill-modifier items, each with a `requires_tag` (Rule 13) and a mechanical effect applied to the socketed skill's folded `effect_data` at cast time (Rule 12's existing additive-bucket-then-emit pattern — no new resolution mechanism, just a larger input set to it):
 
-   | `modifier_id` | `requires_tag` | Effect |
+   **Built 2026-12-29; the table holds the shipped values** (they live in each item's own `SkillModifierResource`). For a skill that strikes nothing, "power" means its heal, shield or buff.
+
+   | `modifier_id` | Fits | Effect |
    |---|---|---|
-   | `sup_mod_multiple_projectiles` | Projectile | +2 projectiles; −20% `skill_power_coefficient` per added projectile |
-   | `sup_mod_chain` | Projectile | adds/extends `secondary_effect: chain`; −15% coefficient |
-   | `sup_mod_increased_aoe` | Area | +30% radius (aoe_zone/melee_arc) or +30% duration (DoT effects) |
-   | `sup_mod_elemental_focus` | any non-`physical` `damage_type` | +40% coefficient; strips any non-damage `secondary_effect` |
-   | `sup_mod_faster_casting` | any | faster cast/tick interval; −10% coefficient |
-   | `sup_mod_concentrated_effect` | Area | +50% coefficient; −30% radius |
-   | `sup_mod_ruthless` | Melee | every 3rd cast +100% coefficient; other casts −10% |
-   | `sup_mod_fortify` | Melee | grants a defensive stack on hit; no coefficient change |
-   | `sup_mod_totem_life` | Totem | +80% totem duration/health |
-   | `sup_mod_spell_echo` | Channeling | skill auto-repeats once; −20% coefficient per repeat |
-   | `sup_mod_vile_toxins` | `secondary_effect` = `dot_poison` or `dot_burn` | DoT ticks +50% faster; −25% magnitude per tick |
-   | `sup_mod_immolate` | `damage_type` = `fire` | adds `secondary_effect: dot_burn` if not already present; +10% coefficient |
-   | `sup_mod_arcane_surge` | `damage_type` = `lightning`/`frost`/`fire`/`arcane` | stacking buff on cast; boosts next casts' coefficient |
+   | `sup_mod_multiple_projectiles` | Projectile | 2 more shots at other monsters, every shot at half power; a monster in the way of several is hit by each. Volleys, barrages and totems, which strike everything anyway, get +30% reach at full power instead |
+   | `sup_mod_chain` | Projectile | −15% power; the cast leaps to 2 more monsters at 60% power, on top of a chain the skill already has |
+   | `sup_mod_increased_aoe` | Area | +30% reach (a buff without reach lasts 30% longer) |
+   | `sup_mod_elemental_focus` | any non-`physical` `damage_type` | +40% power; the skill loses its side effect, whatever it is |
+   | `sup_mod_faster_casting` | any | −25% cooldown, −10% power |
+   | `sup_mod_concentrated_effect` | Area | +50% power, −30% reach |
+   | `sup_mod_ruthless` | Melee | −10% power; every 3rd cast hits 2.2x as hard as the others |
+   | `sup_mod_fortify` | Melee | each monster struck gives a shield of 4% of max HP for 5 s, up to 20% |
+   | `sup_mod_totem_life` | Totem | lasts 80% longer |
+   | `sup_mod_spell_echo` | Channeling | lasts twice as long, −20% power |
+   | `sup_mod_vile_toxins` | burns or poisons | 25% more burn and poison damage in 33% less time |
+   | `sup_mod_immolate` | `damage_type` = `fire` | +10% power, 50% more burn damage |
+   | `sup_mod_arcane_surge` | `lightning`/`ice`/`fire`/`arcane` | each cast adds 10% damage to all the hero's next skills for 10 s, up to 30% |
+
+   `HeroSkillBuild.get_effect(skill_id)` applies all fitted modifiers to a copy of the skill's data; the hero, the struck monsters, the visuals and the tooltips read that copy. All factors multiply, so the order never matters. A modifier is one piece: fitted, it leaves the bag and serves one skill; taken out or replaced, it goes back to the bag, and a full bag refuses. The travelling merchant sells them, one per visit.
 
    Filed under Inventory's `skill_modifier` item_type (Rule 13) exactly like every other skill-modifier item — these 13 are simply the first real catalogue content for that item_type, not a new interface. `requires_tag` is stored on the item's own `ItemDefinitionResource`, read by Hero Skill Build at equip-time per Rule 13's revised check, never duplicated into this GDD's own data.
 

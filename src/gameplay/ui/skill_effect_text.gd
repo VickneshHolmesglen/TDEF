@@ -90,29 +90,90 @@ static func _describe_buffs(data: HeroSkillEffectResource) -> String:
 
 
 ## "Ice · Cooldown 4s · Power x1.2" (damage type, cooldown, power coefficient).
-static func describe_stats(skill: SkillDefinitionResource) -> String:
+## `data` = the skill with its modifiers (HeroSkillBuild.get_effect), or null.
+static func describe_stats(skill: SkillDefinitionResource, data: HeroSkillEffectResource = null) -> String:
 	if skill == null or skill.effect_data == null:
 		return ""
-	var type_key: String = "SKILL_DAMAGE_TYPE_%s" % (skill.effect_data.damage_type.to_upper() if not skill.effect_data.damage_type.is_empty() else "SUPPORT")
-	if not HeroSkillShape.strikes(skill.effect_data):
-		return _t("SKILL_DETAIL_STATS_BUFF") % [_t(type_key), _secs(skill.base_cooldown)]
-	return _t("SKILL_DETAIL_STATS") % [_t(type_key), _secs(skill.base_cooldown), _num(skill.effect_data.skill_power_coefficient)]
+	if data == null:
+		data = skill.effect_data
+	var type_key: String = "SKILL_DAMAGE_TYPE_%s" % (data.damage_type.to_upper() if not data.damage_type.is_empty() else "SUPPORT")
+	var cooldown: String = _secs(skill.base_cooldown * data.cooldown_scale)
+	if not HeroSkillShape.strikes(data):
+		return _t("SKILL_DETAIL_STATS_BUFF") % [_t(type_key), cooldown]
+	return _t("SKILL_DETAIL_STATS") % [_t(type_key), cooldown, _num(data.skill_power_coefficient)]
 
 
 ## The full multi-line detail for a skill: name, stats line, and effect line
-## (the effect line is omitted for skills without a secondary effect).
-static func describe_skill(skill: SkillDefinitionResource) -> String:
+## (the effect line is omitted for skills without a secondary effect), then what
+## its modifiers add. `data` as in describe_stats().
+static func describe_skill(skill: SkillDefinitionResource, data: HeroSkillEffectResource = null) -> String:
 	if skill == null:
 		return ""
+	if data == null:
+		data = skill.effect_data
 	var lines: Array[String] = [skill.display_name if not skill.display_name.is_empty() else String(skill.skill_id),
-		describe_stats(skill)]
-	var delivery: String = describe_delivery(skill.effect_data)
+		describe_stats(skill, data)]
+	var delivery: String = describe_delivery(data)
 	if not delivery.is_empty():
 		lines.append(delivery)
-	var effect: String = describe_effect(skill.effect_data)
+	var effect: String = describe_effect(data)
 	if not effect.is_empty():
 		lines.append(_t("SKILL_EFFECT_LINE") % effect)
+	if data != null:
+		lines.append_array(_extras(data))
 	return "\n".join(lines)
+
+
+## What a skill modifier item does, in one or two sentences.
+## Example: describe_modifier(concentrated_effect) -> "+50% power, -30% reach."
+static func describe_modifier(item: ItemDefinitionResource) -> String:
+	var modifier: SkillModifierResource = item.skill_modifier
+	if modifier == null:
+		return ""
+	var changes: Array[String] = []
+	for change: Array in [["POWER", modifier.power], ["REACH", modifier.reach], ["COOLDOWN", modifier.cooldown],
+			["LASTING", modifier.lasting], ["SIDE_POWER", modifier.side_effect_power], ["SIDE_TIME", modifier.side_effect_time]]:
+		var by: int = roundi((float(change[1]) - 1.0) * 100.0)
+		if by != 0:
+			changes.append(_t("SKILL_MOD_%s" % change[0]) % ("%+d" % by))
+	if modifier.removes_side_effect:
+		changes.append(_t("SKILL_MOD_NO_SIDE_EFFECT"))
+	var sentences: Array[String] = []
+	if not changes.is_empty():
+		sentences.append(", ".join(changes) + ".")
+	sentences.append_array(_extras(modifier))
+	if modifier.extra_shots > 0:
+		sentences.append(_t("SKILL_MOD_VOLLEY") % roundi((modifier.volley_reach - 1.0) * 100.0))
+	return " ".join(sentences)
+
+
+## Which skills a modifier item can be fitted to. Example: "Fits melee skills."
+static func describe_fit(item: ItemDefinitionResource) -> String:
+	if item.requires_tag != "":
+		return _t("SKILL_MOD_FITS_%s" % item.requires_tag.to_upper())
+	if not item.requires_secondary_effect.is_empty():
+		return _t("SKILL_MOD_FITS_DOT")
+	var types: PackedStringArray = PackedStringArray()
+	for damage_type: String in item.requires_damage_type:
+		types.append(_t("SKILL_DAMAGE_TYPE_%s" % damage_type.to_upper()).to_lower())
+	return _t("SKILL_MOD_FITS_TYPES") % ", ".join(types)
+
+
+## The behaviours only modifiers give, one sentence each. `source` is a
+## SkillModifierResource or a modified HeroSkillEffectResource: both name them alike.
+static func _extras(source: Resource) -> Array[String]:
+	var out: Array[String] = []
+	if source.get(&"extra_shots") > 0:
+		out.append(_t("SKILL_EXTRA_SHOTS") % source.get(&"extra_shots"))
+	if source.get(&"bonus_chain_jumps") > 0:
+		out.append(_t("SKILL_EXTRA_CHAIN") % [source.get(&"bonus_chain_jumps"), _pct(source.get(&"bonus_chain_power"))])
+	if source.get(&"fortify_shield") > 0.0:
+		out.append(_t("SKILL_EXTRA_FORTIFY") % [_pct(source.get(&"fortify_shield")), _secs(Hero.FORTIFY_SECONDS), _pct(Hero.FORTIFY_CAP)])
+	if source.get(&"nth_cast") > 0:
+		out.append(_t("SKILL_EXTRA_NTH") % [source.get(&"nth_cast"), _num(source.get(&"nth_cast_scale"))])
+	if source.get(&"surge") > 0.0:
+		out.append(_t("SKILL_EXTRA_SURGE") % [_pct(source.get(&"surge")), _secs(Hero.SURGE_SECONDS), _pct(Hero.SURGE_CAP)])
+	return out
 
 
 static func _t(key: String) -> String:

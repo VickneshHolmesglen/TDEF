@@ -845,7 +845,7 @@ func _on_hero_skill_attacked_status(payload: HeroSkillAttackEvent) -> void:
 	if skill == null or skill.effect_data == null:
 		_apply_ultimate_riders(payload)
 		return
-	var data: HeroSkillEffectResource = skill.effect_data
+	var data: HeroSkillEffectResource = payload.effect if payload.effect != null else skill.effect_data
 	var target: int = payload.target_id
 	# Elemental reactions (slice 2): chill is read before the skill's own slow lands.
 	var entity: MonsterEntity = _live_entity(target)

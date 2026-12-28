@@ -2,7 +2,8 @@ class_name MerchantPanel
 extends TownPanel
 
 ## The travelling merchant's stall up close (travelling-merchant spec 2026-12-28): the
-## merchant with a word to say on the left, his six wares on the right and this
+## merchant with a word to say on the left, his wares on the right (materials above,
+## gear and a skill modifier below) and this
 ## visit's trade below. Opens over the town; Close, Cancel or leaving the town puts it
 ## away.
 ##
@@ -13,8 +14,11 @@ extends TownPanel
 
 const EquipmentInfoPanel = preload("res://src/gameplay/ui/inventory_screen/equipment_info_panel.gd")
 
-const CARD_SIZE: Vector2 = Vector2(236, 170)
-const COLUMNS: int = 3
+const CARD_HEIGHT: float = 170.0
+## The upper row holds the four bundles, the lower one the rest.
+const TOP_ROW: int = MerchantWareResource.Shelf.LURES + 1
+const STALL_WIDTH: float = 760.0
+const GAP: int = 8
 ## He looks a little past the player, toward his goods.
 const PORTRAIT_YAW_DEG: float = 22.0
 const PORTRAIT_SIZE: Vector2 = Vector2(190, 214)
@@ -40,7 +44,7 @@ var merchant: TravellingMerchant = null
 
 var _portrait: UnitViewport3D = null
 var _speech: Label = null
-var _grid: GridContainer = null
+var _rows: Array[HBoxContainer] = []
 var _trade_box: PanelContainer = null
 var _hint: Label = null
 var _greeting: int = 0
@@ -70,11 +74,15 @@ func _build() -> void:
 	row.add_theme_constant_override("separation", 14)
 	column.add_child(row)
 	row.add_child(_build_merchant())
-	_grid = GridContainer.new()
-	_grid.columns = COLUMNS
-	_grid.add_theme_constant_override("h_separation", 8)
-	_grid.add_theme_constant_override("v_separation", 8)
-	row.add_child(_grid)
+	var stall := VBoxContainer.new()
+	stall.custom_minimum_size.x = STALL_WIDTH
+	stall.add_theme_constant_override("separation", GAP)
+	row.add_child(stall)
+	for shelf: int in 2:
+		var goods := HBoxContainer.new()
+		goods.add_theme_constant_override("separation", GAP)
+		stall.add_child(goods)
+		_rows.append(goods)
 	_trade_box = PanelContainer.new()
 	_trade_box.name = "Trade"
 	_trade_box.add_theme_stylebox_override("panel", _box(CARD, CARD_EDGE, 2, 7))
@@ -108,7 +116,7 @@ func _build_merchant() -> Control:
 
 
 func _clear() -> void:
-	for card: Node in _grid.get_children() + _trade_box.get_children():
+	for card: Node in _rows[0].get_children() + _rows[1].get_children() + _trade_box.get_children():
 		card.get_parent().remove_child(card)
 		card.queue_free()
 
@@ -116,7 +124,7 @@ func _clear() -> void:
 func _refresh() -> void:
 	_clear()
 	for slot: int in merchant.ware_count():
-		_grid.add_child(_card(slot))
+		_rows[0 if slot < TOP_ROW else 1].add_child(_card(slot))
 	_trade_box.add_child(_trade_row())
 	var left: int = merchant.missions_left()
 	_hint.text = tr("MERCHANT_STAYS_LAST") if left == 1 else tr("MERCHANT_STAYS") % left
@@ -128,8 +136,9 @@ func _card(slot: int) -> Control:
 	var bargain: bool = merchant.is_bargain(slot) and not sold
 	var card := PanelContainer.new()
 	card.name = "Ware%d" % slot
-	card.custom_minimum_size = CARD_SIZE
-	card.pivot_offset = CARD_SIZE * 0.5
+	card.custom_minimum_size.y = CARD_HEIGHT
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_stretch_ratio = 1.0
 	card.add_theme_stylebox_override("panel", _box(CARD, BARGAIN_RED if bargain else CARD_EDGE, 3 if bargain else 2, 9))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
@@ -143,12 +152,13 @@ func _card(slot: int) -> Control:
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.add_theme_constant_override("separation", 0)
 	top.add_child(words)
+	var is_modifier: bool = item.skill_modifier != null
 	var is_gear: bool = item.is_unique_instance
 	words.add_child(_left(item.display_name if is_gear
 			else tr("MERCHANT_BUNDLE") % [merchant.get_quantity(slot), item.display_name], 16, PAPER))
-	words.add_child(_left(_gear_kind(item) if is_gear
+	words.add_child(_left(tr("SKILL_MOD_KIND") if is_modifier else _gear_kind(item) if is_gear
 			else tr("MERCHANT_OWNED") % merchant.inventory.count_by_material_id(item.item_id), 13, MUTED))
-	var middle: Control = _stats(item) if is_gear else Control.new()
+	var middle: Control = _modifier_text(item) if is_modifier else _stats(item) if is_gear else Control.new()
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(middle)
 	column.add_child(_price_row(slot, sold, bargain))
@@ -208,6 +218,15 @@ func _stats(item: ItemDefinitionResource) -> Control:
 	text.add_theme_font_size_override("normal_font_size", 13)
 	text.add_theme_constant_override("line_separation", -1)
 	text.text = "\n".join(lines)
+	return text
+
+
+## What a skill modifier does and which skills take it.
+func _modifier_text(item: ItemDefinitionResource) -> Control:
+	var text: Label = _left("%s %s" % [SkillEffectText.describe_modifier(item), SkillEffectText.describe_fit(item)], 13, PAPER)
+	text.name = "Modifier"
+	text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	text.add_theme_constant_override("line_spacing", -1)
 	return text
 
 
@@ -278,8 +297,8 @@ func _on_buy_pressed(slot: int) -> void:
 			_refuse(tr("MERCHANT_SAY_NO_ROOM"))
 		TravellingMerchant.Deal.OK:
 			if merchant.buy(slot):
-				_struck(tr("MERCHANT_SAY_BOUGHT"))
-				_pop(_grid.get_child(slot))
+				_struck(tr("MERCHANT_SAY_MODIFIER" if merchant.get_item(slot).skill_modifier != null else "MERCHANT_SAY_BOUGHT"))
+				_pop(_get_card(slot))
 
 
 func _on_trade_pressed() -> void:
@@ -333,7 +352,11 @@ func _focus_first() -> void:
 
 ## The price button of `slot` (for tests and live checks).
 func get_buy_button(slot: int) -> Button:
-	return _grid.get_child(slot).find_child("Buy", true, false) as Button
+	return _get_card(slot).find_child("Buy", true, false) as Button
+
+
+func _get_card(slot: int) -> Control:
+	return _rows[0].get_child(slot) if slot < TOP_ROW else _rows[1].get_child(slot - TOP_ROW)
 
 
 func get_trade_button() -> Button:

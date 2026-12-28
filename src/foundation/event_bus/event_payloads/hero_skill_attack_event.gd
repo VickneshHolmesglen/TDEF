@@ -23,6 +23,9 @@ extends Resource
 ##   0 = STANDARD, 1 = ELITE, 2 = BOSS
 
 @export var skill_id: StringName = &""
+## The cast's data with the fitted modifiers applied; its side effect is what the
+## struck monster suffers. Null = the skill's own data (Ultimates have none).
+@export var effect: HeroSkillEffectResource = null
 @export var target_id: int = -1
 @export var skill_power: float = 0.0
 @export var skill_power_coefficient: float = 0.0

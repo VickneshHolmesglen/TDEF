@@ -197,7 +197,7 @@ signal hero_skill_out_of_reach(slot_index: int)
 ## A cast (or one chain jump of it) went off from `origin` towards `aim`,
 ## world space. The look follows the skill's delivery and damage type.
 ## Emitted by: Hero System. Key subscribers: MissionScene (HeroSkillEffect).
-signal hero_skill_cast(skill_id: StringName, origin: Vector2, aim: Vector2)
+signal hero_skill_cast(skill_id: StringName, origin: Vector2, aim: Vector2, effect: HeroSkillEffectResource)
 
 ## A hero skill buffs every tower within `radius` world units of `center` for
 ## `duration` s: `haste` fire rate and `damage` damage (0.2 = +20%).

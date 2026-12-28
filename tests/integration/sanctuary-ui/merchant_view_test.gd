@@ -5,6 +5,7 @@ extends GdUnitTestSuite
 var _saved: Dictionary
 var _gold_before: Dictionary
 var _bag_before: Dictionary
+var _build_before: Dictionary
 var _shell: SanctuaryUI
 ## Scene runners, held until the test ends: they free their scene with them.
 var _runners: Array[GdUnitSceneRunner] = []
@@ -14,6 +15,8 @@ func before_test() -> void:
 	_saved = GMerchant.get_save_data()
 	_gold_before = GSanctuaryGold.get_save_data()
 	_bag_before = GInventory.get_save_data()
+	_build_before = GHeroSkillBuild.get_save_data()
+	GHeroSkillBuild.reset_to_defaults()
 	GMerchant.reset_to_defaults()
 	GInventory.reset_to_defaults()
 	GSanctuaryGold.reset_to_defaults()
@@ -25,6 +28,7 @@ func after_test() -> void:
 	GMerchant.restore_save_data(_saved)
 	GSanctuaryGold.restore_save_data(_gold_before)
 	GInventory.restore_save_data(_bag_before)
+	GHeroSkillBuild.restore_save_data(_build_before)
 
 
 func _open_town(visiting: bool) -> void:
@@ -83,6 +87,16 @@ func test_buying_pays_and_marks_the_ware_sold() -> void:
 	assert_int(GSanctuaryGold.get_balance()).is_equal(2000 - price)
 	assert_bool(_panel().get_buy_button(4).disabled).is_true()
 	assert_str(_panel().get_speech_text()).is_equal(tr("MERCHANT_SAY_BOUGHT"))
+
+
+func test_a_modifier_lies_in_the_lower_row_and_he_says_where_it_goes() -> void:
+	GHeroSkillBuild._equippable_skills["phys_cleave"] = true
+	_open_town(true)
+	GSanctuaryGold.add(2000, &"test")
+	_view().pressed.emit()
+	_panel().get_buy_button(6).pressed.emit()
+	assert_bool(GInventory.has_specific_item(GMerchant.get_item(6).item_id)).is_true()
+	assert_str(_panel().get_speech_text()).is_equal(tr("MERCHANT_SAY_MODIFIER"))
 
 
 func test_he_says_what_is_missing() -> void:

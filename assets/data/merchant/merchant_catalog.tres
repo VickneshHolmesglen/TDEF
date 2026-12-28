@@ -171,6 +171,7 @@ missions_away = 1
 gear_count = 2
 gear_tier_maps = PackedInt32Array(1, 3, 6, 9)
 gear_markup = 1.25
+modifier_price = 400
 rarity_worth = Dictionary[StringName, float]({
 &"Material": 1.0,
 &"Common": 1.0,

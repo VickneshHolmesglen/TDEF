@@ -1302,19 +1302,16 @@ func _on_tower_besieged(tower_id: int, _damage: float, source_position: Vector2)
 
 ## Hero skills (2026-12-23): the cast's swing, shot, burst or ring. Heavy blows
 ## shake the ground a little.
-func _on_hero_skill_cast(skill_id: StringName, origin: Vector2, aim: Vector2) -> void:
-	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(skill_id)
-	if skill == null or skill.effect_data == null:
-		return
+func _on_hero_skill_cast(skill_id: StringName, origin: Vector2, aim: Vector2, effect: HeroSkillEffectResource) -> void:
 	var fx := HeroSkillEffect.new()
 	fx.name = "HeroSkillEffect"
 	_dynamic_visuals_root.add_child(fx)
 	fx.global_position = origin - Vector2(0.0, _terrain_lift(origin))
 	var aim_on_screen: Vector2 = aim - Vector2(0.0, _terrain_lift(aim))
-	fx.setup(skill.effect_data, aim_on_screen - fx.global_position, GGrid.get_cell_size(), _hero_feet_on_screen,
+	fx.setup(effect, aim_on_screen - fx.global_position, GGrid.get_cell_size(), _hero_feet_on_screen,
 			func() -> bool: return _hero.get_shield(StringName("skill:%s" % skill_id)) > 0)
 	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
-	if impact != null and skill.effect_data.damage_type != "" and skill.effect_data.skill_power_coefficient >= 1.5:
+	if impact != null and effect.damage_type != "" and effect.skill_power_coefficient >= 1.5:
 		impact.shake(HERO_SLAM_TRAUMA)
 
 

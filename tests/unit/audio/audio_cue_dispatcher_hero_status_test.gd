@@ -34,7 +34,7 @@ func _hit(skill_id: StringName) -> void:
 	var payload := HeroSkillAttackEvent.new()
 	payload.skill_id = skill_id
 	payload.target_id = 1
-	_dispatcher._dispatch_hero_status(payload.skill_id)
+	_dispatcher._dispatch_hero_status(payload)
 
 
 func _reopen_window() -> void:

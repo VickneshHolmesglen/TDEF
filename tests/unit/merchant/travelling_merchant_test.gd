@@ -8,6 +8,7 @@ const Shelf = MerchantWareResource.Shelf
 var _select: MissionSelect
 var _bag: Inventory
 var _merchant: TravellingMerchant
+var _build: HeroSkillBuild
 var _gold_before: Dictionary
 
 
@@ -19,6 +20,7 @@ func before_test() -> void:
 	_select = auto_free(MissionSelect.new())
 	_bag = auto_free(Inventory.new())
 	_bag.reset_to_defaults()
+	_build = auto_free(HeroSkillBuild.new())
 	_merchant = _make_merchant()
 
 
@@ -30,6 +32,7 @@ func _make_merchant() -> TravellingMerchant:
 	var merchant: TravellingMerchant = auto_free(TravellingMerchant.new())
 	merchant.mission_select = _select
 	merchant.inventory = _bag
+	merchant.hero_skill_build = _build
 	merchant._rng.seed = 7
 	merchant.reset_to_defaults()
 	return merchant
@@ -118,6 +121,28 @@ func test_merchant_gear_costs_more_than_the_forge_asks_in_gold() -> void:
 					.is_greater(SanctuaryGold.craft_cost(recipe.quality_tier) + 20)
 	# 80 gold and 65 materials, times 1.25
 	assert_int(_merchant.gear_price(GGameDataRegistry.get_equipment_recipe(&"recipe_iron_helm"))).is_equal(180)
+
+
+func test_merchant_brings_a_modifier_for_a_skill_the_hero_has_learned() -> void:
+	assert_array(_merchant.modifier_candidates()).is_empty()
+	_build._equippable_skills["phys_dash_strike"] = true  # melee, nothing else
+	var fitting: Array[StringName] = [&"sup_mod_faster_casting", &"sup_mod_fortify", &"sup_mod_ruthless"]
+	assert_array(_merchant.modifier_candidates()).is_equal(fitting)
+	_play()
+	assert_int(_merchant.ware_count()).is_equal(7)
+	assert_array(fitting).contains([_merchant._stock[6]])
+	_merchant._bargain = 0
+	assert_int(_merchant.get_price(6)).is_equal(400)
+	GSanctuaryGold.add(400, &"test")
+	assert_bool(_merchant.buy(6)).is_true()
+	assert_bool(_bag.has_specific_item(_merchant._stock[6])).is_true()
+	assert_int(_merchant.modifier_candidates().size()).is_equal(2)
+	_build._passive_slots["phys_dash_strike"] = [String(_merchant.modifier_candidates()[0])]  # fitted counts as owned
+	assert_int(_merchant.modifier_candidates().size()).is_equal(1)
+	# The stall comes back from a save with the modifier on it.
+	var stock: Array[StringName] = _merchant._stock.duplicate()
+	assert_bool(_merchant.restore_save_data(_merchant.get_save_data())).is_true()
+	assert_array(_merchant._stock).is_equal(stock)
 
 
 func test_merchant_bargain_is_two_fifths_off() -> void:

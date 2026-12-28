@@ -1,6 +1,14 @@
-[gd_resource type="Resource" script_class="ItemDefinitionResource" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ItemDefinitionResource" format=3]
 
 [ext_resource type="Script" path="res://src/core/inventory/item_definition_resource.gd" id="1"]
+
+[ext_resource type="Script" path="res://src/core/hero_skill_build/skill_modifier_resource.gd" id="modifier"]
+
+[sub_resource type="Resource" id="modifier_data"]
+script = ExtResource("modifier")
+power = 0.85
+bonus_chain_jumps = 2
+bonus_chain_power = 0.6
 
 [resource]
 script = ExtResource("1")
@@ -12,3 +20,5 @@ base_stats = {}
 rarity = ""
 equipment_category = ""
 requires_tag = "Projectile"
+skill_modifier = SubResource("modifier_data")
+icon_path = "res://assets/art/items/sup_mod_chain.png"

@@ -1216,7 +1216,7 @@ func _build_skill_slots() -> void:
 func _on_active_skill_equipped(slot: int, skill_id: String) -> void:
 	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(StringName(skill_id)) if skill_id != "" else null
 	_skill_slot_art[slot].texture = skill.icon if skill != null else null
-	_skill_slot_tiles[slot].tooltip_text = SkillEffectText.describe_skill(skill) if skill != null else tr("HUD_SKILL_EMPTY_HINT")
+	_skill_slot_tiles[slot].tooltip_text = SkillEffectText.describe_skill(skill, GHeroSkillBuild.get_effect(skill.skill_id)) if skill != null else tr("HUD_SKILL_EMPTY_HINT")
 	var number: Label = _skill_slot_tiles[slot].get_node(^"SlotLabel") as Label
 	number.modulate.a = 1.0 if skill != null else 0.4
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if skill != null else HORIZONTAL_ALIGNMENT_CENTER

@@ -312,8 +312,6 @@ FORGE_RECIPES_EMPTY,"No equipment recipes discovered yet. Research tech in Defen
 FORGE_IMBUE_ITEMS_EMPTY,"No equipment with a free rune slot. Craft equipment here first, then imbue it with runes."
 FORGE_UPGRADES_EMPTY,"No buildings to upgrade yet. Build structures in Defense Building to unlock their upgrades."
 SKILL_BUILD_SLOT_EMPTY,Empty slot · choose a skill below
-SKILL_BUILD_PASSIVES_NONE,Passives: —
-SKILL_BUILD_PASSIVES,Passives: %d/%d (cycle)
 SKILL_BUILD_TAG_LOCKED,(Locked)
 SKILL_BUILD_TAG_ACTIVE,(Equipped)
 SKILL_DETAIL_PROMPT,Hover or select a skill to see what it does.
@@ -1144,3 +1142,36 @@ MERCHANT_SAY_NO_GOLD,"You are %d gold short, friend. I can wait. For a mission o
 MERCHANT_SAY_NO_ROOM,"And where would you put it? Your bag is full."
 MERCHANT_SAY_NO_GOODS,"You need %d of those. You have %d. I count everything twice."
 OUTCOME_MERCHANT,A merchant's wagon has rolled into the Sanctuary
+SKILL_MODS_BUTTON,Modifiers
+SKILL_MODS_BUTTON_TIP,"Fit modifiers to this skill: %d of %d in place."
+SKILL_MODS_TITLE,Modifiers for %s (%d of %d)
+SKILL_MODS_BACK,Back to skills
+SKILL_MODS_NONE,"You have no skill modifiers yet. The travelling merchant brings one on each visit."
+SKILL_MODS_FITTED,(Fitted)
+SKILL_MODS_ELSEWHERE,(In %s)
+SKILL_MODS_NO_FIT,(Does not fit)
+SKILL_MOD_KIND,Skill modifier
+SKILL_MOD_WHERE,Fit it to a skill in the Skills room.
+SKILL_MODS_BAG_FULL,Your bag is full: there is no room to take it out.
+SKILL_MOD_POWER,%s%% power
+SKILL_MOD_REACH,%s%% reach
+SKILL_MOD_COOLDOWN,%s%% cooldown
+SKILL_MOD_LASTING,%s%% duration
+SKILL_MOD_SIDE_POWER,%s%% burn and poison damage
+SKILL_MOD_SIDE_TIME,%s%% burn and poison time
+SKILL_MOD_NO_SIDE_EFFECT,no side effect
+SKILL_MOD_VOLLEY,"Volleys, barrages and totems get +%d%% reach instead."
+SKILL_EXTRA_SHOTS,Fires %d more shots at other monsters.
+SKILL_EXTRA_CHAIN,Leaps to %d more monsters at %s%% power.
+SKILL_EXTRA_FORTIFY,Each monster struck shields you for %s%% of your max HP for %s (up to %s%%).
+SKILL_EXTRA_NTH,Every %drd cast hits %sx as hard.
+SKILL_EXTRA_SURGE,Each cast adds %s%% damage to your next skills for %s (up to %s%%).
+SKILL_MOD_FITS_ANY,Fits every skill.
+SKILL_MOD_FITS_PROJECTILE,Fits projectile skills.
+SKILL_MOD_FITS_AREA,Fits area skills.
+SKILL_MOD_FITS_MELEE,Fits melee skills.
+SKILL_MOD_FITS_TOTEM,Fits totems.
+SKILL_MOD_FITS_CHANNELING,Fits channelled skills.
+SKILL_MOD_FITS_DOT,Fits skills that burn or poison.
+SKILL_MOD_FITS_TYPES,Fits %s skills.
+MERCHANT_SAY_MODIFIER,"That one belongs in a skill. Fit it in your Skills room."

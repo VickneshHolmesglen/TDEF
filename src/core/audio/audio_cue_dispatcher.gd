@@ -251,15 +251,18 @@ func _dispatch_windup_warning() -> void:
 
 ## A hero skill hit that applies a status: `hero_status_<effect>` when authored,
 ## else the generic `hero_status_applied`; one per HERO_STATUS_MIN_GAP_MSEC.
-func _dispatch_hero_status(skill_id: StringName) -> void:
-	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(skill_id)
-	if skill == null or skill.effect_data == null or not HERO_STATUS_EFFECTS.has(skill.effect_data.secondary_effect):
+func _dispatch_hero_status(payload: HeroSkillAttackEvent) -> void:
+	var data: HeroSkillEffectResource = payload.effect
+	if data == null:
+		var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(payload.skill_id)
+		data = skill.effect_data if skill != null else null
+	if data == null or not HERO_STATUS_EFFECTS.has(data.secondary_effect):
 		return
 	var now: int = Time.get_ticks_msec()
 	if now - _last_hero_status_msec < HERO_STATUS_MIN_GAP_MSEC:
 		return
 	_last_hero_status_msec = now
-	_dispatch_with_variant(StringName("hero_status_%s" % skill.effect_data.secondary_effect), &"hero_status_applied")
+	_dispatch_with_variant(StringName("hero_status_%s" % data.secondary_effect), &"hero_status_applied")
 
 
 ## The death-sound family of a monster (monster sounds, 2026-12-20): flyers are
@@ -633,7 +636,7 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.tower_placement_blocked, func(_cells: Array, _cell: Vector2i) -> void: _dispatch_denied_event())
 	_wire(GEventBus.item_pickup_rejected, func(_a: String, _b: String, _c: int, _d: String) -> void: _dispatch_denied_event())
 	_wire(GEventBus.hero_died, func() -> void: dispatch_cue(&"hero_died"))
-	_wire(GEventBus.hero_skill_attacked, func(payload: HeroSkillAttackEvent) -> void: _dispatch_hero_status(payload.skill_id))
+	_wire(GEventBus.hero_skill_attacked, _dispatch_hero_status)
 	_wire(GEventBus.constellation_activated, func(_a: String, _b: Vector2i, _c: String, _d: float) -> void: dispatch_cue(&"constellation_activated"))
 	_wire(GEventBus.component_crafted, func(_a: String, _b: String, _c: int) -> void: dispatch_cue(&"component_crafted"))
 	_wire(GEventBus.component_repaired, func(_a: String, _b: String) -> void: dispatch_cue(&"component_repaired"))

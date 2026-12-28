@@ -19,14 +19,10 @@ extends Control
 ##   pick-up/place primitive to bind a 2-step flow to. Pressing a library
 ##   skill assigns it to the first empty active slot; pressing an occupied
 ##   active slot clears it.
-## - The GDD's nested passive sub-slot selection (pick a pool item, place it
-##   into one of an active slot's 1-3 specific sub-slot sockets) is
-##   simplified to a single "cycle passive" button per active slot: pressing
-##   it fills the slot's next empty passive sub-slot with the next owned
-##   Inventory item not already assigned anywhere on this Hero build (a real,
-##   functioning assignment — not a placeholder — just not the full nested-
-##   socket-selection UI the GDD describes). Long-pressing a filled sub-slot
-##   equivalent (a plain click here) clears it.
+## - Skill modifiers (2026-12-29): the button beside an active slot shows its
+##   sockets and lists the player's modifiers in the library's place. Pressing one
+##   fits it to the next free socket (or in place of the last when all are taken),
+##   pressing it again takes it out.
 ## - Skill icon rendering closed 2026-09-01 (Claude Code): all 32 catalogued
 ##   skills now have real, processed icon art (SkillDefinitionResource.icon —
 ##   see that session's art-processing/content-authoring commits). Active-
@@ -148,10 +144,14 @@ var _skill_detail_label: Label = null
 
 ## Empty assembly slots render dimmed (see _rebuild_active_slots()).
 const EMPTY_SLOT_ALPHA: float = 0.7
+const SOCKET_PX: float = 30.0
 ## Inner left/right padding of composed button content (_build_button_content()).
 const CONTENT_PADDING: float = 10.0
 var _active_slot_buttons: Dictionary[int, Button] = {}
-var _passive_cycle_buttons: Dictionary[int, Button] = {}
+var _modifier_buttons: Dictionary[int, Button] = {}
+## The active slot whose modifiers are listed in the library's place; -1 = the library.
+var _modifier_slot: int = -1
+var _modifier_rows: Dictionary[String, Button] = {}
 var _library_buttons: Dictionary[String, Button] = {}
 
 
@@ -192,9 +192,11 @@ func _rebuild_everything() -> void:
 ## buttons' final laid-out rects, which Godot's Container sort pass computes
 ## during this same frame's idle processing — calling queue_redraw()
 ## synchronously here would read stale (pre-layout) positions on the very
-## first rebuild. call_deferred() runs after that sort pass completes.
+## first rebuild. The next frame starts after that sort pass; call_deferred()
+## did not always (2026-12-29: lines hung in the air after a rebuild).
 func _queue_connector_redraw() -> void:
-	_connector_lines.call_deferred("queue_redraw")
+	if not get_tree().process_frame.is_connected(_connector_lines.queue_redraw):
+		get_tree().process_frame.connect(_connector_lines.queue_redraw, CONNECT_ONE_SHOT)
 
 
 func _rebuild_ultimate_label() -> void:
@@ -228,14 +230,15 @@ func _rebuild_pip_tally() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Assembly area — 4 active slots, each with a passive-cycle button
+# Assembly area — 4 active slots, each with its modifier sockets
 # ---------------------------------------------------------------------------
 
 func _rebuild_active_slots() -> void:
 	for child: Node in _active_slot_list.get_children():
+		_active_slot_list.remove_child(child)
 		child.queue_free()
 	_active_slot_buttons.clear()
-	_passive_cycle_buttons.clear()
+	_modifier_buttons.clear()
 
 	if hero_skill_build == null:
 		return
@@ -254,8 +257,8 @@ func _rebuild_active_slots() -> void:
 		# the row's full width -- with clip_text=true, slot_button collapsed to
 		# ~42px (icon-only), and its "A: Cleave [ACTIVE]" text was entirely
 		# invisible, clipped away. EXPAND_FILL with a 3:1 stretch ratio against
-		# passive_button below gives the skill name the majority of the row
-		# while still leaving room for the shorter "Passives: N/M (cycle)" text.
+		# the modifier button gives the skill name the majority of the row
+		# while still leaving room for the sockets.
 		slot_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		slot_button.size_flags_stretch_ratio = 3.0
 		var bound: String = bindings[i] if i < bindings.size() else ""
@@ -269,25 +272,18 @@ func _rebuild_active_slots() -> void:
 		row.add_child(slot_button)
 		_active_slot_buttons[i] = slot_button
 
-		var passive_button := Button.new()
-		passive_button.name = "PassiveCycle_%s" % ACTIVE_SLOT_LABELS[i]
-		passive_button.clip_text = true
-		passive_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		passive_button.size_flags_stretch_ratio = 1.0
-		passive_button.text = _passive_summary_text(bound)
-		passive_button.disabled = bound.is_empty()
+		var modifier_button: Button = _make_modifier_button(i, bound)
 		if bound.is_empty():
 			# 2026-10-25 AAA UI pass: an empty slot is a recessed socket asking to
-			# be filled, not a row of placeholder text. The passive
+			# be filled, not a row of placeholder text. The modifier
 			# button keeps its place in the row (stable layout) but is not shown.
 			for style_state: String in ["normal", "hover", "pressed", "focus"]:
 				slot_button.add_theme_stylebox_override(style_state, ShellChromeStyle.skin_inset())
 			slot_button.modulate = Color(1, 1, 1, EMPTY_SLOT_ALPHA)
-			passive_button.modulate.a = 0.0
-			passive_button.focus_mode = Control.FOCUS_NONE
-		passive_button.pressed.connect(_on_passive_cycle_pressed.bind(i))
-		row.add_child(passive_button)
-		_passive_cycle_buttons[i] = passive_button
+			modifier_button.modulate.a = 0.0
+			modifier_button.focus_mode = Control.FOCUS_NONE
+		row.add_child(modifier_button)
+		_modifier_buttons[i] = modifier_button
 
 		_active_slot_list.add_child(row)
 
@@ -480,15 +476,51 @@ func _global_center_in_local(control: Control) -> Vector2:
 	return _connector_lines.get_global_transform().affine_inverse() * global_center
 
 
-func _passive_summary_text(skill_id: String) -> String:
-	if skill_id.is_empty() or hero_skill_build == null:
-		return tr("SKILL_BUILD_PASSIVES_NONE")
-	var loadout: Array[String] = hero_skill_build.get_effective_passive_loadout(skill_id)
-	var filled: int = 0
-	for item_id: String in loadout:
-		if not item_id.is_empty():
-			filled += 1
-	return tr("SKILL_BUILD_PASSIVES") % [filled, loadout.size()]
+## The button beside an active slot: one socket per modifier the skill takes, each
+## showing what is fitted. Pressing it lists the player's modifiers for the skill.
+func _make_modifier_button(slot_index: int, skill_id: String) -> Button:
+	var button := Button.new()
+	button.name = "Modifiers_%s" % ACTIVE_SLOT_LABELS[slot_index]
+	button.clip_text = true
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.size_flags_stretch_ratio = 1.0
+	button.disabled = skill_id.is_empty()
+	button.pressed.connect(_on_modifiers_pressed.bind(slot_index))
+	_build_button_content(button, null, tr("SKILL_MODS_BUTTON"))
+	_wire_focus_ring(button)
+	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(StringName(skill_id))
+	if skill == null:
+		return button
+	var content: Node = button.get_node(^"Content")
+	var fitted: Array[String] = hero_skill_build.get_effective_passive_loadout(skill_id)
+	for socket: int in skill.passive_slot_count:
+		var item_id: String = fitted[socket] if socket < fitted.size() else ""
+		var frame := PanelContainer.new()
+		frame.name = "Socket%d" % socket
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.custom_minimum_size = Vector2(SOCKET_PX, SOCKET_PX)
+		frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var hole := StyleBoxFlat.new()
+		hole.bg_color = Color(0.05, 0.04, 0.05, 0.85)
+		hole.border_color = FOCUS_RING_COLOR if item_id != "" else Color(0.5, 0.45, 0.4, 0.8)
+		hole.set_border_width_all(1)
+		hole.set_corner_radius_all(int(SOCKET_PX * 0.5))
+		frame.add_theme_stylebox_override("panel", hole)
+		if item_id != "":
+			var art := TextureRect.new()
+			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			art.texture = GGameDataRegistry.get_item_definition(StringName(item_id)).icon
+			frame.add_child(art)
+		content.add_child(frame)
+	button.tooltip_text = tr("SKILL_MODS_BUTTON_TIP") % [_fitted_count(skill_id), skill.passive_slot_count]
+	_wire_skill_detail(button, skill_id)
+	return button
+
+
+func _fitted_count(skill_id: String) -> int:
+	return hero_skill_build.get_effective_passive_loadout(skill_id).filter(func(item_id: String) -> bool: return item_id != "").size()
 
 
 ## GDD (simplified, see class doc comment): pressing an occupied active slot
@@ -504,60 +536,102 @@ func _on_active_slot_pressed(slot_index: int) -> void:
 	hero_skill_build.set_active_slot(slot_index, "")
 
 
-## GDD simplification (see class doc comment): fills the slot's next empty
-## passive sub-slot with the next owned Inventory item_id not already
-## assigned anywhere on this Hero's current build. A real assignment, not a
-## placeholder — just not the full nested-socket-selection UI the GDD
-## describes. No-op if no unassigned owned item exists, or the skill has no
-## empty sub-slot remaining.
-func _on_passive_cycle_pressed(slot_index: int) -> void:
-	if hero_skill_build == null:
-		return
-	var bindings: Array[String] = hero_skill_build.get_active_slots()
-	if slot_index >= bindings.size():
-		return
-	var skill_id: String = bindings[slot_index]
-	if skill_id.is_empty():
-		return
+# ---------------------------------------------------------------------------
+# Skill modifiers (hero-skill-build.md Rules 13 and 14)
+# ---------------------------------------------------------------------------
 
-	var loadout: Array[String] = hero_skill_build.get_passive_loadout(skill_id)
-	var already_assigned: Array[String] = []
-	for entry: String in loadout:
-		if not entry.is_empty():
-			already_assigned.append(entry)
+## Lists the modifiers for the skill in `slot_index` in the library's place;
+## pressing the same button again brings the library back.
+func _on_modifiers_pressed(slot_index: int) -> void:
+	_modifier_slot = -1 if _modifier_slot == slot_index else slot_index
+	_rebuild_library()
+	if _modifier_slot == -1:
+		_modifier_buttons[slot_index].grab_focus.call_deferred()
+	else:
+		_library_list.get_child(-1 if _modifier_rows.is_empty() else 1).grab_focus.call_deferred()
 
-	var definition: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(StringName(skill_id))
-	if definition == null:
+
+## The skill whose modifiers are listed, or "" while the library is shown.
+func _modifier_skill() -> String:
+	return hero_skill_build.get_active_slots()[_modifier_slot] if _modifier_slot != -1 else ""
+
+
+## A back button and one row per modifier the player owns: those that fit first.
+func _rebuild_modifier_list(skill_id: String) -> void:
+	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(StringName(skill_id))
+	var back := Button.new()
+	back.name = "ModifiersBack"
+	back.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CANCEL)
+	_build_button_content(back, null, "%s · %s" % [tr("SKILL_MODS_BACK"),
+			tr("SKILL_MODS_TITLE") % [_skill_label(skill_id), _fitted_count(skill_id), skill.passive_slot_count]])
+	back.pressed.connect(func() -> void: _on_modifiers_pressed(_modifier_slot))
+	_wire_focus_ring(back)
+	_library_list.add_child(back)
+
+	var owned: Array[String] = _owned_modifiers()
+	if owned.is_empty():
+		var note := Label.new()
+		note.name = "NoModifiers"
+		note.text = tr("SKILL_MODS_NONE")
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_library_list.add_child(note)
+		_library_list.move_child(back, -1)
 		return
-	var next_empty_index: int = -1
-	for i: int in range(definition.passive_slot_count):
-		if i >= loadout.size() or loadout[i].is_empty():
-			next_empty_index = i
-			break
-	if next_empty_index == -1:
-		return  # no free sub-slot
+	var fits: Callable = func(item_id: String) -> bool: return hero_skill_build.is_modifier_compatible(item_id, skill)
+	for item_id: String in owned.filter(fits) + owned.filter(func(id: String) -> bool: return not fits.call(id)):
+		var item: ItemDefinitionResource = GGameDataRegistry.get_item_definition(StringName(item_id))
+		var home: String = hero_skill_build.get_modifier_home(item_id)
+		var tag: String = ""
+		if not fits.call(item_id):
+			tag = tr("SKILL_MODS_NO_FIT")
+		elif home == skill_id:
+			tag = tr("SKILL_MODS_FITTED")
+		elif home != "":
+			tag = tr("SKILL_MODS_ELSEWHERE") % _skill_label(home)
+		var button := Button.new()
+		button.name = "Modifier_%s" % item_id
+		button.focus_mode = Control.FOCUS_ALL
+		_build_button_content(button, item.icon, ("%s %s" % [item.display_name, tag]).strip_edges())
+		button.disabled = not fits.call(item_id)
+		button.modulate.a = 0.45 if button.disabled else 1.0
+		button.pressed.connect(_on_modifier_pressed.bind(item_id))
+		button.focus_entered.connect(_show_modifier_detail.bind(item_id))
+		button.mouse_entered.connect(_show_modifier_detail.bind(item_id))
+		_wire_focus_ring(button)
+		_library_list.add_child(button)
+		_modifier_rows[item_id] = button
 
-	# Real bug found and fixed 2026-09-02 (closing hero-skill-build.md's
-	# flagged skill_modifier item_type gap): this loop previously cycled
-	# through ANY owned Inventory item regardless of item_type — a stub
-	# predating Rule 13's 2026-09-01 typed-slot revision, never updated once
-	# HeroSkillBuild.set_passive_slot() actually started enforcing
-	# requires_tag compatibility. Now filters to item_type == "skill_modifier"
-	# candidates only, and keeps scanning past a type-eligible-but-
-	# tag-incompatible item (set_passive_slot() returning false) instead of
-	# stopping on the first owned item found.
-	for i: int in range(GInventory.get_slot_count()):
-		var contents: Dictionary = GInventory.get_slot_contents(i)
-		if contents.is_empty():
-			continue
-		var item_id: String = contents["item_id"] as String
-		if already_assigned.has(item_id):
-			continue
-		var item_definition: ItemDefinitionResource = GGameDataRegistry.get_item_definition(StringName(item_id))
-		if item_definition == null or item_definition.item_type != &"skill_modifier":
-			continue
-		if hero_skill_build.set_passive_slot(skill_id, next_empty_index, item_id):
-			return
+
+## In the bag or fitted to a skill.
+func _owned_modifiers() -> Array[String]:
+	var out: Array[String] = hero_skill_build.get_fitted_modifiers()
+	for index: int in GInventory.get_slot_count():
+		var item_id: String = GInventory.get_slot_contents(index).get("item_id", "")
+		var item: ItemDefinitionResource = GGameDataRegistry.get_item_definition(StringName(item_id)) if item_id != "" else null
+		if item != null and item.skill_modifier != null and not out.has(item_id):
+			out.append(item_id)
+	out.sort()
+	return out
+
+
+## Takes a fitted modifier out, or fits it (HeroSkillBuild.fit_modifier).
+func _on_modifier_pressed(item_id: String) -> void:
+	var skill_id: String = _modifier_skill()
+	var done: bool = hero_skill_build.take_out_modifier(item_id) if hero_skill_build.get_modifier_home(item_id) == skill_id \
+			else hero_skill_build.fit_modifier(skill_id, item_id)
+	_rebuild_everything()  # a modifier change sends no event (AC-13)
+	_modifier_rows[item_id].grab_focus()
+	if not done:  # after the focus, which shows the detail
+		_skill_detail_label.text = tr("SKILL_MODS_BAG_FULL")
+
+
+## What the modifier does, over the skill as it is with everything fitted now.
+func _show_modifier_detail(item_id: String) -> void:
+	var item: ItemDefinitionResource = GGameDataRegistry.get_item_definition(StringName(item_id))
+	var skill_id := StringName(_modifier_skill())
+	_skill_detail_label.text = "%s\n%s\n%s\n\n%s" % [item.display_name, SkillEffectText.describe_modifier(item),
+			SkillEffectText.describe_fit(item),
+			SkillEffectText.describe_skill(GGameDataRegistry.get_skill_definition(skill_id), hero_skill_build.get_effect(skill_id))]
 
 
 # ---------------------------------------------------------------------------
@@ -582,11 +656,17 @@ func _on_passive_cycle_pressed(slot_index: int) -> void:
 ## description of it.
 func _rebuild_library() -> void:
 	for child: Node in _library_list.get_children():
+		_library_list.remove_child(child)
 		child.queue_free()
 	_library_buttons.clear()
+	_modifier_rows.clear()
 
 	if hero_skill_build == null:
 		return
+	if _modifier_skill() != "":
+		_rebuild_modifier_list(_modifier_skill())
+		return
+	_modifier_slot = -1  # its skill was taken off
 	var assignable: Array[String] = hero_skill_build.get_assignable_skills()
 	var assignable_set: Dictionary[String, bool] = {}
 	for id: String in assignable:
@@ -671,7 +751,8 @@ func _show_skill_detail(skill_id: String) -> void:
 	if skill == null:
 		_skill_detail_label.text = tr("SKILL_DETAIL_PROMPT")
 		return
-	var text: String = SkillEffectText.describe_skill(skill)
+	var text: String = SkillEffectText.describe_skill(skill,
+			hero_skill_build.get_effect(StringName(skill_id)) if hero_skill_build != null else null)
 	if hero_skill_build != null and not hero_skill_build.get_assignable_skills().has(skill_id):
 		var conditions: String = _unlock_conditions_text(skill)
 		if not conditions.is_empty():
@@ -743,7 +824,7 @@ func _on_input_mode_changed(_mode: InputModeTracker.InputMode) -> void:
 		var ring: Panel = button.get_node_or_null("FocusRing") as Panel
 		if ring != null:
 			ring.visible = button.has_focus() and _input_mode_tracker.is_focus_ring_visible()
-	for button: Button in _library_buttons.values():
+	for button: Button in _library_buttons.values() + _modifier_rows.values() + _modifier_buttons.values():
 		var ring: Panel = button.get_node_or_null("FocusRing") as Panel
 		if ring != null:
 			ring.visible = button.has_focus() and _input_mode_tracker.is_focus_ring_visible()
@@ -757,8 +838,13 @@ func get_active_slot_button(slot_index: int) -> Button:
 	return _active_slot_buttons.get(slot_index)
 
 
-func get_passive_cycle_button(slot_index: int) -> Button:
-	return _passive_cycle_buttons.get(slot_index)
+func get_modifier_button(slot_index: int) -> Button:
+	return _modifier_buttons.get(slot_index)
+
+
+## The row of an owned modifier while the modifiers are listed.
+func get_modifier_row(item_id: String) -> Button:
+	return _modifier_rows.get(item_id)
 
 
 func get_library_button(skill_id: String) -> Button:

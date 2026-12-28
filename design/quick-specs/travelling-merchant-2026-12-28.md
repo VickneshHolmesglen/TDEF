@@ -14,10 +14,12 @@ Late in the campaign Sanctuary gold piles up, and a missing material can only be
 | 1 to 3 | A bundle each of a common, an uncommon and a rare material |
 | 4 | Menagerie lures |
 | 5 and 6 | Two pieces of gear the hero does not own, compared with what is worn |
+| 7 | A skill modifier the player does not own, for a skill the hero has learned (nothing if there is none) |
 
-- Everything is sold once per visit. One of the six is a bargain, 40 % off.
+- Everything is sold once per visit. One of them is a bargain, 40 % off.
 - Gear quality follows the maps already open (1, 3, 6 and 9 maps for quality 1 to 4) and costs 25 % more than its worth in materials and gold at the forge. Ascendant gear is never sold.
 - One trade per visit: a bundle of one material for a pile of another. No gold involved; he asks for about three quarters of what his side is worth, so it is a good deal for whoever has a surplus.
+- A skill modifier costs 400 gold.
 - Bought gear does not count as crafted for achievements.
 
 ## Saves
@@ -31,4 +33,4 @@ Rules: `src/core/merchant/` (autoload `GMerchant`). Goods, prices and rhythm: `a
 ## Slices
 
 1. **Done 2026-12-28**: visits, stall, bargain, trade.
-2. Open: the 13 skill modifiers (`sup_mod_*`, hero-skill-build.md Rule 14). They exist as items, but nothing gives them to the player and combat ignores them (TD-hero-skill-002). Make them work, give them icons, and let Pell sell one per visit.
+2. **Done 2026-12-29**: the 13 skill modifiers (`sup_mod_*`) work, have icons, and Pell sells one per visit. What each does: hero-skill-build.md Rule 14. They are fitted in the Skills room, where a button beside each active skill shows its sockets and lists the player's modifiers. Icons: `tools/asset-pipeline/skill_modifier_icons.py`.

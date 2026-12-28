@@ -602,10 +602,16 @@ func has_items(cost: Dictionary) -> bool:
 ## explicitly as an already-equipped example), unlike has_items()'s
 ## narrower "is this available to consume right now" semantics.
 func has_specific_item(item_id: StringName) -> bool:
-	for slot: InventorySlot in _slots:
+	return find_item(item_id) != -1
+
+
+## The first slot that holds `item_id`, or -1.
+func find_item(item_id: StringName) -> int:
+	for index: int in _slots.size():
+		var slot: InventorySlot = _slots[index]
 		if slot != null and slot.item_id == item_id and slot.quantity > 0:
-			return true
-	return false
+			return index
+	return -1
 
 
 ## TD-craft-001/TD-defbuild-002 resolution (Sprint 6, S6-06b): rarity-keyed
