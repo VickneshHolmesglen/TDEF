@@ -1442,3 +1442,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: a96ece81
 - Follow-ups: Found: no coin sound, and the Sanctuary's numbers still jump when spent.
+
+## 2026-12-29 06:05 done — Leaks shake and crack the gate
+- Item: Queue, Feel, effects and animation: "Leak feedback: the gate shakes, a red edge flash, crack marks on the gate". The Hero respawn item above it is still `needs-user`.
+- Change: there was no gate to damage. The goal was two broken pillars, the same as the entrance. Every map now has the gatehouse from the two-gate missions there. A leak shakes the gatehouse and the camera, throws splinters and spreads cracks over the walls; an elite or boss hits harder. The red edge flash was a flat bar and is now a wider glow that fades inward. Files: gate_visual.gd, mission_scene.gd, hd2d_scenery.gd, mission_hud.gd, MissionScene.tscn, painted_tower.gdshader, edge_glow.gdshader (new); monster.md and the two-gates spec updated.
+- Design calls: a leak counts 1, 3 or 10 points by tier, as in Endless. One door hangs loose from 15 points and the gate looks its worst at 25. This is a look only: outside Two Gates and Endless the gate cannot fall, and leaks cost what they did before. In those two modes the cracks follow the gate's real strength. The Endless gate now has a strength bar over it and collapses when the run ends that way. Reduce Motion leaves out the shaking.
+- Side effect: rocks, trees and other scenery land in different spots than before, because the pillars no longer use up random numbers.
+- Proof: import pass run. 6 new test cases. 8 affected test folders run (707 cases): 0 failures. Live and silent in a real window at 1280x720 on six maps, plus Escort, Endless, Night and Two Gates. Most leaks were sent by the driver; on The Narrows a real monster walked through an undefended gate. The screenshots show the gatehouse, the splinters, the glow (all four edges for a boss) and cracks growing from 1 to 25 points. The first cracks were too faint and were made wider. No script or shader errors, only Godot's leak and "resources still in use" notes at exit.
+- Not checked: the Endless gate collapsing on screen (a test covers it; the same collapse was seen in Two Gates), Reduce Motion live, a gate that mends live, and frame rate.
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: 5f30b547
+- Follow-ups: Found: a resumed mission starts with a whole gate, the doors are hard to see from the side, wooden splinters from a stone gate, a gate in the top rows is cut off, and Endless has no gate-hit sound.
