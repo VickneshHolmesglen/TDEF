@@ -146,3 +146,10 @@ func test_intermission_after_full_settle_still_leaves_base_bed_untouched() -> vo
 	_controller.force_finish_transition()
 
 	assert_int(_controller.get_ambient_base_bed_start_count()).is_equal(1)
+
+
+func test_countdown_warning_between_waves_builds_up_from_the_intermission_music() -> void:
+	GEventBus.mission_phase_changed.emit("WAVE_ACTIVE", "INTERMISSION", 0.0)
+	GEventBus.wave_countdown_warning.emit(10)
+	assert_that(_controller.get_music_state()).is_equal(MusicAmbientController.MusicState.URGENT)
+	assert_float(_controller.get_last_transition_duration()).is_equal_approx(10.0, 0.001)

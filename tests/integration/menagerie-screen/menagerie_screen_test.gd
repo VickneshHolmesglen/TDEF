@@ -237,8 +237,15 @@ func test_cancel_selection_clears_selection_and_exits_mode() -> void:
 # Sacrifice — two-step confirmation, never single-confirm
 # ---------------------------------------------------------------------------
 
+## A Forge in the tree, as the Sanctuary has: it turns a creature into gear.
+func _add_forge() -> void:
+	GInventory.reset_to_defaults()
+	_screen.add_child(auto_free(EquipmentForge.new()))
+
+
 func test_sacrifice_pressed_opens_confirmation_dialog_without_mutating_state() -> void:
-	var habitat_id: int = _add_creature(CreatureInstance.CreatureState.HABITAT)
+	_add_forge()
+	var habitat_id: int = _add_creature(CreatureInstance.CreatureState.HABITAT, 70.0, &"aurora_stag")
 	_screen.set("_focused_creature_id", habitat_id)
 
 	@warning_ignore("unsafe_method_access")
@@ -248,10 +255,13 @@ func test_sacrifice_pressed_opens_confirmation_dialog_without_mutating_state() -
 	assert_int(creature.state).is_equal(CreatureInstance.CreatureState.HABITAT)  # not yet sacrificed
 	var dialog: ConfirmationDialog = _screen.get_node("SacrificeConfirmDialog") as ConfirmationDialog
 	assert_bool(dialog.visible).is_true()
+	# The gear and what its rune does are named before the player decides.
+	assert_str(dialog.dialog_text).contains("Iron Sword").contains("8.0%")
 
 
-func test_sacrifice_confirmed_actually_sacrifices_the_pending_creature() -> void:
-	var habitat_id: int = _add_creature(CreatureInstance.CreatureState.HABITAT)
+func test_sacrifice_confirmed_turns_the_creature_into_gear_with_its_rune() -> void:
+	_add_forge()
+	var habitat_id: int = _add_creature(CreatureInstance.CreatureState.HABITAT, 70.0, &"aurora_stag")
 	_screen.set("_focused_creature_id", habitat_id)
 	@warning_ignore("unsafe_method_access")
 	_screen.call("_on_sacrifice_pressed")
@@ -261,6 +271,59 @@ func test_sacrifice_confirmed_actually_sacrifices_the_pending_creature() -> void
 
 	var creature: CreatureInstance = GMenagerie.get_creature(habitat_id)
 	assert_int(creature.state).is_equal(CreatureInstance.CreatureState.SACRIFICED)
+	var gear: Dictionary = GInventory.get_slot_contents(0)
+	assert_str(String(gear["item_id"])).is_equal("iron_sword")
+	assert_array(gear["imbued_runes"] as Array).contains_exactly(["rune_menagerie_aurora_stag"])
+	GInventory.reset_to_defaults()
+
+
+func test_sacrifice_is_blocked_while_the_bag_is_full() -> void:
+	# Arrange: the bag fills up while the confirmation is open.
+	_add_forge()
+	var habitat_id: int = _add_creature(CreatureInstance.CreatureState.HABITAT, 70.0, &"aurora_stag")
+	_screen.set("_focused_creature_id", habitat_id)
+	@warning_ignore("unsafe_method_access")
+	_screen.call("_on_sacrifice_pressed")
+	var sword: ItemDefinitionResource = GGameDataRegistry.get_item_definition(&"iron_sword")
+	while GInventory.has_room_for("weapon", 1):
+		GInventory.add_unique_item(sword, {}, 2, GInventory.reserve_instance_id())
+	# Act
+	@warning_ignore("unsafe_method_access")
+	_screen.call("_on_sacrifice_confirmed")
+	# Assert: the creature is safe and the button says why it is off.
+	assert_int(GMenagerie.get_creature(habitat_id).state).is_equal(CreatureInstance.CreatureState.HABITAT)
+	var button := _screen.get_node("MainLayout/DetailPanel/ActionRow/SacrificeButton") as Button
+	assert_bool(button.disabled).is_true()
+	assert_str(button.tooltip_text).contains("bag is full")
+	GInventory.reset_to_defaults()
+
+
+func test_every_species_has_a_sacrifice_recipe() -> void:
+	for species_id: StringName in GGameDataRegistry.get_all_species():
+		var recipe: SacrificeRecipeResource = EquipmentForge.sacrifice_recipe_for(species_id)
+		assert_object(recipe).is_not_null()
+		assert_object(GGameDataRegistry.get_item_definition(recipe.output_base_item_id)).is_not_null()
+
+
+func test_more_stars_raise_the_price_and_lure_a_better_creature() -> void:
+	# Arrange: a Common creature with at least 3 stars costs 12 lures.
+	GInventory.reset_to_defaults()
+	GInventory.add_stackable(GGameDataRegistry.get_item_definition(&"menagerie_lure"), 12)
+	var more := _screen.get_node("MainLayout/DetailPanel/LureHeaderRow/MoreStarsButton") as Button
+	var hare := _screen.get_node("MainLayout/DetailPanel/Lure_glimmer_hare") as Button
+	assert_str(hare.text).contains("3")
+	# Act
+	more.pressed.emit()
+	more.pressed.emit()
+	assert_str(hare.text).contains("12")
+	hare.pressed.emit()
+	# Assert
+	var creatures: Array[CreatureInstance] = GMenagerie.get_all_creatures()
+	assert_int(creatures.size()).is_equal(1)
+	assert_int(creatures[0].grade).is_greater_equal(3)
+	assert_bool(GInventory.has_item_quantity(&"menagerie_lure", 1)).is_false()
+	assert_bool(hare.disabled).is_true()
+	GInventory.reset_to_defaults()
 
 
 # ---------------------------------------------------------------------------

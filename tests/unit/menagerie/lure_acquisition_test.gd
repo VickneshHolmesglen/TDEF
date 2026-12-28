@@ -125,3 +125,30 @@ func test_lure_cost_tier_3_is_9() -> void:
 
 func test_lure_cost_tier_2_is_6() -> void:
 	assert_int(Menagerie.lure_cost(2)).is_equal(6)
+
+
+# ---------------------------------------------------------------------------
+# Extra lures: a minimum star grade
+# ---------------------------------------------------------------------------
+
+func test_lure_cost_grows_with_the_minimum_stars() -> void:
+	assert_int(Menagerie.lure_cost(1, 1)).is_equal(3)
+	assert_int(Menagerie.lure_cost(1, 2)).is_equal(6)
+	assert_int(Menagerie.lure_cost(2, 3)).is_equal(24)
+	assert_int(Menagerie.lure_cost(3, 4)).is_equal(72)
+	assert_int(Menagerie.lure_cost(3, 9)).is_equal(72)  # nothing buys a sure fifth star
+
+
+func test_extra_lures_never_give_fewer_stars_than_paid_for() -> void:
+	for stars: int in range(1, 5):
+		for i: int in range(12):
+			_seed_lure(Menagerie.lure_cost(1, stars))
+			var creature_id: int = _menagerie.lure_creature(GLIMMER_HARE, stars)
+			assert_int(_menagerie.get_creature(creature_id).grade).is_greater_equal(stars)
+	assert_bool(GInventory.has_item_quantity(&"menagerie_lure", 1)).is_false()
+
+
+func test_lure_with_too_few_extra_lures_changes_nothing() -> void:
+	_seed_lure(5)
+	assert_int(_menagerie.lure_creature(GLIMMER_HARE, 2)).is_equal(-1)
+	assert_int(_spy.count("materials_spent")).is_equal(0)

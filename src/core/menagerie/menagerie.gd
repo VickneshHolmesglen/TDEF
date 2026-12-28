@@ -23,6 +23,9 @@ extends Node
 ## menagerie_lure with other item_type="Material" items).
 
 const BASE_LURE_COST: int = 3
+## Extra lures buy a better temperament: how many times the plain cost it takes
+## to be sure of at least 1, 2, 3 or 4 stars. A fifth star stays luck.
+const LURE_STAR_COST: Array[int] = [1, 2, 4, 8]
 const HABITAT_BASE_CAPACITY: int = 4
 const HABITAT_CAPACITY_PER_TIER: int = 2
 const HABITAT_MAX_TIERS: int = 4  ## 2026-08-03: real Habitat Expansion Tier 4 added (defense-building.md Core Rule 5)
@@ -130,8 +133,11 @@ func get_habitat_capacity() -> int:
 
 
 ## Formula 4: lure_cost(tier) = base_lure_cost × tier (AC-37/AC-38).
-static func lure_cost(species_tier: int) -> int:
-	return BASE_LURE_COST * species_tier
+## `min_stars` (1-4) is the lowest star grade the lured creature may have.
+##     Menagerie.lure_cost(1)     # 3: any grade
+##     Menagerie.lure_cost(3, 4)  # 72: a Rare creature with 4 or 5 stars
+static func lure_cost(species_tier: int, min_stars: int = 1) -> int:
+	return BASE_LURE_COST * species_tier * LURE_STAR_COST[clampi(min_stars, 1, LURE_STAR_COST.size()) - 1]
 
 
 ## AC-1: no discovery/unlock gate beyond has_item_quantity(lure_cost) — any
@@ -141,12 +147,14 @@ static func lure_cost(species_tier: int) -> int:
 ## new CreatureInstance created at starting_happiness=70, or the action is
 ## rejected in full (zero state change) if materials are insufficient.
 ## Returns the new creature_id on success, or -1 on rejection.
-func lure_creature(species_id: StringName) -> int:
+## A higher `min_stars` costs more lures and sets the lowest grade rolled.
+func lure_creature(species_id: StringName, min_stars: int = 1) -> int:
 	var species: SpeciesResource = GGameDataRegistry.get_species(species_id)
 	if species == null:
 		return -1
 
-	var cost: int = lure_cost(species.species_tier)
+	min_stars = clampi(min_stars, 1, LURE_STAR_COST.size())
+	var cost: int = lure_cost(species.species_tier, min_stars)
 	if not GInventory.has_item_quantity(&"menagerie_lure", cost):
 		return -1
 
@@ -166,7 +174,7 @@ func lure_creature(species_id: StringName) -> int:
 	creature.state = CreatureInstance.CreatureState.RESERVE  # placement below may promote to HABITAT
 	creature.happiness = STARTING_HAPPINESS  # AC-16: exactly 70, no rounding drift
 	creature.missions_since_tended = 0
-	_assign_temperament(creature, species.species_tier)
+	_assign_temperament(creature, species.species_tier, min_stars)
 	_creatures.append(creature)
 
 	GEventBus.creature_acquired.emit(creature.creature_id, String(species_id))

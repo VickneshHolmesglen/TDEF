@@ -422,6 +422,7 @@ func _enter_scout() -> void:
 func _enter_pre_wave() -> void:
 	_pre_wave_timer.start()
 	_phase_tick_timer.start()
+	GEventBus.wave_countdown_warning.emit(roundi(pre_wave_duration_sec))
 
 
 func _enter_wave_active() -> void:

@@ -342,6 +342,14 @@ static func sacrifice_quality_tier(species_tier: int) -> int:
 	return clampi(species_tier + 1, 1, 4)
 
 
+## The recipe that turns a creature of `species_id` into gear, or null.
+static func sacrifice_recipe_for(species_id: StringName) -> SacrificeRecipeResource:
+	for recipe: SacrificeRecipeResource in GGameDataRegistry.get_all_sacrifice_recipes().values():
+		if recipe.required_species == species_id:
+			return recipe
+	return null
+
+
 ## Creature Sacrifice Resolution (Rule 17-20, AC-17-22): closes menagerie.md's
 ## explicitly-flagged open question — the item Menagerie's creature_sacrificed
 ## refers to is a NEW item Equipment Forge creates in this same operation.

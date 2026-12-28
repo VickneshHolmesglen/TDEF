@@ -1381,3 +1381,9 @@ One entry per `game-improver` run, newest last.
 ## 2026-12-28 done — Town at night, and lanes in five stages (user request)
 - Change: BuildingGlow reads the lit panes and fires from a building's mesh and town_building.gdshader lets their light fall on it; slate stays grey, flames orange; lanterns over the bounty posters. painted_ground.gdshader `paving` 1-5 follows the Castle's tier (Hd2dTownBackdrop.set_lanes); 0 = mission roads, unchanged.
 - Proof: sanctuary-ui, daylight and scenery suites; five lane stages and four times of day rendered silently.
+
+## 2026-12-28 done — Sacrifice reward, extra lures, wave countdown warning (user request)
+- Item: three gaps in the game logic, found and approved in a session with the user
+- Change: MenagerieScreen sacrifices through EquipmentForge.resolve_sacrifice (preview, bag-full and pen reasons, result line); Menagerie.lure_cost/lure_creature take min_stars (x1/2/4/8) with a star picker in the lure header; WaveManager emits wave_countdown_warning on entering PRE_WAVE; the music also builds up from the intermission
+- Proof: menagerie, equipment-forge, wave_manager, audio, mission-hud, localization suites green. Live: the Menagerie in the real Sanctuary at 720p, and the warning 10.0 s before wave_started in the mission scene
+- Follow-ups: the warning sound and the music build-up have not been listened to; a sacrificed creature still counts towards the Menagerie's town progress, on purpose, so the building never loses a level

@@ -35,6 +35,7 @@ extends Control
 ## only. Neither has a cooldown; the bond line says when a creature is content,
 ## which means no more bond until the next mission.
 
+const EquipmentInfoPanel = preload("res://src/gameplay/ui/inventory_screen/equipment_info_panel.gd")
 const FOCUS_RING_COLOR: Color = FocusRingFactory.FOCUS_RING_COLOR  ## HD-2D skin gold
 
 ## species_id -> art lookup. All 5 species generated this session have art.
@@ -95,6 +96,13 @@ var _pending_sacrifice_id: int = -1
 ## so a player could never acquire a creature. Built in code, not the .tscn.
 var _lure_count_label: Label
 var _lure_buttons: Dictionary[StringName, Button] = {}
+## The lowest star grade to lure for: more stars cost more lures.
+var _lure_stars: int = 1
+var _lure_stars_label: Label
+## Wide enough for four stars, so the buttons stay put.
+const LURE_STARS_SIZE: Vector2 = Vector2(124, 0)
+var _fewer_stars_button: Button
+var _more_stars_button: Button
 var _roster_empty_label: Label
 ## Menagerie Rehoming (design/quick-specs/menagerie-rehoming-2026-11-05.md):
 ## temperament line, Rehome button and its confirmation, built in code.
@@ -105,7 +113,7 @@ var _pending_rehome_id: int = -1
 ## The focused creature's rigged 3D model on a slow turntable (ADR-0045
 ## creatures amendment), at the top of the detail panel. Hidden when nothing
 ## is focused or the species has no model.
-const FIGURE_SIZE: Vector2 = Vector2(0, 178)
+const FIGURE_SIZE: Vector2 = Vector2(0, 162)
 const FIGURE_SPIN_DEG: float = 25.0
 ## Room above the figure for its happy hops (CreatureMotions).
 const FIGURE_MARGIN: float = 1.28
@@ -126,7 +134,9 @@ func _ready() -> void:
 	_sacrifice_confirm_dialog.confirmed.connect(_on_sacrifice_confirmed)
 	_sacrifice_confirm_dialog.get_cancel_button().set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CANCEL)
 	_sacrifice_confirm_dialog.get_ok_button().set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
+	_sacrifice_confirm_dialog.ok_button_text = tr("MENAGERIE_SACRIFICE")
 	_input_mode_tracker.input_mode_changed.connect(_on_input_mode_changed)
+	_detail_state_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_build_rehome_controls()
 	_build_companion_controls()
 	_build_figure_view()
@@ -368,12 +378,24 @@ func _build_lure_panel() -> void:
 	header.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
 	var header_row := HBoxContainer.new()
 	header_row.name = "LureHeaderRow"
-	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_row.add_child(header)
 	detail_panel.add_child(header_row)
 
+	# On the header's own line: the panel has no height to spare at 720p.
+	_fewer_stars_button = _make_stars_button(header_row, "FewerStarsButton", "−", -1)
+	_lure_stars_label = Label.new()
+	_lure_stars_label.name = "LureStarsLabel"
+	_lure_stars_label.custom_minimum_size = LURE_STARS_SIZE
+	_lure_stars_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lure_stars_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_lure_stars_label.tooltip_text = tr("MENAGERIE_LURE_STARS_HINT")
+	header_row.add_child(_lure_stars_label)
+	_more_stars_button = _make_stars_button(header_row, "MoreStarsButton", "+", 1)
+
 	_lure_count_label = Label.new()
 	_lure_count_label.name = "LureCountLabel"
+	_lure_count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lure_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	header_row.add_child(_lure_count_label)
 
 	var registry_species: Dictionary[StringName, SpeciesResource] = GGameDataRegistry.get_all_species()
@@ -391,12 +413,26 @@ func _build_lure_panel() -> void:
 		button.icon = _species_texture(species_id)
 		button.expand_icon = true
 		button.add_theme_constant_override("icon_max_width", ROSTER_ICON_MAX_WIDTH)
-		button.text = tr("MENAGERIE_LURE_BUTTON") % [
-			_species_display_name(species_id),
-			Menagerie.lure_cost(registry_species[species_id].species_tier)]
 		button.pressed.connect(_on_lure_pressed.bind(species_id))
 		detail_panel.add_child(button)
 		_lure_buttons[species_id] = button
+	_refresh_lure_panel()
+
+
+func _make_stars_button(row: HBoxContainer, button_name: String, text: String, step: int) -> Button:
+	var button := Button.new()
+	button.name = button_name
+	button.text = text
+	button.focus_mode = Control.FOCUS_ALL
+	button.custom_minimum_size = Vector2(36, 0)
+	button.tooltip_text = tr("MENAGERIE_LURE_STARS_HINT")
+	button.pressed.connect(_on_lure_stars_pressed.bind(step))
+	row.add_child(button)
+	return button
+
+
+func _on_lure_stars_pressed(step: int) -> void:
+	_lure_stars = clampi(_lure_stars + step, 1, Menagerie.LURE_STAR_COST.size())
 	_refresh_lure_panel()
 
 
@@ -405,10 +441,14 @@ func _refresh_lure_panel() -> void:
 		return  # _rebuild_roster() runs once before the panel exists
 	var owned: int = _owned_lure_count()
 	_lure_count_label.text = tr("MENAGERIE_LURE_OWNED") % owned
+	_lure_stars_label.text = tr("MENAGERIE_LURE_STARS_ANY") if _lure_stars == 1 \
+		else tr("MENAGERIE_LURE_STARS_MIN") % "★".repeat(_lure_stars)
+	_fewer_stars_button.disabled = _lure_stars == 1
+	_more_stars_button.disabled = _lure_stars == Menagerie.LURE_STAR_COST.size()
 	for species_id: StringName in _lure_buttons.keys():
-		var species: SpeciesResource = GGameDataRegistry.get_species(species_id)
-		_lure_buttons[species_id].disabled = species == null \
-			or owned < Menagerie.lure_cost(species.species_tier)
+		var cost: int = Menagerie.lure_cost(GGameDataRegistry.get_species(species_id).species_tier, _lure_stars)
+		_lure_buttons[species_id].text = tr("MENAGERIE_LURE_BUTTON") % [_species_display_name(species_id), cost]
+		_lure_buttons[species_id].disabled = owned < cost
 
 
 func _owned_lure_count() -> int:
@@ -421,7 +461,7 @@ func _owned_lure_count() -> int:
 
 
 func _on_lure_pressed(species_id: StringName) -> void:
-	var creature_id: int = menagerie.lure_creature(species_id)
+	var creature_id: int = menagerie.lure_creature(species_id, _lure_stars)
 	if creature_id != -1:
 		_focused_creature_id = creature_id
 	# creature_acquired already rebuilt the roster; the lure count changed
@@ -492,6 +532,7 @@ func _refresh_detail_panel() -> void:
 		_care_row.visible = false
 		_bond_row.visible = false
 		_sacrifice_button.disabled = true
+		_sacrifice_button.tooltip_text = ""
 		_detail_temperament_label.text = ""
 		_rehome_button.visible = false
 		_companion_label.visible = false
@@ -503,8 +544,8 @@ func _refresh_detail_panel() -> void:
 	_detail_state_label.text = state_text(creature.state)
 	_detail_happiness_label.text = tr("MENAGERIE_HAPPINESS_SHORT") % int(creature.happiness)
 	_refresh_care_controls(creature)
-	_sacrifice_button.disabled = creature.state == CreatureInstance.CreatureState.BREEDING_PEN \
-		or creature.state == CreatureInstance.CreatureState.SACRIFICED
+	_sacrifice_button.tooltip_text = _sacrifice_blocker(creature)
+	_sacrifice_button.disabled = not _sacrifice_button.tooltip_text.is_empty()
 	_detail_temperament_label.text = temperament_text(creature)
 	_refresh_rehome_button(creature)
 	_refresh_companion_controls(creature)
@@ -698,27 +739,54 @@ func _exit_breeding_select_mode() -> void:
 	_refresh_detail_panel()
 
 
+## Why `creature` cannot be sacrificed right now, or "" when it can.
+func _sacrifice_blocker(creature: CreatureInstance) -> String:
+	if creature.state == CreatureInstance.CreatureState.BREEDING_PEN:
+		return tr("MENAGERIE_SACRIFICE_IN_PEN")
+	var recipe: SacrificeRecipeResource = EquipmentForge.sacrifice_recipe_for(creature.species)
+	if recipe == null or _equipment_forge() == null:
+		return tr("MENAGERIE_SACRIFICE_NOTHING")
+	if not GInventory.has_room_for(recipe.output_slot, 1):
+		return tr("MENAGERIE_SACRIFICE_BAG_FULL")
+	return ""
+
+
+func _equipment_forge() -> EquipmentForge:
+	return get_tree().get_first_node_in_group(EquipmentForge.GROUP_NAME) as EquipmentForge
+
+
 ## GDD Sacrifice interaction: two-step confirmation, never single-confirm.
-## target_item_id resolution (which Equipment Forge item results) is out of
-## this screen's scope — Equipment Forge owns that mapping (OQ-5, no
-## Equipment Forge screen exists yet to select a target item from). Passes
-## -1 as a placeholder target_item_id, matching this project's own "flag the
-## gap, don't fabricate a resolved value" precedent.
+## The dialog names the gear and the rune the creature turns into.
 func _on_sacrifice_pressed() -> void:
-	if _focused_creature_id == -1:
+	var creature: CreatureInstance = menagerie.get_creature(_focused_creature_id)
+	if creature == null or not _sacrifice_blocker(creature).is_empty():
 		return
+	var recipe: SacrificeRecipeResource = EquipmentForge.sacrifice_recipe_for(creature.species)
+	var item: ItemDefinitionResource = GGameDataRegistry.get_item_definition(recipe.output_base_item_id)
 	_pending_sacrifice_id = _focused_creature_id
-	_sacrifice_confirm_dialog.dialog_text = tr("MENAGERIE_SACRIFICE_CONFIRM_TEXT")
+	_sacrifice_confirm_dialog.dialog_text = tr("MENAGERIE_SACRIFICE_CONFIRM_TEXT") % [
+		_species_display_name(creature.species), temperament_text(creature), item.display_name,
+		EquipmentInfoPanel.delta_text(item.base_stats),
+		EquipmentInfoPanel.delta_text(EquipmentForge.resolve_rune_stat_delta(recipe.rune_id))]
+	_sacrifice_confirm_dialog.reset_size()
 	_sacrifice_confirm_dialog.popup_centered()
 
 
+## The Equipment Forge owns the exchange: it takes the creature and adds the
+## gear in one step, or does neither.
 func _on_sacrifice_confirmed() -> void:
-	if _pending_sacrifice_id == -1:
-		return
-	menagerie.request_sacrifice(_pending_sacrifice_id, -1)
+	var creature: CreatureInstance = menagerie.get_creature(_pending_sacrifice_id)
 	_pending_sacrifice_id = -1
+	if creature == null or not _sacrifice_blocker(creature).is_empty():
+		_refresh_detail_panel()
+		return
+	var recipe: SacrificeRecipeResource = EquipmentForge.sacrifice_recipe_for(creature.species)
+	if not _equipment_forge().resolve_sacrifice(recipe.sacrifice_recipe_id, creature.creature_id):
+		_refresh_detail_panel()
+		return
 	_focused_creature_id = -1
 	_refresh_detail_panel()
+	_detail_state_label.text = tr("MENAGERIE_SACRIFICE_DONE") % GGameDataRegistry.get_item_definition(recipe.output_base_item_id).display_name
 
 
 # ---------------------------------------------------------------------------

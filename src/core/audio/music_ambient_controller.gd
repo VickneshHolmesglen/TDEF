@@ -161,9 +161,10 @@ func _on_mission_phase_changed(previous_phase: String, new_phase: String, _times
 
 
 ## AC-3: begins the SCOUT->WAVE_ACTIVE anticipatory crossfade, scheduled to
-## finish exactly when the countdown reaches 0.
+## finish exactly when the countdown reaches 0. The countdown between waves
+## builds up the same way from the intermission music.
 func _on_wave_countdown_warning(seconds_remaining: int) -> void:
-	if _music_state != MusicState.MEASURED:
+	if _music_state != MusicState.MEASURED and _music_state != MusicState.MEASURED_URGENT:
 		return
 	_begin_crossfade(MusicState.URGENT, maxf(float(seconds_remaining), 0.01))
 

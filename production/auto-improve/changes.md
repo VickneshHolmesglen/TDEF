@@ -188,3 +188,6 @@ Details for each are in `log.md`.
 183. Added a travelling merchant whose wagon visits the Sanctuary with a new stall of materials and gear, a bargain and a trade each time
 184. The Sanctuary's lanes are upgraded with your town: from an overgrown track to firm earth, loose cobbles, a cobbled street with kerbs and at last dressed stone. They follow the Castle's level, and you see the new stones being laid
 185. The Sanctuary glows after dark: windows, lanterns and fires light up the walls around them, flames stay orange and flicker, slate roofs stay grey, and two lanterns hang over the bounty posters
+186. Sacrificing a Menagerie creature gives you something now: a piece of gear with that creature's own rune in it. You see both before you confirm, and you cannot do it while your bag is full
+187. Spare lures have a use: pay extra when you lure a creature to be sure of at least 2, 3 or 4 stars
+188. A warning sounds and the music builds up in the ten seconds before every wave

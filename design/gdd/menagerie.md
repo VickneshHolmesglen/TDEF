@@ -289,6 +289,14 @@ lure_cost(tier) = base_lure_cost × tier
 **Output Range:** 3 (Tier 1) to 9 (Tier 3) at default tuning.
 **Example:** `base_lure_cost = 3` → Tier 1 (`glimmer_hare`/`mossback_toad`) costs 3 `menagerie_lure`; Tier 2 costs 6; Tier 3 (`aurora_stag`) costs 9.
 
+**Extra lures (2026-12-28):** the player may pay for a minimum star grade.
+`lure_cost(tier, min_stars) = base_lure_cost × tier × [1, 2, 4, 8][min_stars - 1]`, `min_stars` 1–4
+(Tier 1: 3/6/12/24, Tier 3: 9/18/36/72). The grade is rolled with the usual weights from `min_stars` up,
+so a fifth star is always luck. This gives surplus lures (about 2.5–6.5 drop per full clear) a lasting use.
+
+**Sacrifice in the UI (2026-12-28):** the Menagerie screen's Sacrifice button goes through
+`EquipmentForge.resolve_sacrifice()`; the dialog names the gear and its rune, and the button is off while the bag is full.
+
 ---
 
 ### Formula 5 — Breeding Duration

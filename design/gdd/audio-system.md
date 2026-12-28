@@ -231,7 +231,7 @@ A volume settings surface (4 sliders — Music/SFX/Voice/UI, per Core Rule 1) ne
 
 ### Group 2 — State-Driven Music and Ambient (Core Rule 2, States and Transitions)
 
-- **AC-3** *(Integration)*: GIVEN Music state is `Measured` (SCOUT), WHEN `wave_countdown_warning(seconds_remaining=10)` fires, THEN a crossfade to `Urgent` begins, timed to complete as the countdown reaches 0.
+- **AC-3** *(Integration)*: GIVEN Music state is `Measured` (SCOUT), WHEN `wave_countdown_warning(seconds_remaining=10)` fires, THEN a crossfade to `Urgent` begins, timed to complete as the countdown reaches 0. The same build-up starts from `Measured Urgent` (INTERMISSION), so every wave has it (2026-12-28).
 - **AC-4** *(Integration)*: GIVEN Music state is `Urgent` (WAVE_ACTIVE), WHEN the wave-clear signal fires (`mission_phase_changed` → INTERMISSION), THEN Music ducks/cuts to `Measured-urgent` within the Tuning Knobs' 0.2–0.5s window — not a multi-second crossfade.
 - **AC-5** *(Integration)*: GIVEN any `mission_phase_changed` fires with `previous_phase == new_phase`, THEN no music retrigger or restart occurs.
 - **AC-6** *(Integration)*: GIVEN INTERMISSION's Ambient combat layer is fading out, WHEN a new wave begins (`Measured-urgent` → `Urgent`), THEN the base Ambient bed is never interrupted or restarted — only layers change.

@@ -35,7 +35,17 @@ FORGE_ASSEMBLE_BUTTON,Assemble Tower
 FORGE_ASSEMBLE_CONFIRM_TEXT,Assemble this tower? The 4 selected components will be consumed.
 FORGE_UPGRADE_CONFIRM_TEXT,Purchase this upgrade?
 MENAGERIE_NO_SELECTION,Select a creature to view details
-MENAGERIE_SACRIFICE_CONFIRM_TEXT,Sacrifice this creature? This cannot be undone.
+MENAGERIE_SACRIFICE_CONFIRM_TEXT,"Sacrifice your %s (%s)? It is gone for good.
+
+You receive: %s (%s)
+Rune already in it: %s"
+MENAGERIE_SACRIFICE_DONE,The %s is in your bag.
+MENAGERIE_SACRIFICE_BAG_FULL,Your bag is full. Free a slot for the gear first.
+MENAGERIE_SACRIFICE_IN_PEN,Take it out of the breeding pen first.
+MENAGERIE_SACRIFICE_NOTHING,This creature cannot be turned into gear.
+MENAGERIE_LURE_STARS_ANY,Any temperament
+MENAGERIE_LURE_STARS_MIN,At least %s
+MENAGERIE_LURE_STARS_HINT,Extra lures attract a creature with a better temperament. Five stars are always luck.
 INVENTORY_TAB_EQUIPMENT,Equipment
 INVENTORY_TAB_TOWER_COMPONENT,Tower Component
 INVENTORY_TAB_MATERIAL,Material

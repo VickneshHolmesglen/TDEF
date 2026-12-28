@@ -351,3 +351,13 @@ func test_transition_to_wave_active_stops_phase_tick_timer() -> void:
 	_wm._transition_to(WaveManager.Phase.WAVE_ACTIVE)
 
 	assert_bool(_wm._phase_tick_timer.is_stopped()).is_true()
+
+
+func test_countdown_warning_fires_once_when_the_pre_wave_countdown_starts() -> void:
+	_spy.watch(GEventBus.wave_countdown_warning)
+	for phase: WaveManager.Phase in [WaveManager.Phase.SCOUT, WaveManager.Phase.INTERMISSION]:
+		_wm._phase = phase
+		_wm._transition_to(WaveManager.Phase.PRE_WAVE)
+	var emissions: Array = _spy.emissions["wave_countdown_warning"]
+	assert_int(emissions.size()).is_equal(2)
+	assert_int((emissions[0] as Array)[0]).is_equal(10)
