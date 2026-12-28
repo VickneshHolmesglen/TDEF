@@ -1401,12 +1401,11 @@ func _breach_flash_rect_for(edge: StringName) -> ColorRect:
 ## screen space via the same canvas-transform pattern PlanningCluster's
 ## _world_to_screen() already established for this HUD's other world-anchored
 ## overlays (route lines, blocked-cell markers, boss telegraph).
-func _on_monster_damage_number_requested(_entity_id: int, world_position: Vector2, amount: int, is_crit: bool) -> void:
+func _on_monster_damage_number_requested(hit: DamageNumberEvent) -> void:
 	if _terminal:
 		return
-	var screen_pos: Vector2 = get_viewport().get_canvas_transform() * world_position
-	# Impact pass slice 2 (2026-12-06): pops in with a bounce, crits bigger.
-	DamageNumberPop.spawn(_damage_number_host, screen_pos, amount, is_crit)
+	var screen_pos: Vector2 = get_viewport().get_canvas_transform() * hit.world_position
+	DamageNumberPop.spawn(_damage_number_host, screen_pos, hit.amount, hit.is_crit, hit.damage_type)
 
 
 ## Warded (Runeling): the rune ward swallowed a hit, so an amber "Warded!"

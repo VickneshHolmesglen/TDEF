@@ -1147,8 +1147,11 @@ signal monster_damage_taken(payload: MonsterDamageTaken)
 ## had no real world position and were rendered as a stacked feed near the
 ## boss bar instead. Skipped entirely for a dead/already-removed entity_id
 ## (same guard _pass1_damage() already applies before this point).
-## Key subscribers: Mission HUD (floating damage number, positioned at the hit monster).
-signal monster_damage_number_requested(entity_id: int, world_position: Vector2, amount: int, is_crit: bool)
+## Also emitted for elemental reactions, bleed ruptures and shadow echoes. The
+## damage type only colours the number (2026-12-29).
+## Key subscribers: Mission HUD (floating damage number, positioned at the hit monster),
+## ImpactFeedback, AudioCueDispatcher.
+signal monster_damage_number_requested(payload: DamageNumberEvent)
 
 ## Lifesteal is emitted synchronously from the individual hit's hp_resolved
 ## signal in the monster damage pass, only for positive healing.

@@ -192,3 +192,4 @@ Details for each are in `log.md`.
 187. Spare lures have a use: pay extra when you lure a creature to be sure of at least 2, 3 or 4 stars
 188. A warning sounds and the music builds up in the ten seconds before every wave
 189. Your skills can be changed now: 13 skill modifiers, one on each visit of the travelling merchant, make a skill fire more shots, leap to more monsters, hit harder, reach further, recharge faster or shield you. Fit them in the Skills room
+190. The numbers over monsters are coloured by the kind of damage: white physical, orange fire, blue ice, green poison, yellow lightning, violet arcane and red bleeding. Critical hits are bigger and burst with rays

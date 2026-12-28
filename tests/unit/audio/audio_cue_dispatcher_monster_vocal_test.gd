@@ -42,7 +42,7 @@ func _spawn(entity_id: int, monster_id: StringName, hp_max: float = 100.0) -> vo
 
 ## A dealt hit as MonsterManager reports it, then the next frame's flush.
 func _hit(entity_id: int, amount: int, die: bool = false) -> void:
-	GEventBus.monster_damage_number_requested.emit(entity_id, Vector2(96, 96), amount, false)
+	GEventBus.monster_damage_number_requested.emit(DamageNumberEvent.create(entity_id, Vector2(96, 96), amount, false))
 	if die:
 		_dispatcher._forget_monster(entity_id)  # what the death event does
 	_dispatcher.flush_pending_hurt(true)
@@ -106,7 +106,7 @@ func test_monster_vocal_yelp_waits_a_frame_and_plays_from_the_hit() -> void:
 	# Arrange
 	_spawn(1, &"goblin_runner", 100.0)
 	# Act
-	GEventBus.monster_damage_number_requested.emit(1, Vector2(96, 96), 60, false)
+	GEventBus.monster_damage_number_requested.emit(DamageNumberEvent.create(1, Vector2(96, 96), 60, false))
 	_dispatcher.flush_pending_hurt()
 	# Assert: same frame, nothing yet
 	assert_int(_dispatcher.get_dispatch_count()).is_equal(0)

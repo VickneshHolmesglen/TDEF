@@ -377,3 +377,38 @@ func test_boss_finished_by_a_reaction_still_counts_as_killed() -> void:
 	# Assert
 	assert_array(_reactions).contains([MonsterManager.REACTION_COMBUST])
 	assert_array(kills).contains(["tower"])
+
+
+## Damage types of the numbers asked for while `action` runs, in order.
+func _number_types_during(action: Callable) -> Array[StringName]:
+	var types: Array[StringName] = []
+	var note := func(number: DamageNumberEvent) -> void:
+		types.append(number.damage_type)
+	GEventBus.monster_damage_number_requested.connect(note)
+	action.call()
+	GEventBus.monster_damage_number_requested.disconnect(note)
+	return types
+
+
+func test_reaction_and_rupture_numbers_carry_their_damage_type() -> void:
+	var m := _spawn(&"goblin", 2000.0)
+	_hit(m, 1.0, "slow", 0.3, 3.0)
+	assert_array(_number_types_during(func() -> void: _hit(m, m.scaled_hp * 0.15))).is_equal([&"ice"])
+
+	_hit(m, 0.0, "poison", 0.02, 4.0)
+	assert_array(_number_types_during(func() -> void: _hit(m, 0.0, "burn", 0.01, 3.0))).is_equal([&"fire"])
+
+	assert_array(_number_types_during(func() -> void:
+		_mm.apply_bleed(m.entity_id, 0.001, 8.0, MonsterManager.BLEED_MAX_STACKS, true))).is_equal([&"bleed"])
+
+
+func test_direct_hit_number_carries_the_element_of_the_hit() -> void:
+	var m := _spawn(&"goblin", 200.0)
+	_mm.tower_element_source = func(_tower_id: int) -> StringName: return &"poison"
+	var ev := MonsterDamageTaken.new()
+	ev.entity_id = m.entity_id
+	ev.amount = 5
+	ev.source_type = MonsterDamageTaken.Source.TOWER
+	_mm._on_monster_damage_taken(ev)
+
+	assert_array(_number_types_during(_mm._pass1_damage)).is_equal([&"poison"])

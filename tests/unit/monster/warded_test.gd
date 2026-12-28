@@ -192,8 +192,8 @@ func test_runeling_shipped_has_a_model_and_walks_the_gap() -> void:
 func test_swallowed_hit_shows_no_damage_number() -> void:
 	var m := _spawn(_runeling())
 	var amounts: Array[int] = []
-	var cb := func(_id: int, _pos: Vector2, amount: int, _crit: bool) -> void:
-		amounts.append(amount)
+	var cb := func(hit: DamageNumberEvent) -> void:
+		amounts.append(hit.amount)
 	GEventBus.monster_damage_number_requested.connect(cb)
 	_hit(m, 25)
 	_hit(m, 25)

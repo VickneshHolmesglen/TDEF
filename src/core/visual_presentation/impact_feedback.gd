@@ -205,9 +205,9 @@ func _set_impact_factor(factor: float) -> void:
 	GameSpeed.apply_impact(get_tree() if is_inside_tree() else null, factor)
 
 
-func _on_monster_damage_number_requested(entity_id: int, _world_position: Vector2, amount: int, is_crit: bool) -> void:
-	var max_hp: float = float(_max_hp_provider.call(entity_id)) if _max_hp_provider.is_valid() else 0.0
-	var trauma: float = trauma_for_hit(float(amount), max_hp, is_crit)
+func _on_monster_damage_number_requested(payload: DamageNumberEvent) -> void:
+	var max_hp: float = float(_max_hp_provider.call(payload.entity_id)) if _max_hp_provider.is_valid() else 0.0
+	var trauma: float = trauma_for_hit(float(payload.amount), max_hp, payload.is_crit)
 	if trauma <= 0.0:
 		return
 	shake(trauma)

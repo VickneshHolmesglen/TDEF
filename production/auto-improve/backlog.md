@@ -153,7 +153,7 @@ Sanctuary and progression
   - Slice 2 done 2026-12-29: the 13 skill modifiers work in combat, have icons, are fitted in the Skills room, and he sells one per visit.
 
 Feel, effects and animation
-- [ ] Damage numbers coloured by damage type, with a bigger pop for crits.
+- [x] Damage numbers coloured by damage type, with a bigger pop for crits. Done 2026-12-29: colour is the damage type (white physical, orange fire, blue ice, green poison, yellow lightning, violet arcane, red bleed); a crit has a larger, sharper font, a stronger pop and a burst of rays instead of its own red (`DamageNumberPop`, `DamageNumberEvent`).
 - [ ] Slow motion on the final kill of a mission.
 - [ ] Victory and defeat screens: banner, effects, loot revealed one item at a time.
 - [ ] Gold counter rolls up and its icon bounces on gain.
@@ -200,6 +200,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Damage number follow-ups: numbers pile on top of each other when a crowd is hit, worst with a Duskbinder, whose echoes add one per tied monster (damage-status.md asks for a stagger; merging hits on one monster would help too); burn, poison and bleed ticks show no number at all; hits on elites and bosses have no look of their own, which damage-status.md asks for; the companion's and the bombs' hits stay white (found 2026-12-29).
 - [ ] Skill modifier follow-ups: how much they do to difficulty is unmeasured (the progression sim has no hero damage), and two of them multiply (Multiple Projectiles with Chain hit hardest in the live check, so look there first); the price of 400 gold is a guess; only four of the 13 were seen in a mission; nothing on the HUD shows Ruthless's third blow or Arcane Surge building up; a skill that is not in an active slot keeps its modifiers, and they can only be taken out by fitting them elsewhere or by putting the skill back; no gamepad try (found 2026-12-29).
 - [ ] Map story follow-ups: the Encyclopedia's other discoveries (runes, recipes, creatures, skills) still have no page to read them on; Mission Select does not show which pages of a map are missing; the book makes no page-turning sound; no try with a real gamepad or Reduce Motion (found 2026-12-28).
 - [ ] The twelve mission cards share four emblems (The Gap, The Duskwood and The Twinpass look the same, and so on), so the emblem does not tell maps apart; the painted country cut out around each map, as on the Encyclopedia tab, does (found 2026-12-28).

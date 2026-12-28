@@ -631,8 +631,8 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.monster_spawned, _on_monster_spawned)
 	_wire(GEventBus.monster_cell_entered, func(entity_id: int, grid_cell: Vector2i, _step: int) -> void:
 			_on_monster_cell_entered(entity_id, grid_cell))
-	_wire(GEventBus.monster_damage_number_requested, func(entity_id: int, pos: Vector2, amount: int, _crit: bool) -> void:
-			_on_monster_hit(entity_id, pos, amount))
+	_wire(GEventBus.monster_damage_number_requested, func(hit: DamageNumberEvent) -> void:
+			_on_monster_hit(hit.entity_id, hit.world_position, hit.amount))
 	_wire(GEventBus.tower_placement_blocked, func(_cells: Array, _cell: Vector2i) -> void: _dispatch_denied_event())
 	_wire(GEventBus.item_pickup_rejected, func(_a: String, _b: String, _c: int, _d: String) -> void: _dispatch_denied_event())
 	_wire(GEventBus.hero_died, func() -> void: dispatch_cue(&"hero_died"))

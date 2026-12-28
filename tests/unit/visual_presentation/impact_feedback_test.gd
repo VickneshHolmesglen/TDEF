@@ -131,21 +131,21 @@ func test_impact_kills_shake_and_stop_by_tier() -> void:
 
 
 func test_impact_heavy_hit_shakes_but_ordinary_hit_does_not() -> void:
-	GEventBus.monster_damage_number_requested.emit(7, Vector2.ZERO, 10, false)
+	GEventBus.monster_damage_number_requested.emit(DamageNumberEvent.create(7, Vector2.ZERO, 10, false))
 	assert_float(_impact.get_trauma()).is_equal(0.0)
-	GEventBus.monster_damage_number_requested.emit(7, Vector2.ZERO, 60, false)
+	GEventBus.monster_damage_number_requested.emit(DamageNumberEvent.create(7, Vector2.ZERO, 60, false))
 	assert_float(_impact.get_trauma()).is_greater(0.0)
 	assert_bool(_impact.is_hit_stopped()).is_true()
 
 
 func test_impact_heavy_hit_stops_are_rate_limited() -> void:
-	GEventBus.monster_damage_number_requested.emit(7, Vector2.ZERO, 60, false)
+	GEventBus.monster_damage_number_requested.emit(DamageNumberEvent.create(7, Vector2.ZERO, 60, false))
 	_run(ImpactFeedback.HEAVY_HIT_STOP + 0.01)
 	assert_bool(_impact.is_hit_stopped()).is_false()
-	GEventBus.monster_damage_number_requested.emit(7, Vector2.ZERO, 60, false)
+	GEventBus.monster_damage_number_requested.emit(DamageNumberEvent.create(7, Vector2.ZERO, 60, false))
 	assert_bool(_impact.is_hit_stopped()).is_false()
 	_run(ImpactFeedback.HEAVY_HIT_STOP_GAP)
-	GEventBus.monster_damage_number_requested.emit(7, Vector2.ZERO, 60, false)
+	GEventBus.monster_damage_number_requested.emit(DamageNumberEvent.create(7, Vector2.ZERO, 60, false))
 	assert_bool(_impact.is_hit_stopped()).is_true()
 
 
