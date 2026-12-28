@@ -1420,3 +1420,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 5a0bc031
 - Follow-ups: Found: no sound of its own, and the boss chest lands on the falling body.
+
+## 2026-12-29 05:49 done — Victory and defeat screens with a loot reveal
+- Item: Queue, Feel, effects and animation: "Victory and defeat screens: banner, effects, loot revealed one item at a time". The Hero respawn item above it is still `needs-user`.
+- Change: a win unrolls a gold ribbon, with turning rays of light and a shower of confetti behind the panel. A loss drops a torn red ribbon that bounces and hangs crooked, while the screen edges redden and ash falls. Then come the stars, the loot one tile at a time (icon, amount, name) and the news line by line. The loot was not shown at all before. New: outcome_banner.gd, outcome_backdrop.gd, loot_tray.gd. Also touched: mission_outcome_screen.gd and its scene (wider, stats in two rows), star_row.gd, strings.csv.
+- Design calls: the tray shows only what found room in the bag, on a loss too, since the player keeps it. Gold comes first and gear and rare materials last, in a lit frame. There are 12 tiles at most; the commonest kinds past that are counted on one. An endless run that beats the best gets the gold ribbon. The banked gold moved from a line to a tile.
+- Waiting: the buttons work from the first moment. The whole reveal takes about 5.5 seconds at most (worked out from the timings). Reduce Motion shows everything at once, without confetti or ash.
+- Proof: import pass run. 8 new test cases. 10 affected test paths run on the final code (156 cases): 0 failures. Live and silent in a real window at 1280x720 on The Gap: a win over eight goblin runners with their real drops, killed by the driver; a loss with loot set by the driver; and the fullest panel, with every item in the game and 13 lines of news. That last one first ran off the screen, which led to smaller type for long news and tighter spacing; it is 656 px high now. No script errors from the game, only Godot's leak and "resources still in use" notes at exit.
+- Not checked: Endless, gamepad and Reduce Motion live (Endless and Reduce Motion are covered by tests), and no sound has been listened to.
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: a1ab92df
+- Follow-ups: Found: no sounds of its own, no way to skip, and nothing about loot the bag had no room for.

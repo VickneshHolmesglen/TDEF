@@ -194,3 +194,4 @@ Details for each are in `log.md`.
 189. Your skills can be changed now: 13 skill modifiers, one on each visit of the travelling merchant, make a skill fire more shots, leap to more monsters, hit harder, reach further, recharge faster or shield you. Fit them in the Skills room
 190. The numbers over monsters are coloured by the kind of damage: white physical, orange fire, blue ice, green poison, yellow lightning, violet arcane and red bleeding. Critical hits are bigger and burst with rays
 191. The kill that wins a mission plays in slow motion: the camera closes in on the last monster as it falls, and the victory screen waits until it is over
+192. Winning and losing feel different now: a gold banner with rays of light and confetti, or a torn red one with falling ash. Everything you carried home is then laid out piece by piece, the best last
