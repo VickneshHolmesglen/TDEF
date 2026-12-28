@@ -1409,3 +1409,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 2f3dd80a
 - Follow-ups: Found: numbers pile up in a crowd, damage over time shows no numbers, elites and bosses have no look of their own.
+
+## 2026-12-29 05:39 done — Slow motion on the kill that wins a mission
+- Item: Queue, Feel, effects and animation: "Slow motion on the final kill of a mission". The Hero respawn item above it is still `needs-user`.
+- Change: the winning kill plays at a fifth of the normal speed for 1.3 seconds and eases back over 0.7, while the camera closes in on the monster and returns. The victory panel waits for it, as it already did for the boss chest. New: final_kill_moment.gd decides when. Time stays with ImpactFeedback (slow_motion(), next to the hit stop) and the camera with BossEntranceCamera. Also touched: mission_scene.gd, mission_outcome_screen.gd.
+- Design calls: only a real kill counts. A mission that ends because the last monster got through the gate has no slow motion, and Endless never ends in a win, so it has none either. Pausing ends the slow motion (and any hit stop or shake), so the pause menu is not slowed. Reduce Motion keeps the slow motion and leaves the camera still.
+- Cost to the player: after a normal last kill the panel comes about 3 seconds later instead of half a second. After a boss it still waits for the chest and the blueprint; the slow start adds to that wait.
+- Proof: import pass run. 7 new test cases. The visual_presentation, mission_outcome, mission-scene and mission_scene folders and the game speed tests run on the final code (362 cases): 0 failures. Live and silent in a real window at 1280x720 on The Gap at 2x speed, with a one-wave mission and lethal hits set by the driver: a goblin runner and the Goblin Warlord as the last kill. The screenshots show the close-up on the falling body with the mission panels gone, and the panel after it (3.0 s after the runner, 8.6 s after the Warlord with chest and blueprint; saving the screenshots added to both). No script errors, only Godot's "resources still in use" note at exit.
+- Not checked: a kill by a real tower or in a full wave, a night mission, pausing and Reduce Motion live (both are covered by tests).
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: 5a0bc031
+- Follow-ups: Found: no sound of its own, and the boss chest lands on the falling body.

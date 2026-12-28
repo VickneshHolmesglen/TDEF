@@ -154,7 +154,7 @@ Sanctuary and progression
 
 Feel, effects and animation
 - [x] Damage numbers coloured by damage type, with a bigger pop for crits. Done 2026-12-29: colour is the damage type (white physical, orange fire, blue ice, green poison, yellow lightning, violet arcane, red bleed); a crit has a larger, sharper font, a stronger pop and a burst of rays instead of its own red (`DamageNumberPop`, `DamageNumberEvent`).
-- [ ] Slow motion on the final kill of a mission.
+- [x] Slow motion on the final kill of a mission. Done 2026-12-29: two seconds at a fifth of the speed while the camera closes in on the last monster; the victory panel waits for it (`FinalKillMoment`).
 - [ ] Victory and defeat screens: banner, effects, loot revealed one item at a time.
 - [ ] Gold counter rolls up and its icon bounces on gain.
 - [ ] Leak feedback: the gate shakes, a red edge flash, crack marks on the gate.
@@ -200,6 +200,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Final kill follow-ups: it has no sound of its own (a low whoosh would fit), and sounds are not slowed with the picture; when a boss falls last, its chest lands on the falling body and hides part of it, which the slow motion makes easier to see; no try at night, with a gamepad or with Reduce Motion live (found 2026-12-29).
 - [ ] Damage number follow-ups: numbers pile on top of each other when a crowd is hit, worst with a Duskbinder, whose echoes add one per tied monster (damage-status.md asks for a stagger; merging hits on one monster would help too); burn, poison and bleed ticks show no number at all; hits on elites and bosses have no look of their own, which damage-status.md asks for; the companion's and the bombs' hits stay white (found 2026-12-29).
 - [ ] Skill modifier follow-ups: how much they do to difficulty is unmeasured (the progression sim has no hero damage), and two of them multiply (Multiple Projectiles with Chain hit hardest in the live check, so look there first); the price of 400 gold is a guess; only four of the 13 were seen in a mission; nothing on the HUD shows Ruthless's third blow or Arcane Surge building up; a skill that is not in an active slot keeps its modifiers, and they can only be taken out by fitting them elsewhere or by putting the skill back; no gamepad try (found 2026-12-29).
 - [ ] Map story follow-ups: the Encyclopedia's other discoveries (runes, recipes, creatures, skills) still have no page to read them on; Mission Select does not show which pages of a map are missing; the book makes no page-turning sound; no try with a real gamepad or Reduce Motion (found 2026-12-28).
