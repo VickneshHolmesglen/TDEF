@@ -356,6 +356,7 @@ func test_phase_timer_tick_updates_timer_label() -> void:
 ## either raw payload.
 func test_resources_changed_shows_the_real_accumulated_balance_not_the_raw_delta() -> void:
 	GEventBus.resources_changed.emit(50, &"mission_start_grant")
+	_hud._gold_counter.progress = 1.0  # income rolls up; spending shows at once
 	assert_str(_hud._gold_label.text).is_equal("50")
 
 	GEventBus.resources_changed.emit(-10, &"tower_placed")

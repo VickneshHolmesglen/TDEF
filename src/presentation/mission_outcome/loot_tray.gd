@@ -25,9 +25,13 @@ const POP_SECONDS: float = 0.26
 const STAGGER_SECONDS: float = 0.2
 ## A big haul speeds up so the last tile never starts later than this.
 const LONGEST_SECONDS: float = 1.8
+## The gold on its tile counts up this long.
+const GOLD_COUNT_SECONDS: float = 0.7
 
 var _ids: Array[StringName] = []
 var _landed: int = 0
+var _gold: int = 0
+var _gold_label: Label
 ## Seconds since the first tile started to pop.
 var time: float = INF:
 	set(value):
@@ -50,6 +54,8 @@ func fill(items: Dictionary[StringName, int], gold: int) -> void:
 		tile.queue_free()
 	_ids.clear()
 	_landed = 0
+	_gold = gold
+	_gold_label = null
 	var order: Array[StringName] = in_order(items)
 	var room: int = MAX_TILES - (1 if gold > 0 else 0)
 	var hidden_kinds: int = 0
@@ -58,6 +64,7 @@ func fill(items: Dictionary[StringName, int], gold: int) -> void:
 		order = order.slice(hidden_kinds)  # the commonest go uncounted, not the best
 	if gold > 0:
 		_add_tile(GOLD_ID, GOLD_ICON, gold, tr("OUTCOME_LOOT_GOLD"), false)
+		_gold_label = get_child(-1).find_child("Count", true, false)
 	if hidden_kinds > 0:
 		_add_tile(MORE_ID, null, hidden_kinds, tr("OUTCOME_LOOT_MORE"), false)
 	for item_id: StringName in order:
@@ -74,7 +81,9 @@ func get_ids() -> Array[StringName]:
 
 ## Seconds until every tile is at rest.
 func length() -> float:
-	return 0.0 if _ids.is_empty() else _stagger() * (_ids.size() - 1) + POP_SECONDS
+	if _ids.is_empty():
+		return 0.0
+	return maxf(_stagger() * (_ids.size() - 1) + POP_SECONDS, GOLD_COUNT_SECONDS if _gold > 0 else 0.0)
 
 
 ## Known items, commonest first, gear last; same rank goes by name.
@@ -104,6 +113,8 @@ func _stagger() -> float:
 
 
 func _pose() -> void:
+	if _gold_label != null:
+		_gold_label.text = str(GoldCounter.value_at(0, _gold, time / GOLD_COUNT_SECONDS))
 	for i: int in _ids.size():
 		var tile: Control = get_child(i)
 		var shown: float = StarRow.pop_scale((time - _stagger() * i) * StarRow.POP_SECONDS / POP_SECONDS)

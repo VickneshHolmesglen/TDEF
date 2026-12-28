@@ -62,6 +62,7 @@ var _ultimate_flash_tween: Tween = null
 @onready var _breach_counter_label: Label = $CombatCluster/Chrome/BreachCounterLabel
 @onready var _boss_bar_label: Label = $CombatCluster/Chrome/BossBarLabel
 @onready var _gold_label: Label = $CombatCluster/Chrome/GoldRow/GoldLabel
+var _gold_counter: GoldCounter
 ## Player-reported 2026-08-16: replaced the "wood: 5 | stone: 3" text tally
 ## with "[icon] xN" chips, one per material type, mirroring inventory_
 ## screen.gd's established icon-with-text-fallback pattern (ItemDefinition
@@ -1556,6 +1557,9 @@ func _build_right_column() -> void:
 	var gold_icon: TextureRect = _gold_label.get_parent().get_node_or_null(^"GoldIcon") as TextureRect
 	if gold_icon != null:
 		gold_icon.custom_minimum_size = Vector2(24, 24)
+	_gold_counter = GoldCounter.new()
+	_gold_counter.bind(_gold_label, gold_icon)
+	_gold_label.add_child(_gold_counter)
 
 	var gate_line := EndlessGateLine.new()  # self-subscribing, Endless and escort missions only
 	chrome.add_child(gate_line)
@@ -1715,7 +1719,7 @@ func _build_material_chip(mat_type: String, quantity: int) -> HBoxContainer:
 func _on_resources_changed(_gold: int, _source: StringName) -> void:
 	if _terminal:
 		return
-	_gold_label.text = "%d" % GMissionEconomy.get_gold_balance()
+	_gold_counter.show_balance(GMissionEconomy.get_gold_balance())
 
 
 ## AC-65: toast-only (this story's own scope note calls out "live

@@ -357,6 +357,17 @@ func test_outcome_loot_tray_shows_gold_first_and_the_best_piece_last() -> void:
 	assert_bool(tray.visible).is_true()
 
 
+func test_outcome_gold_counts_up_on_its_tile() -> void:
+	var tray: LootTray = auto_free(LootTray.new())
+	add_child(tray)
+	tray.fill({}, 340)
+	var count: Label = tray.get_child(0).find_child("Count", true, false)
+	tray.time = 0.2
+	assert_int(int(count.text)).is_between(1, 339)
+	tray.time = tray.length()
+	assert_str(count.text).is_equal("340")
+
+
 func test_outcome_loot_is_forgotten_at_the_next_launch() -> void:
 	GEventBus.item_added.emit("goblin_hide", "Material", 2)
 	_screen._on_mission_launched("the_gap", PackedStringArray(), 1)
