@@ -148,9 +148,9 @@ Sanctuary and progression
   - [x] 2. The town: click a wandering creature to pet it; a heart floats over those still waiting. Done 2026-12-28.
 - [x] Sanctuary time of day that changes as missions are completed. Done 2026-12-28: each win moves the town on through midday, evening, night and morning, with street lamps, lit windows, fireflies and mist. Spec: design/quick-specs/town-time-2026-12-28.md.
 - [x] Lore snippets per map unlocked in the Encyclopedia. Done 2026-12-28: three story pages per map (its place, its boss, the old Wardens' log), found by winning, by 3 stars and on Hard, read in a book on the new Encyclopedia tab of the Hall of Deeds. Spec: design/quick-specs/map-lore-2026-12-28.md.
-- [ ] Travelling merchant with rotating stock. Spec: design/quick-specs/travelling-merchant-2026-12-28.md
+- [x] Travelling merchant with rotating stock. Spec: design/quick-specs/travelling-merchant-2026-12-28.md
   - Slice 1 done 2026-12-28: the wagon, his visits, the stall with a bargain, and the trade.
-  - Slice 2 open: the 13 skill modifiers (`sup_mod_*`, hero-skill-build.md Rule 14, TD-hero-skill-002). They exist as items, but nothing gives them to the player and combat ignores them. Make them work, give them icons, and let him sell one per visit.
+  - Slice 2 done 2026-12-29: the 13 skill modifiers work in combat, have icons, are fitted in the Skills room, and he sells one per visit.
 
 Feel, effects and animation
 - [ ] Damage numbers coloured by damage type, with a bigger pop for crits.
@@ -200,6 +200,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Skill modifier follow-ups: how much they do to difficulty is unmeasured (the progression sim has no hero damage), and two of them multiply (Multiple Projectiles with Chain hit hardest in the live check, so look there first); the price of 400 gold is a guess; only four of the 13 were seen in a mission; nothing on the HUD shows Ruthless's third blow or Arcane Surge building up; a skill that is not in an active slot keeps its modifiers, and they can only be taken out by fitting them elsewhere or by putting the skill back; no gamepad try (found 2026-12-29).
 - [ ] Map story follow-ups: the Encyclopedia's other discoveries (runes, recipes, creatures, skills) still have no page to read them on; Mission Select does not show which pages of a map are missing; the book makes no page-turning sound; no try with a real gamepad or Reduce Motion (found 2026-12-28).
 - [ ] The twelve mission cards share four emblems (The Gap, The Duskwood and The Twinpass look the same, and so on), so the emblem does not tell maps apart; the painted country cut out around each map, as on the Encyclopedia tab, does (found 2026-12-28).
 - [ ] Time of day follow-ups: the town sounds the same at every hour (night crickets and morning birds would fit "Sanctuary town ambience" in the Queue), the rooms and Mission Select do not show the time, the Menagerie's creatures were not looked at in the town at night, and Reduce Motion was not tried live (found 2026-12-28).
