@@ -151,6 +151,8 @@ var _merchant_panel: MerchantPanel = null
 var _trophy_court: TrophyCourt = null
 ## Petting the creatures that wander the town (2026-12-28).
 var _creature_touch: TownCreatureTouch = null
+## The town's background sound and its buildings at work (2026-12-30).
+var _sounds: TownSounds = null
 ## What the Castle opens instead of a room: the achievements (2026-12-26).
 var _hall_panel: HallOfDeedsPanel = null
 ## Progress events that can raise a building's tier (spec §4).
@@ -318,6 +320,11 @@ func _build_town() -> void:
 		sig.connect(_on_town_progress_event)
 	visibility_changed.connect(_on_town_visibility_changed)
 	refresh_town(false)
+	_sounds = TownSounds.new()
+	_sounds.name = "TownSounds"
+	add_child(_sounds)
+	_sounds.setup(_town_views)
+	_sounds.set_indoors(not is_visible_in_tree())
 
 
 ## ADR-0042 dioramas pass (2026-10-12): the HD-2D town scenery, rendered in
@@ -380,6 +387,7 @@ func _on_daylight_shone(time: TownTimeResource) -> void:
 	for view: TownBuildingView in _all_views():
 		view.set_daylight(time)
 	_trophy_court.get_statues().set_daylight(time)
+	_sounds.set_time(time)
 
 
 ## Re-scores every building. With `animate`, a building whose tier rose plays
@@ -455,6 +463,7 @@ func _on_town_progress_event(_a: Variant = null, _b: Variant = null, _c: Variant
 
 
 func _on_town_visibility_changed() -> void:
+	_sounds.set_indoors(not is_visible_in_tree())
 	if is_visible_in_tree():
 		refresh_town()
 		return
@@ -640,6 +649,10 @@ func get_trophy_court() -> TrophyCourt:
 
 func get_creature_touch() -> TownCreatureTouch:
 	return _creature_touch
+
+
+func get_sounds() -> TownSounds:
+	return _sounds
 
 
 func get_hall_panel() -> HallOfDeedsPanel:
