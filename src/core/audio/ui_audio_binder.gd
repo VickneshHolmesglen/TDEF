@@ -51,6 +51,15 @@ static func cue_for(kind: Variant) -> StringName:
 	return CUE_CLICK
 
 
+## True for input that would press a focused or pointed-at button: a left click, or the accept key
+## or gamepad button (a held key's repeats don't count).
+static func is_press(event: InputEvent) -> bool:
+	var mb: InputEventMouseButton = event as InputEventMouseButton
+	if mb != null:
+		return mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT
+	return event.is_action_pressed(&"ui_accept")
+
+
 ## `dispatch` has signature `(cue: StringName)`. Hooks every button already in
 ## `tree.root` and every one that enters later.
 func setup(dispatch: Callable, tree: SceneTree) -> void:
@@ -104,8 +113,7 @@ func _on_pressed(button: BaseButton) -> void:
 func _on_gui_input(event: InputEvent, button: BaseButton) -> void:
 	if not button.disabled:
 		return
-	var mb: InputEventMouseButton = event as InputEventMouseButton
-	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and _dispatch.is_valid():
+	if is_press(event) and _dispatch.is_valid():
 		_dispatch.call(CUE_DENIED)
 
 

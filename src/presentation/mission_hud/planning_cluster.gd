@@ -95,6 +95,8 @@ const NEW_TAG_COLOR: Color = Color(1.0, 0.85, 0.35)
 const TILE_BG_NORMAL: Color = Color(0.13, 0.14, 0.17, 0.96)
 const TILE_BG_HOVER: Color = Color(0.20, 0.22, 0.27, 0.98)
 const TILE_BG_PRESSED: Color = Color(0.09, 0.10, 0.12, 0.98)
+## Frame round the tile whose tower or trap is being placed.
+const TILE_SELECTED_BORDER := Color(0.95, 0.78, 0.36)
 const TILE_BG_DISABLED: Color = Color(0.13, 0.14, 0.17, 0.7)
 ## Grid Placement Cursor (design/ux/interaction-patterns.md's own pattern) --
 ## a single footprint-sized rect that follows the mouse while a blueprint is
@@ -160,7 +162,6 @@ var _build_button_group := ButtonGroup.new()
 ## deduction currently confirm a successful placement).
 const PLACEMENT_PULSE_SCALE: float = 1.2
 const PLACEMENT_PULSE_DURATION: float = 0.2
-var _placement_pulse_tween: Tween = null
 
 ## MonsterResource.tier index -> display bucket name (matches MissionHud's
 ## BOSS_TIER=2 comment: 0=STANDARD 1=ELITE 2=BOSS). Fixed engine-side vocabulary,
@@ -1074,9 +1075,6 @@ func _build_tower_list() -> void:
 		button.focus_mode = Control.FOCUS_ALL
 		button.toggle_mode = true
 		button.button_group = _build_button_group
-		# Runs its own placement pulse on scale (_on_tower_placed) -- keep the global hover/press
-		# feedback off it so the two tweens never fight over the same property.
-		button.set_meta(ButtonFeedbackBinder.META_KEY, ButtonFeedbackBinder.KIND_NONE)
 		button.pressed.connect(_on_tower_button_pressed.bind(blueprint_id))
 		if is_new.call(blueprint_id):
 			button.add_child(_new_tag())
@@ -1114,7 +1112,6 @@ func _build_trap_tiles() -> void:
 		button.focus_mode = Control.FOCUS_ALL
 		button.toggle_mode = true
 		button.button_group = _build_button_group
-		button.set_meta(ButtonFeedbackBinder.META_KEY, ButtonFeedbackBinder.KIND_NONE)
 		var face := Control.new()
 		face.name = "TrapFace"
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1213,13 +1210,18 @@ func _on_trap_selected(kind: StringName) -> void:
 ## comment) so each tile reads clearly against the busy rock-textured
 ## mission backdrop instead of blending into it under the default theme.
 func _apply_tile_style(button: Button) -> void:
-	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+	# hover_pressed too: without it a chosen tile under the cursor takes the theme's padded button
+	# skin, which shrinks the tower picture to a speck.
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
 		var style := StyleBoxFlat.new()
 		match state:
 			&"hover":
 				style.bg_color = TILE_BG_HOVER
-			&"pressed":
+			&"pressed", &"hover_pressed":
 				style.bg_color = TILE_BG_PRESSED
+				style.border_color = TILE_SELECTED_BORDER
+				style.set_border_width_all(2)
+				style.set_content_margin_all(0.0)
 			&"disabled":
 				style.bg_color = TILE_BG_DISABLED
 			_:
@@ -1354,13 +1356,7 @@ func _on_tower_placed(_payload: TowerPlacedEvent) -> void:
 	var button: Button = _build_buttons.get(_preview_blueprint_id)
 	if button == null:
 		return
-	if _placement_pulse_tween != null and _placement_pulse_tween.is_valid():
-		_placement_pulse_tween.kill()
-	button.pivot_offset = button.size * 0.5
-	button.scale = Vector2.ONE
-	_placement_pulse_tween = create_tween()
-	_placement_pulse_tween.tween_property(button, "scale", Vector2.ONE * PLACEMENT_PULSE_SCALE, PLACEMENT_PULSE_DURATION * 0.5)
-	_placement_pulse_tween.tween_property(button, "scale", Vector2.ONE, PLACEMENT_PULSE_DURATION * 0.5)
+	ButtonFeedbackBinder.pop(button, PLACEMENT_PULSE_SCALE, PLACEMENT_PULSE_DURATION)
 
 
 ## Re-checks every row's affordability whenever gold changes (SCOUT/

@@ -103,6 +103,20 @@ func test_disabled_left_press_denies_once() -> void:
 	assert_array(played).is_equal([&"ui_denied"])
 
 
+func test_disabled_accept_key_denies_once_and_ignores_repeats() -> void:
+	_make_binder()
+	var b: Button = auto_free(_button())
+	add_child(b)
+	b.disabled = true
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.pressed = true
+	_binder._on_gui_input(key, b)
+	key.echo = true
+	_binder._on_gui_input(key, b)
+	assert_array(played).is_equal([&"ui_denied"])
+
+
 func test_enabled_no_denial() -> void:
 	_make_binder()
 	var b: Button = auto_free(_button())

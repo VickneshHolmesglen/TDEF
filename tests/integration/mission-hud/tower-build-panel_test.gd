@@ -71,6 +71,21 @@ func test_build_list_has_one_entry_per_real_blueprint() -> void:
 	assert_bool(build_buttons.has(&"frostbolt_turret")).is_true()
 
 
+## A tile gives press feedback, pops when its tower is placed, and keeps its picture at full size
+## while it is chosen and still under the cursor.
+func test_build_tile_reacts_to_presses_and_placement() -> void:
+	var button: Button = _cluster()._build_buttons[&"archer"]
+	assert_bool(button.has_meta(ButtonFeedbackBinder.META_KEY)).is_false()
+	assert_vector(button.get_theme_stylebox(&"hover_pressed").get_minimum_size()).is_equal(button.get_theme_stylebox(&"normal").get_minimum_size())
+
+	# Placing the last tower the gold covers disables its tile; it pops all the same.
+	button.disabled = true
+	_cluster()._preview_blueprint_id = &"archer"
+	_cluster()._on_tower_placed(null)
+	await await_millis(80)
+	assert_float(button.scale.x).is_greater(1.02)
+
+
 ## Tiles are icon-only (2026-08-11 redesign) — details live in tooltip_text,
 ## shown on hover, not in the button's own always-visible text.
 func test_entry_tooltip_contains_display_name_and_cost() -> void:
