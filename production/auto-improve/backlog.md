@@ -200,6 +200,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] `damage_number_pop_test.gd` `test_number_overshoots_then_settles_then_frees_itself` failed once in a full folder run and passed 3 of 3 alone: it samples the scale once at the peak, so a slow frame can miss it. Sample the largest scale over several frames instead (found 2026-12-30).
 - [ ] Rain follow-ups: only The Coilmarsh has it; the ground looks as dry as before (no puddles or darker road); water that rises during a mission has no rings; no splashes on towers, monsters or the hero; the rain sound has not been listened to; no try at night or with a full crowd on screen (found 2026-12-30).
 - [ ] Monster dust follow-ups: the clouds are still pale on the lightest roads (The Foothills); a map without 3D scenery has none; it rises the same in fog as in the dry; no try with a full crowd on screen, at night or with Reduce Motion live (found 2026-12-29).
 - [ ] Leak feedback follow-ups: a mission resumed from its checkpoint starts with a whole gate again; on the right-hand edge the gatehouse is seen from the side, so its doors and the loose one are hard to see; the splinters are wood although it is mostly stone; on The Gap a gate in the top rows is cut off by the screen's edge; Endless only plays a leak's ordinary breach sound, not the gate's (`gate_struck`); no try with Reduce Motion live (found 2026-12-29).
