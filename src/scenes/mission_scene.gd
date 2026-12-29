@@ -259,6 +259,10 @@ func _ready() -> void:
 	final_kill.name = "FinalKillMoment"
 	final_kill.setup(impact, boss_entrance)
 	_gameplay_root.add_child(final_kill)
+	var wave_pressure := WavePressure.new()
+	wave_pressure.name = "WavePressure"
+	wave_pressure.monster_manager = _monster_manager
+	_gameplay_root.add_child(wave_pressure)
 	hero_feedback.set_impact(impact)
 	_gameplay_root.add_child(hero_feedback)
 	# Gridless ranges (option C, ADR-0005 amendment 2026-11-04): range, splash,

@@ -88,6 +88,11 @@ signal endless_record_broken(mission_id: String, waves: int)
 ## Key subscribers: Mission HUD, Audio.
 signal wave_countdown_warning(seconds_remaining: int)
 
+## How hard the monsters on the road press right now, 0..1 (crowd, tiers, nearness
+## to the gate). A few times a second while it changes; 0 when the mission closes.
+## Emitted by WavePressure. Key subscribers: Audio (battle music layers).
+signal wave_pressure_changed(pressure: float)
+
 ## Every second during Scout Phase and Intermission.
 ## Key subscribers: Mission HUD.
 signal phase_timer_tick(phase: String, seconds_remaining: float)

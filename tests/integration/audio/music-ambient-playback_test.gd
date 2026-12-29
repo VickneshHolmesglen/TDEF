@@ -201,3 +201,76 @@ func test_streams_are_made_loopable() -> void:
 	var wav: AudioStreamWAV = map.contemplative as AudioStreamWAV
 	assert_int(wav.loop_mode).is_equal(AudioStreamWAV.LOOP_FORWARD)
 	assert_int(wav.loop_end).is_equal(4410)
+
+
+# --- Battle layers (2026-12-30) ---------------------------------------------
+
+func _start_wave_with_layers() -> void:
+	var map: MusicAmbientMap = _fixture_map()
+	map.urgent_drums = _fixture_stream()
+	map.urgent_fury = _fixture_stream()
+	_controller.set_stream_map(map)
+	_phase("SCOUT", "WAVE_ACTIVE")
+	_controller.advance_time(1.0)
+
+
+func _layer_db(layer: int) -> float:
+	var battle: AudioStreamSynchronized = _controller.get_stem_player(S.URGENT).stream as AudioStreamSynchronized
+	return battle.get_sync_stream_volume(layer + 1)
+
+
+func test_wave_opens_without_layers_then_drums_then_fury() -> void:
+	_start_wave_with_layers()
+	assert_float(_controller.get_layer_level(0)).is_equal(0.0)
+	assert_float(_layer_db(0)).is_less(-60.0)
+	GEventBus.wave_pressure_changed.emit(0.4)
+	_controller.advance_time(2.0)
+	assert_float(_controller.get_layer_level(0)).is_equal_approx(1.0, 0.001)
+	assert_float(_controller.get_layer_level(1)).is_equal(0.0)
+	assert_float(_layer_db(0)).is_equal_approx(0.0, 0.01)
+	assert_float(_layer_db(1)).is_less(-60.0)
+	GEventBus.wave_pressure_changed.emit(1.0)
+	_controller.advance_time(2.0)
+	assert_float(_controller.get_layer_level(1)).is_equal_approx(1.0, 0.001)
+	assert_float(_layer_db(1)).is_equal_approx(0.0, 0.01)
+
+
+func test_layers_swell_faster_than_they_sink() -> void:
+	_start_wave_with_layers()
+	GEventBus.wave_pressure_changed.emit(1.0)
+	_controller.advance_time(1.0)
+	assert_float(_controller.get_layer_level(0)).is_equal_approx(0.5, 0.001)
+	_controller.advance_time(1.0)
+	GEventBus.wave_pressure_changed.emit(0.0)
+	_controller.advance_time(1.0)
+	assert_float(_controller.get_layer_level(0)).is_equal_approx(5.0 / 6.0, 0.001)
+
+
+func test_next_wave_builds_up_from_nothing_and_pressure_outside_a_wave_is_ignored() -> void:
+	_start_wave_with_layers()
+	GEventBus.wave_pressure_changed.emit(1.0)
+	_controller.advance_time(2.0)
+	_phase("WAVE_ACTIVE", "INTERMISSION")
+	_controller.advance_time(0.5)  # past the 0.4 s duck
+	assert_bool(_controller.is_stem_playing(S.URGENT)).is_false()
+	assert_float(_controller.get_layer_level(0)).is_equal(0.0)
+	assert_float(_layer_db(0)).is_less(-60.0)
+	_controller.advance_time(2.0)
+	assert_float(_controller.get_layer_level(0)).is_equal(0.0)
+
+
+func test_layers_hold_while_paused() -> void:
+	_start_wave_with_layers()
+	GEventBus.wave_pressure_changed.emit(1.0)
+	_controller.freeze_transition()
+	_controller.advance_time(2.0)
+	assert_float(_controller.get_layer_level(0)).is_equal(0.0)
+
+
+func test_map_without_layers_plays_the_plain_stem() -> void:
+	var map: MusicAmbientMap = _fixture_map()
+	_controller.set_stream_map(map)
+	_phase("SCOUT", "WAVE_ACTIVE")
+	GEventBus.wave_pressure_changed.emit(1.0)
+	_controller.advance_time(1.0)
+	assert_object(_controller.get_stem_player(S.URGENT).stream).is_same(map.urgent)
