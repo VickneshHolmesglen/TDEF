@@ -1545,3 +1545,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 20faf66f
 - Follow-ups: Found: listen to the layers; the calm and between-waves music have none; every map shares one battle track.
+
+## 2026-12-30 07:08 done — Every tower family has its own firing sound
+- Item: Queue, Audio: "A distinct firing sound per tower family". The Hero respawn item above it is still `needs-user`.
+- Change: towers made no sound when they fired; the only tower sound was the hit. Now each shot sounds as it leaves the tower, in 13 families with three takes each: arrow, cannon, siege, fire, frost, lightning, poison, arcane, axe, spirit, spore, ray and shadow. All are synthesized, no samples. Files: audio_cue_dispatcher.gd, voice_limiter.gd, tower_placed_event.gd (now carries tier and element), tower_system.gd, synth_tower_shots.py, 39 wavs, 13 cue files, SOURCES.md, two GDDs.
+- Design calls: the family follows the look of the shot, so the Trebuchet and Railgun sound like siege guns. Shots have their own four voices and four extra players, so they don't take the hits' and deaths' places. Towers of one family firing within 90 ms make one sound. Farther from the hero is quieter, like the hits. The boss towers that fire no shot (maul, boulder, tongue and so on) keep the sounds they had.
+- Proof: import pass run. 5 new test cases; one checks that every shipped tower that fires a shot has a family and a sound. Five affected test folders (642 cases): 0 failures. Muted headless fight on The Gap with 12 driver-placed towers and driver-spawned brutes: 103 shots, all eight families present were played, and the recorded sound effects did not clip.
+- Not checked: nobody has listened to them. I balanced them by measured loudness and looked at their spectrograms, but taste and balance need your ears. No windowed run, since nothing on screen changed; the axe, spirit, spore, ray and shadow sounds are covered by tests only.
+- **Before you listen:** all four volume sliders in your real profile are at 0, so the game is silent until you turn them up.
+- Real saves: identical to the backup. Two early trial runs used the real profile by mistake (my test-folder switch was in the wrong place); no save or settings file changed. The final run used the test folder. Drivers deleted.
+- Commit: f9fd3125
+- Follow-ups: Found: listen to the sounds; support pulses and hatching moths are silent; the known "freed monster" script error in the dust and ripple effects showed up 10 times in this ordinary fight, so it deserves fixing soon.
