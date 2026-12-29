@@ -1524,3 +1524,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 9f0e2f06
 - Follow-ups: Found: checkboxes and skill tiles cast by key don't move. Noted in the Queue that game speed 1x/2x/3x and most of the UI sound set already exist.
+
+## 2026-12-30 06:28 done — The camera punches in when a boss falls
+- Item: Queue, Feel, effects and animation: "Camera zoom punch on a boss kill". The Hero respawn item above it is still `needs-user`.
+- Change: a boss kill only shook the screen and froze it briefly, unless it won the mission. Now the view also snaps 15 % closer in 0.06 s, stays there for the freeze and settles back in half a second. The boss keeps its place on the screen while the map grows around it. Files: boss_entrance_camera.gd (it already owned the camera's position and zoom), planning_cluster.gd.
+- Found on the way and fixed: the route line, blocked-cell marks and boss-lane mark were fixed to the screen, so they slid off the road whenever the camera moved. A boss kill that ends a wave would have shown it, because the route line comes back at that moment.
+- Design calls: a look only. Bosses only, not elites or captains. The punch lies on top of a running pan, so the winning kill has both, in either order. A boss that is swept away or reaches the gate gives none. It runs in real time at any game speed, and Reduce Motion skips it.
+- Proof: 8 new test cases (7 for the punch, 1 for the route line). The unit visual_presentation folder, the mission-hud folder and both mission-scene integration folders run on the final code (574 cases): 0 failures, after one wrong expectation in the new route test was corrected. No import pass: no new class, string or asset. Live and silent in a real window at 1280x720 on The Gap: a driver spawned the Goblin Warlord and killed it through the damage signal, once as an ordinary kill and once with the winning phase change faked at the moment of death. The camera values went 0.94 to 1.08 and back, and 0.94 to 1.41, 1.31 and back; both ended exactly on the fitted view. The screenshots show the snap, the close-up and the route line on the road. No script errors in the final runs, only the known note at exit.
+- Not checked: a mission really won by a boss kill, a boss kill that ends a wave in real play, Reduce Motion live (tests cover it), other maps, the night.
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: 86d6c5ef
+- Follow-ups: Found: damage numbers don't follow the camera, and two effects can stop with a script error when a freed monster is still in the list.
