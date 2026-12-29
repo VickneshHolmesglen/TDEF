@@ -1535,3 +1535,13 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 86d6c5ef
 - Follow-ups: Found: damage numbers don't follow the camera, and two effects can stop with a script error when a freed monster is still in the list.
+
+## 2026-12-30 06:58 done — Battle music that builds with the wave
+- Item: Queue, Audio: "Music that layers up with wave pressure".
+- Change: the battle music was one loop at one strength. Two new layers now join it: war drums first, then a "fury" layer (toms, snare, low strings, cymbal swells). Both are synthesized to the track's own 160 BPM and length, and the strings play the root of the chord in each bar. A new `WavePressure` node measures the danger from 0 to 1 and sends it on a new event, and the music controller fades the layers. New: wave_pressure.gd, synth_battle_layers.py, urgent_drums.ogg, urgent_fury.ogg. Also touched: music_ambient_controller.gd, music_ambient_map.gd and .tres, event_bus.gd, mission_scene.gd, SOURCES.md, two GDDs.
+- Design calls: sound only, no gameplay change. Pressure counts living monsters by tier (1 / 3 / 10, the steps a leak costs in Two Gates), more near the gate. The start of each wave rises to 0.3 on the last one, so the music also builds over a mission. Layers swell in 2 seconds and sink in 6, and every wave starts without them.
+- Proof: import pass run. 13 new test cases (7 for the pressure, 5 for the layers, 1 for the layer lengths). Six affected test folders run on the final code (933 cases): 0 failures. Muted headless runs of The Gap, The Foothills and The Twinpass, with archers placed by a driver: my first scale never brought the layers in, because the road holds far fewer monsters than I had guessed, so it was retuned from those runs. Now waves 1 and 2 are nearly bare, drums come in from the middle of a mission and the fury mostly on the last wave. The game's own music output was recorded during The Foothills' boss wave and compared with the three files: exactly the music plus the drums, then the fury from the boss on, all in step. Played through three loops, the layers stayed within one sample of the music.
+- Not checked: nobody has listened to it. That needs your ears, both for taste and for how loud it sits under the sound effects. No windowed run or screenshot, since nothing on screen changed; no try in Endless, at night or in Two Gates. At 100 % music volume the loudest moments may clip slightly.
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: 20faf66f
+- Follow-ups: Found: listen to the layers; the calm and between-waves music have none; every map shares one battle track.

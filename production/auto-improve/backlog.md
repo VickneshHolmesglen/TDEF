@@ -168,7 +168,7 @@ Feel, effects and animation
 - [x] Camera zoom punch on a boss kill. Done 2026-12-30: the view snaps 15 % closer on the spot where the boss fell, stays there while the kill freezes the game, and settles back in half a second. On the winning kill it runs into the existing close-up. Reduce Motion skips it (`BossEntranceCamera.punch`). The route line, blocked-cell marks and boss-lane mark now follow any camera move (`PlanningCluster._lay_out_on_map`).
 
 Audio
-- [ ] Music that layers up with wave pressure.
+- [x] Music that layers up with wave pressure. Done 2026-12-30: war drums, then toms, snare, low strings and cymbals join the battle music, locked to its beat. They follow how many monsters are on the road, how big they are and how near the gate; later waves start higher (`WavePressure`, `wave_pressure_changed`, `tools/audio/synth_battle_layers.py`).
 - [ ] A distinct firing sound per tower family.
 - [ ] UI sound set: hover, confirm, cancel, error. (Note 2026-12-30: confirm, cancel and error already play through `UiAudioBinder`; only hover is missing.)
 - [ ] Ambient sound loop per map.
@@ -200,6 +200,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Battle music follow-ups: nobody has listened to the two new layers yet (levels, taste, whether the strings suit the track); only the battle track has layers, not the calm or between-waves music; every map shares the same track; at 100 % music volume the loudest moments may clip slightly (at the default 80 % they do not) (found 2026-12-30).
 - [ ] Boss kill punch follow-ups: damage numbers and toasts placed on the map stay where they were on the screen while the camera moves, so in the winning close-up the last hit's number drifts off the boss; the placement ghost only catches up on the next mouse move; captains get no punch (found 2026-12-30).
 - [ ] `MonsterDustTrails._follow_monsters` and `WadingRipples._follow_waders` loop with a typed variable over `active_monsters`, which stops with a script error ("previously freed instance") if a freed monster is still in the list. Seen only when a test driver killed a boss outside a wave with `_apply_status_damage`. From reading the code it may also happen for one frame in play, when a reaction kills between two monster ticks; not reproduced. Fix: loop untyped, then check `is_instance_valid` (found 2026-12-30).
 - [ ] Button feedback follow-ups: checkboxes and toggle switches still only click; casting a skill with its key does not move its HUD tile; in the last live check the Ready button, dialogs and a gamepad were not tried (found 2026-12-30).
