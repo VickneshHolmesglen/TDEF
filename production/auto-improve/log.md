@@ -1474,3 +1474,13 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 95c87336
 - Follow-ups: Found: the ground does not look wet, rising water has no rings, no splashes on towers or bodies, and the damage number test that depends on timing.
+
+## 2026-12-30 05:21 done — Rings on the water round whoever wades
+- Item: Queue, Feel, effects and animation: "Ripples where monsters and the hero wade". The Hero respawn item above it is still `needs-user`.
+- Change: monsters, the hero and a companion on foot now leave rings on the water in rivers, fords and floods. A moving body leaves a row of them that reads as a wake, one that stands still sends out a faint ring now and then, and stepping in makes a bigger one. Sprinting and rolling through water no longer raise dust. New: wading_ripples.gd, wading_ripple.gdshader. Also touched: mission_scene.gd, monster_entity.gd, companion_view.gd, monster_dust_trails.gd, hero_sprint_dust.gd, hero_roll_dust.gd.
+- Design calls: a look only, wading slows as it did before. Rings are sized to the body. No rings from monsters that fly, burrow, hide or fall. River banks cut the rings off; in a flood, which lies on top of the road, a ring stops short of the nearest dry cell. The rings take the map's light, so they dim at night. At most 256 show at once, in one MultiMesh. Reduce Motion keeps them, as it keeps the rain's rings.
+- Proof: import pass run. 8 new test cases (7 for the rings, 1 in a real mission) and one more check in the sprint test. Six affected test folders run on the final code (1,314 cases): 0 failures. Live and silent in a real window at 1280x720, with 7 to 8 monsters spawned and the hero moved by the driver: The Mirefen's ford (once with its boss) and its flood, The Coilmarsh in the rain, and The Coilmarsh at night with Reduce Motion on. The screenshots show the wake behind the hero and the monsters, and rings ending at the banks and at the flood's edge. 37 to 47 fps while saving screenshots; one run with the rings hidden showed 46. No script or shader errors, only the known notes at exit.
+- Not checked: a companion, sprinting and rolling were not seen live (a test covers the sprint dust); a full crowd's cost on frame rate; The Foothills was started, but its layout had no ford.
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: 14337e3b
+- Follow-ups: Found: no splash sound, no flying drops, and no rings from the scenery animals or the caravan.
