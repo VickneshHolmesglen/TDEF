@@ -162,7 +162,7 @@ Feel, effects and animation
 - [x] Rain splashes and ripples on water. Done 2026-12-30: no map had rain, so The Coilmarsh now does: slanting streaks, splashes where drops land, rings spreading on the river and a rain sound (`weather = "rain"` in a scenery profile, `RainSplashes`, `painted_water.gdshader`).
 - [x] Ripples where monsters and the hero wade. Done 2026-12-30: rings on rivers, fords and floods round every wading monster, the hero and a companion on foot; a row of them behind a moving body reads as a wake (`WadingRipples`, `wading_ripple.gdshader`). The hero's sprint and roll raise no dust in water any more.
 - [x] Tower idle details: flags flutter, crystals spin. Done 2026-12-30: the veteran pennant and the banners on rally towers wave in the wind, and the stones on Arcane, Frost and Firestorm towers hover, turn and bob with visible faces (`Gem0`.. pivots and `flutter()` in `tower_kit.py`, `painted_tower_cloth.gdshader`).
-- [ ] Projectile shadows and fading scorch marks where shots land.
+- [x] Projectile shadows and fading scorch marks where shots land. Done 2026-12-30: a shadow runs along under arrows, balls and axes and a pool of light under glowing shots; cannon and siege shot leave holes, fire, lightning and arcane burns, ice a frost star, poison a puddle, for seven seconds (`ShotMarks`, `shot_mark.gdshader`).
 - [ ] Hero skill effects upgrade: fireball trail, frost nova shatter ring, branching chain lightning.
 - [ ] Button press feedback: scale bounce and click sound.
 - [ ] Camera zoom punch on a boss kill.
@@ -200,6 +200,8 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Shot mark follow-ups: the hero's skills, his crossbow bolts and the Rockslide's boulder leave no marks, and his bomb still draws its own older scorch (it could use `ShotMarks.add_mark`); a shot into water makes no splash or ring; not looked at live with Reduce Motion or on hills (found 2026-12-30).
+- [ ] When a tower fires, `TowerInstance` still draws its old 2D weapon glow (`WEAPON_GLOW_RADIUS`), a flat round blob (grey on the archer tower) that sits on the roof or the side of the 3D tower, not at its weapon. Move it to the muzzle or drop it for 3D towers (found 2026-12-30).
 - [ ] Tower idle follow-ups: the frost tower's cowl and nozzles are still a flat white glare, so its shards stand out least; the cloth on the Headsman tower, the storm tower's sail and the gatehouse's flags do not move; the candle flame on standard and barrier towers does not flicker; no try in a wave with towers firing, nor in the Inventory's rotating preview (found 2026-12-30).
 - [ ] Wading follow-ups: silent (a light splash per step would fit); no drops fly up when a body steps in or the hero rolls through; frogs, ducks and other scenery animals make no rings; the caravan makes none if its way crosses a ford; a walking companion and the hero's roll were not looked at live (found 2026-12-30).
 - [ ] `damage_number_pop_test.gd` `test_number_overshoots_then_settles_then_frees_itself` failed once in a full folder run and passed 3 of 3 alone: it samples the scale once at the peak, so a slow frame can miss it. Sample the largest scale over several frames instead (found 2026-12-30).
