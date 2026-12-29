@@ -164,19 +164,19 @@ Feel, effects and animation
 - [x] Tower idle details: flags flutter, crystals spin. Done 2026-12-30: the veteran pennant and the banners on rally towers wave in the wind, and the stones on Arcane, Frost and Firestorm towers hover, turn and bob with visible faces (`Gem0`.. pivots and `flutter()` in `tower_kit.py`, `painted_tower_cloth.gdshader`).
 - [x] Projectile shadows and fading scorch marks where shots land. Done 2026-12-30: a shadow runs along under arrows, balls and axes and a pool of light under glowing shots; cannon and siege shot leave holes, fire, lightning and arcane burns, ice a frost star, poison a puddle, for seven seconds (`ShotMarks`, `shot_mark.gdshader`).
 - [x] Hero skill effects upgrade: fireball trail, frost nova shatter ring, branching chain lightning. Done 2026-12-30: Firestorm and Explosive Shot fly from the hero's hand with a trail and Meteor Call falls from the sky (`falls_from_sky`), Absolute Zero grows a wave of ice crystals that shatters, lightning forks for the hero and for chaining towers, and these skills mark the ground (`HeroSkillEffect`, `ChainLightningVfx.forks`).
-- [ ] Button press feedback: scale bounce and click sound.
+- [x] Button press feedback: scale bounce and click sound. Done 2026-12-30: click sounds and a hover/press scale had been there since October (`UiAudioBinder`, `ButtonFeedbackBinder`), but the bounce was under 1 % and build tiles were left out. Buttons now dip to 92 % and spring to 112 % (capped in pixels), build and trap tiles too, blocked buttons shake, and it all runs in real time at any game speed.
 - [ ] Camera zoom punch on a boss kill.
 
 Audio
 - [ ] Music that layers up with wave pressure.
 - [ ] A distinct firing sound per tower family.
-- [ ] UI sound set: hover, confirm, cancel, error.
+- [ ] UI sound set: hover, confirm, cancel, error. (Note 2026-12-30: confirm, cancel and error already play through `UiAudioBinder`; only hover is missing.)
 - [ ] Ambient sound loop per map.
 - [ ] Sanctuary town ambience and building sounds.
 - [ ] Tension cue when the gate is low.
 
 Controls, comfort and accessibility
-- [ ] Game speed 1x / 2x / 3x.
+- [ ] Game speed 1x / 2x / 3x. (Note 2026-12-30: `GameSpeed` and the HUD's speed button already do this and were seen working; confirm and tick.)
 - [ ] Build while paused; auto-start next wave toggle.
 - [ ] Hotkeys for towers and skills, shown on their buttons.
 - [ ] First-mission tutorial with contextual tips.
@@ -200,6 +200,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Button feedback follow-ups: checkboxes and toggle switches still only click; casting a skill with its key does not move its HUD tile; in the last live check the Ready button, dialogs and a gamepad were not tried (found 2026-12-30).
 - [ ] Hero skill effect follow-ups: at night the darkness lies over skill effects, so a meteor outside the light circles is hardly seen and lights nothing up; Frostbolt and the other straight shots kept their plain look; damage numbers appear up to 0.3 s before a fireball or meteor lands; the frost mark looks pinkish in warm light; no sound of its own for the landing or the shatter; the towers' forked lightning was not looked at live (found 2026-12-30).
 - [ ] Shot mark follow-ups: the hero's crossbow bolts and the Rockslide's boulder leave no marks (his skills do since 2026-12-30), and his bomb still draws its own older scorch (it could use `ShotMarks.add_mark`); a shot into water makes no splash or ring; not looked at live with Reduce Motion or on hills (found 2026-12-30).
 - [ ] When a tower fires, `TowerInstance` still draws its old 2D weapon glow (`WEAPON_GLOW_RADIUS`), a flat round blob (grey on the archer tower) that sits on the roof or the side of the 3D tower, not at its weapon. Move it to the muzzle or drop it for 3D towers (found 2026-12-30).

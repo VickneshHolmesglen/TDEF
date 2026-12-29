@@ -1514,3 +1514,13 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 7240cba3
 - Follow-ups: Found: the night's darkness lies over skill effects, Frostbolt and other straight shots kept their plain look, damage numbers come just before a ball lands, and nothing sounds at the landing or the shatter.
+
+## 2026-12-30 06:19 done — Buttons that spring back, and shake when blocked
+- Item: Queue, Feel, effects and animation: "Button press feedback: scale bounce and click sound". The Hero respawn item above it is still `needs-user`.
+- Change: most of this existed since October: every button had a click sound, a hover size and a press dip. Measured live with real clicks, the bounce was at most 1 % of the button's size, tower and trap tiles did not react, a blocked button only made a sound, and a click during slow motion showed almost nothing. Now a button dips to 92 %, springs to 112 % (less on wide ones) and settles; tower and trap tiles do the same; a blocked button shakes. The chosen tower tile no longer shrinks its picture to a speck while the cursor is on it, and has a gold frame. Files: button_feedback_binder.gd, ui_audio_binder.gd, planning_cluster.gd.
+- Design calls: the feedback runs in real time, so game speed, slow motion and pausing don't change it. Even the shortest tap shows the full dip. Letting go away from a button gives no bounce. The blocked sound and shake now also answer the accept key and gamepad button, not just the mouse. The pop of a tile when its tower is placed goes through the same code, so Reduce Motion now turns it off too, along with the bounce and the shake.
+- Proof: 9 new test cases (7 for the feedback, 1 for the sound, 1 for the build tiles). Four affected test folders run on the final code (754 cases): 0 failures. Live and silent in a real window at 1280x720 with clicks sent by a driver, before and after: Main Menu, the speed button at 1x, 2x, 3x and in slow motion, a tower tile, the blocked Ultimate button, and the pause menu. The speed button gave the same bounce at every speed; the screenshots show the tile's dip and gold frame and the shake. No script errors, only a known note at exit.
+- Not checked: a gamepad, Reduce Motion live (tests cover it), dialogs, and the click sounds by ear.
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: 9f0e2f06
+- Follow-ups: Found: checkboxes and skill tiles cast by key don't move. Noted in the Queue that game speed 1x/2x/3x and most of the UI sound set already exist.
