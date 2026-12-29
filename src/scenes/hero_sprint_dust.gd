@@ -4,7 +4,8 @@ extends Node2D
 ## Sprint (2026-12-24): small dust clouds kicked up behind the sprinting hero,
 ## one per stretch of ground covered. Placed by MissionScene when a sprint
 ## starts; stop() ends it and it frees itself once the last cloud has faded.
-## Reduce Motion: clouds don't drift.
+## No clouds from water (WadingRipples shows rings there). Reduce Motion: clouds
+## don't drift.
 
 const PUFF_SPACING_PX: float = 30.0
 const PUFF_LIFE_SECONDS: float = 0.5
@@ -14,6 +15,7 @@ const PUFF_DRIFT_PX: float = 14.0
 const STEP_OFFSET_PX: float = 4.0
 
 var _feet: Callable = Callable()
+var _in_water: Callable = Callable()
 var _last_drop: Vector2 = Vector2.ZERO
 var _stopped: bool = false
 var _steps: int = 0
@@ -23,9 +25,11 @@ var _puffs: Array[Dictionary] = []
 
 
 ## Starts the trail. feet: () -> Vector2, where the hero's feet are drawn now.
-## Example: fx.setup(_hero_feet_on_screen)
-func setup(feet: Callable) -> void:
+## in_water: () -> bool, whether he wades.
+## Example: fx.setup(_hero_feet_on_screen, _is_hero_wading)
+func setup(feet: Callable, in_water: Callable) -> void:
 	_feet = feet
+	_in_water = in_water
 	_last_drop = _feet.call() as Vector2
 	z_index = 2
 
@@ -56,6 +60,8 @@ func _follow(at: Vector2) -> void:
 	if moved.length() < PUFF_SPACING_PX:
 		return
 	_last_drop = at
+	if _in_water.call():
+		return
 	_steps += 1
 	var direction: Vector2 = moved.normalized()
 	var side: Vector2 = direction.orthogonal() * (1.0 if _steps % 2 == 0 else -1.0)

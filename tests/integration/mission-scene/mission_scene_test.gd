@@ -220,3 +220,18 @@ func test_a_running_monster_raises_dust_and_the_next_map_starts_without() -> voi
 	_scene._build_scenery(GGrid.get_grid_cols(), GGrid.get_grid_rows(), 64.0)
 	assert_object(_scene._monster_dust).is_same(dust)
 	assert_int(dust.get_puff_count()).is_equal(0)
+
+
+func test_the_wading_hero_makes_rings_and_no_dust() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect.confirm_launch()
+	var ripples: WadingRipples = _scene._wading_ripples
+	ripples._process(0.1)
+	assert_int(ripples.get_ring_count()).is_equal(0)
+	var flood: Array[Vector2i] = [GGrid.world_to_cell(_scene._hero.global_position)]
+	GGrid.set_flooded_cells(flood)
+	ripples._process(0.1)
+	assert_int(ripples.get_ring_count()).is_equal(1)
+	assert_bool(_scene._is_hero_wading()).is_true()
+	flood.clear()
+	GGrid.set_flooded_cells(flood)

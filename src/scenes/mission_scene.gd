@@ -213,6 +213,7 @@ var _scenery_birds: SceneryBirds = null
 var _scenery_critters: SceneryCritters = null
 ## Running monsters (2026-12-29): the dust behind them; lives in the scenery.
 var _monster_dust: MonsterDustTrails = null
+var _wading_ripples: WadingRipples = null
 ## Path traps (2026-12-13): the mission's trap owner, the trap kind armed in
 ## the build list (&"" = none; arming one disarms the blueprint and back),
 ## and trap_id -> its PathTrapVisual.
@@ -715,8 +716,13 @@ func _build_scenery(cols: int, rows: int, cell_size: float) -> void:
 		_monster_dust = MonsterDustTrails.new()
 		_monster_dust.name = "MonsterDustTrails"
 		_monster_dust.setup(_scenery, func() -> Array[MonsterEntity]: return _monster_manager.active_monsters)
+		_wading_ripples = WadingRipples.new()
+		_wading_ripples.name = "WadingRipples"
+		_wading_ripples.setup(_scenery, func() -> Array[MonsterEntity]: return _monster_manager.active_monsters,
+				func() -> Array[Vector2]: return [_hero_world_position(), _companion_view.get_walking_position()])
 	else:
 		_monster_dust.reset()
+		_wading_ripples.reset()
 	Hd2dScenery.apply_unit_light(_gameplay_root, profile.unit_tint)
 
 
@@ -1409,7 +1415,7 @@ func _on_hero_rolled(direction: Vector2, duration: float, _cooldown: float) -> v
 	var fx := HeroRollDust.new()
 	fx.name = "HeroRollDust"
 	_dynamic_visuals_root.add_child(fx)
-	fx.setup(direction, duration, _hero_feet_on_screen)
+	fx.setup(direction, duration, _hero_feet_on_screen, _is_hero_wading)
 
 
 ## Sprint (2026-12-24): a dust trail for as long as the hero sprints.
@@ -1422,7 +1428,7 @@ func _on_hero_sprint_changed(active: bool) -> void:
 	_sprint_dust = HeroSprintDust.new()
 	_sprint_dust.name = "HeroSprintDust"
 	_dynamic_visuals_root.add_child(_sprint_dust)
-	_sprint_dust.setup(_hero_feet_on_screen)
+	_sprint_dust.setup(_hero_feet_on_screen, _is_hero_wading)
 
 
 ## Dodge roll: a blow passed through the hero.
@@ -1496,6 +1502,11 @@ func _on_hero_ultimate_unleashed(ultimate_id: StringName, world_position: Vector
 ## The hero's feet where the terrain draws them.
 func _hero_feet_on_screen() -> Vector2:
 	return _hero.global_position - Vector2(0.0, _terrain_lift(_hero.global_position))
+
+
+## Whether the hero stands in a river or a flood.
+func _is_hero_wading() -> bool:
+	return GGrid.is_wading(GGrid.world_to_cell(_hero.global_position))
 
 
 ## Warding Stone (2026-12-08): the rune stone and its pulse rings.

@@ -84,32 +84,16 @@ func _follow_monsters(delta: float) -> void:
 	var running: Dictionary[int, Dictionary] = {}
 	if not ReduceMotion.enabled() and _scenery.profile.weather != "rain":
 		for entity: MonsterEntity in _monsters.call():
-			if not is_instance_valid(entity) or not _raises_dust(entity):
+			if not is_instance_valid(entity) or not entity.has_feet_on_ground() \
+					or GGrid.is_wading(GGrid.world_to_cell(entity.global_position)):
 				continue
 			var id: int = entity.entity_id
 			running[id] = _runners.get(id, {})
 			if running[id].is_empty():
 				running[id] = {"at": entity.global_position, "seen": entity.global_position, "time": 0.0,
-						"radius": _radius_for(entity), "side": 1.0}
+						"radius": clampf(entity.get_body_width() * RADIUS_PER_WIDTH, RADIUS_RANGE.x, RADIUS_RANGE.y), "side": 1.0}
 			_follow(running[id], entity.global_position, delta)
 	_runners = running  # forgets the dead and those off the ground
-
-
-## True for a monster whose feet are on dry ground and in plain sight.
-func _raises_dust(entity: MonsterEntity) -> bool:
-	if entity.resource.is_flying() or entity.burrowed or entity.stealth_hidden:
-		return false
-	var body: MonsterInstance = entity.monster_instance
-	if body != null and (body.get_drop_lift() > 0.0 or body.is_in_maw()):
-		return false
-	return not GGrid.is_wading(GGrid.world_to_cell(entity.global_position))
-
-
-func _radius_for(entity: MonsterEntity) -> float:
-	var body: MonsterInstance = entity.monster_instance
-	var model: UnitModel3D = body.get_model_3d() if body != null else null
-	var width: float = model.bounds().size.x if model != null else 0.0
-	return clampf(width * RADIUS_PER_WIDTH, RADIUS_RANGE.x, RADIUS_RANGE.y)
 
 
 func _follow(runner: Dictionary, now: Vector2, delta: float) -> void:
