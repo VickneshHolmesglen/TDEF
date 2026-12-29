@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="Hd2dSceneryProfile" load_steps=42 format=3]
+[gd_resource type="Resource" script_class="Hd2dSceneryProfile" load_steps=43 format=3]
 
 [ext_resource type="Script" path="res://src/presentation/hd2d/hd2d_scenery_profile.gd" id="1_profile"]
 [ext_resource type="Texture2D" path="res://assets/art/hd2d/hollow_ground.png" id="2_hollow_ground"]
@@ -41,6 +41,7 @@
 [ext_resource type="PackedScene" path="res://assets/art/hd2d/kit/rock_smallFlatA.glb" id="a39_rock_smallFlatA"]
 [ext_resource type="PackedScene" path="res://assets/art/hd2d/kit/rock_smallFlatB.glb" id="a40_rock_smallFlatB"]
 [ext_resource type="PackedScene" path="res://assets/art/hd2d/kit/rock_smallFlatC.glb" id="a41_rock_smallFlatC"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambient/map_riftgate.ogg" id="amb_day"]
 
 [resource]
 script = ExtResource("1_profile")
@@ -122,3 +123,4 @@ painted_tuft_top = Color(0.34, 0.48, 0.46, 1)
 painted_tuft_bottom = Color(0.18, 0.28, 0.3, 1)
 painted_water = Color(0.2824, 0.3686, 0.5647, 0.9)
 painted_trunk = Color(0.36, 0.3, 0.32, 1)
+ambience = ExtResource("amb_day")

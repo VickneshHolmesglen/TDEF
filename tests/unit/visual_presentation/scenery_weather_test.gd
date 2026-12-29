@@ -206,6 +206,62 @@ func test_weather_rebuild_keeps_a_single_ambience_player() -> void:
 	assert_int(players.size()).is_equal(1)
 
 
+# Every map has its own background sound (2026-12-30).
+
+func _map_ambience() -> AudioStreamPlayer:
+	return _scenery.find_child("MapAmbience", false, false) as AudioStreamPlayer
+
+
+func test_ambience_every_map_has_a_sound_no_other_map_has() -> void:
+	var heard: Dictionary[String, String] = {}
+	for file: String in DirAccess.get_files_at("res://assets/data/missions/"):
+		var map_id: String = file.get_basename()
+		var profile := load("res://assets/data/hd2d/%s_scenery.tres" % map_id) as Hd2dSceneryProfile
+		var path: String = profile.ambience.resource_path if profile.ambience != null \
+				else Hd2dScenery.WEATHER_AMBIENCE.get(profile.weather, "")
+		assert_str(path).override_failure_message(map_id + " is silent").is_not_empty()
+		assert_bool(heard.has(path)).override_failure_message(
+				"%s sounds like %s" % [map_id, heard.get(path, "")]).is_false()
+		heard[path] = map_id
+	assert_int(heard.size()).is_equal(12)
+
+
+func test_ambience_map_loop_plays_on_the_ambient_bus_once_even_after_a_rebuild() -> void:
+	# Arrange
+	_make(GAP_PROFILE)
+	var cfg: GridConfig = load(SURFACE_TEST)._config()
+	# Act
+	_scenery.build(cfg.cols, cfg.rows, cfg.cell_size, cfg.cells)
+	# Assert
+	assert_int(_scenery.find_children("MapAmbience*", "AudioStreamPlayer", false, false).size()).is_equal(1)
+	var player := _map_ambience()
+	assert_bool(player.playing).is_true()
+	assert_str(player.bus).is_equal("Ambient")
+	assert_float(player.volume_db).is_equal(Hd2dScenery.AMBIENCE_GAIN_DB)
+	assert_bool((player.stream as AudioStreamOggVorbis).loop).is_true()
+
+
+func test_ambience_at_night_replaces_the_birds() -> void:
+	# Arrange
+	_make(GAP_PROFILE)
+	# Act
+	_scenery.play_night_ambience()
+	# Assert
+	var player := _map_ambience()
+	assert_object(player.stream).is_same(_scenery.profile.ambience_night)
+	assert_bool((player.stream as AudioStreamOggVorbis).loop).is_true()
+	assert_bool(player.playing).is_true()
+
+
+func test_ambience_at_night_stays_on_a_map_without_a_night_sound() -> void:
+	# Arrange
+	_make("res://assets/data/hd2d/the_narrows_scenery.tres")
+	# Act
+	_scenery.play_night_ambience()
+	# Assert
+	assert_object(_map_ambience().stream).is_same(_scenery.profile.ambience)
+
+
 # Rain (2026-12-29): the Coilmarsh.
 
 func _make_rain(density: float = -1.0) -> void:

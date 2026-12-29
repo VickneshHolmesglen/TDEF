@@ -193,6 +193,8 @@ func build(cols: int, rows: int, cell_size: float, cells: Dictionary) -> void:
 		_build_clouds()
 		_build_motes()
 	_build_weather()
+	if profile.ambience != null:
+		_play_ambience("MapAmbience", profile.ambience)
 	# Last, once every material is final: one draw per kit model and skin.
 	_batch_kit_props()
 
@@ -1908,8 +1910,11 @@ const WEATHER_AMBIENCE: Dictionary[String, String] = {
 	"leaves": "res://assets/audio/ambient/weather_leaves.ogg",
 	"rain": "res://assets/audio/ambient/weather_rain.ogg",
 }
-## Mix bus for the weather loop (created by AudioSystem).
+## Mix bus for the map and weather loops (created by AudioSystem).
 const WEATHER_AMBIENCE_BUS: StringName = &"Ambient"
+## The loops are mastered at -40 LUFS and the music at -17, which hides them; this
+## lifts them until they can be heard under it (2026-12-30).
+const AMBIENCE_GAIN_DB: float = 10.0
 
 
 ## Per-map weather (profile.weather), drawn in every art style. Soft round
@@ -1943,13 +1948,32 @@ func _build_weather_ambience() -> void:
 	if stream == null:
 		push_error("[Hd2dScenery] weather ambience missing: " + path)
 		return
+	_play_ambience("WeatherAmbience", stream)
+
+
+## Adds a player that loops `stream` for as long as this scenery exists. It keeps
+## playing in a paused game, where PauseDuckController turns its bus down.
+func _play_ambience(player_name: String, stream: AudioStreamOggVorbis) -> void:
 	stream.loop = true
 	var player := AudioStreamPlayer.new()
-	player.name = "WeatherAmbience"
+	player.name = player_name
 	player.stream = stream
 	player.bus = WEATHER_AMBIENCE_BUS
+	player.volume_db = AMBIENCE_GAIN_DB
+	player.process_mode = Node.PROCESS_MODE_ALWAYS
 	player.autoplay = true
 	add_child(player)
+
+
+## Night missions: swaps the map's daytime sound for its night one, if it has one.
+## Call after build(), once the launch says it is night.
+func play_night_ambience() -> void:
+	var player := get_node_or_null(^"MapAmbience") as AudioStreamPlayer
+	if player == null or profile.ambience_night == null:
+		return
+	profile.ambience_night.loop = true
+	player.stream = profile.ambience_night
+	player.play()
 
 
 ## Glowing sparks lifting off the whole map on a hot updraft, swirling,

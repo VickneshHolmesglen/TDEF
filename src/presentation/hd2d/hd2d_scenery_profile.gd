@@ -180,6 +180,13 @@ extends Resource
 ## look); 0 = off. Only the 3D scenery blurs -- units stay sharp.
 @export_range(0.0, 0.3) var tilt_shift: float = 0.0
 
+@export_group("Sound")
+## This map's own looping background sound (tools/audio/synth_map_ambience.py). The
+## weather maps leave it empty: their weather brings a loop (WEATHER_AMBIENCE).
+@export var ambience: AudioStreamOggVorbis
+## Replaces `ambience` on a night mission; null = the same sound day and night.
+@export var ambience_night: AudioStreamOggVorbis
+
 @export_group("Light and camera")
 ## Camera tilt below horizontal. The ground is stretched by 1/sin(pitch) so
 ## it still lines up 1:1 with the 2D map (see Hd2dScenery.to_world()).
