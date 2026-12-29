@@ -170,7 +170,7 @@ Feel, effects and animation
 Audio
 - [x] Music that layers up with wave pressure. Done 2026-12-30: war drums, then toms, snare, low strings and cymbals join the battle music, locked to its beat. They follow how many monsters are on the road, how big they are and how near the gate; later waves start higher (`WavePressure`, `wave_pressure_changed`, `tools/audio/synth_battle_layers.py`).
 - [x] A distinct firing sound per tower family. Done 2026-12-30: towers only had a sound for the hit; now 13 shot families (arrow, cannon, siege, fire, frost, lightning, poison, arcane, axe, spirit, spore, ray, shadow) each have their own as the shot leaves, matching the look you see (`AudioCueDispatcher.tower_shot_cue`, `synth_tower_shots.py`).
-- [ ] UI sound set: hover, confirm, cancel, error. (Note 2026-12-30: confirm, cancel and error already play through `UiAudioBinder`; only hover is missing.)
+- [x] UI sound set: hover, confirm, cancel, error. Done 2026-12-30: confirm, cancel and error were already there; the missing hover is now a quiet wooden tick when you move the mouse onto a usable button, or the focus with keys or a gamepad (`UiAudioBinder.CUE_HOVER`, `synth_ui_hover.py`).
 - [ ] Ambient sound loop per map.
 - [ ] Sanctuary town ambience and building sounds.
 - [ ] Tension cue when the gate is low.
@@ -200,6 +200,8 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] The Pause Menu opens with nothing focused: pressing Down after Escape did nothing in a live run, so with the keyboard or a gamepad you cannot reach Resume. Focus Resume when it opens (found 2026-12-30).
+- [ ] Hover sound follow-ups: nobody has listened to it yet (taste, and whether it tires); tabs, sliders and lists have no tick, because the hook only knows buttons (found 2026-12-30).
 - [ ] Firing sound follow-ups: nobody has listened to them yet (taste, and how loud they sit against hits and music); support towers' aura pulses are still silent; the boss towers that send out moths have no sound when one leaves; the real profile's four volume sliders are all at 0, so turn them up first (found 2026-12-30).
 - [ ] Battle music follow-ups: nobody has listened to the two new layers yet (levels, taste, whether the strings suit the track); only the battle track has layers, not the calm or between-waves music; every map shares the same track; at 100 % music volume the loudest moments may clip slightly (at the default 80 % they do not) (found 2026-12-30).
 - [ ] Boss kill punch follow-ups: damage numbers and toasts placed on the map stay where they were on the screen while the camera moves, so in the winning close-up the last hit's number drifts off the boss; the placement ghost only catches up on the next mouse move; captains get no punch (found 2026-12-30).

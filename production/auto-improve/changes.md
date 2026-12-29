@@ -207,3 +207,4 @@ Details for each are in `log.md`.
 202. Killing a boss lands harder: the camera snaps in on it for a moment and settles back, and on the winning blow it carries straight on into the slow-motion close-up. The dotted route line stays on the road while the camera moves
 203. The battle music follows the fight: war drums join as monsters crowd the road, then rolling toms, snare and low strings when it gets dangerous or a boss walks in. Clear the road and it calms down. Later waves start with more of it
 204. Every kind of tower now has its own firing sound: bowstrings twang, cannons thump, siege guns boom, fire whooshes, ice chimes, lightning cracks, poison spits, and axes, spirits, spores and beams each have theirs
+205. Buttons give a soft wooden tick when you move the mouse onto them, or step to them with the keyboard or a gamepad. It is much quieter than the click and does not dip the music

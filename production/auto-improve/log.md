@@ -1556,3 +1556,13 @@ One entry per `game-improver` run, newest last.
 - Real saves: identical to the backup. The first three trial runs used the real profile by mistake (my test-folder switch was in the wrong place); no save or settings file changed. The final run used the test folder. Drivers deleted.
 - Commit: f9fd3125
 - Follow-ups: Found: listen to the sounds; support pulses and hatching moths are silent; the known "freed monster" script error in the dust and ripple effects showed up 10 times in this ordinary fight, so it deserves fixing soon.
+
+## 2026-12-30 07:20 done — Buttons tick softly under the pointer
+- Item: Queue, Audio: "UI sound set: hover, confirm, cancel, error". The Hero respawn item above it is still `needs-user`.
+- Change: confirm, cancel and error sounds already existed, so only hover was missing. Moving the mouse onto a usable button, or moving the focus to it with keys or a gamepad, now plays a short wooden tick (three synthesized takes). Files: ui_audio_binder.gd, audio_cue_dispatcher.gd, voice_limiter.gd, synth_ui_hover.py, 3 wavs, ui_hover.tres, the cue map, SOURCES.md, the audio GDD and the old UI audio spec.
+- Design calls: the September spec left hover sounds out on purpose because they tire quickly, so this one is held back. It plays about 12 dB under the click, at most once per 70 ms, never dips the music, and gives way to other sounds. A button that appears or scrolls under a still pointer is silent, as is one a screen focuses by itself, and so are blocked buttons.
+- Proof: import pass run. 8 new test cases, plus the shipped-cue checks extended. Both audio test folders (245 cases): 0 failures. Live and muted in a real window, with mouse and key events sent by a driver: the main menu and its settings, the town, Mission Select, The Gap's HUD, the pause menu and a dialog. Every usable button the pointer reached ticked once; blocked buttons, and buttons behind the pause menu, stayed silent; opening screens with a still pointer gave only the click. The town, Mission Select and pause screenshots looked normal; nothing on screen was changed. No script errors, only the known note at exit.
+- Not checked: nobody has listened to it, and whether it tires needs your ears. A gamepad was not tried. Your real profile's volume sliders are still all at 0, so turn them up first.
+- Real saves: the live runs used the test folder; the real saves match the backup. Drivers deleted.
+- Commit: e5b3a978
+- Follow-ups: Found: the Pause Menu opens with nothing focused, so keyboard and gamepad players can't reach Resume; tabs, sliders and lists have no tick.
