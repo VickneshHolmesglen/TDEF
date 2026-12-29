@@ -1553,6 +1553,6 @@ One entry per `game-improver` run, newest last.
 - Proof: import pass run. 5 new test cases; one checks that every shipped tower that fires a shot has a family and a sound. Five affected test folders (642 cases): 0 failures. Muted headless fight on The Gap with 12 driver-placed towers and driver-spawned brutes: 103 shots, all eight families present were played, and the recorded sound effects did not clip.
 - Not checked: nobody has listened to them. I balanced them by measured loudness and looked at their spectrograms, but taste and balance need your ears. No windowed run, since nothing on screen changed; the axe, spirit, spore, ray and shadow sounds are covered by tests only.
 - **Before you listen:** all four volume sliders in your real profile are at 0, so the game is silent until you turn them up.
-- Real saves: identical to the backup. Two early trial runs used the real profile by mistake (my test-folder switch was in the wrong place); no save or settings file changed. The final run used the test folder. Drivers deleted.
+- Real saves: identical to the backup. The first three trial runs used the real profile by mistake (my test-folder switch was in the wrong place); no save or settings file changed. The final run used the test folder. Drivers deleted.
 - Commit: f9fd3125
 - Follow-ups: Found: listen to the sounds; support pulses and hatching moths are silent; the known "freed monster" script error in the dust and ripple effects showed up 10 times in this ordinary fight, so it deserves fixing soon.
