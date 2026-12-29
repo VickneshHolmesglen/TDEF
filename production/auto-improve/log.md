@@ -1463,3 +1463,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: ff7c2c4e
 - Follow-ups: Found: still pale on the lightest roads, none on maps without 3D scenery, the same in fog as in the dry.
+
+## 2026-12-30 05:06 done — It rains over The Coilmarsh
+- Item: Queue, Feel, effects and animation: "Rain splashes and ripples on water". The Hero respawn item above it is still `needs-user`.
+- Change: no map had rain, so there was nothing to splash. The Coilmarsh now has it: slanting streaks, small splashes where drops land, rings spreading on the river and a rain loop. Its sun and light beams are dimmer to match. New: rain_splashes.gd, rain_splash.gdshader, weather_rain.ogg (synthesized by synth_weather_ambience.py). Also touched: hd2d_scenery.gd, hd2d_scenery_profile.gd, painted_water.gdshader, monster_dust_trails.gd, the_coilmarsh_scenery.tres.
+- Picked up from: the 2026-12-29 06:11 session wrote nearly all of this, but its login expired before it could verify and commit. This run reviewed that draft, verified it and changed none of its code.
+- Design calls: a look only, the rain changes nothing in a fight. Running monsters raise no dust in it. The shaders move the splashes and rings, so they cost no script time. Reduce Motion leaves out the streaks and splashes and keeps the rings.
+- Proof: import pass run. 4 new test cases, and the weather sound test now covers rain. The unit visual_presentation and audio folders and the mission-scene integration folder run (449 cases): 1 failure, the damage number overshoot test, which this change does not touch. That test file then passed 3 times out of 3 on its own; a live run was going at the same time as the failure, so it is probably timing, but that is not proven. Live and silent in a real window at 1280x720: The Coilmarsh with five runners spawned by the driver, again with Reduce Motion (rings only), and the dry rivers of The Mirefen (no rings). The Foothills also ran, but its layout had no river. 58 to 60 fps once settled. No script or shader errors, only the known notes at exit.
+- Not checked: the rain sound has not been listened to; a night mission, a full crowd and frame rate on a weaker machine.
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: 95c87336
+- Follow-ups: Found: the ground does not look wet, rising water has no rings, and no splashes on towers or bodies.

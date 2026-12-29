@@ -198,3 +198,4 @@ Details for each are in `log.md`.
 193. Your gold rolls up to the new amount when you earn some, and the coin beside it hops. The gold on the victory and defeat screens counts up too
 194. Every map has a real gate to defend now, a gatehouse instead of two broken pillars. Each monster that gets through shakes it and cracks its walls, and the edge of the screen glows red
 195. Fast monsters kick up dust as they run, bigger clouds for bigger bodies. Slow a runner down and its dust stops
+196. It rains over The Coilmarsh: slanting streaks, small splashes where the drops land, rings spreading on the river, and the sound of rain. Monsters raise no dust there

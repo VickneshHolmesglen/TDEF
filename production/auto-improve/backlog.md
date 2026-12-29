@@ -159,7 +159,7 @@ Feel, effects and animation
 - [x] Gold counter rolls up and its icon bounces on gain. Done 2026-12-29: income rolls the number up while the coin hops twice, spending shows at once (`GoldCounter`); the gold on the victory and defeat screens counts up too.
 - [x] Leak feedback: the gate shakes, a red edge flash, crack marks on the gate. Done 2026-12-29: the goal was two broken pillars like the entrance, so every map now has the two-gate missions' gatehouse there. A leak shakes it and cracks its stone (1 / 3 / 10 points by tier, worst at 25, a door hangs from 15); it only falls in Two Gates and Endless. The edge flash is a soft glow instead of a flat bar (`GateVisual`, `edge_glow.gdshader`).
 - [x] Dust trails behind running monsters. Done 2026-12-29: any walker covering 1.35 cells a second or more leaves small clouds in a paler shade of the road, sized to its body; it goes by real speed, so slowing a runner stops its dust (`MonsterDustTrails`).
-- [ ] Rain splashes and ripples on water.
+- [x] Rain splashes and ripples on water. Done 2026-12-30: no map had rain, so The Coilmarsh now does: slanting streaks, splashes where drops land, rings spreading on the river and a rain sound (`weather = "rain"` in a scenery profile, `RainSplashes`, `painted_water.gdshader`).
 - [ ] Ripples where monsters and the hero wade.
 - [ ] Tower idle details: flags flutter, crystals spin.
 - [ ] Projectile shadows and fading scorch marks where shots land.
@@ -200,6 +200,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Rain follow-ups: only The Coilmarsh has it; the ground looks as dry as before (no puddles or darker road); water that rises during a mission has no rings; no splashes on towers, monsters or the hero; the rain sound has not been listened to; no try at night or with a full crowd on screen (found 2026-12-30).
 - [ ] Monster dust follow-ups: the clouds are still pale on the lightest roads (The Foothills); a map without 3D scenery has none; it rises the same in fog as in the dry; no try with a full crowd on screen, at night or with Reduce Motion live (found 2026-12-29).
 - [ ] Leak feedback follow-ups: a mission resumed from its checkpoint starts with a whole gate again; on the right-hand edge the gatehouse is seen from the side, so its doors and the loose one are hard to see; the splinters are wood although it is mostly stone; on The Gap a gate in the top rows is cut off by the screen's edge; Endless only plays a leak's ordinary breach sound, not the gate's (`gate_struck`); no try with Reduce Motion live (found 2026-12-29).
 - [ ] Gold counter follow-ups: rolling up is silent (a light coin tick would fit), and the Sanctuary's gold and materials still jump to a new number when spent; no try with Reduce Motion live (found 2026-12-29).
