@@ -754,6 +754,8 @@ func place_tower_at(blueprint_id: StringName, center: Vector2) -> bool:
 	payload.power_component_id = state.power.component_id
 	payload.display_name = data.display_name
 	payload.blueprint_id = data.tower_id
+	payload.tier = state.foundation.tier
+	payload.element = state.weapon.element
 	payload.terrain_level = level
 	GEventBus.tower_placed.emit(payload)
 	# Real bug fixed here (2026-08-13, found while implementing the

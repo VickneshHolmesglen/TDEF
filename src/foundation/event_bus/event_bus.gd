@@ -864,7 +864,7 @@ signal tower_component_equipped(payload: TowerComponentEquippedEvent)
 ## "shot fired" signal regardless of projectile_type, rather than only
 ## emitting it for the two delayed types).
 ## Key subscribers: Mission Scene (tower punch/targeting animation, spawns
-## the cosmetic ProjectileVisual).
+## the cosmetic ProjectileVisual), audio (the firing sound).
 signal tower_projectile_fired(tower_id: int, target_monster_id: int, is_armored: bool)
 
 ## Chain lightning (backlog 2026-12-13): a hit from a weapon with chain_count

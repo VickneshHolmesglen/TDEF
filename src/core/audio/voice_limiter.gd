@@ -28,6 +28,7 @@ const DEFAULT_FAMILY_CAPS: Dictionary[StringName, int] = {
 	&"activation_confirm": 4,
 	&"ui_confirm_cancel": 6,
 	&"combat_impact": 12,
+	&"tower_shot": 4,
 	&"hero_death": 2,
 }
 

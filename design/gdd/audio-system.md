@@ -192,6 +192,7 @@ per-frame:
 | Duck floor (`D_floor`, Formula F1) | 0.3 | 0.2–0.4 | Peak-combat SFX barely attenuates, defeats the purpose of ducking | Peak-combat SFX nearly disappears, reads as a bug not a mix choice |
 | Max audible radius (`R`, Formula F2) | 15 grid cells | 10–20 | World SFX audible from effectively anywhere, undermines spatial readability | Towers/monsters go silent while still on-screen, feels broken |
 | Combat Impact voice cap | 12 | 8–16 | Wastes voice budget on redundant simultaneous impacts | Audible culling during normal, not even peak, combat |
+| Tower Shot voice cap *(added 2026-12-30: firing sounds, a sub-family of Combat Impact with its own voices so shots never steal from hits; at most one cue per shot family per 90 ms)* | 4 | 3–6 | Firing drowns out hits and deaths | A mixed battery loses its variety |
 | Discovery Fanfare voice cap | 1 | Fixed — must never exceed 1 | N/A — would violate the "never stack two reveal cards" precedent this rule reuses | N/A — this is a floor, not a range |
 | Progress Blip voice cap *(placeholder, added per `/design-review` — see OQ-8)* | 4 | 2–6 | Multiple simultaneous minor progress cues start to sound like combat noise | Genuine simultaneous small unlocks (e.g. a crafting recipe and a skill tier-up in the same frame) get culled unnecessarily |
 | Denial/Rejection voice cap *(placeholder — see OQ-8)* | 3 | 2–5 | Rapid repeated denial-clicking becomes a noise wall | A player rapidly testing multiple locked options loses feedback on later attempts |

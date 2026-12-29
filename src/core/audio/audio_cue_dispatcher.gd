@@ -53,7 +53,8 @@ const DEFAULT_CUE_MAP_PATH: String = "res://assets/data/audio/audio_cue_map.tres
 ## mirroring `VoiceLimiter`'s own oldest-voice-steal policy (Core Rule 5) so
 ## a saturated pool degrades the same way a saturated family already does,
 ## rather than silently dropping the newest sound.
-const PLAYER_POOL_SIZE: int = 12
+## Four more (2026-12-30) for the `tower_shot` family, so firing towers don't take the hits' players.
+const PLAYER_POOL_SIZE: int = 16
 
 ## A pack of elites can wind up in the same frame; one warning per window keeps it from becoming a
 ## wall of sound (wind-up presentation spec §7).
@@ -113,6 +114,13 @@ var _hero_cell: Vector2i = UNKNOWN_CELL
 ## tower_id -> grid_position, populated from tower_placed and erased on tower_removed — the same
 ## "cache from one event, read from another" pattern MonsterManager's own _entity_lookup uses.
 var _tower_cells: Dictionary[int, Vector2i] = {}
+
+## Firing sounds (2026-12-30): each placed tower's cue (see tower_shot_cue), played as its shot
+## leaves; tower_attacked is the hit. One cue per family per window, so a battery of archers
+## reads as a volley and a tripled game speed doesn't machine-gun.
+const TOWER_SHOT_MIN_GAP_MSEC: int = 90
+var _tower_shot_cues: Dictionary[int, StringName] = {}
+var _last_tower_shot_msec: Dictionary[StringName, int] = {}
 
 ## Path traps (2026-12-13, slice 3): each laid trap's cell and its TrapResource.effect, so a
 ## trigger plays its own spatial cue (trap_triggered_spikes / _tar / _snare).
@@ -391,6 +399,7 @@ func flush_pending_hurt(force: bool = false) -> void:
 func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
 	_hero_cell = UNKNOWN_CELL
 	_tower_cells.clear()
+	_tower_shot_cues.clear()
 	_trap_cells.clear()
 	_trap_effects.clear()
 	_monster_ids.clear()
@@ -398,6 +407,27 @@ func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _d
 	_monster_hp_max.clear()
 	_stomper_ids.clear()
 	_pending_hurt.clear()
+
+
+## The firing cue of a placed tower, `tower_fired_<family>`: its AttackStyle look, so it sounds
+## like the shot you see, with magic split by element (arcane when it has none).
+## Example: a Frostbolt Turret -> &"tower_fired_frost", a Trebuchet -> &"tower_fired_siege"
+static func tower_shot_cue(tower: TowerPlacedEvent) -> StringName:
+	var family: String = AttackStyle.resolve(tower.archetype, tower.tier, tower.weapon_component_id)
+	if family == AttackStyle.MAGIC:
+		family = tower.element if tower.element != "" else "arcane"
+	return StringName("tower_fired_%s" % family)
+
+
+## Plays a tower's firing cue from where it stands. Boss towers whose weapon never looses a shot
+## (maul, boulder, tongue...) have cues of their own and no entry here.
+func _dispatch_tower_shot(tower_id: int) -> void:
+	var cue: StringName = _tower_shot_cues.get(tower_id, &"")
+	var now: int = Time.get_ticks_msec()
+	if cue == &"" or now - _last_tower_shot_msec.get(cue, -TOWER_SHOT_MIN_GAP_MSEC) < TOWER_SHOT_MIN_GAP_MSEC:
+		return
+	_last_tower_shot_msec[cue] = now
+	_dispatch_spatial(cue, _tower_cells[tower_id])
 
 
 ## Remembers a laid trap's cell and effect for its trigger cue.
@@ -486,11 +516,16 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.hero_position_changed, func(cell: Vector2i) -> void: _hero_cell = cell)
 	_wire(GEventBus.tower_placed, func(payload: TowerPlacedEvent) -> void:
 			_tower_cells[payload.tower_id] = payload.grid_position
+			_tower_shot_cues[payload.tower_id] = tower_shot_cue(payload)
 			_dispatch_spatial(&"tower_placed", payload.grid_position))
-	_wire(GEventBus.tower_removed, func(tower_id: int, _b: Vector2i, _c: String, _d: String) -> void: _tower_cells.erase(tower_id))
+	_wire(GEventBus.tower_removed, func(tower_id: int, _b: Vector2i, _c: String, _d: String) -> void:
+			_tower_cells.erase(tower_id)
+			_tower_shot_cues.erase(tower_id))
 	_wire(GEventBus.tower_destroyed, func(tower_id: int, grid_position: Vector2i, _c: String, _d: Array, _e: String) -> void:
 			_tower_cells.erase(tower_id)
+			_tower_shot_cues.erase(tower_id)
 			_dispatch_spatial(&"tower_destroyed", grid_position))
+	_wire(GEventBus.tower_projectile_fired, func(tower_id: int, _b: int, _c: bool) -> void: _dispatch_tower_shot(tower_id))
 	_wire(GEventBus.tower_attacked, func(tower_id: int, _b: int, _c: float, _d: bool, _e: bool, effect_type: String, _g: float, _h: float, _i: float, _j: bool) -> void:
 			var distance: float = _hero_distance_to(_tower_cells.get(tower_id, _hero_cell))
 			var variant: StringName = StringName("tower_attacked_%s" % effect_type) if not effect_type.is_empty() else &""
@@ -776,7 +811,7 @@ const URGENT_CUES: Array[StringName] = [&"hero_died", &"monster_windup_warning",
 		&"boss_phase_changed", &"boss_wrath_started", &"monster_breached", &"gate_struck", &"gate_lost",
 		&"lava_vents_warned", &"flood_warned"]
 ## Crowd noise: many a second in a big wave, so any of them may be dropped.
-const CROWD_PREFIXES: Array[String] = ["tower_attacked", "monster_died", "monster_hurt", "monster_grunt", "monster_footstep"]
+const CROWD_PREFIXES: Array[String] = ["tower_attacked", "tower_fired", "monster_died", "monster_hurt", "monster_grunt", "monster_footstep"]
 
 
 ## 2 = always heard, 1 = normal, 0 = first to give up its player in a crowd.
