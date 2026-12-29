@@ -5,8 +5,8 @@ extends Node2D
 ## draws from its first target to each monster it jumps to. Placed by
 ## MissionScene on tower_chain_arced, at the world origin of the dynamic
 ## visuals root, with the struck monsters' world positions. Each arc is a
-## jagged bolt (wide soft glow under a bright white core) that re-jags a few
-## times a second, plus a spark flash on every struck monster; the whole
+## jagged bolt (wide soft glow under a bright white core) with twigs forking off
+## it, re-jagged a few times a second, plus a spark flash on every struck monster; the whole
 ## effect fades out and frees itself after LIFETIME.
 ## Reduce Motion: the bolt is jagged once and never flickers.
 ##
@@ -24,10 +24,16 @@ const GLOW_WIDTH: float = 12.0
 const CORE_WIDTH: float = 3.4
 const SPARK_RADIUS: float = 13.0
 const CORE_COLOR: Color = Color(1.0, 1.0, 0.94)
+## Twigs: one per this many px of bolt, each this share of the bolt long.
+const FORK_EVERY: float = 42.0
+const FORK_MIN: float = 0.16
+const FORK_MAX: float = 0.34
+const FORK_MAX_PX: float = 62.0
 
 var _points: PackedVector2Array = PackedVector2Array()
 ## One polyline per arc (between consecutive struck monsters), rebuilt on re-jag.
 var _bolts: Array[PackedVector2Array] = []
+var _forks: Array[PackedVector2Array] = []
 var _color: Color = Color(0.95, 0.9, 0.35)
 var _time: float = 0.0
 var _since_jag: float = 0.0
@@ -67,27 +73,60 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Rebuilds every arc's jag points: ends pinned on the monsters, middles
-## pushed sideways by up to JITTER (tapering to the ends so arcs meet cleanly).
+## A jagged line from `a` to `b`: ends pinned, middles pushed sideways by up to
+## `jitter` px (tapering to the ends so arcs meet cleanly).
+## Example: ChainLightningVfx.jagged(Vector2.ZERO, Vector2(120, 0), 9.0)
+static func jagged(a: Vector2, b: Vector2, jitter: float) -> PackedVector2Array:
+	var steps: int = maxi(2, ceili(a.distance_to(b) / SEGMENT_LENGTH))
+	var side: Vector2 = (b - a).normalized().orthogonal()
+	var bolt := PackedVector2Array()
+	for s: int in steps + 1:
+		var t: float = float(s) / float(steps)
+		bolt.append(a.lerp(b, t) + side * randf_range(-jitter, jitter) * sin(t * PI))
+	return bolt
+
+
+## The twigs forking off `bolt`: each starts on it, leans onward to one side and
+## ends in the air; some split once more.
+static func forks(bolt: PackedVector2Array) -> Array[PackedVector2Array]:
+	var twigs: Array[PackedVector2Array] = []
+	if bolt.size() < 3:
+		return twigs
+	var line: Vector2 = bolt[-1] - bolt[0]
+	var count: int = maxi(1, roundi(line.length() / FORK_EVERY))
+	for i: int in count:
+		var root: Vector2 = bolt[clampi(roundi((float(i) + randf_range(0.2, 0.8)) / count * (bolt.size() - 1)), 1, bolt.size() - 2)]
+		var turn: float = randf_range(0.45, 1.05) * (1.0 if (i + randi_range(0, 3)) % 2 == 0 else -1.0)
+		var reach: Vector2 = (line * randf_range(FORK_MIN, FORK_MAX)).limit_length(FORK_MAX_PX).rotated(turn)
+		var twig: PackedVector2Array = jagged(root, root + reach, JITTER * 0.6)
+		twigs.append(twig)
+		if randf() < 0.5:
+			var knee: Vector2 = twig[twig.size() / 2]
+			twigs.append(jagged(knee, knee + reach.rotated(-turn * 1.3) * 0.5, JITTER * 0.4))
+	return twigs
+
+
+## Draws twigs thinner than the bolt they leave, glow under core.
+static func draw_forks(on: CanvasItem, twigs: Array[PackedVector2Array], glow: Color, core: Color) -> void:
+	for twig: PackedVector2Array in twigs:
+		on.draw_polyline(twig, glow, GLOW_WIDTH * 0.5, true)
+		on.draw_polyline(twig, core, CORE_WIDTH * 0.55, true)
+
+
 func _rejag() -> void:
 	_bolts.clear()
+	_forks.clear()
 	for i: int in range(_points.size() - 1):
-		var a: Vector2 = _points[i]
-		var b: Vector2 = _points[i + 1]
-		var steps: int = maxi(2, ceili(a.distance_to(b) / SEGMENT_LENGTH))
-		var side: Vector2 = (b - a).normalized().orthogonal()
-		var bolt := PackedVector2Array()
-		for s: int in steps + 1:
-			var t: float = float(s) / float(steps)
-			var taper: float = sin(t * PI)
-			bolt.append(a.lerp(b, t) + side * randf_range(-JITTER, JITTER) * taper)
+		var bolt: PackedVector2Array = jagged(_points[i], _points[i + 1], JITTER)
 		_bolts.append(bolt)
+		_forks.append_array(forks(bolt))
 
 
 func _draw() -> void:
 	var fade: float = 1.0 - clampf(_time / LIFETIME, 0.0, 1.0)
 	var glow: Color = Color(_color, 0.45 * fade)
 	var core: Color = Color(CORE_COLOR, fade)
+	draw_forks(self, _forks, glow, core)
 	for bolt: PackedVector2Array in _bolts:
 		draw_polyline(bolt, glow, GLOW_WIDTH, true)
 		draw_polyline(bolt, core, CORE_WIDTH, true)

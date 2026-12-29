@@ -1337,8 +1337,8 @@ func _on_tower_besieged(tower_id: int, _damage: float, source_position: Vector2)
 		impact.shake(SIEGE_SLAM_TRAUMA)
 
 
-## Hero skills (2026-12-23): the cast's swing, shot, burst or ring. Heavy blows
-## shake the ground a little.
+## Hero skills (2026-12-23): the cast's swing, shot, burst or ring. Where it lands,
+## heavy blows shake the ground a little and zones and lightning leave a mark.
 func _on_hero_skill_cast(skill_id: StringName, origin: Vector2, aim: Vector2, effect: HeroSkillEffectResource) -> void:
 	var fx := HeroSkillEffect.new()
 	fx.name = "HeroSkillEffect"
@@ -1347,9 +1347,16 @@ func _on_hero_skill_cast(skill_id: StringName, origin: Vector2, aim: Vector2, ef
 	var aim_on_screen: Vector2 = aim - Vector2(0.0, _terrain_lift(aim))
 	fx.setup(effect, aim_on_screen - fx.global_position, GGrid.get_cell_size(), _hero_feet_on_screen,
 			func() -> bool: return _hero.get_shield(StringName("skill:%s" % skill_id)) > 0)
+	fx.landed.connect(_on_hero_skill_landed.bind(aim if effect.zone_at_target or effect.delivery == "beam" else origin, effect))
+
+
+func _on_hero_skill_landed(at: Vector2, effect: HeroSkillEffectResource) -> void:
 	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
 	if impact != null and effect.damage_type != "" and effect.skill_power_coefficient >= 1.5:
 		impact.shake(HERO_SLAM_TRAUMA)
+	var kind: ShotMarks.Kind = HeroSkillEffect.mark_kind(effect)
+	if _shot_marks != null and kind != ShotMarks.Kind.NONE:
+		_shot_marks.add_mark(at, kind, HeroSkillEffect.mark_radius(effect, GGrid.get_cell_size()), HeroSkillEffect.color_for(effect))
 
 
 ## Dash Strike (2026-12-08): an afterimage streak back along the dash.

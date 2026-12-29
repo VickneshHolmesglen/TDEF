@@ -91,6 +91,7 @@ And sometimes the plan breaks. The boss is immune to fire and your entire kill c
     - The aim is the monster furthest along its path within reach. With nothing in reach an aimed skill is refused: the tile blinks red and no cooldown is spent.
     - A skill without a `damage_type` strikes nothing. It can heal, shield, raise the hero's attack, or speed up and strengthen the towers within `reach_cells` (`hero_towers_rallied`).
     - A press in the last 0.3 s of a cooldown is kept and cast when the skill is ready.
+    - Looks (2026-12-30, `HeroSkillEffect`): a zone dropped on a monster arrives as a ball with a trail, from the hero's hand in 0.18 s or, with `falls_from_sky`, as a meteor in 0.3 s; ice zones grow crystals that shatter; lightning forks. Damage still lands at the moment of the cast. Zones and lightning leave a mark on the ground.
 
 #### Group 4: Tower-Synced Class System
 

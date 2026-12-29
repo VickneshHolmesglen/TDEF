@@ -3,13 +3,41 @@ extends Node2D
 
 ## The look of one hero skill cast (2026-12-23, GDD hero.md Rule 12a). The
 ## skill's delivery picks the shape and its damage type the colour: a swing
-## throws a crescent, shots fly down their line, a volley fans out, a beam forks
-## like lightning, zones burst outwards, a channel whirls around the hero and a
-## buff sends a ring of light out to its reach (plus a bubble while it shields).
+## throws a crescent, shots fly down their line, a volley fans out, a beam cracks
+## over like lightning, zones burst outwards, a channel whirls around the hero and
+## a buff sends a ring of light out to its reach (plus a bubble while it shields).
+## Since 2026-12-30 a zone dropped on a monster arrives as a burning ball (or a
+## shell) with a trail, out of the hero's hand or the sky; ice zones grow a wave of
+## crystals that shatters; lightning forks. The hit itself never waits for the look.
 ## Placed by MissionScene on GEventBus.hero_skill_cast; frees itself.
 ## Reduce Motion: the struck area lights up and fades, nothing flies or spins.
 
+## The cast arrived: at once, or when its ball reached the ground.
+signal landed
+
 const LIFE_SECONDS: float = 0.5
+## How long a thrown ball / a meteor is in the air, and the trail behind it lasts.
+const THROW_SECONDS: float = 0.18
+const FALL_SECONDS: float = 0.3
+const TRAIL_SECONDS: float = 0.42
+const TRAIL_PUFFS: int = 20
+const THROW_ARC_PX: float = 34.0
+## Where a meteor comes from, relative to where it lands.
+const SKY: Vector2 = Vector2(-210.0, -460.0)
+const BALL_PX: float = 15.0
+const METEOR_PX: float = 24.0
+## Ice zones: rows of crystals from the middle outwards, x = share of the reach,
+## y = crystals in the row. They stand until SHATTER_AT, then burst.
+const ICE_SECONDS: float = 0.95
+const ICE_ROWS: Array[Vector2] = [Vector2(0.4, 7.0), Vector2(0.68, 11.0), Vector2(0.95, 16.0)]
+const ICE_HEIGHT_PX: float = 40.0
+const WAVE_SHARE: float = 0.28
+const RISE_SHARE: float = 0.09
+const SHATTER_AT: float = 0.5
+const ICE_WHITE: Color = Color(0.92, 0.98, 1.0)
+const REJAG_SECONDS: float = 0.06
+## Lightning stops dancing after this, so the fading bolt can be read.
+const DANCE_SECONDS: float = 0.3
 const BUFF_SECONDS: float = 0.8
 const FLIGHT_SHARE: float = 0.4
 const GROUND_SQUASH: float = 0.8
@@ -18,6 +46,7 @@ const VOLLEY_SHOTS: int = 5
 const ZONE_MARKS: int = 16
 const WHIRL_TURN_SPEED: float = 13.0
 const WHIRL_BLADE_ANGLE: float = 1.9
+const LIGHTNING_EDGE: Color = Color(0.5, 0.27, 0.05)
 const DARK: Color = Color(0.12, 0.08, 0.07)
 const PALE: Color = Color(1.0, 0.98, 0.9)
 const STEEL: Color = Color(0.86, 0.9, 1.0)
@@ -37,6 +66,12 @@ var _still: bool = false
 var _feet: Callable = Callable()
 var _shielded: Callable = Callable()
 var _bolt: PackedVector2Array = PackedVector2Array()
+var _forks: Array[PackedVector2Array] = []
+var _since_jag: float = 0.0
+var _flight: float = 0.0
+var _has_landed: bool = false
+## Ice crystals, far ones first: {at: Vector2, row: float, size: float, lean: float}.
+var _crystals: Array[Dictionary] = []
 
 
 ## Starts the effect at this node's position (the cast's origin). `aim` is the
@@ -57,6 +92,12 @@ func setup(data: HeroSkillEffectResource, aim: Vector2, cell: float, feet: Calla
 		_life = data.zone_duration + 0.2
 	elif data.damage_type == "":
 		_life = maxf(BUFF_SECONDS, data.buff_duration if data.cast_shield > 0.0 else 0.0)
+	elif data.delivery == "aoe_zone":
+		if data.zone_at_target and not _still:
+			_flight = FALL_SECONDS if data.falls_from_sky else THROW_SECONDS
+		if data.damage_type == "ice":
+			_grow_crystals()
+		_life = _flight + (ICE_SECONDS if data.damage_type == "ice" else LIFE_SECONDS)
 	if data.delivery == "beam":
 		_build_bolt()
 	queue_redraw()
@@ -79,8 +120,31 @@ static func color_for(data: HeroSkillEffectResource) -> Color:
 	return ProjectileVisual.ELEMENT_COLORS.get(data.damage_type, Color.WHITE)
 
 
+## The mark the cast leaves on the ground where it lands, ShotMarks.Kind.NONE for
+## none: zones mark their middle, lightning the spot it strikes.
+static func mark_kind(data: HeroSkillEffectResource) -> ShotMarks.Kind:
+	if data.damage_type == "" or not (data.delivery == "aoe_zone" or (data.delivery == "beam" and data.damage_type == "lightning")):
+		return ShotMarks.Kind.NONE
+	if data.damage_type == "physical":
+		return ShotMarks.Kind.HOLE
+	return ShotMarks.kind_of(AttackStyle.MAGIC, "frost" if data.damage_type == "ice" else data.damage_type)
+
+
+## Radius of that mark in px, for cells of `cell` px: a cell at most, however wide the zone.
+static func mark_radius(data: HeroSkillEffectResource, cell: float) -> float:
+	return cell * (0.3 if data.delivery == "beam" else minf(data.reach_cells * 0.45, 1.0))
+
+
 func _process(delta: float) -> void:
 	_time += delta
+	if not _has_landed and _time >= _flight:
+		_has_landed = true
+		landed.emit()
+	if not _still and not _bolt.is_empty() and _time < DANCE_SECONDS:
+		_since_jag += delta
+		if _since_jag >= REJAG_SECONDS:
+			_since_jag = 0.0
+			_build_bolt()
 	var follows: bool = _data.delivery == "channel" or _data.damage_type == ""
 	if follows and _feet.is_valid():
 		global_position = _feet.call()
@@ -110,7 +174,7 @@ func _draw() -> void:
 		"beam":
 			_draw_bolt(t)
 		"aoe_zone":
-			_draw_zone(_aim if _data.zone_at_target else Vector2.ZERO, t)
+			_draw_cast_zone()
 		"channel":
 			_draw_whirl(t)
 
@@ -155,23 +219,159 @@ func _draw_shot(line: Vector2, t: float, thickness: float) -> void:
 
 
 func _build_bolt() -> void:
-	var rng := RandomNumberGenerator.new()
-	var steps: int = maxi(3, roundi(_aim.length() / 26.0))
-	var side: Vector2 = _aim.orthogonal().normalized()
-	for i: int in steps + 1:
-		var ends: bool = i == 0 or i == steps
-		_bolt.append(_aim * (float(i) / steps) + Vector2(0.0, -CHEST_PX)
-				+ side * (0.0 if ends else rng.randf_range(-11.0, 11.0)))
+	var lift := Vector2(0.0, -CHEST_PX)
+	_bolt = ChainLightningVfx.jagged(lift, _aim + lift, 12.0)
+	if _data.damage_type == "lightning":
+		_forks = ChainLightningVfx.forks(_bolt)
 
 
 func _draw_bolt(t: float) -> void:
 	if _aim.length() < 1.0:
 		return
 	var fade: float = 1.0 - t
+	if _data.damage_type == "lightning":  # a dark edge, or it is lost on a pale road
+		var edge := Color(LIGHTNING_EDGE, 0.75 * fade)
+		draw_polyline(_bolt, edge, 11.0, true)
+		ChainLightningVfx.draw_forks(self, _forks, edge, edge)
+	ChainLightningVfx.draw_forks(self, _forks, Color(_color, 0.6 * fade), Color(PALE, fade))
 	draw_polyline(_bolt, Color(_color, 0.35 * fade), 13.0, true)
 	draw_polyline(_bolt, Color(_color, 0.95 * fade), 6.0, true)
 	draw_polyline(_bolt, Color(PALE, fade), 2.5, true)
-	draw_circle(_bolt[_bolt.size() - 1], 14.0 * fade, Color(PALE, 0.8 * fade))
+	var end: Vector2 = _bolt[-1]
+	if _data.damage_type == "lightning":
+		for i: int in 7:  # sparks thrown off the struck monster
+			var way := Vector2.from_angle(float(i) * TAU / 7.0 + 0.4)
+			var out: float = 1.0 if _still else minf(t * 4.0, 1.0)
+			draw_line(end + way * 12.0 * out, end + way * (18.0 + 6.0 * float(i % 3)) * out, Color(_color.lightened(0.3), fade), 3.0, true)
+	draw_circle(end, 14.0 * fade, Color(PALE, 0.8 * fade))
+
+
+## A zone: first the ball on its way (if one is thrown), then the burst.
+func _draw_cast_zone() -> void:
+	var at: Vector2 = _aim if _data.zone_at_target else Vector2.ZERO
+	if _time >= _flight:
+		var t: float = clampf((_time - _flight) / (_life - _flight), 0.0, 1.0)
+		if _data.damage_type == "ice":
+			_draw_ice_wave(at, t)
+		else:
+			_draw_zone(at, t)
+	elif _data.falls_from_sky:  # its shadow closes in on the spot
+		var k: float = _time / _flight
+		draw_circle(at, _radius * lerpf(0.9, 0.3, k), Color(DARK, 0.4 * k))
+	if _flight > 0.0:
+		_draw_trail(at)
+		if _time < _flight:
+			_draw_ball(_ball_at(at, _time / _flight), _time / _flight)
+
+
+## Where the thrown ball is, `k` (0 to 1) of the way to `at`.
+func _ball_at(at: Vector2, k: float) -> Vector2:
+	if _data.falls_from_sky:
+		return at + SKY * (1.0 - k)
+	return Vector2(0.0, -CHEST_PX).lerp(at, k) - Vector2(0.0, THROW_ARC_PX * 4.0 * k * (1.0 - k))
+
+
+func _ball_size() -> float:
+	return METEOR_PX if _data.falls_from_sky else BALL_PX
+
+
+## Puffs hanging where the ball flew by, each burning down from yellow over
+## orange to smoke while it rises. They outlive the ball.
+func _draw_trail(at: Vector2) -> void:
+	var burns: bool = _data.damage_type == "fire"
+	for i: int in TRAIL_PUFFS:
+		var k: float = float(i) / TRAIL_PUFFS
+		var age: float = (_time - k * _flight) / TRAIL_SECONDS
+		if age <= 0.0 or age >= 1.0:
+			continue
+		var side := Vector2.from_angle(float(i) * 2.4) * _ball_size() * 0.5 * age
+		var spot: Vector2 = _ball_at(at, k) + side - Vector2(0.0, 16.0 * age)
+		var size: float = _ball_size() * (1.0 - age) * (0.75 + 0.25 * float(i % 3) / 2.0)
+		if not burns:
+			draw_circle(spot, size * 0.7, Color(STEEL.darkened(0.35), 0.45 * (1.0 - age)))
+			continue
+		draw_circle(spot, size * 1.15, Color(DARK.lerp(_color, 0.45), 0.4 * (1.0 - age)))
+		draw_circle(spot, size, Color(FLAME_MID.lerp(_color.darkened(0.15), minf(age * 2.0, 1.0)), 0.9 * (1.0 - age * age)))
+		if age < 0.45:
+			draw_circle(spot, size * 0.5, Color(PALE, 0.8 * (1.0 - age / 0.45)))
+		if i % 2 == 0:  # an ember shaken loose, falling
+			draw_circle(spot + side * 2.4 + Vector2(0.0, 40.0 * age * age), 2.6 * (1.0 - age) + 0.6, Color(FLAME_MID, 1.0 - age))
+
+
+## The ball itself: dark rim, flame licking back, white-hot front.
+func _draw_ball(at: Vector2, k: float) -> void:
+	var size: float = _ball_size()
+	if _data.damage_type != "fire":
+		draw_circle(at, size * 0.62, DARK)
+		draw_circle(at + Vector2(-1.5, -2.0), size * 0.3, STEEL)
+		return
+	var way: Vector2 = (_ball_at(_aim, minf(k + 0.05, 1.0)) - _ball_at(_aim, maxf(k - 0.05, 0.0))).normalized()
+	for layer: Array in [[1.2, DARK.lerp(_color, 0.35)], [1.0, _color], [0.72, FLAME_MID], [0.42, PALE]]:
+		var r: float = size * float(layer[0])
+		var side: Vector2 = way.orthogonal() * r * 0.92
+		draw_colored_polygon(PackedVector2Array([at + side, at - way * r * 2.6, at - side]), layer[1])
+		draw_circle(at, r, layer[1])
+
+
+func _grow_crystals() -> void:
+	for row: Vector2 in ICE_ROWS:
+		var turn: float = randf() * TAU
+		for i: int in int(row.y):
+			var way := Vector2.from_angle(turn + (float(i) + randf_range(-0.25, 0.25)) * TAU / row.y)
+			_crystals.append({"at": way * _radius * row.x * randf_range(0.93, 1.04), "row": row.x,
+					"size": randf_range(0.75, 1.2) * lerpf(0.75, 1.15, row.x), "lean": way.x * 0.45})
+	_crystals.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a["at"] as Vector2).y < (b["at"] as Vector2).y)
+
+
+## Ice zones: a wave runs outwards, crystals shoot up behind it, stand for a
+## moment and then burst all at once into splinters.
+func _draw_ice_wave(at: Vector2, t: float) -> void:
+	var fade: float = 1.0 - t
+	var wave: float = 1.0 if _still else 1.0 - pow(1.0 - clampf(t / WAVE_SHARE, 0.0, 1.0), 2.0)
+	draw_circle(at, _radius * wave, Color(_color, 0.3 * fade))
+	draw_arc(at, _radius * wave, 0.0, TAU, 64, Color(DARK, 0.4 * fade), 9.0, true)
+	draw_arc(at, _radius * wave, 0.0, TAU, 64, Color(ICE_WHITE.lerp(_color, 0.4), fade), 5.0, true)
+	var burst: float = clampf((t - SHATTER_AT) / (1.0 - SHATTER_AT), 0.0, 1.0)
+	if burst > 0.0 and not _still:  # the crack that breaks them runs out as a second ring
+		draw_arc(at, _radius * (0.35 + 0.75 * sqrt(burst)), 0.0, TAU, 64, Color(ICE_WHITE, 0.8 * (1.0 - burst)), 7.0 * (1.0 - burst) + 0.5, true)
+	for c: Dictionary in _crystals:
+		var foot: Vector2 = at + (c["at"] as Vector2)
+		var high: float = ICE_HEIGHT_PX * float(c["size"])
+		if _still or burst <= 0.0:
+			# Up with a little overshoot from the moment the wave reaches its row.
+			var reached: float = WAVE_SHARE * (1.0 - sqrt(1.0 - float(c["row"])))
+			var up: float = 1.0 if _still else clampf((t - reached) / RISE_SHARE, 0.0, 1.2)
+			if up > 0.05:
+				_draw_crystal(foot, high * minf(up, 2.2 - up), float(c["lean"]), 1.0 if burst <= 0.0 else 1.0 - burst)
+		else:
+			_draw_splinters(foot, high, float(c["lean"]), burst)
+
+
+## A standing crystal: dark rim, a lit and a shaded face, a white ridge.
+func _draw_crystal(foot: Vector2, high: float, lean: float, alpha: float) -> void:
+	var half: float = high * 0.2
+	var tip: Vector2 = foot + Vector2(lean * high, -high)
+	var left: Vector2 = foot + Vector2(-half + lean * high * 0.55, -high * 0.6)
+	var right: Vector2 = foot + Vector2(half + lean * high * 0.55, -high * 0.6)
+	var ridge: Vector2 = foot + Vector2(-half * 0.15 + lean * high * 0.5, -high * 0.5)
+	var base_l: Vector2 = foot + Vector2(-half * 0.8, 0.0)
+	var base_r: Vector2 = foot + Vector2(half * 0.8, 0.0)
+	draw_colored_polygon(PackedVector2Array([base_l, left, tip, ridge, foot]), Color(_color.lightened(0.45), alpha))
+	draw_colored_polygon(PackedVector2Array([foot, ridge, tip, right, base_r]), Color(_color.darkened(0.3), alpha))
+	draw_polyline(PackedVector2Array([base_l, left, tip, right, base_r]), Color(0.12, 0.2, 0.36, 0.8 * alpha), 1.8, true)
+	draw_line(ridge, tip, Color(ICE_WHITE, alpha), 1.5, true)
+
+
+## What a crystal leaves when it bursts: four splinters thrown out and up, tumbling.
+func _draw_splinters(foot: Vector2, high: float, lean: float, k: float) -> void:
+	for i: int in 4:
+		var own: float = fposmod(foot.x * 0.37 + foot.y * 0.61 + float(i) * 0.618, 1.0)
+		var out := Vector2((own - 0.5) * 70.0 + lean * 90.0, -30.0 - 40.0 * own) * k + Vector2(0.0, 95.0 * k * k)
+		var spot: Vector2 = foot + Vector2(lean * high, -high) * (0.2 + 0.22 * float(i)) + out
+		var way := Vector2.from_angle(own * TAU + k * 9.0 * (own - 0.5)) * high * 0.24 * (1.0 - 0.6 * k)
+		var side: Vector2 = way.orthogonal() * 0.38
+		draw_colored_polygon(PackedVector2Array([spot - way, spot + side, spot + way, spot - side]),
+				Color(ICE_WHITE.lerp(_color.darkened(0.25), own), 1.0 - k * k))
 
 
 ## A burst rolling out to the zone's edge, with the element rising inside it.

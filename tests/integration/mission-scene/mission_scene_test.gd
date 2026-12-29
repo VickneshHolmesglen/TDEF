@@ -246,6 +246,19 @@ func test_a_tower_shot_has_a_shadow_and_marks_the_road() -> void:
 	assert_int(marks.get_mark_count()).is_equal(0)
 
 
+func test_a_hero_fireball_scorches_the_spot_it_lands_on() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect.confirm_launch()
+	var at: Vector2 = GGrid.cell_to_world(GGrid.get_spawn_cells()[0])
+	_scene._on_hero_skill_cast(&"elem_firestorm", at + Vector2(100.0, 0.0), at,
+			GGameDataRegistry.get_skill_definition(&"elem_firestorm").effect_data)
+	var marks: ShotMarks = _scene._shot_marks
+	assert_int(marks.get_mark_count()).is_equal(0)  # still in the air
+	(_scene._dynamic_visuals_root.get_node("HeroSkillEffect") as HeroSkillEffect)._process(HeroSkillEffect.THROW_SECONDS)
+	assert_int(marks.get_mark_count()).is_equal(1)
+	assert_vector(marks._marks[0]["at"]).is_equal(at)
+
+
 func test_the_wading_hero_makes_rings_and_no_dust() -> void:
 	GMissionSelect.select_mission("the_gap")
 	GMissionSelect.confirm_launch()

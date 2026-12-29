@@ -9,6 +9,7 @@ delivery = "aoe_zone"
 skill_power_coefficient = 1.6
 reach_cells = 2.5
 zone_at_target = true
+falls_from_sky = true
 secondary_effect = "dot_burn"
 secondary_value = 0.15
 secondary_duration = 4.0
