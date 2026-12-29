@@ -2,7 +2,7 @@ class_name UiAudioBinder
 extends Node
 
 ## Auto-hooks every `BaseButton` in the tree and dispatches UI audio cues
-## (click / confirm / cancel / denial) through an injected dispatch callable.
+## (hover / click / confirm / cancel / denial) through an injected dispatch callable.
 ##
 ## Spec: docs/superpowers/specs/2026-09-27-ui-audio-cues-design.md §3-§4.
 ##
@@ -12,6 +12,11 @@ extends Node
 ##
 ## A disabled `BaseButton` emits no `pressed`, so denial is detected from
 ## `gui_input` and `button.disabled` is read at press time, never cached.
+##
+## The hover tick answers the player only: the pointer moving onto a usable button, or a direction
+## or Tab key (or the gamepad) moving the focus to one. A button that appears or scrolls under a
+## resting pointer, or that a screen focuses as it opens, stays silent. It plays for every kind,
+## `KIND_NONE` included, since that one is about the press.
 
 const META_KEY: StringName = &"ui_audio"
 const KIND_CONFIRM: StringName = &"confirm"
@@ -21,6 +26,13 @@ const CUE_CLICK: StringName = &"ui_click"
 const CUE_CONFIRM: StringName = &"ui_confirm"
 const CUE_CANCEL: StringName = &"ui_cancel"
 const CUE_DENIED: StringName = &"ui_denied"
+const CUE_HOVER: StringName = &"ui_hover"
+
+## Sweeping across a row of buttons ticks at most this often; also the quiet time after any other
+## cue from here, so a click is never followed by a tick for the button that slid under the pointer.
+const HOVER_MIN_GAP_MSEC: int = 70
+## The actions Godot moves the focus with.
+const _FOCUS_ACTIONS: Array[StringName] = [&"ui_left", &"ui_right", &"ui_up", &"ui_down", &"ui_focus_next", &"ui_focus_prev"]
 
 ## Lazy prune: sweep entries of destroyed buttons once `_hooks` has grown by
 ## this many since the last sweep (buttons leaving the tree keep their hook,
@@ -31,10 +43,16 @@ const _HOOKED_META: StringName = &"_ui_audio_hooked"
 
 var _dispatch: Callable
 var _tree: SceneTree
-## button instance id -> [pressed Callable, gui_input Callable], kept so
+## button instance id -> [[signal name, Callable], ...], kept so
 ## `_exit_tree()` disconnects exactly what was connected (EventBus Rule 6).
 var _hooks: Dictionary[int, Array] = {}
 var _last_pruned_size: int = 0
+var _last_cue_msec: int = -HOVER_MIN_GAP_MSEC
+## The button the pointer came onto last, and the frame it did.
+var _entered_id: int = 0
+var _entered_frame: int = -1
+## The frame of the player's last focus-moving key or gamepad press.
+var _navigated_frame: int = -1
 
 
 ## Maps a button's `ui_audio` meta value to a cue name. `none` -> `&""`
@@ -85,11 +103,15 @@ func _hook(button: BaseButton) -> void:
 	if button.has_meta(_HOOKED_META):
 		return
 	button.set_meta(_HOOKED_META, true)
-	var on_pressed: Callable = _on_pressed.bind(button)
-	var on_input: Callable = _on_gui_input.bind(button)
-	button.pressed.connect(on_pressed)
-	button.gui_input.connect(on_input)
-	_hooks[button.get_instance_id()] = [on_pressed, on_input]
+	var links: Array = [
+		[&"pressed", _on_pressed.bind(button)],
+		[&"gui_input", _on_gui_input.bind(button)],
+		[&"mouse_entered", _on_mouse_entered.bind(button)],
+		[&"focus_entered", _on_focus_entered.bind(button)],
+	]
+	for link: Array in links:
+		button.connect(link[0], link[1])
+	_hooks[button.get_instance_id()] = links
 	if _hooks.size() > _last_pruned_size + PRUNE_INTERVAL:
 		_prune()
 
@@ -106,15 +128,58 @@ func _on_pressed(button: BaseButton) -> void:
 	# get_meta() with a null default still logs an engine error for a missing key, so test has_meta first.
 	var kind: Variant = button.get_meta(META_KEY) if button.has_meta(META_KEY) else null
 	var cue: StringName = cue_for(kind)
-	if cue != &"" and _dispatch.is_valid():
-		_dispatch.call(cue)
+	if cue != &"":
+		_play(cue)
 
 
 func _on_gui_input(event: InputEvent, button: BaseButton) -> void:
-	if not button.disabled:
+	_note_navigation(event)
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion != null:
+		# Godot sends the motion that brought the pointer here right after `mouse_entered`. An entry
+		# without one means the button came to the pointer.
+		if _entered_id == button.get_instance_id():
+			_entered_id = 0
+			if _entered_frame == Engine.get_process_frames() and motion.relative != Vector2.ZERO:
+				_play_hover(button)
+	elif button.disabled and is_press(event):
+		_play(CUE_DENIED)
+
+
+func _on_mouse_entered(button: BaseButton) -> void:
+	_entered_id = button.get_instance_id()
+	_entered_frame = Engine.get_process_frames()
+
+
+func _on_focus_entered(button: BaseButton) -> void:
+	if _navigated_frame == Engine.get_process_frames():
+		_play_hover(button)
+
+
+## Also sees keys whose focus owner is not a hooked button (a slider, a list). Dialogs are windows
+## of their own and don't pass by here; their buttons report through `_on_gui_input`.
+func _input(event: InputEvent) -> void:
+	_note_navigation(event)
+
+
+func _note_navigation(event: InputEvent) -> void:
+	if event is InputEventMouse:
 		return
-	if is_press(event) and _dispatch.is_valid():
-		_dispatch.call(CUE_DENIED)
+	for action: StringName in _FOCUS_ACTIONS:
+		if event.is_action_pressed(action, true):
+			_navigated_frame = Engine.get_process_frames()
+			return
+
+
+func _play_hover(button: BaseButton) -> void:
+	if not button.disabled and Time.get_ticks_msec() - _last_cue_msec >= HOVER_MIN_GAP_MSEC:
+		_play(CUE_HOVER)
+
+
+func _play(cue: StringName) -> void:
+	if _dispatch.is_valid():
+		_last_cue_msec = Time.get_ticks_msec()
+		_dispatch.call(cue)
 
 
 func _on_node_added(node: Node) -> void:
@@ -141,11 +206,9 @@ func _cleanup() -> void:
 		var button: BaseButton = obj as BaseButton
 		if button == null:
 			continue
-		var pair: Array = _hooks[id]
-		if button.pressed.is_connected(pair[0]):
-			button.pressed.disconnect(pair[0])
-		if button.gui_input.is_connected(pair[1]):
-			button.gui_input.disconnect(pair[1])
+		for link: Array in _hooks[id]:
+			if button.is_connected(link[0], link[1]):
+				button.disconnect(link[0], link[1])
 		button.remove_meta(_HOOKED_META)
 	_hooks.clear()
 	_last_pruned_size = 0

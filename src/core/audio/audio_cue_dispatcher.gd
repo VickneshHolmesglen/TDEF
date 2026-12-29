@@ -779,7 +779,8 @@ func dispatch_cue(event_name: StringName, distance: float = 0.0) -> void:
 	var audible: bool = player != null or entry.stream == null or _players.is_empty()
 	if audible and entry.bus == &"SFX":
 		voice_limiter.trigger_sidechain(VoiceLimiter.SFX_TO_AMBIENT)
-	elif audible and entry.bus == &"UI" and not get_tree().paused:
+	elif audible and entry.bus == &"UI" and event_name != UiAudioBinder.CUE_HOVER and not get_tree().paused:
+		# A hover tick must not dip the music each time the pointer crosses a button.
 		set_process(true)
 		# While paused the duck envelope cannot advance (_process is frozen) and Music/SFX are already
 		# ducked by the pause controller, so arming it would only dip the mix after resume.
@@ -806,7 +807,7 @@ func _release_player(player: AudioStreamPlayer) -> void:
 	_priorities.erase(player)
 
 
-## Warnings the player has to hear, on top of every UI cue.
+## Warnings the player has to hear, on top of every UI cue but the hover tick.
 const URGENT_CUES: Array[StringName] = [&"hero_died", &"monster_windup_warning", &"wave_countdown_warning",
 		&"boss_phase_changed", &"boss_wrath_started", &"monster_breached", &"gate_struck", &"gate_lost",
 		&"lava_vents_warned", &"flood_warned"]
@@ -816,6 +817,8 @@ const CROWD_PREFIXES: Array[String] = ["tower_attacked", "tower_fired", "monster
 
 ## 2 = always heard, 1 = normal, 0 = first to give up its player in a crowd.
 static func _priority(entry: AudioCueEntry) -> int:
+	if entry.event_name == UiAudioBinder.CUE_HOVER:
+		return 0
 	if entry.bus == &"UI" or entry.event_name in URGENT_CUES:
 		return 2
 	for prefix: String in CROWD_PREFIXES:

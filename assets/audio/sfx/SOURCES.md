@@ -153,3 +153,4 @@ CC0 by default; a CC-BY source also needs its attribution in `LICENSE.txt`.
 | tower_fired_spore (tower_fired_spore_v1..v3.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_tower_shots.py: soft cork pop and a puff; 44.1 kHz mono, A-weighted loudness about -20 dBFS |
 | tower_fired_ray (tower_fired_ray_v1..v3.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_tower_shots.py: thin humming glass tone; 44.1 kHz mono, A-weighted loudness about -20 dBFS |
 | tower_fired_shadow (tower_fired_shadow_v1..v3.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_tower_shots.py: swallowed rush that shuts with a thud; 44.1 kHz mono, A-weighted loudness about -20 dBFS |
+| ui_hover (ui_hover_v1..v3.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_ui_hover.py: a fingertip on wood, 60 ms; 44.1 kHz mono, A-weighted loudness about -20 dBFS |

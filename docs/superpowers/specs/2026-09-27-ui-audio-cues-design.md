@@ -10,7 +10,7 @@
 **Goal.** Every button in the game gives audible feedback: a dry click for ordinary buttons, a brighter confirm for primary actions, a softer cancel for back/dismiss, and a short low denial when the player presses a disabled button or the game rejects an action (blocked tower placement, rejected item pickup).
 
 **Non-goals.**
-- No hover or focus-move ticks (the audio GDD calls UI Confirm the most fatiguing, highest-frequency family).
+- (Superseded 2026-12-30: a quiet hover tick was added, see `design/gdd/audio-system.md`.) No hover or focus-move ticks (the audio GDD calls UI Confirm the most fatiguing, highest-frequency family).
 - No volume settings screen (the four sliders already exist as buses; the settings UI is a separate item).
 - No new EventBus signals and no direct UI → Audio calls beyond the binder described below.
 - No real sound design: Kenney Interface Sounds (CC0) placeholders, like every other cue so far.

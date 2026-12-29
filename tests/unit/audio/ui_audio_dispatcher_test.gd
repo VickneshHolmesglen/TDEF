@@ -86,7 +86,7 @@ func test_binder_processes_while_paused() -> void:
 	assert_int(binder.process_mode).is_equal(Node.PROCESS_MODE_ALWAYS)
 
 
-func test_real_map_has_the_four_ui_cues() -> void:
+func test_real_map_has_the_five_ui_cues() -> void:
 	var map: AudioCueMap = load(CUE_MAP_PATH) as AudioCueMap
 	var by_event: Dictionary = {}
 	for entry: AudioCueEntry in map.entries:
@@ -96,6 +96,7 @@ func test_real_map_has_the_four_ui_cues() -> void:
 		&"ui_confirm": &"activation_confirm",
 		&"ui_cancel": &"ui_confirm_cancel",
 		&"ui_denied": &"denial_rejection",
+		&"ui_hover": &"ui_hover",
 	}
 	for event: StringName in expected:
 		assert_bool(by_event.has(event)).override_failure_message("%s missing" % event).is_true()
@@ -107,8 +108,8 @@ func test_real_map_has_the_four_ui_cues() -> void:
 	assert_bool((by_event[&"ui_click"] as AudioCueEntry).stream is AudioStreamRandomizer).is_true()
 
 
-func test_voice_limiter_has_the_three_ui_families() -> void:
-	for family: StringName in [&"ui_confirm_cancel", &"activation_confirm", &"denial_rejection"]:
+func test_voice_limiter_has_the_ui_families() -> void:
+	for family: StringName in [&"ui_confirm_cancel", &"activation_confirm", &"denial_rejection", &"ui_hover"]:
 		assert_bool(VoiceLimiter.DEFAULT_FAMILY_CAPS.has(family)).is_true()
 
 
@@ -130,6 +131,29 @@ func test_ui_cue_while_paused_does_not_arm_the_ui_sidechain() -> void:
 func test_ui_cue_while_unpaused_still_arms_the_ui_sidechain() -> void:
 	_dispatcher.dispatch_cue(&"ui_denied")
 	assert_int(_dispatcher.voice_limiter.get_sidechain_state(VoiceLimiter.UI_TO_MUSIC_AND_SFX)).is_not_equal(VoiceLimiter.SidechainState.RESTING)
+
+
+func test_hover_tick_is_quieter_than_a_click_and_never_ducks_the_mix() -> void:
+	var map: AudioCueMap = load(CUE_MAP_PATH) as AudioCueMap
+	_dispatcher.set_cue_map(map)
+	_dispatcher.dispatch_cue(&"ui_hover")
+	assert_that(_dispatcher.get_last_played_event()).is_equal(&"ui_hover")
+	var hover_volume: float = _dispatcher.get_last_effective_volume_linear()
+	assert_int(_dispatcher.voice_limiter.get_sidechain_state(VoiceLimiter.UI_TO_MUSIC_AND_SFX)).is_equal(VoiceLimiter.SidechainState.RESTING)
+	_dispatcher.dispatch_cue(&"ui_click")
+	assert_float(hover_volume).is_less(_dispatcher.get_last_effective_volume_linear() * 0.5)
+
+
+func test_hover_tick_never_takes_a_player_from_another_ui_cue() -> void:
+	var map := AudioCueMap.new()
+	map.entries = [_stream_entry(&"ui_denied", &"UI"), _stream_entry(&"ui_hover", &"UI")]
+	map.entries[0].stream = AudioStreamGenerator.new()
+	_dispatcher.set_cue_map(map)
+	for i: int in _dispatcher.get_pool_size():
+		_dispatcher.dispatch_cue(&"ui_denied")
+	_dispatcher.dispatch_cue(&"ui_hover")
+	for player: AudioStreamPlayer in _dispatcher._players:
+		assert_bool(player.stream == map.entries[0].stream).is_true()
 
 
 func test_paused_ui_cue_never_steals_a_frozen_inherit_player() -> void:
