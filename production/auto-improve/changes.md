@@ -200,3 +200,4 @@ Details for each are in `log.md`.
 195. Fast monsters kick up dust as they run, bigger clouds for bigger bodies. Slow a runner down and its dust stops
 196. It rains over The Coilmarsh: slanting streaks, small splashes where the drops land, rings spreading on the river, and the sound of rain. Monsters raise no dust there
 197. Wading leaves its mark: rings spread on the water round every monster in a river, ford or flood, and round you and your companion. Sprinting or rolling through water no longer raises dust
+198. Towers look alive while they wait: veteran flags and rally banners wave in the wind, and the crystals on Arcane, Frost and Firestorm towers hover and turn, their faces catching the light

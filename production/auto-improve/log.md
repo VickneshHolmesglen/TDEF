@@ -1484,3 +1484,13 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
 - Commit: 14337e3b
 - Follow-ups: Found: no splash sound, no flying drops, and no rings from the scenery animals or the caravan.
+
+## 2026-12-30 05:33 done — Tower flags wave and crystals turn
+- Item: Queue, Feel, effects and animation: "Tower idle details: flags flutter, crystals spin". The Hero respawn item above it is still `needs-user`.
+- Change: the pennant a veteran tower earns and the banners on rally towers now wave in the wind, each tower at its own moment. The stones on Arcane, Frost and Firestorm towers hover, turn and bob. Turning crystals, including the amber cluster and ice star that already turned, now have a light and a deeper side; before, they glared flat white and the turning could not be seen. Five tower pieces and their menu pictures were made again in Blender. Files: tower_kit.py, tower_model_3d.gd, painted_tower.gdshader (now shares painted_tower.gdshaderinc), painted_tower_cloth.gdshader (new), five pieces in assets/art/towers3d.
+- Design calls: a look only. The veteran pennant is about a third longer and the arcane stone bigger, so the movement shows at game size. The frost shards stand in a ring instead of a row. Towers get no new flags: before its first rank only a rally tower has cloth. Reduce Motion keeps flags straight and stones at rest; the crowns still turn, as before.
+- Proof: import pass run. 6 new test cases; 2 existing ones updated, because painted towers now use two shaders. Six affected test folders run (957 cases): 0 failures. Live and silent in a real window at 1280x720 on The Gap, by day, at night and with Reduce Motion, with six towers placed and ranked up by the driver: the screenshots show the flags changing shape, the faces of the stones shifting, and both at rest with Reduce Motion. 56 to 60 fps, the same with Reduce Motion on or off. No script or shader errors, only the known notes at exit.
+- Not checked: towers firing in a wave, tower looks on the new cloth, the Inventory's rotating preview, and a map full of towers. A try on The Foothills did not launch, so only The Gap was seen.
+- Real saves: the live runs used the test folder; the real saves match the backup. Driver deleted.
+- Commit: 6cd1ab81
+- Follow-ups: Found: the frost tower's cowl still glares white, and the Headsman's cloth, the storm sail, the gatehouse flags and the candle flames do not move.
