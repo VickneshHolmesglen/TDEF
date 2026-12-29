@@ -214,6 +214,7 @@ var _scenery_critters: SceneryCritters = null
 ## Running monsters (2026-12-29): the dust behind them; lives in the scenery.
 var _monster_dust: MonsterDustTrails = null
 var _wading_ripples: WadingRipples = null
+var _shot_marks: ShotMarks = null
 ## Path traps (2026-12-13): the mission's trap owner, the trap kind armed in
 ## the build list (&"" = none; arming one disarms the blueprint and back),
 ## and trap_id -> its PathTrapVisual.
@@ -720,9 +721,13 @@ func _build_scenery(cols: int, rows: int, cell_size: float) -> void:
 		_wading_ripples.name = "WadingRipples"
 		_wading_ripples.setup(_scenery, func() -> Array[MonsterEntity]: return _monster_manager.active_monsters,
 				func() -> Array[Vector2]: return [_hero_world_position(), _companion_view.get_walking_position()])
+		_shot_marks = ShotMarks.new()
+		_shot_marks.name = "ShotMarks"
+		_shot_marks.setup(_scenery)
 	else:
 		_monster_dust.reset()
 		_wading_ripples.reset()
+		_shot_marks.reset()
 	Hd2dScenery.apply_unit_light(_gameplay_root, profile.unit_tint)
 
 
@@ -951,6 +956,8 @@ func _on_tower_projectile_fired(tower_id: int, target_monster_id: int, is_armore
 		var aim: Vector2 = _monster_manager.predict_monster_world_position(target_monster_id, flight)
 		if aim != Vector2.INF:
 			projectile.set_ballistic_aim(aim, flight)
+	if _shot_marks != null:
+		_shot_marks.follow(projectile, state.world_position)
 	var flash := AttackBurstVfx.new()
 	flash.name = "MuzzleFlash"
 	_dynamic_visuals_root.add_child(flash)
@@ -1051,6 +1058,8 @@ func _on_tower_spirits_loosed(tower_id: int, target_ids: PackedInt32Array) -> vo
 		_dynamic_visuals_root.add_child(wisp)
 		wisp.configure("elemental", "HOMING", spirits.wisp_position(i), target, 0.0, "", false, AttackStyle.SPIRIT)
 		wisp.scale = Vector2.ONE * 0.75
+		if _shot_marks != null:
+			_shot_marks.follow(wisp, (_tower_system.placed_towers[tower_id] as TowerMissionState).world_position)
 
 
 ## Boss towers (2026-12-27): the moth of the crown comes to life.

@@ -222,6 +222,30 @@ func test_a_running_monster_raises_dust_and_the_next_map_starts_without() -> voi
 	assert_int(dust.get_puff_count()).is_equal(0)
 
 
+func test_a_tower_shot_has_a_shadow_and_marks_the_road() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect.confirm_launch()
+	GEventBus.resources_changed.emit(9999, &"test")
+	var towers: TowerSystem = _scene._tower_system
+	var built: bool = false
+	for row: int in GGrid.get_grid_rows():
+		for col: int in GGrid.get_grid_cols():
+			built = built or towers.place_tower_at(&"bulwark", GGrid.cell_to_world(Vector2i(col, row)))
+	assert_bool(built).is_true()
+	var tower_id: int = towers.placed_towers.keys()[0]
+	var target: MonsterEntity = _scene._monster_manager.spawn_monster(&"spore_skitterling", GGrid.get_spawn_cells()[0], 1, 1)
+	_scene._on_tower_projectile_fired(tower_id, target.entity_id, false)
+	var marks: ShotMarks = _scene._shot_marks
+	assert_int(marks.get_shadow_count()).is_equal(1)
+	var shot: ProjectileVisual = marks._shots[0]
+	assert_vector(shot.ground_from).is_equal((towers.placed_towers[tower_id] as TowerMissionState).world_position)
+	target.monster_instance._drop_lift = 0.0  # it has landed
+	shot._process(10.0)
+	assert_int(marks.get_mark_count()).is_equal(1)
+	_scene._build_scenery(GGrid.get_grid_cols(), GGrid.get_grid_rows(), 64.0)
+	assert_int(marks.get_mark_count()).is_equal(0)
+
+
 func test_the_wading_hero_makes_rings_and_no_dust() -> void:
 	GMissionSelect.select_mission("the_gap")
 	GMissionSelect.confirm_launch()
