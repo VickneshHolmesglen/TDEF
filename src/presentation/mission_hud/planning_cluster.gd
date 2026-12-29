@@ -187,6 +187,25 @@ func _world_to_screen(world_pos: Vector2) -> Vector2:
 func _screen_cell_size() -> Vector2:
 	return Vector2(CELL_SIZE_PX, CELL_SIZE_PX) * get_viewport().get_canvas_transform().get_scale()
 
+
+## The canvas transform each map overlay (route, blocked cells, boss lane) was
+## last laid out with.
+var _overlay_canvas: Dictionary[Node2D, Transform2D] = {}
+
+
+## Keeps the map overlays on their cells while the camera moves under them (a
+## boss kill's zoom punch, the winning close-up, screen shake).
+func _process(_delta: float) -> void:
+	var canvas: Transform2D = get_viewport().get_canvas_transform()
+	for host: Node2D in _overlay_canvas:
+		host.transform = canvas * _overlay_canvas[host].affine_inverse()
+
+
+## Notes the view `host` is being laid out with; call before filling it.
+func _lay_out_on_map(host: Node2D) -> void:
+	_overlay_canvas[host] = get_viewport().get_canvas_transform()
+	host.transform = Transform2D.IDENTITY
+
 ## Test hook (AC-9/AC-12): true once _exit_tree() has actually run, proving
 ## the synchronous remove_child()-then-queue_free() teardown sequence
 ## disconnected this instance before a replacement could connect.
@@ -404,6 +423,7 @@ func _on_tower_placement_blocked(blocked_cells: Array, primary_blocking_cell: Ve
 	for child: Node in _blocked_cell_host.get_children():
 		_blocked_cell_host.remove_child(child)
 		child.queue_free()
+	_lay_out_on_map(_blocked_cell_host)
 	for cell: Vector2i in blocked_cells:
 		var marker := ColorRect.new()
 		var is_primary: bool = primary_blocking_cell != Vector2i(-1, -1) and cell == primary_blocking_cell
@@ -424,6 +444,7 @@ func set_boss_telegraph_cell(cell: Vector2i) -> void:
 	for child: Node in _boss_telegraph_host.get_children():
 		_boss_telegraph_host.remove_child(child)
 		child.queue_free()
+	_lay_out_on_map(_boss_telegraph_host)
 	if cell == Vector2i(-1, -1):
 		return
 	var marker := ColorRect.new()
@@ -462,6 +483,7 @@ func render_route(routes: Array) -> void:
 	for child: Node in _route_overlay_host.get_children():
 		_route_overlay_host.remove_child(child)
 		child.queue_free()
+	_lay_out_on_map(_route_overlay_host)
 	var cell_px: float = _screen_cell_size().x
 	for route: Array in routes:
 		var line := Line2D.new()

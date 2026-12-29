@@ -136,3 +136,27 @@ func test_pre_wave_still_re_renders_on_path_invalidated_no_special_guard() -> vo
 	GEventBus.path_invalidated.emit([Vector2i(1, 0)])
 
 	assert_int(cluster._route_overlay_host.get_child_count()).is_equal(1)  # re-rendered, same as INTERMISSION
+
+
+# ---------------------------------------------------------------------------
+# The route stays on the road while the camera moves (2026-12-30)
+# ---------------------------------------------------------------------------
+
+func test_route_stays_on_its_cells_while_the_camera_punches_in() -> void:
+	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
+	GGrid.initialize(_make_config())
+	GEventBus.mission_phase_changed.emit("", "SCOUT", 0.0)
+	var cluster: PlanningCluster = _hud._planning_cluster
+	var line := cluster._route_overlay_host.get_child(0) as Line2D
+	var viewport: Viewport = get_viewport()
+	var home: Transform2D = viewport.canvas_transform
+
+	viewport.canvas_transform = Transform2D(0.0, Vector2(1.2, 1.2), 0.0, Vector2(-50.0, 30.0)) * home
+	cluster._process(0.016)
+	var drawn: Vector2 = line.get_global_transform() * line.get_point_position(1)
+	var road: Vector2 = viewport.get_canvas_transform() * GGrid.cell_to_world(_hud._last_known_routes[0][1])
+	viewport.canvas_transform = home
+
+	assert_vector(drawn).is_equal_approx(road, Vector2(0.01, 0.01))
+	cluster._process(0.016)
+	assert_vector(line.get_global_transform().origin).is_equal_approx(Vector2.ZERO, Vector2(0.01, 0.01))
