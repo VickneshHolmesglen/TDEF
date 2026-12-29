@@ -28,6 +28,10 @@ const SLAM_HAUL_SECONDS: float = 0.55
 ## TowerCrownMotion.load_node: seconds it stays away, and takes to grow back.
 const LOAD_WAIT_SECONDS: float = 0.5
 const LOAD_GROW_SECONDS: float = 0.35
+## A crown's `Gem0`, `Gem1`.. pivots hover, turning and bobbing (kit units).
+const GEM_TURN_DEG: float = 75.0
+const GEM_BOB_HEIGHT: float = 0.05
+const GEM_BOB_SECONDS: float = 2.6
 ## Overlay colour of a jammed tower: the jinx smoke's grey-violet, half strength.
 const JAM_TINT: Color = Color(0.42, 0.3, 0.55, 0.5)
 ## Build animation (2026-12-10): base, shaft and crown drop in one by one,
@@ -49,7 +53,9 @@ const RANK_1_SIDE_OFFSET: float = -0.47
 ## Painted-vector style (ADR-0045): textured tower materials re-shaded with
 ## banded light. One converted material per source material, shared.
 const PAINTED_TOWER_SHADER: Shader = preload("res://src/shaders/painted_tower.gdshader")
-static var _painted_cache: Dictionary = {}  # [source Material instance id, look id, still] -> ShaderMaterial
+## The same for meshes with a second UV map, which says how the wind moves them.
+const PAINTED_CLOTH_SHADER: Shader = preload("res://src/shaders/painted_tower_cloth.gdshader")
+static var _painted_cache: Dictionary = {}  # [source Material instance id, look id, still, flutters, is a crystal] -> ShaderMaterial
 var _painted_style: bool = false
 ## The look the tower wears (painted style only), null for its own colours. Set
 ## it before set_painted_style().
@@ -68,6 +74,9 @@ var _spin: Node3D = null
 var _slam: Node3D = null
 var _load: Node3D = null
 var _load_tween: Tween = null
+var _gems: Array[Node3D] = []
+var _gem_rest: Array[Transform3D] = []
+var _gem_seconds: float = 0.0
 var _motion: TowerCrownMotion = null
 var _aim: TowerAim = null
 var _flash_overlay: StandardMaterial3D = null
@@ -149,6 +158,11 @@ func build_parts(base_shape: StringName, shaft_shape: StringName, crown_key: Str
 	if _slam != null:
 		_slam.position.y = SLAM_LIFT
 	_load = _crown.find_child(String(_motion.load_node), true, false) as Node3D if _motion.load_node != &"" else null
+	_gems.clear()
+	_gem_rest.clear()
+	for gem: Node in _crown.find_children("Gem?", "Node3D", false, false):
+		_gems.append(gem as Node3D)
+		_gem_rest.append((gem as Node3D).transform)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = rng_seed
 	var idle_speed: float = _motion.idle_speed_deg * (1.0 + rng.randf_range(-IDLE_SPEED_VARIATION, IDLE_SPEED_VARIATION))
@@ -158,6 +172,7 @@ func build_parts(base_shape: StringName, shaft_shape: StringName, crown_key: Str
 	var turns: bool = _motion.aims or _motion.idle_mode != TowerCrownMotion.IdleMode.NONE
 	_aim = TowerAim.new(rng.randf_range(-PI, PI) if turns else 0.0, idle_speed, _motion.track_speed_deg, _motion.aims)
 	_aim.z_stretch = z_stretch
+	_gem_seconds = rng.randf_range(0.0, GEM_BOB_SECONDS)  # neighbours bob out of step
 	_apply_layers(self)
 	set_tier(tier)
 	show_parts("Glow", 0)  # a Prism Horn starts cold
@@ -211,6 +226,18 @@ func _process(delta: float) -> void:
 	if _aim == null:
 		return
 	_apply_yaw(delta)
+	if not _gems.is_empty() and not ReduceMotion.enabled():
+		_float_gems(delta)
+
+
+## Turns the crown's gems about their own axis and bobs them, one after another.
+func _float_gems(delta: float) -> void:
+	_gem_seconds += delta
+	var turn := Basis(Vector3.UP, deg_to_rad(GEM_TURN_DEG) * _gem_seconds)
+	for i: int in _gems.size():
+		var rest: Transform3D = _gem_rest[i]
+		var bob: float = GEM_BOB_HEIGHT * sin(TAU * (_gem_seconds / GEM_BOB_SECONDS + i / 3.0))
+		_gems[i].transform = Transform3D(rest.basis * turn, rest.origin + Vector3.UP * bob)
 
 
 func _apply_yaw(delta: float) -> void:
@@ -468,7 +495,20 @@ static func repaint(root: Node, look: TowerSkinResource = null) -> void:
 		for i in mi.mesh.get_surface_count():
 			var src: Material = mi.get_active_material(i)
 			if src is BaseMaterial3D:
-				mi.set_surface_override_material(i, _painted_for(src as BaseMaterial3D, look))
+				mi.set_surface_override_material(i, _painted_for(src as BaseMaterial3D, look, _flutters(mi.mesh, i),
+						_is_turning_crystal(mi)))
+
+
+## True for a surface with cloth in it: only those carry a second UV map.
+static func _flutters(mesh: Mesh, surface: int) -> bool:
+	return mesh is ArrayMesh and (mesh as ArrayMesh).surface_get_format(surface) & Mesh.ARRAY_FORMAT_TEX_UV2 != 0
+
+
+## True for the stones that turn on a crown: the hovering gems, and the family
+## tops' ice star and amber cluster.
+static func _is_turning_crystal(mesh: MeshInstance3D) -> bool:
+	var pivot: String = String(mesh.get_parent().name)
+	return pivot.begins_with("Gem") or pivot == "Star" or pivot == "Crystal"
 
 
 ## The PBR surface (Hd2dScenery.surface_texture) a kit material gets, "" for none:
@@ -483,13 +523,14 @@ static func surface_for(src: BaseMaterial3D) -> String:
 	return "wood" if src.resource_name.contains("wood") else ""
 
 
-static func _painted_for(src: BaseMaterial3D, look: TowerSkinResource = null) -> ShaderMaterial:
+static func _painted_for(src: BaseMaterial3D, look: TowerSkinResource = null, flutters: bool = false,
+		crystal: bool = false) -> ShaderMaterial:
 	var still: bool = ReduceMotion.enabled()
-	var key: Array = [src.get_instance_id(), look.skin_id if look != null else &"", still]
+	var key: Array = [src.get_instance_id(), look.skin_id if look != null else &"", still, flutters, crystal]
 	if _painted_cache.has(key):
 		return _painted_cache[key]
 	var m := ShaderMaterial.new()
-	m.shader = PAINTED_TOWER_SHADER
+	m.shader = PAINTED_CLOTH_SHADER if flutters and not still else PAINTED_TOWER_SHADER
 	m.set_shader_parameter(&"albedo_tex", src.albedo_texture)
 	m.set_shader_parameter(&"albedo_color", src.albedo_color)
 	m.set_shader_parameter(&"metal", src.metallic)
@@ -502,6 +543,7 @@ static func _painted_for(src: BaseMaterial3D, look: TowerSkinResource = null) ->
 		m.set_shader_parameter(&"emission_color", src.emission)
 		m.set_shader_parameter(&"emission_energy", src.emission_energy_multiplier)
 		m.set_shader_parameter(&"emission_tex", src.emission_texture)
+		m.set_shader_parameter(&"facets", crystal)
 	elif look != null:
 		m.set_shader_parameter(&"skin_tint", look.tint_for("cloth" if src.resource_name.contains("pennant") else surface))
 		m.set_shader_parameter(&"skin_cover", look.cover)

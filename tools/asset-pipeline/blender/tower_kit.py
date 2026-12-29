@@ -165,6 +165,41 @@ def cylinder(name, radius, depth, loc, rot, mat, parent, verts=16, bevel=0.006):
     return _finish(obj, mat, bevel, parent)
 
 
+def flutter(obj, origin, direction, length, swing, waves):
+    """Mark a mesh as wind-blown for painted_tower_cloth.gdshader: still at
+    `origin`, swinging `swing` units at `length` along `direction`, with `waves`
+    ripples in between. Kept in a second UV map (the swing, then the ripple's
+    phase), which join() fills with zeros, so whatever has none stays rigid."""
+    along = Vector(direction).normalized()
+    layer = obj.data.uv_layers.new(name="Flutter", do_init=False)
+    for loop in obj.data.loops:
+        t = max(0.0, (obj.data.vertices[loop.vertex_index].co - Vector(origin)).dot(along) / length)
+        layer.data[loop.index].uv = (t * swing, 1.0 - t * waves)  # the exporter flips v
+    return obj
+
+
+def cloth(name, outline, mat, parent, loc=(0, 0, 0), rot_z=0.0, thickness=0.012):
+    """A sheet facing -Y, wide enough to bend: `outline` lists (x0, z0, x1, z1)
+    strips' edges, from the edge that is held to the one that is free."""
+    verts = [p for x0, z0, x1, z1 in outline for p in ((x0, 0, z0), ((x0 + x1) / 2, 0, (z0 + z1) / 2), (x1, 0, z1))]
+    faces = [(3 * k + j, 3 * k + j + 1, 3 * k + j + 4, 3 * k + j + 3) for k in range(len(outline) - 1) for j in range(2)]
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.modifiers.new("thick", "SOLIDIFY").thickness = thickness
+    _finish(obj, mat, 0, parent)
+    obj.location, obj.rotation_euler.z = loc, rot_z
+    return obj
+
+
+def banner(name, width, height, mat, parent, loc, rot_z=0.0, swing=0.05):
+    """Cloth hanging down from `loc`, the middle of its upper edge."""
+    steps = [k / 8 * height for k in range(9)]
+    sheet = cloth(name, [(-width / 2, -z, width / 2, -z) for z in steps], mat, parent, loc, rot_z)
+    return flutter(sheet, (0, 0, 0), (0, 0, -1), height, swing, 0.8)
+
+
 def face_frames(sides, radius):
     """(angle of outward normal, apothem, face width) per face; one face at -Y."""
     apothem = radius * math.cos(math.pi / sides)
@@ -204,6 +239,8 @@ def panel_on_face(prefix, a, apothem, width, z, h, parent, frame_mat="brass", fi
 # `Seat` empty at their top face; crowns carry a `Crown` empty (the turn
 # pivot) holding everything that turns; additive detail lives in `Tier2`,
 # `Tier3`, `Tier4` empties. Everything outside the tier groups is the T1 body.
+# `Gem0`.. pivots in a crown hover (TowerModel3D turns and bobs them); cloth is
+# marked by flutter(), and its piece needs meshes/generate_lods=false on import.
 
 def empty(name, parent, loc=(0.0, 0.0, 0.0)):
     obj = bpy.data.objects.new(name, None)
@@ -856,11 +893,13 @@ def build_top_stump(x=0.0):
     prism("rim", n, r * 1.04, 0.05, 0.03, "brass", crown)
     cylinder("pole", 0.03, 0.62, (0, 0.05, 0.38), (0, 0, 0), "wood", crown, verts=8)
     box("crossbar", (0.36, 0.04, 0.04), (0, 0.05, 0.62), 0.0, "brass", crown)
-    box("banner", (0.3, 0.012, 0.36), (0, 0.0, 0.43), 0.0, "pennant", crown, bevel=0)
-    box("emblem", (0.1, 0.014, 0.1), (0, -0.01, 0.47), math.pi / 4, "gold", crown, bevel=0)
+    banner("banner", 0.3, 0.4, "pennant", crown, (0, 0.0, 0.61))
+    emblem = cloth("emblem", [(-0.055, 0.03, 0.055, 0.03), (-0.055, -0.03, 0.055, -0.03), (-0.055, -0.09, 0.055, -0.09)],
+                   "gold", crown, (0, -0.012, 0.5))
+    flutter(emblem, (0, 0, 0.11), (0, 0, -1), 0.4, 0.05, 0.8)  # sewn on: it moves with the banner
     for side in (-1, 1):
         cylinder(f"wingpole{side}", 0.02, 0.32, (side * 0.3, 0.0, 0.22), (0, 0, 0), "wood", crown, verts=6)
-        box(f"wing{side}", (0.16, 0.01, 0.2), (side * 0.3, -0.02, 0.24), side * 0.25, "pennant", crown, bevel=0)
+        banner(f"wing{side}", 0.16, 0.22, "pennant", crown, (side * 0.3, -0.03, 0.35), side * 0.25, swing=0.035)
     _top_tiers(crown, n, r, 0.07)
     root.location.x = x
     return root
@@ -910,6 +949,14 @@ TOP_PIECES = (build_top_hexplank, build_top_round, build_top_scalloped, build_to
 # ------------------------------------------------------------ more weapons --
 # Weapon crowns (painted refs: assets/art/towers/tower_top_weapon_*.png).
 # Everything that aims faces -Y (glTF +Z) inside the `Crown` pivot.
+
+def _gem(index, crown, loc, height, radius, mat, tilt=(0.0, 0.0)):
+    """A crystal hovering at `loc` (its middle) in a pivot of its own, `Gem<index>`,
+    which TowerModel3D turns and bobs. The pivot carries the tilt."""
+    pivot = empty(f"Gem{index}", crown, loc)
+    pivot.rotation_euler = (tilt[0], tilt[1], 0.0)
+    return _crystal(f"gem{index}", pivot, (0, 0, -height / 2), height, radius, mat)
+
 
 def _barrel(name, parent, origin, length, radius, mat, pitch_deg=8.0, verts=16):
     """Cylinder from origin forward (-Y), tilted up by pitch; returns (muzzle, dir)."""
@@ -965,7 +1012,7 @@ def build_weapon_arcane(x=0.0):
     bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.08, radius2=0.0, depth=0.2,
                                     location=tuple(tip + dirv * 0.1), rotation=(math.pi / 2 + math.radians(10) - math.pi, 0, 0))
     _finish(bpy.context.active_object, "gold", 0, crown).name = "spire"
-    _crystal("gem", crown, (0, 0.22, 0.33), 0.16, 0.05, "rune")
+    _gem(0, crown, (0, 0.12, 0.47), 0.24, 0.065, "rune")
     _weapon_tiers(crown, 8, 0.5, 0.095, tip, dirv)
     root.location.x = x
     return root
@@ -1003,10 +1050,10 @@ def build_weapon_firestorm(x=0.0):
     prism("deck", 24, 0.5, 0.0, 0.08, "stone_dark", crown)
     prism("rim", 24, 0.52, 0.015, 0.05, "brass", crown)  # side band
     prism("housing", 8, 0.2, 0.08, 0.12, "iron", crown, top_radius=0.15)
-    _crystal("core", crown, (0, 0, 0.18), 0.48, 0.09, "flame")
+    _gem(0, crown, (0, 0, 0.49), 0.48, 0.09, "flame")
     for side in (-1, 1):
         box(f"arm{side}", (0.26, 0.06, 0.05), (side * 0.17, -0.04, 0.2), side * 0.3, "brass", crown)
-        _crystal(f"side{side}", crown, (side * 0.3, -0.1, 0.18), 0.26, 0.05, "flame", tilt=(0.0, side * 0.35))
+        _gem(1 if side < 0 else 2, crown, (side * 0.33, -0.1, 0.38), 0.26, 0.05, "flame", tilt=(0.0, side * 0.35))
     tip, dirv = _barrel("nozzle", crown, (0, -0.1, 0.2), 0.3, 0.055, "iron", pitch_deg=10)
     _weapon_tiers(crown, 24, 0.5, 0.08, tip, dirv)
     root.location.x = x
@@ -1025,8 +1072,11 @@ def build_weapon_frost(x=0.0):
         tip, dirv = _barrel(f"nozzle{side}", crown, (side * 0.12, -0.05, 0.2), 0.32, 0.075, "iron", pitch_deg=4)
         cylinder(f"bell{side}", 0.095, 0.06, tuple(tip), (math.pi / 2 - math.radians(4), 0, 0), "ice", crown, verts=16)
         tips.append((tip, dirv))
-    for i, (cx, cy, tilt) in enumerate(((-0.12, 0.18, -0.4), (0.0, 0.2, 0.0), (0.12, 0.18, 0.4))):
-        _crystal(f"ice{i}", crown, (cx, cy, 0.34), 0.22, 0.045, "ice", tilt=(0.0, tilt))
+    shards = empty("Gem0", crown, (0, 0.06, 0.42))  # three shards leaning out, turning as one
+    for i in range(3):
+        a = i * math.tau / 3 + 0.4
+        _crystal(f"ice{i}", shards, (math.cos(a) * 0.1, math.sin(a) * 0.1, 0), 0.25, 0.05, "ice",
+                 tilt=(math.sin(a) * -0.35, math.cos(a) * 0.35))
     _weapon_tiers(crown, 8, 0.5, 0.095, tips[0][0], tips[0][1])
     root.location.x = x
     return root
@@ -1046,14 +1096,14 @@ def build_rank_1(x=0.0):
     cylinder("pole", 0.018, 0.95, (0, 0, 0.475), (0, 0, 0), "wood", root, verts=8, bevel=0)
     bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=0.03, location=(0, 0, 0.96))
     _finish(bpy.context.active_object, "gold", 0, root).name = "finial"
-    mesh = bpy.data.meshes.new("pennant")
-    verts = [(0.0, 0.0, 0.92), (0.0, 0.0, 0.70), (0.34, -0.02, 0.81)]
-    mesh.from_pydata(verts, [], [(0, 1, 2)])
-    flag = bpy.data.objects.new("flag", mesh)
-    bpy.context.collection.objects.link(flag)
-    sol = flag.modifiers.new("thick", "SOLIDIFY")
-    sol.thickness = 0.012
-    _finish(flag, "pennant", 0, root)
+    length, steps = 0.46, 12
+    strips = []
+    for k in range(steps + 1):  # narrows toward a blunt tip that sags a little
+        t = k / steps
+        half, middle = 0.13 - 0.1 * t, 0.8 - 0.05 * t * t
+        strips.append((length * t, middle + half, length * t, middle - half))
+    flag = cloth("flag", strips, "pennant", root)
+    flutter(flag, (0, 0, 0), (1, 0, 0), length, 0.09, 1.1)
     root.location.x = x
     return root
 
@@ -1108,7 +1158,7 @@ RANK_PIECES = (build_rank_1, build_rank_2, build_rank_3)
 # static icon render in assets/art/towers3d/icons/ for the menu galleries.
 
 ART_DIR = r"G:/TDef/assets/art/towers3d"
-CONTAINER_NAMES = ("Crown", "Tier2", "Tier3", "Tier4")
+CONTAINER_NAMES = ("Crown", "Tier2", "Tier3", "Tier4", "Gem0", "Gem1", "Gem2")
 
 
 def clear_scene_objects():
