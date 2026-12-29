@@ -202,3 +202,4 @@ Details for each are in `log.md`.
 197. Wading leaves its mark: rings spread on the water round every monster in a river, ford or flood, and round you and your companion. Sprinting or rolling through water no longer raises dust
 198. Towers look alive while they wait: veteran flags and rally banners wave in the wind, and the crystals on Arcane, Frost and Firestorm towers hover and turn, their faces catching the light
 199. Tower shots touch the ground: a shadow runs along under arrows and cannonballs and a pool of light under magic shots, and where they land they leave holes, scorch marks, frost stars or poison puddles that fade after a few seconds
+200. The hero's elemental skills hit harder on the eye: fireballs fly from his hand with a burning trail, meteors fall from the sky, Absolute Zero raises a ring of ice crystals that shatters, and lightning forks, for chaining towers too. They leave scorch, frost, poison and shot marks on the ground
