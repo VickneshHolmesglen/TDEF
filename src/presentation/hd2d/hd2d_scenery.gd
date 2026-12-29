@@ -1891,6 +1891,14 @@ const WEATHER_FOG_BANKS := 24
 const WEATHER_FOG_WISPS := 36
 ## Falling leaves per 1.0 of `weather_density` (Duskwood).
 const WEATHER_LEAVES := 55
+## Raindrops in the air per 1.0 of `weather_density` (Coilmarsh).
+const WEATHER_RAIN := 520
+## Spots the rain splashes on, per cell and 1.0 of `weather_density`.
+const RAIN_SPLASHES_PER_CELL := 2.4
+## How fast the rain falls (px/s), from how high, and its sideways drift per px fallen.
+const RAIN_SPEED := 850.0
+const RAIN_HEIGHT := 520.0
+const RAIN_SLANT := 0.16
 ## Ambient sound loop per weather kind (weather slice 4, 2026-12-12), synthesized
 ## by tools/audio/synth_weather_ambience.py. Plays on the Ambient bus over the
 ## shared wind bed for as long as this scenery exists.
@@ -1898,6 +1906,7 @@ const WEATHER_AMBIENCE: Dictionary[String, String] = {
 	"embers": "res://assets/audio/ambient/weather_embers.ogg",
 	"fog": "res://assets/audio/ambient/weather_fog.ogg",
 	"leaves": "res://assets/audio/ambient/weather_leaves.ogg",
+	"rain": "res://assets/audio/ambient/weather_rain.ogg",
 }
 ## Mix bus for the weather loop (created by AudioSystem).
 const WEATHER_AMBIENCE_BUS: StringName = &"Ambient"
@@ -1918,6 +1927,8 @@ func _build_weather() -> void:
 			_build_fog_wisps()
 		"leaves":
 			_build_leaves()
+		"rain":
+			_build_rain()
 	_build_weather_ambience()
 
 
@@ -2090,6 +2101,42 @@ func _build_leaves() -> void:
 	pm.color_ramp = _gradient_texture([0.0, 0.08, 0.85, 1.0], [
 		Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.95), Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.0)])
 	leaves.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 160.0)
+
+
+## Rain slanting over the whole map: thin streaks, splashes where drops land and
+## rings on the river. Reduce Motion keeps only the rings.
+func _build_rain() -> void:
+	var water := get_node_or_null(^"Water") as MeshInstance3D
+	if water != null:
+		(water.material_override as ShaderMaterial).set_shader_parameter(&"rain", minf(profile.weather_density, 1.0))
+	if ReduceMotion.enabled():
+		return
+	var fall_seconds: float = RAIN_HEIGHT / RAIN_SPEED
+	var rain := _weather_particles("WeatherRain", maxi(1, roundi(WEATHER_RAIN * profile.weather_density)), fall_seconds, 0.0, 1.0)
+	rain.layers = SUN_LAYER  # the river's mirror leaves the streaks out
+	rain.process_mode = Node.PROCESS_MODE_ALWAYS  # the shaders' splashes and rings never pause either
+	(rain.draw_pass_1 as QuadMesh).size = Vector2(1.8, 34.0)
+	var pm := rain.process_material as ParticleProcessMaterial
+	pm.turbulence_enabled = false
+	pm.emission_box_extents.y = 40.0
+	pm.direction = Vector3(RAIN_SLANT, -1.0, 0.0)
+	pm.spread = 0.0
+	pm.initial_velocity_min = RAIN_SPEED * 0.9
+	pm.initial_velocity_max = RAIN_SPEED * 1.1
+	# Streaks lie along their fall as the tilted camera sees it.
+	var lean: float = rad_to_deg(atan(RAIN_SLANT / cos(deg_to_rad(profile.camera_pitch_deg))))
+	pm.angle_min = lean
+	pm.angle_max = lean
+	pm.scale_min = 0.7
+	pm.scale_max = 1.2
+	var drop := Color(0.86, 0.94, 0.98, 0.42)
+	pm.color_ramp = _gradient_texture([0.0, 0.15, 1.0], [Color(drop, 0.0), drop, drop])
+	var map := Vector2(_cols, _rows) * _cell
+	rain.position = to_world(map * 0.5, RAIN_HEIGHT)
+	var splashes := RainSplashes.new()
+	add_child(splashes)
+	splashes.setup(self, Rect2(Vector2.ZERO, map).grow(_cell),
+			maxi(1, roundi(RAIN_SPLASHES_PER_CELL * (_cols + 2) * (_rows + 2) * profile.weather_density)))
 
 
 ## A white leaf shape (pointed oval with a darker midrib and soft edge),

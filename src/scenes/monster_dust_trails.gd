@@ -5,7 +5,7 @@ extends MultiMeshInstance3D
 ## walker covering at least RUN_SPEED_CELLS a second, sized to its body and
 ## tinted like the map's road. It goes by the ground really covered, so a
 ## slowed runner stops raising dust and a hasted walker starts.
-## No dust for flyers, or while burrowed, hidden, falling or in water.
+## No dust for flyers, or while burrowed, hidden, falling or in water, nor in the rain.
 ## The clouds stand in Hd2dScenery, so bodies in front of them hide them; all of
 ## them are one MultiMesh. A map without scenery has none. Reduce Motion: none.
 ## Example:
@@ -82,7 +82,7 @@ func _process(delta: float) -> void:
 
 func _follow_monsters(delta: float) -> void:
 	var running: Dictionary[int, Dictionary] = {}
-	if not ReduceMotion.enabled():
+	if not ReduceMotion.enabled() and _scenery.profile.weather != "rain":
 		for entity: MonsterEntity in _monsters.call():
 			if not is_instance_valid(entity) or not _raises_dust(entity):
 				continue

@@ -153,9 +153,10 @@ extends Resource
 @export var mote_glow: float = 0.0
 ## Per-map weather drawn over the whole map, in every art style (2026-12-11):
 ## "embers" = glowing sparks rising off the ground plus grey ash drifting
-## down (Ashfields). "fog" and "leaves" are reserved for later slices and
-## draw nothing yet.
-@export_enum("none", "embers", "fog", "leaves") var weather: String = "none"
+## down (Ashfields). "fog" = low drifting banks (Mirefen). "leaves" = falling
+## leaves (Duskwood). "rain" = slanting streaks, splashes and rings on the river
+## (Coilmarsh).
+@export_enum("none", "embers", "fog", "leaves", "rain") var weather: String = "none"
 ## Scales the weather's particle counts (1 = the tuned default).
 @export_range(0.0, 3.0) var weather_density: float = 1.0
 ## Haze toward the top of the screen (depth fog); 0 = off.

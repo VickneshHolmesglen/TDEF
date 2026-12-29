@@ -8,9 +8,14 @@ const GAP_PROFILE := "res://assets/data/hd2d/the_gap_scenery.tres"
 const ASHFIELDS_PROFILE := "res://assets/data/hd2d/the_ashfields_scenery.tres"
 const MIREFEN_PROFILE := "res://assets/data/hd2d/the_mirefen_scenery.tres"
 const DUSKWOOD_PROFILE := "res://assets/data/hd2d/the_duskwood_scenery.tres"
+const COILMARSH_PROFILE := "res://assets/data/hd2d/the_coilmarsh_scenery.tres"
 const SURFACE_TEST := "res://tests/unit/visual_presentation/terrain_surface_test.gd"
 
 var _scenery: Hd2dScenery
+
+
+func after_test() -> void:
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, false)
 
 
 func _make(profile_path: String, weather: String = "", density: float = -1.0) -> void:
@@ -166,7 +171,7 @@ func _ambience() -> AudioStreamPlayer:
 
 
 func test_weather_each_kind_plays_a_looping_ambience_on_the_ambient_bus() -> void:
-	for kind: String in ["embers", "fog", "leaves"]:
+	for kind: String in ["embers", "fog", "leaves", "rain"]:
 		# Arrange / Act
 		_make(GAP_PROFILE, kind, 1.0)
 		# Assert
@@ -199,3 +204,45 @@ func test_weather_rebuild_keeps_a_single_ambience_player() -> void:
 	# Assert
 	var players := _scenery.find_children("WeatherAmbience*", "AudioStreamPlayer", false, false)
 	assert_int(players.size()).is_equal(1)
+
+
+# Rain (2026-12-29): the Coilmarsh.
+
+func _make_rain(density: float = -1.0) -> void:
+	_make(COILMARSH_PROFILE, "", density)
+	var cfg: GridConfig = load(SURFACE_TEST)._config()
+	_scenery.set_terrain(TerrainSurface.from_config(cfg, TerrainTuning.load_default()))
+	_scenery.build(cfg.cols, cfg.rows, cfg.cell_size, cfg.cells)
+
+
+func _river_rain() -> float:
+	var water := _scenery.find_child("Water", false, false) as MeshInstance3D
+	var rain: Variant = (water.material_override as ShaderMaterial).get_shader_parameter(&"rain")
+	return 0.0 if rain == null else rain
+
+
+func test_weather_coilmarsh_rains_on_ground_and_river() -> void:
+	_make_rain()
+	var rain := _layer("WeatherRain")
+	assert_int(rain.amount).is_equal(Hd2dScenery.WEATHER_RAIN)
+	assert_float((rain.process_material as ParticleProcessMaterial).direction.y).is_less(0.0)
+	assert_float(_river_rain()).is_equal(1.0)
+
+	var splashes := _scenery.find_child("WeatherRainSplashes", false, false) as RainSplashes
+	assert_int(splashes.multimesh.instance_count).is_equal(roundi(Hd2dScenery.RAIN_SPLASHES_PER_CELL * 14 * 12))
+	# The river's mirror would draw them a second time.
+	assert_int(splashes.layers | rain.layers).is_equal(Hd2dScenery.SUN_LAYER)
+
+
+func test_weather_reduce_motion_keeps_only_the_rings_of_the_rain() -> void:
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, true)
+	_make_rain()
+	assert_object(_layer("WeatherRain")).is_null()
+	assert_object(_scenery.find_child("WeatherRainSplashes", false, false)).is_null()
+	assert_float(_river_rain()).is_equal(1.0)
+
+
+func test_weather_no_rings_on_a_dry_river() -> void:
+	_make_rain(0.0)
+	assert_float(_river_rain()).is_equal(0.0)
+	assert_object(_layer("WeatherRain")).is_null()

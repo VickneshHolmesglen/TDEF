@@ -112,3 +112,11 @@ func test_a_new_map_starts_clean() -> void:
 	_trails.reset()
 	assert_int(_trails.get_puff_count()).is_equal(0)
 	assert_int(_trails.multimesh.visible_instance_count).is_equal(0)
+
+
+func test_no_dust_in_the_rain() -> void:
+	_trails._scenery.profile = _trails._scenery.profile.duplicate()
+	_trails._scenery.profile.weather = "rain"
+	_monster()
+	_run(2.0)
+	assert_int(_trails.get_puff_count()).is_equal(0)
