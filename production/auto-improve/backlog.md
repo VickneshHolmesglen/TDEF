@@ -171,7 +171,7 @@ Audio
 - [x] Music that layers up with wave pressure. Done 2026-12-30: war drums, then toms, snare, low strings and cymbals join the battle music, locked to its beat. They follow how many monsters are on the road, how big they are and how near the gate; later waves start higher (`WavePressure`, `wave_pressure_changed`, `tools/audio/synth_battle_layers.py`).
 - [x] A distinct firing sound per tower family. Done 2026-12-30: towers only had a sound for the hit; now 13 shot families (arrow, cannon, siege, fire, frost, lightning, poison, arcane, axe, spirit, spore, ray, shadow) each have their own as the shot leaves, matching the look you see (`AudioCueDispatcher.tower_shot_cue`, `synth_tower_shots.py`).
 - [x] UI sound set: hover, confirm, cancel, error. Done 2026-12-30: confirm, cancel and error were already there; the missing hover is now a quiet wooden tick when you move the mouse onto a usable button, or the focus with keys or a gamepad (`UiAudioBinder.CUE_HOVER`, `synth_ui_hover.py`).
-- [ ] Ambient sound loop per map.
+- [x] Ambient sound loop per map. Done 2026-12-30: the four weather maps had one; the other eight now have theirs (`Hd2dSceneryProfile.ambience`, `synth_map_ambience.py`), The Gap and The Foothills also a night one, and all of them play 10 dB louder because the music hid them (`Hd2dScenery.AMBIENCE_GAIN_DB`).
 - [ ] Sanctuary town ambience and building sounds.
 - [ ] Tension cue when the gate is low.
 
@@ -200,6 +200,8 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Map ambience follow-ups: nobody has listened to the loops yet (taste, level, whether 48 s is long enough before the whistles and knocks repeat); on a night mission the Duskwood keeps its bird calls and only The Gap and The Foothills have a night loop; the loops sit under the Music slider, so music at 0 silences them too (found 2026-12-30).
+- [ ] Night missions still draw daytime sunbeams over the dark map (seen on The Gap at night). `light_beams` should be off or turned into dim moonlight at night (found 2026-12-30).
 - [ ] The Pause Menu opens with nothing focused: pressing Down after Escape did nothing in a live run, so with the keyboard or a gamepad you cannot reach Resume. Focus Resume when it opens (found 2026-12-30).
 - [ ] Hover sound follow-ups: nobody has listened to it yet (taste, and whether it tires); tabs, sliders and lists have no tick, because the hook only knows buttons (found 2026-12-30).
 - [ ] Firing sound follow-ups: nobody has listened to them yet (taste, and how loud they sit against hits and music); support towers' aura pulses are still silent; the boss towers that send out moths have no sound when one leaves; the real profile's four volume sliders are all at 0, so turn them up first (found 2026-12-30).

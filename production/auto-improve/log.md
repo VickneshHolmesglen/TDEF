@@ -1566,3 +1566,13 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves match the backup. Drivers deleted.
 - Commit: e5b3a978
 - Follow-ups: Found: the Pause Menu opens with nothing focused, so keyboard and gamepad players can't reach Resume; tabs, sliders and lists have no tick.
+
+## 2026-12-30 07:30 done — Every map has its own background sound
+- Item: Queue, Audio: "Ambient sound loop per map". The Hero respawn item above it is still `needs-user`.
+- Change: only the four weather maps had a loop. The other eight now have one each, plus a night loop with crickets and an owl for The Gap and The Foothills. All nine are synthesized, 48 seconds long, no samples. Files: synth_map_ambience.py, 9 oggs, hd2d_scenery_profile.gd (`ambience`, `ambience_night`), hd2d_scenery.gd, mission_scene.gd, 8 scenery profiles, SOURCES.md, the audio GDD.
+- Design calls: the sounds follow each map's look and lore: two whistles answering each other across The Twinpass, three knocks in The Broodwarrens, muffled air in The Hollow. All loops, the four weather ones included, now play 10 dB louder, because by my estimate the music hid them most of the time. They still sit about 13 dB under the music. They also keep playing, turned down, while the game is paused, as the GDD asks; the weather loops used to stop.
+- Proof: import pass run. 4 new test cases, one of which checks that all 12 maps have a sound and no two share one. Four affected test folders (600 cases): 0 failures. Live and silent in a real window: The Gap by day and at night, The Narrows at night and The Mirefen. The right loop played on each, night swapped the birds for crickets, the loops kept going in a paused game, and the recorded ambience came out at about -30 LUFS. The Gap's screenshots looked normal. No script errors, only known texture-path warnings.
+- Not checked: nobody has listened to them; I judged them by loudness and spectrograms, so taste and balance need your ears. Your real profile's volume sliders are still all at 0, so turn them up first. The live runs covered the building phase only, no fighting. The other maps' loops were checked by tests, not live.
+- Real saves: the live runs used the test folder; the real saves and settings match the backup. Driver deleted.
+- Commit: e04ba9ac
+- Follow-ups: Found: listen to the loops, and The Duskwood keeps its birds at night; night missions still draw daytime sunbeams.
