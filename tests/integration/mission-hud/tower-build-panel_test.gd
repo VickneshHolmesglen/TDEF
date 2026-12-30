@@ -92,6 +92,26 @@ func test_aura_weapon_shows_buff_not_a_misleading_dps_number() -> void:
 	assert_str(button.tooltip_text).not_contains("DPS")
 
 
+func test_tiles_show_price_and_role() -> void:
+	var archer: Button = _cluster()._build_buttons[&"archer"]
+	var firebolt: Button = _cluster()._build_buttons[&"firebolt_turret"]
+
+	assert_str((archer.get_node(^"PriceTag") as Label).text).is_equal("10g")
+	assert_str((archer.get_node(^"RoleBadge") as BuildTileBadge).role).is_equal("physical")
+	assert_str((firebolt.get_node(^"RoleBadge") as BuildTileBadge).role).is_equal("fire")
+
+
+func test_price_turns_red_and_trap_dims_when_gold_is_short() -> void:
+	var price: Label = _cluster()._build_buttons[&"archer"].get_node(^"PriceTag")
+	var trap: Button = _cluster()._trap_buttons.values()[0]
+	assert_that(price.get_theme_color(&"font_color")).is_equal(PlanningCluster.TILE_PRICE_SHORT_COLOR)
+	assert_that((trap.get_node(^"TrapFace") as Control).modulate).is_equal(PlanningCluster.TRAP_FACE_DISABLED)
+
+	GEventBus.resources_changed.emit(100, &"test_setup")
+	assert_that(price.get_theme_color(&"font_color")).is_equal(PlanningCluster.TILE_PRICE_COLOR)
+	assert_that((trap.get_node(^"TrapFace") as Control).modulate).is_equal(Color.WHITE)
+
+
 func test_tile_is_square_and_icon_only() -> void:
 	@warning_ignore("unsafe_property_access")
 	var build_buttons: Dictionary = _cluster().get("_build_buttons")

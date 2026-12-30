@@ -96,6 +96,10 @@ const TILE_BG_NORMAL: Color = Color(0.13, 0.14, 0.17, 0.96)
 const TILE_BG_HOVER: Color = Color(0.20, 0.22, 0.27, 0.98)
 const TILE_BG_PRESSED: Color = Color(0.09, 0.10, 0.12, 0.98)
 const TILE_BG_DISABLED: Color = Color(0.13, 0.14, 0.17, 0.7)
+const TILE_PRICE_COLOR: Color = Color(1.0, 0.86, 0.5)
+const TILE_PRICE_SHORT_COLOR: Color = Color(1.0, 0.5, 0.42)  ## the purse can't cover it
+## Matches the default theme's dimming of a disabled Button's icon.
+const TRAP_FACE_DISABLED: Color = Color(1.0, 1.0, 1.0, 0.4)
 ## Grid Placement Cursor (design/ux/interaction-patterns.md's own pattern) --
 ## a single footprint-sized rect that follows the mouse while a blueprint is
 ## selected, colored by TowerSystem.get_placement_preview()'s own validity
@@ -743,7 +747,7 @@ func set_pre_wave_interactivity(is_pre_wave: bool) -> void:
 		for button: Button in _build_buttons.values():
 			button.disabled = true
 		for button: Button in _trap_buttons.values():
-			button.disabled = true
+			_set_trap_disabled(button, true)
 	else:
 		_refresh_affordability()
 
@@ -1080,6 +1084,10 @@ func _build_tower_list() -> void:
 		button.pressed.connect(_on_tower_button_pressed.bind(blueprint_id))
 		if is_new.call(blueprint_id):
 			button.add_child(_new_tag())
+		var badge: BuildTileBadge = BuildTileBadge.make(BuildTileBadge.role_of(data))
+		badge.position = Vector2(TILE_SIZE.x - badge.size.x - 1.0, 1.0)
+		button.add_child(badge)
+		button.add_child(_price_tag(data.placement_cost))
 		_build_list.add_child(button)
 		_build_buttons[blueprint_id] = button
 	_refresh_affordability()
@@ -1087,16 +1095,44 @@ func _build_tower_list() -> void:
 
 ## "NEW" in the corner of a boss tower's tile until the player has built one.
 func _new_tag() -> Label:
+	var tag: Label = _tile_tag("NewTag", tr("BUILD_TILE_NEW"), NEW_TAG_COLOR)
+	tag.position = Vector2(3.0, -2.0)
+	return tag
+
+
+## What the tile costs on flat ground, along its bottom edge.
+func _price_tag(cost: int) -> Label:
+	var tag: Label = _tile_tag("PriceTag", "%dg" % cost, TILE_PRICE_COLOR)
+	tag.add_theme_font_size_override("font_size", 13)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	tag.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	tag.offset_right = -3.0
+	return tag
+
+
+## Small outlined text drawn over a tile's icon.
+func _tile_tag(tag_name: String, text: String, color: Color) -> Label:
 	var tag := Label.new()
-	tag.name = "NewTag"
-	tag.text = tr("BUILD_TILE_NEW")
+	tag.name = tag_name
+	tag.text = text
 	tag.add_theme_font_size_override("font_size", 11)
-	tag.add_theme_color_override("font_color", NEW_TAG_COLOR)
+	tag.add_theme_color_override("font_color", color)
 	tag.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.03))
 	tag.add_theme_constant_override("outline_size", 5)
-	tag.position = Vector2(3.0, -2.0)
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return tag
+
+
+func _set_trap_disabled(button: Button, disabled: bool) -> void:
+	button.disabled = disabled
+	(button.get_node(^"TrapFace") as Control).modulate = TRAP_FACE_DISABLED if disabled else Color.WHITE
+
+
+## Red price = not enough gold. PRE_WAVE also disables tiles, but leaves the price alone.
+static func _tint_price(button: Button, affordable: bool) -> void:
+	(button.get_node(^"PriceTag") as Label).add_theme_color_override("font_color",
+			TILE_PRICE_COLOR if affordable else TILE_PRICE_SHORT_COLOR)
 
 
 ## Path traps (2026-12-13): one tile per trap kind after the tower tiles, in
@@ -1121,6 +1157,7 @@ func _build_trap_tiles() -> void:
 		face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		face.draw.connect(_draw_trap_face.bind(face, res.effect))
 		button.add_child(face)
+		button.add_child(_price_tag(res.cost))
 		button.pressed.connect(_on_trap_button_pressed.bind(kind))
 		_build_list.add_child(button)
 		_trap_buttons[kind] = button
@@ -1248,7 +1285,7 @@ func _blueprint_entry_text(data: TowerBlueprintData) -> String:
 	var perk_tag: String = " · Perk" if data.foundation.pre_placement_perk != "" else ""
 	var rule: String = data.weapon.rule_summary()
 	var rule_tag: String = " · " + rule if rule != "" else ""
-	return "%s — %dg — %dx%d — %s%s%s" % [data.display_name, data.placement_cost, footprint.x, footprint.y, effect_tag, perk_tag, rule_tag]
+	return "%s — %s — %dg — %dx%d — %s%s%s" % [data.display_name, BuildTileBadge.role_of(data).capitalize(), data.placement_cost, footprint.x, footprint.y, effect_tag, perk_tag, rule_tag]
 
 
 ## Selecting an entry is the only way to arm the Grid Placement Cursor
@@ -1384,10 +1421,14 @@ func _refresh_affordability() -> void:
 	var blueprints: Dictionary = GGameDataRegistry.get_all_tower_blueprints()
 	for blueprint_id: StringName in _build_buttons:
 		var data: TowerBlueprintData = blueprints[blueprint_id] as TowerBlueprintData
-		_build_buttons[blueprint_id].disabled = not GMissionEconomy.can_afford(data.placement_cost)
+		var affordable: bool = GMissionEconomy.can_afford(data.placement_cost)
+		_build_buttons[blueprint_id].disabled = not affordable
+		_tint_price(_build_buttons[blueprint_id], affordable)
 	var traps: Dictionary[StringName, TrapResource] = PathTraps.catalog()
 	for kind: StringName in _trap_buttons:
-		_trap_buttons[kind].disabled = not GMissionEconomy.can_afford(traps[kind].cost)
+		var affordable: bool = GMissionEconomy.can_afford(traps[kind].cost)
+		_set_trap_disabled(_trap_buttons[kind], not affordable)
+		_tint_price(_trap_buttons[kind], affordable)
 
 
 ## Grid Placement Cursor (design/ux/interaction-patterns.md) — repositions/
