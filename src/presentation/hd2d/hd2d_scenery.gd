@@ -192,6 +192,7 @@ func build(cols: int, rows: int, cell_size: float, cells: Dictionary) -> void:
 	_build_weather()
 	# Last, once every material is final: one draw per kit model and skin.
 	_batch_kit_props()
+	_merge_loose_props()
 
 
 ## The 2D gameplay layer's light for this mission (ADR-0042 unit pass): a
@@ -1336,6 +1337,7 @@ func _merged_mesh(root: Node3D) -> ArrayMesh:
 		var bottom: Color = (mat.get_shader_parameter(&"bottom_color") as Color).srgb_to_linear()
 		var g_bottom: float = mat.get_shader_parameter(&"grad_bottom")
 		var g_height: float = mat.get_shader_parameter(&"grad_height")
+		var over_world: bool = mat.get_shader_parameter(&"world_gradient") == true
 		var xf: Transform3D = mi.transform
 		var n_basis: Basis = xf.basis.inverse().transposed()
 		var arrays: Array = mi.mesh.surface_get_arrays(0)
@@ -1346,7 +1348,8 @@ func _merged_mesh(root: Node3D) -> ArrayMesh:
 			var v: Vector3 = part_verts[i]
 			verts.append(xf * v)
 			normals.append((n_basis * part_normals[i]).normalized())
-			colors.append(bottom.lerp(top, clampf((v.y - g_bottom) / g_height, 0.0, 1.0)))
+			var y: float = (xf.basis * v).y if over_world else v.y
+			colors.append(bottom.lerp(top, clampf((y - g_bottom) / g_height, 0.0, 1.0)))
 		var part_indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 		if part_indices.is_empty():
 			for i in part_verts.size():
@@ -2354,6 +2357,46 @@ func _batch_kit_props() -> void:
 		for m: MeshInstance3D in members:
 			remove_child(m)
 			m.queue_free()
+
+
+## Merges the unnamed painted boxes (fence rails, pillar feet, props of the build
+## passes) into one mesh per surface texture. Each vertex takes the colour its own
+## material gave it, so nothing changes on screen.
+func _merge_loose_props() -> void:
+	if not _painted():
+		return
+	var groups: Dictionary[String, Array] = {}
+	for child: Node in get_children():
+		var mi := child as MeshInstance3D
+		if mi == null or not String(mi.name).begins_with("@") or mi.mesh == null or mi.mesh.get_surface_count() != 1 \
+				or mi.get_child_count() > 0 or not mi.visible or mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+			continue
+		var mat := mi.material_override as ShaderMaterial
+		if mat == null or mat.shader != PAINTED_PROP_SHADER or mat.next_pass != null:
+			continue
+		var surface := mat.get_shader_parameter(&"surface") as Texture2D
+		var key: String = "%s|%s|%s" % [surface.resource_path if surface != null else "",
+				mat.get_shader_parameter(&"relief"), mat.get_shader_parameter(&"surface_px")]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(mi)
+	for key: String in groups:
+		var members: Array = groups[key]
+		if members.size() < 2:
+			continue
+		var mat := (members[0] as MeshInstance3D).material_override.duplicate() as ShaderMaterial
+		mat.set_shader_parameter(&"top_color", Color.WHITE)
+		mat.set_shader_parameter(&"bottom_color", Color.WHITE)
+		var bundle := Node3D.new()
+		for mi: MeshInstance3D in members:
+			remove_child(mi)
+			mi.owner = null
+			bundle.add_child(mi)
+		var merged := MeshInstance3D.new()
+		merged.mesh = _merged_mesh(bundle)
+		merged.material_override = mat
+		_own(merged)
+		merged.name = "LooseProps"
 
 
 func _own(node: VisualInstance3D) -> void:

@@ -47,6 +47,16 @@ const HIDE_MIN: float = 9.0
 const HIDE_MAX: float = 15.0
 const RETRY_DELAY: float = 3.0
 const EMERGE_SECONDS: float = 0.6
+## Body language (2026-12-31): seconds of crouch before the first hop and of give after
+## a landing, and how flat the body goes (share of its height).
+const CROUCH_SECONDS: float = 0.14
+const LAND_SECONDS: float = 0.14
+const HOP_SQUASH: float = 0.26
+## How fast ears swing after the body (per second), and how often a rabbit sits up to
+## look around: seconds of one round, and the share of it spent upright.
+const EAR_FOLLOW: float = 14.0
+const SIT_UP_ROUND: float = 5.5
+const SIT_UP_SHARE: float = 0.3
 ## Per kind: [hop seconds, hop length px, hop height px, dart speed px/s, dart hop seconds].
 const RABBIT_GAIT: Array[float] = [0.22, 11.0, 7.0, 270.0, 0.16]
 const FROG_GAIT: Array[float] = [0.3, 15.0, 9.0, 210.0, 0.24]
@@ -186,6 +196,11 @@ func _step_critter(index: int, delta: float, check: bool, threats: PackedVector2
 	var c: Dictionary = _critters[index]
 	c["timer"] = float(c["timer"]) - delta
 	c["anim"] = float(c["anim"]) + delta
+	c["land"] = maxf(0.0, float(c["land"]) - delta)
+	# Ears trail the body: flat on the way up, flying forward on the way down.
+	var rise: float = (float(c["height"]) - float(c["last_height"])) / maxf(delta, 0.0001)
+	c["last_height"] = c["height"]
+	c["ear"] = lerpf(c["ear"], clampf(rise / 60.0, -0.6, 1.0), minf(1.0, EAR_FOLLOW * delta))
 	match c["state"] as CritterState:
 		CritterState.WANDER:
 			_step_wander(c, delta)
@@ -234,6 +249,7 @@ func _step_wander(c: Dictionary, delta: float) -> void:
 		if k >= 1.0:
 			hop_t = -1.0
 			c["height"] = 0.0
+			c["land"] = LAND_SECONDS
 			if (c["pos"] as Vector2).distance_to(c["target"]) < 1.0:
 				c["timer"] = _rng.randf_range(IDLE_MIN, IDLE_MAX)
 			else:
@@ -331,7 +347,7 @@ func _new_critter(cell: Vector2i) -> Dictionary:
 		"home": cell, "kind": kind, "state": CritterState.WANDER,
 		"timer": _rng.randf_range(0.2, IDLE_MAX), "pos": centre, "target": centre,
 		"height": 0.0, "alpha": 1.0, "pop": 1.0, "vel": Vector2.ZERO, "air": 0.0,
-		"hop_t": -1.0, "anim": _rng.randf() * TAU,
+		"hop_t": -1.0, "land": 0.0, "ear": 0.0, "last_height": 0.0, "anim": _rng.randf() * TAU,
 		"facing": 1.0 if _rng.randf() < 0.5 else -1.0, "coat": _rng.randi_range(0, 1),
 	}
 
@@ -368,89 +384,131 @@ func _draw() -> void:
 			shown.append(c)
 	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return (a["pos"] as Vector2).y < (b["pos"] as Vector2).y)
+	var batch := ShapeBatch.new()
 	for c: Dictionary in shown:
 		var ground: Vector2 = (c["pos"] as Vector2) - Vector2(0.0, _lift(c["pos"]))
 		var alpha: float = c["alpha"]
 		var shade: float = clampf(1.0 - float(c["height"]) / 40.0, 0.3, 1.0)
-		_draw_ellipse(ground, Vector2(0.42, 0.15) * BODY_LENGTH * shade, Color(SHADOW, SHADOW.a * alpha))
+		batch.pose = Transform2D.IDENTITY
+		batch.ellipse(ground, Vector2(0.42, 0.15) * BODY_LENGTH * shade, Color(SHADOW, SHADOW.a * alpha))
 		# Emerging critters rise out of the grass from 40 % size.
 		var s: float = BODY_LENGTH * lerpf(0.4, 1.0, float(c["pop"]))
+		# Drawn around the feet, then leaned along the hop and squashed as one body.
+		var held: Vector2 = body_pose(c, _gait(c))
+		batch.pose = Transform2D(-float(c["facing"]) * held.x, Vector2(1.0 / sqrt(held.y), held.y), 0.0,
+				ground - Vector2(0.0, float(c["height"])))
 		if c["kind"] == Kind.FROG:
-			_draw_frog(c, ground, s, alpha)
+			_draw_frog(batch, c, s, alpha)
 		else:
-			_draw_rabbit(c, ground, s, alpha)
+			_draw_rabbit(batch, c, s, alpha)
+	batch.flush(self)
 
 
-func _draw_rabbit(c: Dictionary, ground: Vector2, s: float, alpha: float) -> void:
+## How a critter holds itself: x = lean (radians, nose up is positive), y = height of
+## the body as a share of its normal height. `gait`: RABBIT_GAIT or FROG_GAIT.
+static func body_pose(c: Dictionary, gait: Array[float]) -> Vector2:
+	var k: float = -1.0  # share of the hop done
+	if c["state"] == CritterState.FLEEING:
+		k = fposmod(float(c["air"]) / gait[4], 1.0)
+	elif float(c["hop_t"]) >= 0.0:
+		k = float(c["hop_t"]) / gait[0]
+	if k >= 0.0:
+		return Vector2(cos(k * PI) * 0.45, 1.0 - 0.1 * sin(k * PI))
+	var give: float = 0.0
+	if float(c["land"]) > 0.0:
+		give = sin(float(c["land"]) / LAND_SECONDS * PI)
+	elif c["state"] == CritterState.WANDER and float(c["timer"]) < CROUCH_SECONDS:
+		give = 1.0 - clampf(float(c["timer"]) / CROUCH_SECONDS, 0.0, 1.0)
+	return Vector2(-0.1 * give, 1.0 - HOP_SQUASH * give)
+
+
+## 0 on all fours, 1 upright: a resting rabbit rises to look around now and then.
+static func sit_up(anim: float) -> float:
+	var at: float = fposmod(anim, SIT_UP_ROUND) / SIT_UP_ROUND
+	return smoothstep(0.0, 0.06, at) * (1.0 - smoothstep(SIT_UP_SHARE - 0.06, SIT_UP_SHARE, at))
+
+
+func _draw_rabbit(batch: ShapeBatch, c: Dictionary, s: float, alpha: float) -> void:
 	var f: float = c["facing"]
 	var line := Color(OUTLINE, alpha)
 	var coat := Color(RABBIT_COATS[int(c["coat"])], alpha)
 	var moving: bool = float(c["height"]) > 0.5
-	var body: Vector2 = ground - Vector2(0.0, float(c["height"]) + 0.3 * s)
-	# Body stretches long mid-hop, sits round when still.
-	var radii: Vector2 = Vector2(0.42, 0.24) * s if moving else Vector2(0.34, 0.28) * s
-	draw_circle(body + Vector2(-f * radii.x * 0.95, -0.05 * s), 0.11 * s, Color(RABBIT_BELLY, alpha))  # tail puff
-	_draw_ellipse(body, radii, line, 1.3)
-	_draw_ellipse(body, radii, coat)
-	_draw_ellipse(body + Vector2(f * 0.05 * s, 0.1 * s), radii * Vector2(0.6, 0.45), Color(RABBIT_BELLY, alpha))
-	# Head, nose twitching while idle.
-	var nibble: float = 0.0 if moving else sin(float(c["anim"]) * 9.0) * 0.015 * s
-	var head: Vector2 = body + Vector2(f * 0.34 * s, -0.2 * s + nibble)
-	draw_circle(head, 0.17 * s + 1.2, line)
-	draw_circle(head, 0.17 * s, coat)
-	draw_circle(head + Vector2(f * 0.07 * s, -0.04 * s), 0.035 * s, line)
-	draw_circle(head + Vector2(f * 0.16 * s, 0.03 * s), 0.03 * s, Color(EAR_INNER, alpha))
-	# Ears: upright and twitching while idle, laid back mid-hop.
-	var lean: float = 0.55 if moving else 0.12 + 0.06 * sin(float(c["anim"]) * 1.7)
+	var anim: float = c["anim"]
+	var resting: bool = c["state"] == CritterState.WANDER and not moving and float(c["timer"]) > CROUCH_SECONDS
+	var up: float = sit_up(anim) if resting else 0.0
+	var body := Vector2(-f * 0.05 * s * up, -(0.3 + 0.08 * up) * s)
+	# Long mid-hop, round when still, tall when it sits up.
+	var radii: Vector2 = Vector2(0.42, 0.24) * s if moving else Vector2(0.34, 0.28).lerp(Vector2(0.26, 0.37), up) * s
+	# Hind foot kicks out behind in the air; front paws reach ahead, or hang at the chest.
+	var foot: Vector2 = Vector2(-f * 0.5 * s, 0.16 * s) if moving else Vector2(-f * 0.12 * s, 0.27 * s + 0.08 * s * up)
+	batch.ellipse(body + foot, Vector2(0.17, 0.075) * s + Vector2.ONE * 1.2, line)
+	batch.ellipse(body + foot, Vector2(0.17, 0.075) * s, coat.darkened(0.1))
+	batch.circle(body + Vector2(-f * radii.x * 0.95, 0.02 * s), 0.11 * s, Color(RABBIT_BELLY, alpha))  # tail puff
+	batch.ellipse(body, radii + Vector2.ONE * 1.3, line)
+	batch.ellipse(body, radii, coat)
+	batch.ellipse(body + Vector2(f * 0.05 * s, 0.1 * s), radii * Vector2(0.6, 0.45), Color(RABBIT_BELLY, alpha))
+	var paw: Vector2 = body + (Vector2(f * 0.42 * s, 0.14 * s) if moving else Vector2(f * 0.24 * s, lerpf(0.24, -0.02, up) * s))
+	batch.ellipse(paw, Vector2(0.09, 0.06) * s + Vector2.ONE, line)
+	batch.ellipse(paw, Vector2(0.09, 0.06) * s, coat)
+	# Head: chews in short bouts, looks left and right while upright.
+	var chew: float = sin(anim * 16.0) * 0.018 * s * float(resting and up < 0.1 and fposmod(anim, 1.7) < 1.0)
+	var g: float = f * (-1.0 if up > 0.9 and fposmod(anim, SIT_UP_ROUND) > SIT_UP_ROUND * SIT_UP_SHARE * 0.55 else 1.0)
+	var head: Vector2 = body + Vector2(f * lerpf(0.34, 0.12, up) * s, -lerpf(0.2, 0.42, up) * s + chew)
+	# Ears: up and twitching at rest, streaming behind the hop.
+	var trail: float = c["ear"]
 	for side: float in [-1.0, 1.0]:
-		var root: Vector2 = head + Vector2(-f * 0.03 * s + side * 0.06 * s, -0.1 * s)
-		var tip: Vector2 = root + Vector2(side * 0.1 * s - f * lean * 0.4 * s, -0.4 * s * (1.0 - lean * 0.5))
-		var along: Vector2 = (tip - root).normalized()
-		var across := Vector2(-along.y, along.x) * 0.075 * s
-		var ear := PackedVector2Array([root - across, root.lerp(tip, 0.55) - across * 1.1, tip,
-			root.lerp(tip, 0.55) + across * 1.1, root + across])
-		draw_colored_polygon(ear, coat.darkened(0.12 if side < 0.0 else 0.0))
-		draw_polyline(_closed(ear), line, 1.1, true)
-		var inner := PackedVector2Array([root.lerp(tip, 0.12), root.lerp(tip, 0.55) - across * 0.5,
-			root.lerp(tip, 0.85), root.lerp(tip, 0.55) + across * 0.5])
-		draw_colored_polygon(inner, Color(EAR_INNER, alpha))
+		var twitch: float = 0.16 * float(resting and fposmod(anim + side * 0.6, 2.3) < 0.12)
+		var angle: float = -g * (0.1 + 0.95 * maxf(trail, 0.0) - 0.35 * maxf(-trail, 0.0)) + side * (0.2 + twitch)
+		var root: Vector2 = head + Vector2(-g * 0.03 * s + side * 0.06 * s, -0.1 * s)
+		var along: Vector2 = Vector2.UP.rotated(angle)
+		var tip: Vector2 = root + along * 0.4 * s
+		var across: Vector2 = along.orthogonal() * 0.075 * s
+		batch.polygon(PackedVector2Array([root - across, root.lerp(tip, 0.55) - across * 1.1, tip,
+			root.lerp(tip, 0.55) + across * 1.1, root + across]), coat.darkened(0.12 if side < 0.0 else 0.0), 1.1, line)
+		batch.polygon(PackedVector2Array([root.lerp(tip, 0.12), root.lerp(tip, 0.55) - across * 0.5,
+			root.lerp(tip, 0.85), root.lerp(tip, 0.55) + across * 0.5]), Color(EAR_INNER, alpha))
+	batch.circle(head, 0.17 * s + 1.2, line)
+	batch.circle(head, 0.17 * s, coat)
+	batch.circle(head + Vector2(g * 0.07 * s, -0.04 * s), 0.04 * s, line)
+	batch.circle(head + Vector2(g * 0.16 * s, 0.03 * s), 0.03 * s, Color(EAR_INNER, alpha))
 
 
-func _draw_frog(c: Dictionary, ground: Vector2, s: float, alpha: float) -> void:
+func _draw_frog(batch: ShapeBatch, c: Dictionary, s: float, alpha: float) -> void:
 	var f: float = c["facing"]
 	var line := Color(OUTLINE, alpha)
 	var skin := Color(FROG_SKINS[int(c["coat"])], alpha)
 	var moving: bool = float(c["height"]) > 0.5
-	var body: Vector2 = ground - Vector2(0.0, float(c["height"]) + 0.18 * s)
-	# Back legs: tucked when sitting, kicked out behind mid-leap.
-	var leg_end: Vector2 = body + (Vector2(-f * 0.55 * s, 0.12 * s) if moving else Vector2(-f * 0.22 * s, 0.14 * s))
-	draw_line(body + Vector2(-f * 0.1 * s, 0.05 * s), leg_end, line, 0.16 * s + 2.0, true)
-	draw_line(body + Vector2(-f * 0.1 * s, 0.05 * s), leg_end, skin.darkened(0.15), 0.16 * s, true)
+	var body := Vector2(0.0, -0.18 * s)
+	# Back legs: folded when sitting, kicked straight as it leaves the ground, then drawn in.
+	var kick: float = clampf(0.5 + float(c["ear"]) * 0.7, 0.0, 1.0) if moving else 0.0
+	var hip: Vector2 = body + Vector2(-f * 0.1 * s, 0.05 * s)
+	var knee: Vector2 = body + Vector2(-f * lerpf(0.3, 0.38, kick) * s, lerpf(0.02, 0.08, kick) * s)
+	var toe: Vector2 = body + Vector2(-f * lerpf(0.16, 0.68, kick) * s, lerpf(0.16, 0.18, kick) * s)
+	for limb: Array in [[hip, knee], [knee, toe]]:
+		batch.line(limb[0], limb[1], line, 0.14 * s + 2.0)
+	batch.circle(knee, 0.07 * s + 1.0, line)
+	for limb: Array in [[hip, knee], [knee, toe]]:
+		batch.line(limb[0], limb[1], skin.darkened(0.15), 0.14 * s)
+	batch.circle(knee, 0.07 * s, skin.darkened(0.15))
+	var sole: Vector2 = toe + Vector2(-f * 0.03 * s, 0.0)  # webbed foot
+	batch.ellipse(sole, Vector2(0.11, 0.055) * s + Vector2.ONE, line)
+	batch.ellipse(sole, Vector2(0.11, 0.055) * s, skin.darkened(0.15))
+	var hand: Vector2 = body + (Vector2(f * 0.36 * s, 0.12 * s) if moving else Vector2(f * 0.2 * s, 0.17 * s))
+	batch.line(body + Vector2(f * 0.16 * s, 0.04 * s), hand, line, 0.09 * s + 1.6)
+	batch.line(body + Vector2(f * 0.16 * s, 0.04 * s), hand, skin.darkened(0.1), 0.09 * s)
 	var radii := Vector2(0.36, 0.2) * s
-	_draw_ellipse(body, radii, line, 1.3)
-	_draw_ellipse(body, radii, skin)
-	# Throat puffs while sitting.
-	var puff: float = 0.0 if moving else maxf(0.0, sin(float(c["anim"]) * 2.6)) * 0.07 * s
-	_draw_ellipse(body + Vector2(f * 0.14 * s, 0.08 * s), Vector2(0.14 * s + puff, 0.08 * s + puff * 0.7), Color(FROG_BELLY, alpha))
+	batch.ellipse(body, radii + Vector2.ONE * 1.3, line)
+	batch.ellipse(body, radii, skin)
+	# Throat puffs in runs of croaks while sitting.
+	var croak: float = maxf(0.0, sin(float(c["anim"]) * 7.0)) * float(not moving and fposmod(float(c["anim"]), 4.0) < 1.8)
+	var puff: float = croak * 0.08 * s
+	batch.ellipse(body + Vector2(f * 0.14 * s, 0.08 * s), Vector2(0.14 * s + puff, 0.08 * s + puff * 0.7), Color(FROG_BELLY, alpha))
 	for spot: Vector2 in [Vector2(-0.12, -0.06), Vector2(0.02, -0.1)]:
-		draw_circle(body + Vector2(f * spot.x, spot.y) * s, 0.04 * s, skin.darkened(0.3))
-	# Eye bumps on top of the head.
+		batch.circle(body + Vector2(f * spot.x, spot.y) * s, 0.04 * s, skin.darkened(0.3))
+	# Eye bumps on top of the head; it blinks.
+	var open: float = 0.25 if fposmod(float(c["anim"]), 3.1) < 0.12 else 1.0
 	for side: float in [0.0, 1.0]:
 		var eye: Vector2 = body + Vector2(f * (0.18 + side * 0.1) * s, -0.17 * s)
-		draw_circle(eye, 0.08 * s + 1.0, line)
-		draw_circle(eye, 0.08 * s, skin)
-		draw_circle(eye + Vector2(f * 0.02 * s, -0.01 * s), 0.035 * s, line)
-
-
-func _closed(points: PackedVector2Array) -> PackedVector2Array:
-	var out := points.duplicate()
-	out.append(points[0])
-	return out
-
-
-func _draw_ellipse(center: Vector2, radii: Vector2, color: Color, grow: float = 0.0) -> void:
-	var points := PackedVector2Array()
-	for i: int in range(14):
-		var a: float = TAU * float(i) / 14.0
-		points.append(center + Vector2(cos(a) * (radii.x + grow), sin(a) * (radii.y + grow)))
-	draw_colored_polygon(points, color)
+		batch.circle(eye, 0.08 * s + 1.0, line)
+		batch.circle(eye, 0.08 * s, skin)
+		batch.ellipse(eye + Vector2(f * 0.02 * s, -0.01 * s), Vector2(0.04, 0.04 * open) * s, line)

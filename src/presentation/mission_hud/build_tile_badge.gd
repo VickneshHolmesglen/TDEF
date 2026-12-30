@@ -35,34 +35,37 @@ static func make(for_role: String) -> BuildTileBadge:
 func _draw() -> void:
 	var c: Vector2 = size * 0.5
 	var ink: Color = color_of(role).lightened(0.25)
-	draw_circle(c, RADIUS, BACK_COLOR, true, -1.0, true)
+	var batch := ShapeBatch.new()
+	batch.circle(c, RADIUS, BACK_COLOR)
 	match role:
 		"fire":  # flame
-			draw_colored_polygon(_points(c, [0, -6, 4, 0, 3, 4, 0, 5, -3, 4, -4, 0, -2, -1]), ink)
+			batch.polygon(_points(c, [0, -6, 4, 0, 3, 4, 0, 5, -3, 4, -4, 0, -2, -1]), ink)
 		"frost":  # snowflake
 			for i: int in 3:
 				var arm: Vector2 = Vector2.UP.rotated(PI * i / 3.0) * 5.5
-				draw_line(c - arm, c + arm, ink, 1.6, true)
+				batch.line(c - arm, c + arm, ink, 1.6)
 		"lightning":  # bolt
-			draw_colored_polygon(_points(c, [2, -6, -4, 1, -1, 1]), ink)
-			draw_colored_polygon(_points(c, [-2, 6, 4, -1, 1, -1]), ink)
+			batch.polygon(_points(c, [2, -6, -4, 1, -1, 1]), ink)
+			batch.polygon(_points(c, [-2, 6, 4, -1, 1, -1]), ink)
 		"poison":  # bubbles
-			draw_circle(c + Vector2(-2.2, 1.8), 2.9, ink, true, -1.0, true)
-			draw_circle(c + Vector2(3.0, 0.4), 2.0, ink, true, -1.0, true)
-			draw_circle(c + Vector2(-0.2, -3.8), 1.6, ink, true, -1.0, true)
+			batch.circle(c + Vector2(-2.2, 1.8), 2.9, ink)
+			batch.circle(c + Vector2(3.0, 0.4), 2.0, ink)
+			batch.circle(c + Vector2(-0.2, -3.8), 1.6, ink)
 		"arcane":  # four-point star
-			draw_colored_polygon(_points(c, [0, -6, 1.5, -1.5, 6, 0, 1.5, 1.5, 0, 6, -1.5, 1.5, -6, 0, -1.5, -1.5]), ink)
+			batch.polygon(_points(c, [0, -6, 1.5, -1.5, 6, 0, 1.5, 1.5, 0, 6, -1.5, 1.5, -6, 0, -1.5, -1.5]), ink)
 		"support":  # plus
-			draw_rect(Rect2(c - Vector2(1.5, 5.0), Vector2(3.0, 10.0)), ink)
-			draw_rect(Rect2(c - Vector2(5.0, 1.5), Vector2(10.0, 3.0)), ink)
+			batch.line(c - Vector2(0.0, 5.0), c + Vector2(0.0, 5.0), ink, 3.0)
+			batch.line(c - Vector2(5.0, 0.0), c + Vector2(5.0, 0.0), ink, 3.0)
 		"ranged":  # target
-			draw_arc(c, 4.5, 0.0, TAU, 20, ink, 1.5, true)
-			draw_circle(c, 1.6, ink)
+			batch.circle(c, 5.2, ink)
+			batch.circle(c, 3.7, BACK_COLOR.blend(Color(BACK_COLOR, 1.0)))
+			batch.circle(c, 1.6, ink)
 		"physical":  # crossed blades
-			draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), ink, 2.0, true)
-			draw_line(c + Vector2(4, -4), c + Vector2(-4, 4), ink, 2.0, true)
+			batch.line(c + Vector2(-4, -4), c + Vector2(4, 4), ink, 2.0)
+			batch.line(c + Vector2(4, -4), c + Vector2(-4, 4), ink, 2.0)
 		_:  # elemental with no fixed element
-			draw_colored_polygon(_points(c, [0, -5, 5, 0, 0, 5, -5, 0]), ink)
+			batch.polygon(_points(c, [0, -5, 5, 0, 0, 5, -5, 0]), ink)
+	batch.flush(self)
 
 
 ## Flat x, y pairs around `c`.

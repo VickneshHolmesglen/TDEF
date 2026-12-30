@@ -69,13 +69,9 @@ const MODEL_ALIAS: Dictionary[StringName, StringName] = {
 	&"bog_slime_great": &"bog_slime",
 	&"bog_slimelet": &"bog_slime",
 }
-## The rig's walk action: frame 1 is the rest pose, frames 2-6 one loop
-## (phase 0, 90, 180, 270, back to 0) at 24 fps.
-const REST_TIME: float = 1.0 / 24.0
-const LOOP_START: float = 2.0 / 24.0
-const LOOP_LENGTH: float = 4.0 / 24.0
-## Ground travel (2D px) per walk loop: the cycle is driven by distance moved,
-## so the feet keep pace with any speed (slows, hastes, water).
+## Ground travel (px) per walk loop of a body without feet; the others get theirs from
+## WalkCycle. The cycle is driven by distance moved, so it keeps pace with any speed
+## (slows, hastes, water).
 const STRIDE_PX: float = 34.0
 ## Below this many px of travel per frame the creature stands still.
 const MOVE_EPSILON: float = 0.05
@@ -185,7 +181,8 @@ const GATE_FADE_SECONDS: float = 0.25
 ## the "Gait" pivot, so the same rigged walk reads as a goblin's bob, a brute's
 ## stomp, a slime's hop, a critter's scurry or a flyer's flutter.
 enum GaitStyle {
-	NONE,     ## the hero and creatures shown outside missions: walk cycle only
+	NONE,     ## walk cycle only
+	STRIDE,   ## the hero and the stag: a light rise on every step, no idle shuffle
 	MARCH,    ## two-legged: a bob on every footfall and a light side roll
 	STOMP,    ## heavy brutes and bosses: a wide sway and a dip on each footfall
 	HOP,      ## jelly and sacs: one squash-and-stretch hop per stride
@@ -194,8 +191,8 @@ enum GaitStyle {
 }
 ## Model ids that don't march (flyers flutter whatever their id says).
 const GAIT_STYLE_BY_MODEL: Dictionary[StringName, GaitStyle] = {
-	&"hero_warden": GaitStyle.NONE,
-	&"aurora_stag": GaitStyle.NONE,
+	&"hero_warden": GaitStyle.STRIDE,
+	&"aurora_stag": GaitStyle.STRIDE,
 	&"armored_brute": GaitStyle.STOMP,
 	&"forest_troll_elite": GaitStyle.STOMP,
 	&"iron_colossus_elite": GaitStyle.STOMP,
@@ -242,7 +239,25 @@ const SCURRY_PITCH_DEGREES: float = 6.0
 ## Flutter: bob height (metres), pitch (degrees) and beats per second.
 const FLUTTER_BOB_M: float = 0.08
 const FLUTTER_PITCH_DEGREES: float = 5.0
-const FLUTTER_HZ: float = 1.6
+## Wing beats per second of a flyer of normal size; bigger ones beat slower.
+const FLAP_HZ: float = 3.2
+## The body rises this long (radians of the beat) after the wings press down.
+const FLAP_LAG: float = 0.6
+## Stride: rise (metres) and hip roll (degrees).
+const STRIDE_BOB_M: float = 0.022
+const STRIDE_ROLL_DEGREES: float = 1.6
+## Weight (2026-12-31), on the "Sway" pivot: roll into a turn and rock when starting or
+## stopping (degrees). The body is a spring: it lags, passes the mark a little, settles.
+const BANK_DEGREES: float = 11.0
+const BANK_FLYER_DEGREES: float = 26.0
+const ROCK_DEGREES: float = 9.0
+const SWAY_SPEED: float = 13.0
+const SWAY_DAMPING: float = 0.5
+## Turning speed (radians per second) that counts as a full turn.
+const FULL_TURN_SPEED: float = 7.0
+## A stride measured from the model's own feet stays within these (px).
+const STRIDE_MIN_PX: float = 24.0
+const STRIDE_MAX_PX: float = 120.0
 
 ## Idle shuffle while a body stands held or blocked (on the same Gait pivot):
 ## it starts after IDLE_DELAY_SECONDS of standing, so a brief stop stays still,
@@ -282,6 +297,16 @@ var _curl_tween: Tween = null
 var _curled: bool = false
 ## Gait pivot between the Curl pivot and the glb (see GaitStyle).
 var _gait: Node3D = null
+## Under Gait: banking and rocking.
+var _sway: Node3D = null
+var _turn: float = 0.0
+var _turn_speed: float = 0.0
+var _rock: float = 0.0
+var _rock_speed: float = 0.0
+var _cycle: WalkCycle = null
+var _stride_px: float = STRIDE_PX
+## 0 standing, 1 walking.
+var _walk_amount: float = 0.0
 var _gait_style: GaitStyle = GaitStyle.MARCH
 var _gait_amount: float = 0.0
 var _gait_time: float = 0.0
@@ -353,7 +378,10 @@ func build(monster_id: StringName, size_scale: float = 1.0) -> void:
 	_gait = Node3D.new()
 	_gait.name = "Gait"
 	_curl.add_child(_gait)
-	_gait.add_child(root)
+	_sway = Node3D.new()
+	_sway.name = "Sway"
+	_gait.add_child(_sway)
+	_sway.add_child(root)
 	_gait_style = gait_style_for(_model_id, _flying)
 	_idle_offset = fposmod(float(get_instance_id()) * 0.618034, 1.0)
 	_base_scale = Vector3.ONE * PX_PER_METRE * size_scale * MODEL_SCALE.get(monster_id, 1.0)
@@ -367,9 +395,9 @@ func build(monster_id: StringName, size_scale: float = 1.0) -> void:
 	_player = root.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _player != null:
 		_walk = _own_walk()
-		if _walk != &"":
-			_player.assigned_animation = _walk
-			_player.seek(REST_TIME, true)
+		_cycle = WalkCycle.make(_player, _skeleton, _walk)
+		if _cycle != null and _cycle.stride_m() > 0.0:
+			_stride_px = clampf(_cycle.stride_m() * _base_scale.x, STRIDE_MIN_PX, STRIDE_MAX_PX)
 	visible = false  # until the first advance() places it
 
 
@@ -384,6 +412,11 @@ func _own_walk() -> StringName:
 		if String(anim_name).ends_with("walk"):
 			return anim_name
 	return &""
+
+
+## Ground covered by one walk loop, in flat-map px.
+func get_stride_px() -> float:
+	return _stride_px
 
 
 ## The walk action in use, empty for a model without one.
@@ -517,11 +550,14 @@ func advance(world: Vector3, moved: Vector2, delta: float, z_stretch: float) -> 
 	position = world
 	visible = true
 	var dist: float = moved.length()
+	var moving: bool = dist > MOVE_EPSILON
+	var yaw_before: float = _yaw
+	var had_yaw: bool = _has_yaw
 	var swinging: bool = _swing != null and _swing.is_active()
 	if swinging:
 		_yaw = lerp_angle(_yaw, _swing_yaw, minf(1.0, SWING_TURN_SPEED * delta))
 		rotation.y = _yaw
-	if dist > MOVE_EPSILON:
+	if moving:
 		# Models face +X; a 2D step (dx, dy) is (dx, 0, dy * z_stretch) in 3D.
 		var target: float = atan2(-moved.y * z_stretch, moved.x)
 		if not _has_yaw:
@@ -530,14 +566,18 @@ func advance(world: Vector3, moved: Vector2, delta: float, z_stretch: float) -> 
 		elif not swinging:
 			_yaw = lerp_angle(_yaw, target, minf(1.0, TURN_SPEED * delta))
 		rotation.y = _yaw
-		var stride: float = STRIDE_PX * (SPRINT_STRIDE if _sprinting else 1.0)
-		_phase = fposmod(_phase + dist / stride, 1.0)
-		_pose(LOOP_START + _phase * LOOP_LENGTH)
-	else:
-		_pose(REST_TIME)
-	_apply_gait(dist > MOVE_EPSILON, delta)
+		var stride: float = _stride_px * lerpf(1.0, SPRINT_STRIDE, _sprint_amount)
+		if not _beats_wings():
+			_phase = fposmod(_phase + Vector2(moved.x, moved.y * z_stretch).length() / stride, 1.0)
+	if _beats_wings():
+		_phase = fposmod(_phase + FLAP_HZ / sqrt(maxf(_base_scale.y / PX_PER_METRE, 0.25)) * delta, 1.0)
+	_walk_amount = move_toward(_walk_amount, 1.0 if moving or _beats_wings() else 0.0, GAIT_BLEND_SPEED * delta)
+	if _cycle != null:
+		_cycle.pose(_phase, smoothstep(0.0, 1.0, _walk_amount) * (1.0 + SPRINT_REACH * _sprint_amount))
+	_apply_gait(moving, delta)
+	_apply_sway(moving, angle_difference(yaw_before, _yaw) if had_yaw else 0.0, delta)
 	if _lively:
-		_advance_idle(dist > MOVE_EPSILON, delta)
+		_advance_idle(moving, delta)
 	if _swing != null and _swing.is_active():
 		var hop: float = _swing.apply(delta)
 		if _gait != null:
@@ -610,6 +650,8 @@ func _advance_idle(moving: bool, delta: float) -> void:
 ## none): strides this much longer, a bound on every footfall this high and a
 ## forward lean of this many degrees.
 const SPRINT_STRIDE: float = 1.5
+## How much wider the limbs swing (share of the walk).
+const SPRINT_REACH: float = 0.3
 const SPRINT_BOUND_M: float = 0.12
 const SPRINT_LEAN_DEGREES: float = -20.0
 var _sprinting: bool = false
@@ -641,6 +683,36 @@ func get_gait_style() -> GaitStyle:
 	return _gait_style
 
 
+## True for a flyer whose wings beat by the clock, hovering or not.
+func _beats_wings() -> bool:
+	return _gait_style == GaitStyle.FLUTTER and not ReduceMotion.enabled()
+
+
+## Weight: rolls the body into a turn of `turned` radians, rocks it as it starts and
+## stops, and passes both on to head, ears and tail.
+func _apply_sway(moving: bool, turned: float, delta: float) -> void:
+	if ReduceMotion.enabled():
+		_sway.rotation = Vector3.ZERO
+		_turn = 0.0
+		_rock = 1.0 if moving else 0.0
+		return
+	var turn_to: float = clampf(turned / delta / FULL_TURN_SPEED, -1.0, 1.0) if delta > 0.0 else 0.0
+	var rock_to: float = 1.0 if moving else 0.0
+	# Small steps keep the springs steady on a slow frame.
+	var steps: int = clampi(ceili(delta * 60.0), 1, 12)
+	var dt: float = minf(delta, 0.2) / steps
+	for _i: int in steps:
+		_turn_speed += ((turn_to - _turn) * SWAY_SPEED - 2.0 * SWAY_DAMPING * _turn_speed) * SWAY_SPEED * dt
+		_turn += _turn_speed * dt
+		_rock_speed += ((rock_to - _rock) * SWAY_SPEED - 2.0 * SWAY_DAMPING * _rock_speed) * SWAY_SPEED * dt
+		_rock += _rock_speed * dt
+	var bank: float = BANK_FLYER_DEGREES if _gait_style == GaitStyle.FLUTTER else BANK_DEGREES
+	# Models face +X: rolling left is a negative turn about X, leaning forward one about Z.
+	_sway.rotation = Vector3(-_turn * deg_to_rad(bank), 0.0, (_rock - rock_to) * deg_to_rad(ROCK_DEGREES))
+	if _cycle != null:
+		_cycle.follow(_turn, _phase, _walk_amount, _idle_amount, _gait_time + _idle_offset * 10.0)
+
+
 ## Poses the Gait pivot: fades the gait in while walking (flutter always), out
 ## while standing; Reduce Motion keeps the rest pose.
 func _apply_gait(moving: bool, delta: float) -> void:
@@ -653,7 +725,7 @@ func _apply_gait(moving: bool, delta: float) -> void:
 	_still_seconds = 0.0 if moving else _still_seconds + delta
 	var idling: bool = not moving and _still_seconds >= IDLE_DELAY_SECONDS \
 			and not ReduceMotion.enabled() and _gait_style != GaitStyle.NONE \
-			and _gait_style != GaitStyle.FLUTTER
+			and _gait_style != GaitStyle.FLUTTER and _gait_style != GaitStyle.STRIDE
 	_idle_amount = move_toward(_idle_amount, 1.0 if idling else 0.0, IDLE_BLEND_SPEED * delta)
 	var a: float = _gait_amount
 	var step: float = sin(TAU * _phase)  # 0 at each footfall, two per loop
@@ -661,6 +733,9 @@ func _apply_gait(moving: bool, delta: float) -> void:
 	var rot := Vector3.ZERO
 	var stretch: float = 1.0
 	match _gait_style:
+		GaitStyle.STRIDE:
+			pos.y = absf(step) * STRIDE_BOB_M
+			rot.x = step * deg_to_rad(STRIDE_ROLL_DEGREES)
 		GaitStyle.MARCH:
 			pos.y = absf(step) * MARCH_BOB_M
 			rot.x = step * deg_to_rad(MARCH_ROLL_DEGREES)
@@ -676,7 +751,7 @@ func _apply_gait(moving: bool, delta: float) -> void:
 			pos.y = absf(sin(TAU * 2.0 * _phase)) * SCURRY_BOUND_M
 			rot.z = sin(TAU * 2.0 * _phase) * deg_to_rad(SCURRY_PITCH_DEGREES)
 		GaitStyle.FLUTTER:
-			var beat: float = sin(TAU * FLUTTER_HZ * _gait_time)
+			var beat: float = -sin(TAU * _phase - FLAP_LAG)
 			pos.y = beat * FLUTTER_BOB_M
 			rot.z = beat * deg_to_rad(FLUTTER_PITCH_DEGREES)
 	var b: float = _idle_amount
@@ -712,11 +787,6 @@ func _apply_gait(moving: bool, delta: float) -> void:
 ## How far the idle shuffle has faded in (0 walking, 1 fully idling).
 func get_idle_amount() -> float:
 	return _idle_amount
-
-
-func _pose(time: float) -> void:
-	if _player != null and _walk != &"":
-		_player.seek(time, true)
 
 
 ## Brief white flash when the creature takes damage.

@@ -57,6 +57,15 @@ const HOP_INTERVAL_MAX: float = 3.6
 const HOP_SECONDS: float = 0.24
 const HOP_HEIGHT: float = 5.0
 const HOP_SHIFT: float = 5.0
+## Body language (2026-12-31): seconds of crouch before a hop and of give after a
+## landing, and how flat the body goes (share of its height).
+const CROUCH_SECONDS: float = 0.1
+const LAND_SECONDS: float = 0.16
+const HOP_SQUASH: float = 0.24
+## Pecks come in bursts: one round of `peck` is a few quick pecks, then a look around.
+const PECK_ROUND: float = 9.0
+const PECK_BURST_SHARE: float = 0.4
+const PECKS_PER_BURST: float = 3.0
 ## Drawing: body length in world px (a cell is 64).
 const BODY_LENGTH: float = 20.0
 const OUTLINE: Color = Color(0.1, 0.07, 0.06)
@@ -208,12 +217,13 @@ func _step_flock(index: int, delta: float, check: bool, threats: PackedVector2Ar
 				bird["pos"] = from.lerp(home, eased)
 				bird["height"] = LANDING_HEIGHT * (1.0 - eased)
 				bird["alpha"] = clampf(t * 2.5, 0.0, 1.0)
-				bird["flap"] = float(bird["flap"]) + delta * FLAP_HZ_FLYING * (1.0 - 0.6 * t)
+				bird["flap"] = float(bird["flap"]) + delta * FLAP_HZ_FLYING * TAU * 0.5 * (1.0 + 0.4 * t)
 			if t >= 1.0:
 				flock["state"] = FlockState.PERCHED
 				for bird: Dictionary in flock["birds"]:
 					bird["height"] = 0.0
 					bird["alpha"] = 1.0
+					bird["land"] = LAND_SECONDS
 
 
 func _nearest_threat(centre: Vector2, threats: PackedVector2Array) -> Vector2:
@@ -302,7 +312,7 @@ func _new_flock(cell: Vector2i) -> Dictionary:
 			"home": centre + offset, "pos": centre + offset, "height": 0.0, "alpha": 1.0,
 			"vel": Vector2.ZERO, "climb": 0.0, "delay": 0.0, "air": 0.0,
 			"flap": _rng.randf() * TAU, "facing": 1.0 if _rng.randf() < 0.5 else -1.0,
-			"hop_in": _rng.randf_range(0.2, HOP_INTERVAL_MAX), "hop_t": -1.0,
+			"hop_in": _rng.randf_range(0.2, HOP_INTERVAL_MAX), "hop_t": -1.0, "land": 0.0,
 			"peck": _rng.randf() * TAU, "plumage": plumage if _rng.randf() < 0.75 else _rng.randi_range(0, PLUMAGE_BACKS.size() - 1),
 		})
 	return {"perch": cell, "state": FlockState.PERCHED, "timer": 0.0, "birds": birds}
@@ -310,6 +320,7 @@ func _new_flock(cell: Vector2i) -> Dictionary:
 
 func _step_idle(bird: Dictionary, delta: float) -> void:
 	bird["peck"] = float(bird["peck"]) + delta * 2.2
+	bird["land"] = maxf(0.0, float(bird["land"]) - delta)
 	var hop_t: float = bird["hop_t"]
 	if hop_t >= 0.0:
 		hop_t += delta
@@ -319,6 +330,7 @@ func _step_idle(bird: Dictionary, delta: float) -> void:
 		if k >= 1.0:
 			hop_t = -1.0
 			bird["height"] = 0.0
+			bird["land"] = LAND_SECONDS
 			bird["hop_in"] = _rng.randf_range(HOP_INTERVAL_MIN, HOP_INTERVAL_MAX)
 			# Drift back toward home so hops never walk a bird off its perch.
 			var home: Vector2 = bird["home"]
@@ -371,70 +383,120 @@ func _draw() -> void:
 				birds.append(bird)
 	birds.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return (a["pos"] as Vector2).y < (b["pos"] as Vector2).y)
+	var batch := ShapeBatch.new()
 	for bird: Dictionary in birds:
-		_draw_bird(bird)
+		_draw_bird(batch, bird)
+	batch.flush(self)
 
 
-func _draw_bird(bird: Dictionary) -> void:
+## How a bird holds itself: x = lean (radians, beak up is positive), y = height of the
+## body as a share of its normal height.
+## Example: bird_pose({"hop_t": 0.0, ...}) -> beak up, stretched for the leap
+static func bird_pose(bird: Dictionary, landing: float) -> Vector2:
+	var hop_t: float = bird["hop_t"]
+	if hop_t >= 0.0:  # nose follows the arc
+		var k: float = hop_t / HOP_SECONDS
+		return Vector2(cos(k * PI) * 0.4, 1.0 + 0.12 * sin(k * PI))
+	if float(bird["height"]) > 1.0:
+		if landing >= 0.0:  # flares: leans back harder the closer the ground
+			return Vector2(lerpf(-0.1, 0.75, landing * landing), 1.0)
+		return Vector2(0.35 * exp(-float(bird["air"]) * 1.5) + 0.12, 1.0)
+	var give: float = 0.0
+	if float(bird["land"]) > 0.0:
+		give = sin(float(bird["land"]) / LAND_SECONDS * PI)
+	elif float(bird["hop_in"]) < CROUCH_SECONDS:
+		give = 1.0 - float(bird["hop_in"]) / CROUCH_SECONDS
+	return Vector2(-0.12 * give, 1.0 - HOP_SQUASH * give)
+
+
+## Head of a perched bird: x = how far it is down in a peck (0..1), y = which way it
+## looks (1 ahead, -1 over its back). Birds turn their heads in jerks, not smoothly.
+static func bird_head(peck: float) -> Vector2:
+	var at: float = fposmod(peck, PECK_ROUND) / PECK_ROUND
+	if at < PECK_BURST_SHARE:
+		var strike: float = sin(at / PECK_BURST_SHARE * PECKS_PER_BURST * PI)
+		return Vector2(strike * strike, 1.0)
+	return Vector2(0.0, -1.0 if at > 0.62 and at < 0.78 else 1.0)
+
+
+func _draw_bird(batch: ShapeBatch, bird: Dictionary) -> void:
 	var ground: Vector2 = (bird["pos"] as Vector2) - Vector2(0.0, _lift(bird["pos"]))
 	var alpha: float = bird["alpha"]
 	var height: float = bird["height"]
 	var s: float = BODY_LENGTH
 	var f: float = bird["facing"]
 	# Ground shadow shrinks as the bird climbs.
+	batch.pose = Transform2D.IDENTITY
 	var shade: float = clampf(1.0 - height / 120.0, 0.0, 1.0)
 	if shade > 0.0:
-		_draw_ellipse(ground, Vector2(0.45 * s, 0.16 * s) * (0.5 + 0.5 * shade), Color(SHADOW, SHADOW.a * shade * alpha))
-	var body: Vector2 = ground - Vector2(0.0, height + 0.32 * s)
+		batch.ellipse(ground, Vector2(0.45 * s, 0.16 * s) * (0.5 + 0.5 * shade), Color(SHADOW, SHADOW.a * shade * alpha))
 	var back := Color(PLUMAGE_BACKS[int(bird["plumage"])], alpha)
 	var belly := Color(PLUMAGE_BELLIES[int(bird["plumage"])], alpha)
 	var line := Color(OUTLINE, alpha)
 	var flying: bool = height > 1.0 and float(bird["hop_t"]) < 0.0
-	var peck: float = 0.0 if flying else maxf(0.0, sin(float(bird["peck"]))) * 0.22 * s
-	# Tail.
-	var tail := PackedVector2Array([
-		body + Vector2(-f * 0.3 * s, -0.04 * s), body + Vector2(-f * 0.62 * s, -0.16 * s),
-		body + Vector2(-f * 0.6 * s, 0.06 * s)])
-	draw_colored_polygon(tail, back)
-	draw_polyline(_closed(tail), line, 1.2, true)
-	# Body.
-	_draw_ellipse(body, Vector2(0.36 * s, 0.22 * s), line, 1.3)
-	_draw_ellipse(body, Vector2(0.36 * s, 0.22 * s), back)
-	_draw_ellipse(body + Vector2(f * 0.06 * s, 0.07 * s), Vector2(0.24 * s, 0.12 * s), belly)
-	# Head and beak (dips while pecking).
-	var head: Vector2 = body + Vector2(f * 0.32 * s, -0.16 * s + peck)
-	draw_circle(head, 0.15 * s + 1.0, line)
-	draw_circle(head, 0.15 * s, back)
-	var beak := PackedVector2Array([
-		head + Vector2(f * 0.12 * s, -0.04 * s), head + Vector2(f * 0.3 * s, 0.02 * s),
-		head + Vector2(f * 0.12 * s, 0.06 * s)])
-	draw_colored_polygon(beak, Color(BEAK, alpha))
-	draw_circle(head + Vector2(f * 0.05 * s, -0.04 * s), 0.035 * s, line)
-	# Wings: folded on the back when perched, flapping in flight.
+	var landing: float = -1.0
+	if flying and bird.has("from") and float(bird["air"]) <= 0.0:
+		landing = 1.0 - height / LANDING_HEIGHT
+	var held: Vector2 = bird_pose(bird, landing)
+	# Each downstroke lifts the body a little, each upstroke lets it sink.
+	var beat: float = float(bird["flap"])
+	var bob: float = cos(beat) * 0.07 * s if flying else 0.0
+	# Everything below is drawn around the feet, then leaned and squashed as one.
+	batch.pose = Transform2D(-f * held.x, Vector2(1.0 / sqrt(held.y), held.y), 0.0, ground - Vector2(0.0, height + bob))
+	var body := Vector2(0.0, -0.32 * s)
+	if not flying:  # legs
+		for x: float in [-0.05, 0.08]:
+			batch.line(body + Vector2(f * x * s, 0.18 * s), Vector2(f * x * s, 0.0), line, 1.4)
+	# Tail: flicks up as the bird crouches or lands, fans out to brake.
+	var flick: float = (1.0 - held.y) * 0.9 + maxf(landing, 0.0) * 0.1
+	batch.polygon(PackedVector2Array([
+		body + Vector2(-f * 0.3 * s, -0.04 * s), body + Vector2(-f * 0.62 * s, (-0.16 - flick) * s),
+		body + Vector2(-f * 0.6 * s, (0.06 - flick * 0.6) * s)]), back, 1.2, line)
 	if flying:
-		var lift_y: float = sin(float(bird["flap"])) * 0.5 * s
-		for side: float in [-1.0, 1.0]:
-			var root: Vector2 = body + Vector2(-f * 0.02 * s, -0.08 * s)
-			var tip: Vector2 = root + Vector2(side * 0.18 * s - f * 0.2 * s, -lift_y * (0.8 if side > 0.0 else 1.0))
-			var wing := PackedVector2Array([root + Vector2(f * 0.14 * s, 0.0), tip, root - Vector2(f * 0.16 * s, 0.0)])
-			draw_colored_polygon(wing, back.darkened(0.15 if side < 0.0 else 0.0))
-			draw_polyline(_closed(wing), line, 1.1, true)
+		_draw_wing(batch, body, f, -1.0, beat, landing, back.darkened(0.18), line)
+	batch.ellipse(body, Vector2(0.36 * s + 1.3, 0.22 * s + 1.3), line)
+	batch.ellipse(body, Vector2(0.36 * s, 0.22 * s), back)
+	batch.ellipse(body + Vector2(f * 0.06 * s, 0.07 * s), Vector2(0.24 * s, 0.12 * s), belly)
+	# Head and beak: down to the grass in a peck, over the back in a glance.
+	var look: Vector2 = Vector2(0.0, 1.0) if flying else bird_head(bird["peck"])
+	var g: float = f * look.y
+	var head: Vector2 = body + Vector2(f * (0.32 + 0.07 * look.x) * s, (-0.16 + 0.27 * look.x) * s)
+	batch.polygon(PackedVector2Array([
+		head + Vector2(g * 0.12 * s, -0.04 * s), head + Vector2(g * 0.3 * s, (0.02 + 0.1 * look.x) * s),
+		head + Vector2(g * 0.12 * s, 0.06 * s)]), Color(BEAK, alpha), 0.8, line)
+	batch.circle(head, 0.15 * s + 1.0, line)
+	batch.circle(head, 0.15 * s, back)
+	batch.circle(head + Vector2(g * 0.05 * s, -0.04 * s), 0.04 * s, line)
+	# Near wing: folded on the back when perched, beating in flight.
+	if flying:
+		_draw_wing(batch, body, f, 1.0, beat, landing, back, line)
 	else:
-		var wing := PackedVector2Array([
+		batch.polygon(PackedVector2Array([
 			body + Vector2(f * 0.12 * s, -0.1 * s), body + Vector2(-f * 0.34 * s, -0.08 * s),
-			body + Vector2(-f * 0.02 * s, 0.06 * s)])
-		draw_colored_polygon(wing, back.darkened(0.18))
+			body + Vector2(-f * 0.02 * s, 0.06 * s)]), back.darkened(0.18))
 
 
-func _closed(points: PackedVector2Array) -> PackedVector2Array:
-	var out := points.duplicate()
-	out.append(points[0])
-	return out
-
-
-func _draw_ellipse(center: Vector2, radii: Vector2, color: Color, grow: float = 0.0) -> void:
-	var points := PackedVector2Array()
-	for i: int in range(14):
-		var a: float = TAU * float(i) / 14.0
-		points.append(center + Vector2(cos(a) * (radii.x + grow), sin(a) * (radii.y + grow)))
-	draw_colored_polygon(points, color)
+## One beating wing with an elbow: the tip trails the arm, so it bends down on the way
+## up and opens flat for the stroke down. A landing bird holds its wings high.
+func _draw_wing(batch: ShapeBatch, body: Vector2, f: float, side: float, beat: float, landing: float,
+		color: Color, line: Color) -> void:
+	var s: float = BODY_LENGTH
+	var brake: float = maxf(landing, 0.0) * 0.35
+	var arm: float = sin(beat) * 0.85 + brake
+	var tip: float = sin(beat - 0.9) * 1.1 + brake
+	var root: Vector2 = body + Vector2(-f * 0.02 * s, -0.08 * s)
+	var out: float = side * 0.1 * s - f * 0.08 * s
+	var elbow: Vector2 = root + Vector2(out, -arm * 0.3 * s)
+	var end: Vector2 = elbow + Vector2(out - f * 0.14 * s, -tip * 0.36 * s)
+	# Two parts, each solid at any angle; one outline over both would cross itself.
+	var bend: Array[Vector2] = [elbow + Vector2(f * 0.1 * s, 0.0), elbow - Vector2(f * 0.14 * s, 0.0)]
+	var parts: Array[PackedVector2Array] = [
+		Geometry2D.convex_hull(PackedVector2Array([bend[0], bend[1], end])),
+		Geometry2D.convex_hull(PackedVector2Array([root + Vector2(f * 0.14 * s, 0.0), root - Vector2(f * 0.17 * s, 0.0), bend[0], bend[1]])),
+	]
+	for part: PackedVector2Array in parts:
+		part.remove_at(part.size() - 1)  # the hull repeats its first point
+	for part: PackedVector2Array in parts:
+		batch.polygon(ShapeBatch._grown(part, 1.1), line)
+	for part: PackedVector2Array in parts:
+		batch.polygon(part, color)

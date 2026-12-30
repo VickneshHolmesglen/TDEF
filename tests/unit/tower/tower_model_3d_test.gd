@@ -163,7 +163,7 @@ func test_painted_style_repaints_every_surface_keeping_textures() -> void:
 	assert_int(mats.size()).is_greater(0)
 	for m: Material in mats:
 		assert_object(m).is_instanceof(ShaderMaterial)
-		assert_object((m as ShaderMaterial).shader).is_same(TowerModel3D.PAINTED_TOWER_SHADER)
+		assert_array([TowerModel3D.PAINTED_TOWER_SHADER, TowerMeshMerger.MERGED_SHADER]).contains([(m as ShaderMaterial).shader])
 
 
 func test_unpainted_model_keeps_imported_materials() -> void:
@@ -311,3 +311,74 @@ func test_tower_model_play_remove_mid_build_seats_pieces_and_finishes() -> void:
 	assert_float(pieces[2].scale.x).is_less(pieces[0].scale.x)
 	await get_tree().create_timer(TowerModel3D.remove_seconds() + 0.1).timeout
 	assert_bool(done[0]).is_true()
+
+
+# --- One draw per moving part (TowerMeshMerger, ADR-0050) ------------------------
+
+func _shown_meshes(model: TowerModel3D) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		if (node as MeshInstance3D).is_visible_in_tree():
+			out.append(node as MeshInstance3D)
+	return out
+
+
+func _shown_triangles(model: TowerModel3D) -> int:
+	var count: int = 0
+	for mesh: MeshInstance3D in _shown_meshes(model):
+		for s: int in mesh.mesh.get_surface_count():
+			count += (mesh.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	return count
+
+
+func test_painted_tower_draws_every_triangle_in_few_meshes() -> void:
+	for tier: int in [1, 4]:
+		var model: TowerModel3D = auto_free(TowerModel3D.new())
+		add_child(model)
+		model.build(&"octagon", &"siege", tier, 1.0, 7)
+		var triangles: int = _shown_triangles(model)
+		var draws: int = _shown_meshes(model).size()
+		model.set_painted_style(true)
+		assert_int(_shown_triangles(model)).is_equal(triangles)  # whole while it is being merged
+		TowerMeshMerger.finish_pending()
+		assert_int(_shown_triangles(model)).is_equal(triangles)
+		assert_int(_shown_meshes(model).size()).is_less(draws / 2)
+
+
+func test_painted_tower_gains_its_tier_details_after_an_upgrade() -> void:
+	_model.build(&"octagon", &"siege", 1, 1.0, 7)
+	_model.set_painted_style(true)
+	TowerMeshMerger.finish_pending()
+	var before: int = _shown_triangles(_model)
+	_model.set_tier(4)
+	TowerMeshMerger.finish_pending()
+	assert_int(_shown_triangles(_model)).is_greater(before)
+
+
+func test_equal_towers_share_mesh_and_material() -> void:
+	var twin: TowerModel3D = auto_free(TowerModel3D.new())
+	add_child(twin)
+	for model: TowerModel3D in [_model, twin]:
+		model.build(&"octagon", &"siege", 2, 1.0, 7)
+		model.set_painted_style(true)
+	TowerMeshMerger.finish_pending()
+	var a: Array[MeshInstance3D] = _shown_meshes(_model)
+	var b: Array[MeshInstance3D] = _shown_meshes(twin)
+	assert_int(a.size()).is_equal(b.size())
+	for i: int in a.size():
+		assert_object(a[i].mesh).is_same(b[i].mesh)
+		assert_object(a[i].material_override).is_same(b[i].material_override)
+
+
+func test_every_kit_material_fits_the_merge_table() -> void:
+	var pieces: Array[Node3D] = []
+	for file: String in ResourceLoader.list_directory(TowerModel3D.PIECE_DIR):
+		if file.get_extension() != "gltf":
+			continue
+		var piece: Node3D = auto_free((load(TowerModel3D.PIECE_DIR + file) as PackedScene).instantiate())
+		TowerMeshMerger.merge(piece, TowerModel3D.PIECE_DIR + file, 4, null)
+		pieces.append(piece)
+	assert_int(TowerMeshMerger._parts.size()).is_less_equal(TowerMeshMerger.MAX_PARTS)
+	TowerMeshMerger.finish_pending()
+	for piece: Node3D in pieces:
+		assert_object(piece.find_child(TowerMeshMerger.NODE_NAME, true, false)).override_failure_message(piece.name).is_not_null()

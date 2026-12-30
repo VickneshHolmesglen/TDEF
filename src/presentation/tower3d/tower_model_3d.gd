@@ -62,6 +62,9 @@ var _crown: Node3D = null
 ## Base, shaft and crown roots in build order, with their seated positions.
 var _pieces: Array[Node3D] = []
 var _piece_rest: Array[Vector3] = []
+## Kit file of each piece, and the tier shown (TowerMeshMerger).
+var _piece_paths: Array[String] = []
+var _tier: int = 1
 var _build_tween: Tween = null
 var _squash_tween: Tween = null
 var _spin: Node3D = null
@@ -136,6 +139,7 @@ func build_parts(base_shape: StringName, shaft_shape: StringName, crown_key: Str
 	var crown_root: Node3D = _add_piece(_crown_path(crown_key), shaft.position + _seat_offset(shaft))
 	_pieces = [base, shaft, crown_root]
 	_piece_rest = [base.position, shaft.position, crown_root.position]
+	_piece_paths = [_base_path(base_shape), _shaft_path(shaft_shape), _crown_path(crown_key)]
 	_base_seat = _seat_offset(base)
 	_crown_foot = crown_root.position
 	var shaft_box: AABB = _local_aabb(shaft)
@@ -186,9 +190,18 @@ func _apply_layers(node: Node) -> void:
 
 ## Shows every TierN detail group with N <= tier.
 func set_tier(tier: int) -> void:
+	_tier = tier
 	for t: int in [2, 3, 4]:
 		for group: Node in find_children("Tier%d" % t, "", true, false):
 			(group as Node3D).visible = t <= tier
+	if _painted_style:
+		_merge_pieces()
+
+
+## One draw per moving part instead of one per kit material (ADR-0050).
+func _merge_pieces() -> void:
+	for i: int in _pieces.size():
+		TowerMeshMerger.merge(_pieces[i], _piece_paths[i], _tier, skin)
 
 
 ## Turns toward a 2D gameplay direction; tracking lapses after hold_seconds.
@@ -455,6 +468,7 @@ func set_painted_style(enabled: bool) -> void:
 		for piece: Node3D in _pieces:
 			repaint(piece, skin)
 		repaint(self)
+		_merge_pieces()
 
 
 ## Re-shades every textured mesh under `root` with the painted tower shader, in
@@ -463,7 +477,7 @@ func set_painted_style(enabled: bool) -> void:
 static func repaint(root: Node, look: TowerSkinResource = null) -> void:
 	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
-		if mi.mesh == null:
+		if mi.mesh == null or mi.name == TowerMeshMerger.NODE_NAME:
 			continue
 		for i in mi.mesh.get_surface_count():
 			var src: Material = mi.get_active_material(i)
@@ -522,6 +536,8 @@ func _add_flourish(rank: int) -> Node3D:
 		3:
 			node.position = _crown_foot
 	_apply_layers(node)
+	if _painted_style:
+		TowerMeshMerger.merge(node, PIECE_DIR + "rank_%d" % rank + PIECE_EXT, 1, null)
 	return node
 
 

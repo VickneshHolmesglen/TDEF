@@ -30,7 +30,7 @@ shimmered, and nothing stopped an oversized or wrongly imported asset.
 ## Consequences
 - Frame at 1920x1080 with 12 towers, RX 6800 XT, GPU ms: Low 0.99, Medium 1.36, High
   1.74. Video memory: 338, 374 and 537 MB.
-- **Still open: draw calls.** About 400 in 3D (half of them shadows) and 450 to 600 in
+- **Draw calls (reduced in ADR-0050, still over budget).** About 400 in 3D (half of them shadows) and 450 to 600 in
   2D, against the project's budget of 200. The frame is far inside 16.7 ms on the test
   PC. Low-end hardware has not been measured. Towers of up to 31 surfaces are the first
   thing to merge.
