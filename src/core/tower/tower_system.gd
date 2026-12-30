@@ -1024,6 +1024,49 @@ func reach_cells_of(state: TowerMissionState) -> int:
 	return effective_range_of(state)
 
 
+## Radius (world units) of what one hit of this tower does around the spot it lands on:
+## splash, chain jumps, a Duskbinder's bond or a toadstool's burst. 0 = one target only.
+## Example: _tower_system.effect_radius_px(state) -> 180.5
+func effect_radius_px(state: TowerMissionState) -> float:
+	var weapon: WeaponComponent = state.weapon
+	if weapon == null:
+		return 0.0
+	var radius: float = 0.0
+	if weapon.projectile_type == "BALLISTIC" and weapon.aoe_radius_cells > 0:
+		radius = WorldRange.radius_px(weapon.aoe_radius_cells)
+	if weapon.chain_count > 0:
+		radius = maxf(radius, WorldRange.radius_px(CHAIN_RANGE_CELLS))
+	if weapon.bind_count > 0:
+		radius = maxf(radius, BIND_REACH_PX)
+	if weapon.spore_burst > 0.0:
+		radius = maxf(radius, TOADSTOOL_BURST_PX)
+	return radius
+
+
+## Every circle a placed tower works in, widest meaning first, for TowerReachOverlay:
+## {"kind": attack | aura | detection | blind | effect, "center", "radius"}. `center`: where
+## the tower is drawn; `lands_at`: where its effect circle goes. A whole-map tower has no
+## attack circle.
+func reach_rings(tower_id: int, center: Vector2, lands_at: Vector2) -> Array[Dictionary]:
+	var rings: Array[Dictionary] = []
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	if state == null:
+		return rings
+	var aura: bool = state.weapon != null and state.weapon.projectile_type == "AURA"
+	if state.focus != null and (aura or not state.focus.whole_map):
+		rings.append({"kind": &"aura" if aura else &"attack", "center": center,
+				"radius": WorldRange.radius_px(reach_cells_of(state))})
+	if state.focus != null and state.focus.detection_radius_cells > 0:
+		rings.append({"kind": &"detection", "center": center,
+				"radius": WorldRange.radius_px(state.focus.detection_radius_cells)})
+	if state.focus != null and state.focus.min_range_cells > 0:
+		rings.append({"kind": &"blind", "center": center,
+				"radius": WorldRange.radius_px(state.focus.min_range_cells)})
+	if effect_radius_px(state) > 0.0:
+		rings.append({"kind": &"effect", "center": lands_at, "radius": effect_radius_px(state)})
+	return rings
+
+
 ## Reach in cells `blueprint_id` would have if placed centred on `center`
 ## (hill bonus and boons included, no Lantern buff yet), or -1 if unknown.
 ## Example: _tower_system.preview_reach_cells(&"archer", Vector2(96, 96)) -> 3

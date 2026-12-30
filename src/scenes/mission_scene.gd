@@ -217,6 +217,11 @@ var _trap_visuals: Dictionary[int, PathTrapVisual] = {}
 ## Placement range preview (2026-12-14): every tower's range and the overlap
 ## with the armed blueprint's ghost, under the tower visuals.
 var _range_overlay: PlacementRangeOverlay = null
+var _reach_overlay: TowerReachOverlay = null
+
+
+## Half the width of a tower's body for picking it with the mouse, px.
+const TOWER_BODY_HALF_WIDTH: float = 24.0
 
 
 func _ready() -> void:
@@ -231,6 +236,9 @@ func _ready() -> void:
 	_range_overlay.name = "PlacementRangeOverlay"
 	_range_overlay.visible = false
 	_dynamic_visuals_root.add_child(_range_overlay)
+	_reach_overlay = TowerReachOverlay.new()
+	_reach_overlay.name = "TowerReachOverlay"
+	_dynamic_visuals_root.add_child(_reach_overlay)
 	# Hero-damage spec §4.4: mirrors the_gap.gd's identical injection.
 	($GameplayRoot/DamageStatus as DamageStatus).set_hero_stats(_hero)
 	# Wind-up presentation spec §3: Hero-side combat feedback (flash, vignette, death sequence).
@@ -1935,6 +1943,7 @@ func _on_tower_blueprint_selected(blueprint_id: StringName) -> void:
 ## ADR-0044: the hero sprite rides the terrain under them, so they visibly walk
 ## up slopes (gameplay position and collision stay on the flat map).
 func _process(_delta: float) -> void:
+	_update_tower_reach(_hovered_tower_id())
 	if not is_instance_valid(_hero):
 		return
 	_hero.set_visual_lift(_terrain_lift(_hero.global_position))
@@ -2068,7 +2077,68 @@ func inspect_tower_at(pointer: Vector2) -> int:
 ## The placed tower under `pointer` (world units, height-aware on terrain), or -1.
 func _tower_id_at(pointer: Vector2) -> int:
 	var tower_id: int = GGrid.get_occupant(GGrid.world_to_cell(_ground_under(pointer)))
-	return tower_id if _tower_system.placed_towers.has(tower_id) else -1
+	return tower_id if _tower_system.placed_towers.has(tower_id) else _tower_body_at(pointer)
+
+
+## A tower stands taller than its cell: the one whose body is drawn under `pointer`, the
+## front one if two overlap, or -1.
+func _tower_body_at(pointer: Vector2) -> int:
+	var found: int = -1
+	var front: float = -INF
+	for tower_id: int in _tower_visuals:
+		var vis: TowerInstance = _tower_visuals[tower_id] as TowerInstance
+		if vis == null or not is_instance_valid(vis) or not _tower_system.placed_towers.has(tower_id):
+			continue
+		var top: float = SabotageEffect.crown_y_for(vis)
+		var body := Rect2(vis.position + Vector2(-TOWER_BODY_HALF_WIDTH, top), Vector2(TOWER_BODY_HALF_WIDTH * 2.0, -top))
+		if body.has_point(pointer) and vis.position.y > front:
+			front = vis.position.y
+			found = tower_id
+	return found
+
+
+## The tower under the mouse. -1 for none, while a tower or trap is being placed (the
+## placement preview shows ranges then) and when the pointer is on the HUD.
+func _hovered_tower_id() -> int:
+	if not _gameplay_root.visible or _selected_blueprint_id != &"" or _selected_trap_kind != &"" \
+			or get_viewport().gui_get_hovered_control() != null:
+		return -1
+	return _tower_id_at(get_global_mouse_position())
+
+
+## Shows the reach of the selected tower and of `hovered` (-1 = none).
+func _update_tower_reach(hovered: int) -> void:
+	var rings: Array[Dictionary] = []
+	if _selected_blueprint_id == &"" and _selected_trap_kind == &"":
+		for tower_id: int in _tower_visuals:
+			var vis: TowerInstance = _tower_visuals[tower_id] as TowerInstance
+			if vis != null and is_instance_valid(vis) and (tower_id == hovered or vis.is_selected()):
+				rings.append_array(_tower_system.reach_rings(tower_id, vis.position, _effect_spot(tower_id, vis)))
+	_reach_overlay.show_rings(rings)
+
+
+## Where a tower's effect circle is drawn: on its target, else on the nearest road it
+## can hit, else on the rim of its range.
+func _effect_spot(tower_id: int, vis: TowerInstance) -> Vector2:
+	var state: TowerMissionState = _tower_system.placed_towers.get(tower_id) as TowerMissionState
+	if state == null or _tower_system.effect_radius_px(state) <= 0.0:
+		return vis.position
+	var spot: Vector2 = vis.get_aim_position()
+	if spot == Vector2.INF:
+		var from: Vector2 = state.world_position
+		var reach: float = WorldRange.radius_px(_tower_system.reach_cells_of(state))
+		var blind: float = _blind_radius_px(state.focus.min_range_cells)
+		var best: float = reach
+		spot = from + Vector2(reach, 0.0)
+		for cell: Vector2i in GGrid.get_walkable_cell_map():
+			if GGrid.get_cell_type(cell) != GGrid.CellType.PATH:
+				continue
+			var road: Vector2 = GGrid.cell_to_world(cell)
+			var away: float = from.distance_to(road)
+			if away <= best and away > blind:
+				best = away
+				spot = road
+	return spot - Vector2(0.0, _terrain_lift(spot))
 
 
 ## The ground point drawn under `pointer` (world units).

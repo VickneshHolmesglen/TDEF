@@ -491,6 +491,11 @@ func is_jammed() -> bool:
 	return _jam_holds > 0
 
 
+## Where the monster this tower is aiming at stands (flat map), Vector2.INF without one.
+func get_aim_position() -> Vector2:
+	return _aim_target.global_position if is_instance_valid(_aim_target) and _aim_hold > 0.0 else Vector2.INF
+
+
 ## Selected-tower highlight (2026-12-09): shows or clears the gold ring at
 ## the tower's foot (TowerSelectionRing) for the tower the Sell / Target
 ## buttons act on. Idempotent; the ring draws behind the 2D sprites.
