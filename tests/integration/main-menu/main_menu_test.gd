@@ -490,6 +490,30 @@ func test_ui_scale_slider_defaults_to_100_with_no_config() -> void:
 	assert_float(slider.value).is_equal(UI_SCALE_DEFAULT)
 
 
+func test_the_settings_back_button_sits_below_the_last_display_row() -> void:
+	_menu.get_node("Buttons/SettingsButton").pressed.emit()
+	await get_tree().process_frame
+	var rows: Control = _menu.get_node("SettingsPanel/SettingsContent/DisplaySettings")
+	var back: Control = _menu.get_node("SettingsPanel/SettingsContent/BackButton")
+	assert_float(back.position.y).is_greater_equal(rows.position.y + rows.get_combined_minimum_size().y)
+
+
+func test_choosing_a_graphics_level_applies_and_persists_it() -> void:
+	_menu.get_node("Buttons/SettingsButton").pressed.emit()
+	var option: OptionButton = _menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/GraphicsRow/OptionButton")
+	assert_int(option.item_count).is_equal(GraphicsQuality.LABELS.size())
+
+	option.item_selected.emit(GraphicsQuality.Level.HIGH)
+	option.select(GraphicsQuality.Level.HIGH)
+	assert_int(get_tree().root.msaa_3d).is_equal(Viewport.MSAA_4X)
+
+	_menu.call("_save_display_settings")
+	var config := ConfigFile.new()
+	config.load(DISPLAY_SETTINGS_PATH)
+	assert_int(config.get_value(DISPLAY_SETTINGS_SECTION, "graphics_quality", -1)).is_equal(GraphicsQuality.Level.HIGH)
+	GraphicsQuality.apply(GraphicsQuality.DEFAULT, get_tree().root)
+
+
 func test_dragging_the_ui_scale_slider_scales_content_groups_and_persists() -> void:
 	_menu.get_node("Buttons/SettingsButton").pressed.emit()
 
@@ -584,8 +608,8 @@ func test_nav_buttons_are_focusable_again_after_closing_settings() -> void:
 
 ## The direct behavioral proof, not just the focus_mode implementation
 ## detail above -- simulates real Tab presses while the panel is open and
-## confirms focus stays within the panel's own 8 Controls (4 sliders +
-## Resolution dropdown + Fullscreen checkbox + UI Scale slider + Back),
+## confirms focus stays within the panel's own 9 Controls (4 sliders +
+## Resolution, Fullscreen, Graphics, UI Scale + Back),
 ## never escaping to a covered button underneath. Updated 2026-08-05/06 for
 ## the 3 new display controls -- was 5 Controls / 5 Tab presses originally.
 func test_tab_presses_while_settings_open_stay_within_the_panel() -> void:
@@ -595,6 +619,7 @@ func test_tab_presses_while_settings_open_stay_within_the_panel() -> void:
 		_slider(&"Music"), _slider(&"SFX"), _slider(&"Voice"), _slider(&"UI"),
 		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/ResolutionRow/OptionButton"),
 		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/CheckButton"),
+		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/GraphicsRow/OptionButton"),
 		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/UiScaleRow/Slider"),
 		_menu.get_node("SettingsPanel/SettingsContent/BackButton"),
 	]

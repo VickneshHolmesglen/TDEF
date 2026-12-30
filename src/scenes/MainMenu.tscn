@@ -221,8 +221,8 @@ layout_mode = 0
 offset_left = 96.0
 offset_top = 276.0
 offset_right = 700.0
-offset_bottom = 398.0
-theme_override_constants/separation = 16
+offset_bottom = 440.0
+theme_override_constants/separation = 8
 
 [node name="ResolutionRow" type="HBoxContainer" parent="SettingsPanel/SettingsContent/DisplaySettings"]
 layout_mode = 2
@@ -252,6 +252,21 @@ text = "MAIN_MENU_FULLSCREEN"
 [node name="CheckButton" type="CheckButton" parent="SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow"]
 layout_mode = 2
 
+[node name="GraphicsRow" type="HBoxContainer" parent="SettingsPanel/SettingsContent/DisplaySettings"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Label" type="Label" parent="SettingsPanel/SettingsContent/DisplaySettings/GraphicsRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "MAIN_MENU_GRAPHICS"
+
+[node name="OptionButton" type="OptionButton" parent="SettingsPanel/SettingsContent/DisplaySettings/GraphicsRow"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+
 [node name="UiScaleRow" type="HBoxContainer" parent="SettingsPanel/SettingsContent/DisplaySettings"]
 layout_mode = 2
 theme_override_constants/separation = 16
@@ -280,9 +295,9 @@ text = "100%"
 [node name="BackButton" type="Button" parent="SettingsPanel/SettingsContent"]
 layout_mode = 0
 offset_left = 96.0
-offset_top = 418.0
+offset_top = 456.0
 offset_right = 296.0
-offset_bottom = 466.0
+offset_bottom = 504.0
 text = "MAIN_MENU_BACK"
 
 [node name="LoadGamePanel" type="ColorRect" parent="."]

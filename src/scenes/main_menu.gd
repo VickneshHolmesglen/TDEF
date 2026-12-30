@@ -190,6 +190,7 @@ var _resolution_option: OptionButton
 var _fullscreen_check: CheckButton
 var _selected_resolution_index: int = 0
 
+var _graphics_option: OptionButton
 var _ui_scale_slider: HSlider
 var _ui_scale_value_label: Label
 
@@ -222,6 +223,7 @@ func _ready() -> void:
 	_save_warning_ok_button = $SaveWarningPanel/SaveWarningContent/OkButton
 	_resolution_option = $SettingsPanel/SettingsContent/DisplaySettings/ResolutionRow/OptionButton
 	_fullscreen_check = $SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/CheckButton
+	_graphics_option = $SettingsPanel/SettingsContent/DisplaySettings/GraphicsRow/OptionButton
 	_ui_scale_slider = $SettingsPanel/SettingsContent/DisplaySettings/UiScaleRow/Slider
 	_ui_scale_value_label = $SettingsPanel/SettingsContent/DisplaySettings/UiScaleRow/ValueLabel
 	_slot_buttons = [
@@ -292,6 +294,7 @@ func _ready() -> void:
 	_build_focus_ring(_save_warning_ok_button)
 	_build_focus_ring(_resolution_option)
 	_build_focus_ring(_fullscreen_check)
+	_build_focus_ring(_graphics_option)
 	_build_focus_ring(_ui_scale_slider)
 	for slot_button: Button in _slot_buttons:
 		_build_focus_ring(slot_button)
@@ -637,12 +640,19 @@ func _setup_display_settings() -> void:
 	_resolution_option.disabled = is_fullscreen
 	_apply_display_settings(_selected_resolution_index, is_fullscreen)
 
+	for label: String in GraphicsQuality.LABELS:
+		_graphics_option.add_item(tr(label))
+	_graphics_option.selected = GraphicsQuality.sanitize(
+		config.get_value(DISPLAY_SETTINGS_SECTION, "graphics_quality", GraphicsQuality.DEFAULT))
+	GraphicsQuality.apply(_graphics_option.selected as GraphicsQuality.Level, get_tree().root)
+
 	_ui_scale_slider.value = ui_scale
 	_ui_scale_value_label.text = "%d%%" % int(ui_scale)
 	_apply_ui_scale(ui_scale)
 
 	_resolution_option.item_selected.connect(_on_resolution_selected)
 	_fullscreen_check.toggled.connect(_on_fullscreen_toggled)
+	_graphics_option.item_selected.connect(_on_graphics_selected)
 	_ui_scale_slider.value_changed.connect(_on_ui_scale_changed)
 
 
@@ -671,10 +681,16 @@ func _on_fullscreen_toggled(pressed: bool) -> void:
 	_save_display_settings()
 
 
+func _on_graphics_selected(index: int) -> void:
+	GraphicsQuality.apply(GraphicsQuality.sanitize(index), get_tree().root)
+	_save_display_settings()
+
+
 func _save_display_settings() -> void:
 	var config: ConfigFile = ConfigFile.new()
 	config.set_value(DISPLAY_SETTINGS_SECTION, "resolution_index", _selected_resolution_index)
 	config.set_value(DISPLAY_SETTINGS_SECTION, "fullscreen", _fullscreen_check.button_pressed)
+	config.set_value(DISPLAY_SETTINGS_SECTION, "graphics_quality", _graphics_option.selected)
 	config.set_value(DISPLAY_SETTINGS_SECTION, "ui_scale", _ui_scale_slider.value)
 	config.save(DISPLAY_SETTINGS_PATH)
 
