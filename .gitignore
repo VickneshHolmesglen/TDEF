@@ -43,9 +43,7 @@ dist/
 
 # GDExtension addons ship their native libs; keep them despite the rules above
 !addons/limboai/bin/
-!addons/terrain_3d/bin/
 !addons/effekseer/bin/
-!addons/zylann.voxel/bin/
 !addons/**/*.dll
 !addons/**/*.so
 !addons/**/*.dylib
