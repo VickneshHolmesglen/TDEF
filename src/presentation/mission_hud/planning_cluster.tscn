@@ -52,6 +52,7 @@ visible = false
 
 [node name="StatsLabel" type="Label" parent="TowerStatsPanel"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 14
 autowrap_mode = 3
 
 [node name="NonReadyControls" type="Control" parent="."]

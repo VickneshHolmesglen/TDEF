@@ -321,7 +321,7 @@ func test_wave_started_updates_wave_label() -> void:
 
 
 func test_phase_timer_tick_updates_timer_label() -> void:
-	GEventBus.phase_timer_tick.emit("PRE_WAVE", 4.2)
+	GEventBus.phase_timer_tick.emit("SCOUT", 4.2)
 
 	assert_str(_hud._phase_timer_label.text).is_equal(tr("HUD_PHASE_TIMER") % 4.2)
 
@@ -500,7 +500,43 @@ func test_skill_unlocked_suppressed_after_terminal() -> void:
 func test_wave_countdown_warning_updates_timer_label() -> void:
 	GEventBus.wave_countdown_warning.emit(5)
 
-	assert_str(_hud._phase_timer_label.text).is_equal("Wave incoming: 5s")
+	assert_str(_hud._phase_timer_label.text).is_equal("Wave in 5s")
+
+
+## HUD review 2026-12-30: the once-a-second tick replaced the warning after <1 s.
+func test_pre_wave_tick_keeps_the_wave_incoming_wording() -> void:
+	GEventBus.wave_countdown_warning.emit(10)
+	GEventBus.phase_timer_tick.emit("PRE_WAVE", 8.4)
+
+	assert_str(_hud._phase_timer_label.text).is_equal("Wave in 9s")
+
+	GEventBus.phase_timer_tick.emit("SCOUT", 8.4)
+	assert_str(_hud._phase_timer_label.text).is_equal("8.4s")
+
+
+func test_loot_toasts_do_not_push_out_a_danger_warning() -> void:
+	GEventBus.ambush_announced.emit(PackedVector2Array(), 3.0, 6)
+	for i in range(MissionHud.MAX_VISIBLE_TOASTS + 2):
+		GEventBus.item_added.emit("wood", "material", i + 1)
+
+	assert_int(_hud._toast_host.get_child_count()).is_equal(MissionHud.MAX_VISIBLE_TOASTS)
+	assert_str((_hud._toast_host.get_child(0) as Label).text).is_equal(tr("HUD_TOAST_AMBUSH_ANNOUNCED") % 6)
+
+
+func test_toasts_move_beside_the_build_panel_while_planning() -> void:
+	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
+	assert_float(_hud._toast_host.offset_left).is_equal(MissionHud.TOAST_LEFT_PLANNING)
+
+	_hud._on_mission_phase_changed("PRE_WAVE", "WAVE_ACTIVE", 0.0)
+	assert_float(_hud._toast_host.offset_left).is_equal(MissionHud.TOAST_LEFT)
+
+
+func test_banner_sits_below_the_boss_bar_while_a_boss_is_up() -> void:
+	_hud._boss_health_bar.show_boss("Warlord", 500.0, [] as Array[float])
+	assert_float(_hud._banner.position.y).is_equal(BossHealthBar.BOTTOM)
+
+	_hud._boss_health_bar.hide_bar()
+	assert_float(_hud._banner.position.y).is_equal(MissionHud.BANNER_TOP)
 
 
 # ---------------------------------------------------------------------------

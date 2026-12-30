@@ -33,6 +33,9 @@ const PHASE_FLASH_SECONDS: float = 0.5
 ## Boss Wrath: the break gauge under the bar and how long "broken" stays up.
 const WRATH_ROW_HEIGHT: float = 30.0
 const WRATH_GAUGE_HEIGHT: float = 9.0
+## Lowest edge the bar uses, wrath gauge and label included. Other top-centre UI goes below.
+const BOTTOM: float = TOP_MARGIN + NAME_ROW_HEIGHT + BAR_HEIGHT + FRAME_PAD * 2.0 \
+		+ WRATH_GAUGE_HEIGHT + 6.0 + WRATH_ROW_HEIGHT
 const WRATH_BROKEN_SECONDS: float = 2.5
 const WRATH_FONT_SIZE: int = 22
 const COLOR_WRATH: Color = Color(1.0, 0.72, 0.3)

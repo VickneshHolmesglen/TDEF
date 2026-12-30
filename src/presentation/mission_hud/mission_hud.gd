@@ -27,9 +27,16 @@ const BOSS_TIER: int = 2  ## MonsterResource.tier: 0=STANDARD 1=ELITE 2=BOSS
 ## log visibly climb up the screen. Fix: bound how many toasts can be alive
 ## at once -- the oldest is force-dismissed the instant a new one would
 ## exceed this, so the box never needs to grow past MissionScene.tscn's/
-## the_gap.tscn's own fixed ToastHost rect (136 px tall, 440 px wide; fits 5
-## single-line toasts at ~23px + separation with room to spare).
+## the_gap.tscn's own fixed ToastHost rect (156 px tall, 480 px wide; fits 5
+## single-line toast cards).
 const MAX_VISIBLE_TOASTS: int = 5
+const TOAST_SECONDS: float = 2.0
+## Danger warnings (ambush, hazards, thieves...) ask for a reaction, so they stay up longer.
+const TOAST_DANGER_SECONDS: float = 4.0
+const TOAST_LEFT: float = 8.0
+## While the build palette and tower stats fill the left side, toasts sit beside them.
+const TOAST_LEFT_PLANNING: float = 176.0
+const BANNER_TOP: float = 8.0
 const PlanningClusterScene: PackedScene = preload("res://src/presentation/mission_hud/planning_cluster.tscn")
 const BANNER_DURATION_SECONDS: float = 3.0  ## Rule 13's fixed auto-dismiss duration
 ## Multi-entrance warning (2026-11-04): longer than Rule 13's 3 s because it is
@@ -354,6 +361,8 @@ func _ready() -> void:
 	# Top-centre boss HP bar with phase notches; driven from _boss_state below.
 	_boss_health_bar = BossHealthBar.new()
 	add_child(_boss_health_bar)
+	_boss_health_bar.visibility_changed.connect(_place_banner)
+	_style_banner()
 	# Center-screen wave/boss ceremony; self-subscribing, see WaveCallout's doc comment.
 	add_child(WaveCallout.new())
 	# Post-wave tower breakdown (wave-report spec 2026-11-05); self-subscribing like WaveCallout.
@@ -561,6 +570,7 @@ func _spawn_planning_cluster() -> void:
 	_planning_cluster = PlanningClusterScene.instantiate()
 	_planning_cluster.route_updated.connect(_on_planning_cluster_route_updated)
 	_planning_cluster_host.add_child(_planning_cluster)
+	_place_toasts(TOAST_LEFT_PLANNING)
 	_planning_cluster.set_input_mode_tracker(_input_mode_tracker)  # AC-43
 	if not _last_known_routes.is_empty():
 		_planning_cluster.render_route(_last_known_routes)  # AC-16: reappear with last-known route
@@ -580,6 +590,7 @@ func _teardown_planning_cluster() -> void:
 	_planning_cluster_host.remove_child(_planning_cluster)
 	_planning_cluster.queue_free()
 	_planning_cluster = null
+	_place_toasts(TOAST_LEFT)
 
 
 func _reset_local_state() -> void:
@@ -799,6 +810,20 @@ func _show_transient_banner(text: String, seconds: float = BANNER_DURATION_SECON
 	_banner_label.text = text
 	_banner.visible = true
 	_banner_timer.start(seconds)
+
+
+## A dark card behind the text, centred: bare text was unreadable over bright ground.
+func _style_banner() -> void:
+	_banner_label.add_theme_stylebox_override("normal", _message_box(false))
+	_banner_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_banner_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_place_banner()
+
+
+## The boss bar owns the top of the screen; the banner drops below it (and its
+## wrath gauge) while a boss is up.
+func _place_banner() -> void:
+	_banner.position.y = BossHealthBar.BOTTOM if _boss_health_bar.visible else BANNER_TOP
 
 
 func _dismiss_banner() -> void:
@@ -1428,7 +1453,12 @@ func _on_wave_started(wave_number: int, total_waves: int, _wave_difficulty: floa
 
 ## AC-63 (PC-4, timer half). Just the seconds: the phase name sits directly
 ## above it in PhaseLabel (2026-10-11 layout pass).
-func _on_phase_timer_tick(_phase: String, seconds_remaining: float) -> void:
+## PRE_WAVE keeps the "Wave in" wording that _on_wave_countdown_warning() opens with;
+## the first tick used to overwrite it after under a second.
+func _on_phase_timer_tick(phase: String, seconds_remaining: float) -> void:
+	if phase == "PRE_WAVE":
+		_on_wave_countdown_warning(ceili(seconds_remaining))
+		return
 	_phase_timer_label.text = tr("HUD_PHASE_TIMER") % seconds_remaining
 
 
@@ -1822,20 +1852,20 @@ func _on_hero_bombs_changed(count: int, capacity: int, gained: bool) -> void:
 
 ## Ambush groups (2026-12-08): warn that a pack is breaking in from the flank.
 func _on_ambush_announced(_approach: PackedVector2Array, _warning_seconds: float, pack_size: int) -> void:
-	_show_toast(tr("HUD_TOAST_AMBUSH_ANNOUNCED") % pack_size)
+	_show_toast(tr("HUD_TOAST_AMBUSH_ANNOUNCED") % pack_size, true)
 
 
 ## Map hazards (2026-12-25): the lane marks and the rumble warn of every boulder.
 func _on_boulder_announced(_from: Vector2, _to: Vector2, _warning_seconds: float) -> void:
-	_show_toast(tr("HUD_TOAST_BOULDER_ANNOUNCED"))
+	_show_toast(tr("HUD_TOAST_BOULDER_ANNOUNCED"), true)
 
 
 func _on_lava_vents_warned(_indices: PackedInt32Array, _warning_seconds: float) -> void:
-	_show_toast(tr("HUD_TOAST_LAVA_VENTS_WARNED"))
+	_show_toast(tr("HUD_TOAST_LAVA_VENTS_WARNED"), true)
 
 
 func _on_flood_warned(_cells: Array[Vector2i], _warning_seconds: float) -> void:
-	_show_toast(tr("HUD_TOAST_FLOOD_WARNED"))
+	_show_toast(tr("HUD_TOAST_FLOOD_WARNED"), true)
 
 
 ## Rubble piles (2026-12-25): say what the piles are for as the mission opens.
@@ -1895,29 +1925,29 @@ func _on_gate_marked(gate: Vector2i, wave_number: int) -> void:
 func _on_swarm_released(_wave_number: int, monster_id: StringName, count: int) -> void:
 	var resource: MonsterResource = GGameDataRegistry.get_monster_resource(monster_id)
 	var monster_name: String = resource.display_name if resource != null else String(monster_id)
-	_show_toast(tr("HUD_TOAST_SWARM_RELEASED").format({"count": count, "name": monster_name}))
+	_show_toast(tr("HUD_TOAST_SWARM_RELEASED").format({"count": count, "name": monster_name}), true)
 
 
 ## Thieves (2026-12-16): a thief grabbed gold at the gate and is running back.
 func _on_gold_stolen(_entity_id: int, amount: int, _world_position: Vector2) -> void:
-	_show_toast(tr("HUD_TOAST_GOLD_STOLEN") % amount)
+	_show_toast(tr("HUD_TOAST_GOLD_STOLEN") % amount, true)
 
 
 ## Necromancer (2026-12-16): fallen monsters rose again.
 func _on_monsters_raised(necromancer_id: int, count: int, _world_position: Vector2) -> void:
 	if _is_tracked_boss(necromancer_id):
-		_show_toast(tr("HUD_TOAST_BOSS_RAISED") % [count, _boss_state["display_name"]])
+		_show_toast(tr("HUD_TOAST_BOSS_RAISED") % [count, _boss_state["display_name"]], true)
 		return
-	_show_toast(tr("HUD_TOAST_MONSTERS_RAISED") % count)
+	_show_toast(tr("HUD_TOAST_MONSTERS_RAISED") % count, true)
 
 
 ## A carrier dropped its cargo onto the lane: a flyer drops a brood, a boss
 ## (the Warren Queen) lays a brood sac and the toast names it.
 func _on_carrier_dropped(carrier_id: int, count: int, _world_position: Vector2) -> void:
 	if _is_tracked_boss(carrier_id):
-		_show_toast(tr("HUD_TOAST_BOSS_LAID") % _boss_state["display_name"])
+		_show_toast(tr("HUD_TOAST_BOSS_LAID") % _boss_state["display_name"], true)
 		return
-	_show_toast(tr("HUD_TOAST_CARRIER_DROPPED") % count)
+	_show_toast(tr("HUD_TOAST_CARRIER_DROPPED") % count, true)
 
 
 ## Boss Wrath: the break gauge under the boss bar.
@@ -1951,7 +1981,9 @@ func _on_golden_monster_spawned(_entity_id: int, _monster_id: StringName, _world
 	_show_toast(tr("HUD_TOAST_GOLDEN_MONSTER"))
 
 
-func _show_toast(text: String) -> void:
+## Shows `text` in the toast log. `danger` marks a threat the player should react
+## to: warning colour and triangle, a longer stay, and loot toasts can't push it out.
+func _show_toast(text: String, danger: bool = false) -> void:
 	# Force-dismiss the oldest toast(s) first so the log never exceeds
 	# MAX_VISIBLE_TOASTS -- see that constant's own doc comment.
 	while _toast_host.get_child_count() >= MAX_VISIBLE_TOASTS:
@@ -1959,23 +1991,75 @@ func _show_toast(text: String) -> void:
 		# the removal immediately -- several toasts can fire within the same
 		# frame (e.g. a multi-material drop), and queue_free() alone only
 		# detaches at end-of-frame, which would undercount mid-loop here.
-		var oldest: Label = _toast_host.get_child(0)
+		var oldest: Label = _toast_to_evict()
 		_toast_host.remove_child(oldest)
 		oldest.queue_free()
 
 	var toast := Label.new()
 	toast.text = text
-	# ToastHost is 440 px wide (MissionScene.tscn/the_gap.tscn), enough for
+	toast.add_theme_stylebox_override("normal", _message_box(danger))
+	if danger:
+		toast.set_meta(DANGER_META, true)
+		toast.draw.connect(_draw_warning_sign.bind(toast))
+	# ToastHost is 480 px wide (MissionScene.tscn/the_gap.tscn), enough for
 	# the longest HUD_TOAST_PICKUP_REJECTED line (2x Warlord's Standard
 	# Amulet, inventory full). It was 144 px with a hard clip, which cut that
 	# line after "2x S" and lost the item name. Anything still longer
 	# ends in "…" instead of being cut mid-word.
 	toast.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_toast_host.add_child(toast)
+	# The card hugs its text. A trimming Label reports no minimum width of its own.
+	var text_width: float = toast.get_theme_font(&"font").get_string_size(
+			text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, toast.get_theme_font_size(&"font_size")).x
+	toast.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	toast.custom_minimum_size.x = minf(
+			ceilf(text_width) + toast.get_theme_stylebox(&"normal").get_minimum_size().x + 1.0, TOAST_MAX_WIDTH)
 	var tween: Tween = create_tween()
-	tween.tween_interval(2.0)
+	tween.tween_interval(TOAST_DANGER_SECONDS if danger else TOAST_SECONDS)
 	tween.tween_property(toast, "modulate:a", 0.0, 0.5)
 	tween.tween_callback(toast.queue_free)
+
+
+const TOAST_MAX_WIDTH: float = 480.0  ## ToastHost's width in both mission scenes
+const DANGER_META: StringName = &"danger"
+const MESSAGE_BG: Color = Color(ShellChromeStyle.UI_CHROME, 0.92)
+const WARNING_SIGN_ROOM: float = 28.0
+
+
+## The oldest ordinary toast, or the oldest of all when only danger warnings are up.
+func _toast_to_evict() -> Label:
+	for child: Node in _toast_host.get_children():
+		if not child.has_meta(DANGER_META):
+			return child as Label
+	return _toast_host.get_child(0) as Label
+
+
+## Moves the toast log sideways, keeping its width.
+func _place_toasts(left: float) -> void:
+	var width: float = _toast_host.offset_right - _toast_host.offset_left
+	_toast_host.offset_left = left
+	_toast_host.offset_right = left + width
+
+
+## Card behind toasts and the banner; danger adds a warning border and room for the sign.
+static func _message_box(danger: bool) -> StyleBoxFlat:
+	var box: StyleBoxFlat = _flat_box(MESSAGE_BG, ShellChromeStyle.CHAMFER_PX)
+	box.set_border_width_all(1)
+	box.border_color = ShellChromeStyle.UI_WARNING_ORANGE if danger else CARD_BORDER_COLOR
+	box.content_margin_left = WARNING_SIGN_ROOM if danger else 8.0
+	box.content_margin_right = 8.0
+	box.content_margin_top = 3.0
+	box.content_margin_bottom = 3.0
+	return box
+
+
+## Warning triangle at the left of a danger toast, so colour is not the only cue.
+static func _draw_warning_sign(toast: Label) -> void:
+	var c := Vector2(WARNING_SIGN_ROOM * 0.5, toast.size.y * 0.5)
+	toast.draw_colored_polygon(PackedVector2Array([c + Vector2(0.0, -8.0), c + Vector2(9.0, 7.0), c + Vector2(-9.0, 7.0)]),
+			ShellChromeStyle.UI_WARNING_ORANGE)
+	toast.draw_line(c + Vector2(0.0, -3.0), c + Vector2(0.0, 2.0), ShellChromeStyle.UI_CHROME, 2.0)
+	toast.draw_rect(Rect2(c + Vector2(-1.0, 3.5), Vector2(2.0, 2.0)), ShellChromeStyle.UI_CHROME)
 
 
 # ---------------------------------------------------------------------------
