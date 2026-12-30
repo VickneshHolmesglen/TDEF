@@ -35,6 +35,7 @@ const OUTLINE: Color = Color(0.2, 0.09, 0.02)
 var _time: float = 0.0
 var _feet: Callable = Callable()
 var _still: bool = false
+var _painted: bool = false
 var _level: int = 0
 var _levels_gained: int = 0
 var _title: Label = null
@@ -47,6 +48,7 @@ func setup(level: int, feet: Callable) -> void:
 	_feet = feet
 	_still = ReduceMotion.enabled()
 	z_index = 6
+	_painted = PaintedVfx.play(self, &"Blessing", Vector2.ZERO, RING_RADIUS, GOLD) != null
 	_title = _make_label(TITLE_SIZE, GOLD, 9)
 	_gains = _make_label(GAINS_SIZE, PALE, 6)
 	add_level(level)
@@ -132,9 +134,10 @@ static func _place(label: Label, y: float, label_scale: float, alpha: float) -> 
 
 
 func _draw() -> void:
-	_draw_ground()
+	if not _painted:
+		_draw_ground()
 	_draw_pillar()
-	if not _still:
+	if not _still and not _painted:
 		_draw_sparks()
 
 

@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://bsvnujybde7cs"
+path="res://.godot/imported/VFX_Scald.efkefc-62efc3227531493c27d8182e0922f4bf.res"
+
+[deps]
+
+source_file="res://assets/vfx/effekseer/VFX_Scald.efkefc"
+dest_files=["res://.godot/imported/VFX_Scald.efkefc-62efc3227531493c27d8182e0922f4bf.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

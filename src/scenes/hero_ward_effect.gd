@@ -14,6 +14,8 @@ extends Node2D
 const RISE_SECONDS: float = 0.18
 const FADE_SECONDS: float = 0.35
 const PULSE_SECONDS: float = 0.45
+## Reach of the dust the stone throws up as it breaks the ground.
+const PLANT_DUST_PX: float = 34.0
 const STONE_COLOR: Color = Color(0.58, 0.58, 0.55)
 const STONE_SHADE: Color = Color(0.36, 0.37, 0.38)
 const OUTLINE_COLOR: Color = Color(0.1, 0.07, 0.09)
@@ -37,6 +39,7 @@ func setup(radius: float, duration: float, pulse_interval: float) -> void:
 	_pulse_interval = maxf(pulse_interval, 0.05)
 	_still = ReduceMotion.enabled()
 	z_index = 1
+	PaintedVfx.play(self, &"Ground_Slam", Vector2.ZERO, PLANT_DUST_PX)
 	queue_redraw()
 
 

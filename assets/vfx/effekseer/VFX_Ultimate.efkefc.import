@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://dyrbj5dwnhabl"
+path="res://.godot/imported/VFX_Ultimate.efkefc-5ebe2147007b3cf973efdcc87a98b5c6.res"
+
+[deps]
+
+source_file="res://assets/vfx/effekseer/VFX_Ultimate.efkefc"
+dest_files=["res://.godot/imported/VFX_Ultimate.efkefc-5ebe2147007b3cf973efdcc87a98b5c6.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

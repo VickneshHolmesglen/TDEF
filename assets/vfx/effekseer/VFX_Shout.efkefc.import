@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://bkiiqmtw34oi2"
+path="res://.godot/imported/VFX_Shout.efkefc-0a7b0de1b768741ce2defc86fd0ad64d.res"
+
+[deps]
+
+source_file="res://assets/vfx/effekseer/VFX_Shout.efkefc"
+dest_files=["res://.godot/imported/VFX_Shout.efkefc-0a7b0de1b768741ce2defc86fd0ad64d.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

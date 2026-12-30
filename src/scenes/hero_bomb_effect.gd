@@ -33,6 +33,7 @@ var _flight: float = 0.55
 var _radius: float = 96.0
 var _time: float = 0.0
 var _still: bool = false
+var _painted: bool = false
 ## Per puff / clod: unit direction x reach share, z = size share.
 var _puffs: Array[Vector3] = []
 var _clods: Array[Vector3] = []
@@ -67,7 +68,10 @@ func has_exploded() -> bool:
 
 
 func _process(delta: float) -> void:
+	var was_flying: bool = not has_exploded()
 	_time += delta
+	if was_flying and has_exploded():
+		_painted = PaintedVfx.play(self, &"Explosion", Vector2.ZERO, _radius) != null
 	if _time >= _flight + SCORCH_SECONDS:
 		queue_free()
 		return
@@ -80,6 +84,8 @@ func _draw() -> void:
 		return
 	var since: float = _time - _flight
 	_draw_scorch(since / SCORCH_SECONDS)
+	if _painted:
+		return
 	if since < SMOKE_SECONDS:
 		_draw_smoke(since / SMOKE_SECONDS)
 	if since < BLAST_SECONDS:

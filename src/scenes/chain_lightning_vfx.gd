@@ -32,6 +32,7 @@ var _color: Color = Color(0.95, 0.9, 0.35)
 var _time: float = 0.0
 var _since_jag: float = 0.0
 var _still: bool = false
+var _painted: bool = false
 
 
 ## Starts the effect. points: world positions of the struck monsters in hit
@@ -41,6 +42,9 @@ func setup(points: PackedVector2Array, color: Color) -> void:
 	_color = color
 	_still = ReduceMotion.enabled()
 	z_index = 5
+	for i: int in range(1, _points.size()):
+		_painted = PaintedVfx.play(get_parent(), &"Lightning_Impact", _points[i] + position, SPARK_RADIUS * 2.5,
+				Color.WHITE, 0.0, z_index) != null
 	_rejag()
 
 
@@ -91,6 +95,8 @@ func _draw() -> void:
 	for bolt: PackedVector2Array in _bolts:
 		draw_polyline(bolt, glow, GLOW_WIDTH, true)
 		draw_polyline(bolt, core, CORE_WIDTH, true)
+	if _painted:
+		return
 	# A spark flash on each monster the chain jumped to (not the first target:
 	# its own impact burst already plays).
 	var spark: float = SPARK_RADIUS * (0.6 + 0.4 * fade)

@@ -19,6 +19,7 @@ var _color: Color = Color.WHITE
 var _radius: float = 0.0
 var _time: float = 0.0
 var _still: bool = false
+var _painted: bool = false
 
 
 ## radius: the ability's reach in world units; 0 draws claw marks.
@@ -27,6 +28,10 @@ func setup(ability: CompanionAbilityResource, radius: float) -> void:
 	_color = ability.color
 	_radius = radius
 	_still = ReduceMotion.enabled()
+	if radius > 0.0:
+		_painted = PaintedVfx.play(self, &"Magic_Impact", Vector2.ZERO, radius * 0.75, _color) != null
+	else:
+		_painted = PaintedVfx.play(self, &"Spark", Vector2(0.0, -CLAW_LIFT_PX), CLAW_PX * 1.4, _color) != null
 
 
 func _process(delta: float) -> void:
@@ -49,7 +54,7 @@ func _draw() -> void:
 	draw_arc(Vector2.ZERO, _radius * out, 0.0, TAU, 56, Color(_color, fade), 5.0, true)
 	draw_arc(Vector2.ZERO, _radius * out * 0.7, 0.0, TAU, 48, Color(_color, 0.5 * fade), 2.5, true)
 	draw_set_transform(Vector2.ZERO)
-	if _still:
+	if _still or _painted:
 		return
 	for i: int in MOTES:
 		# Golden-angle spread: even cover without a random pattern per frame.

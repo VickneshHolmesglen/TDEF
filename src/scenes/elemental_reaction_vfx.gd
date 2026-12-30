@@ -36,6 +36,7 @@ const FLASH_COLOR: Color = Color(1.0, 1.0, 0.92)
 var _reaction: StringName = &""
 var _time: float = 0.0
 var _still: bool = false
+var _painted: bool = false
 ## Per-shard / per-flame random angle offsets, fixed at setup.
 var _jitter: PackedFloat32Array = PackedFloat32Array()
 
@@ -45,6 +46,14 @@ func setup(reaction: StringName) -> void:
 	_reaction = reaction
 	_still = ReduceMotion.enabled()
 	z_index = 3
+	match reaction:
+		MonsterManager.REACTION_SHATTER:
+			_painted = PaintedVfx.play(get_parent(), &"Frost_Impact", position, SHATTER_REACH, Color.WHITE, 0.0, z_index) != null
+		MonsterManager.REACTION_SCALD:
+			_painted = PaintedVfx.play(get_parent(), &"Scald", position,
+					PaintedVfx.area_radius(MonsterManager.SCALD_RADIUS_CELLS * MonsterManager.CELL_SIZE), PaintedVfx.AREA_TINT, 0.0, z_index) != null
+		_:
+			_painted = PaintedVfx.play(get_parent(), &"Combust", position, PaintedVfx.area_radius(combust_radius()), PaintedVfx.AREA_TINT, 0.0, z_index) != null
 	var count: int = maxi(maxi(SHARD_COUNT, FLAME_COUNT), PUFF_COUNT)
 	_jitter.resize(count)
 	for i: int in range(count):
@@ -100,6 +109,8 @@ func _draw_combust(grow: float, fade: float) -> void:
 	draw_circle(Vector2.ZERO, r, Color(COMBUST_FIRE, 0.22 * fade))
 	draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(COMBUST_TOXIC, 0.8 * fade), 5.0, true)
 	draw_arc(Vector2.ZERO, r * 0.82, 0.0, TAU, 40, Color(COMBUST_FIRE, 0.9 * fade), 3.0, true)
+	if _painted:
+		return
 	for i: int in range(FLAME_COUNT):
 		var a: float = TAU * float(i) / float(FLAME_COUNT) + _jitter[i]
 		var dir := Vector2.from_angle(a)
@@ -111,6 +122,8 @@ func _draw_combust(grow: float, fade: float) -> void:
 
 
 func _draw_shatter(grow: float, fade: float, t: float) -> void:
+	if _painted:
+		return
 	draw_arc(Vector2.ZERO, 18.0 + 26.0 * grow, 0.0, TAU, 32, Color(SHATTER_ICE, 0.8 * fade), 4.0, true)
 	for i: int in range(SHARD_COUNT):
 		var a: float = TAU * float(i) / float(SHARD_COUNT) + _jitter[i]
@@ -129,6 +142,8 @@ func _draw_scald(grow: float, fade: float) -> void:
 	var r: float = MonsterManager.SCALD_RADIUS_CELLS * MonsterManager.CELL_SIZE * grow
 	draw_circle(Vector2.ZERO, r, Color(SCALD_HEAT, 0.16 * fade))
 	draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(SCALD_STEAM, 0.85 * fade), 4.0, true)
+	if _painted:
+		return
 	for i: int in range(PUFF_COUNT):
 		var a: float = TAU * float(i) / float(PUFF_COUNT) + _jitter[i]
 		var spread: Vector2 = Vector2.from_angle(a) * r * (0.45 + absf(_jitter[i]))

@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://cb2rsbkuk3w7x"
+path="res://.godot/imported/VFX_Death_Puff.efkefc-87369338e8c0e146e8fab06d022aba51.res"
+
+[deps]
+
+source_file="res://assets/vfx/effekseer/VFX_Death_Puff.efkefc"
+dest_files=["res://.godot/imported/VFX_Death_Puff.efkefc-87369338e8c0e146e8fab06d022aba51.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

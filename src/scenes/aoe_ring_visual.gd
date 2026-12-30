@@ -91,7 +91,8 @@ func configure(target_radius: float, color: Color, element: String = "", duratio
 	_color = color
 	_duration = duration
 	_self_destruct_time = _duration
-	if ELEMENT_PARTICLE_CONFIGS.has(element):
+	if ELEMENT_PARTICLE_CONFIGS.has(element) and PaintedVfx.play_element(get_parent(), element, position,
+			PaintedVfx.area_radius(_target_radius), Color(color, PaintedVfx.AREA_TINT.a), z_index) == null:
 		_spawn_particle_burst(color, ELEMENT_PARTICLE_CONFIGS[element] as Dictionary)
 
 

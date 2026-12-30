@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://dio1v5dpl1lcc"
+path="res://.godot/imported/VFX_Lightning_Impact.efkefc-b19d58549d90628b3a507b38e9bbda58.res"
+
+[deps]
+
+source_file="res://assets/vfx/effekseer/VFX_Lightning_Impact.efkefc"
+dest_files=["res://.godot/imported/VFX_Lightning_Impact.efkefc-b19d58549d90628b3a507b38e9bbda58.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

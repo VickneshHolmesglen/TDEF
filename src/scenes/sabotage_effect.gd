@@ -42,6 +42,7 @@ var _time: float = 0.0
 var _duration: float = 3.0
 var _start: Vector2 = Vector2.ZERO
 var _still: bool = false
+var _painted: bool = false
 var _spark_seed: int = 0
 var _rng := RandomNumberGenerator.new()
 var _crown_y: float = CROWN_Y
@@ -102,6 +103,7 @@ func _hold_tower() -> void:
 	if _held_tower != null:
 		return
 	_held_tower = get_parent() as TowerInstance
+	_painted = PaintedVfx.play(self, &"Poison_Impact", Vector2(0.0, _crown_y), 46.0) != null
 	if _held_tower != null:
 		_held_tower.set_jammed(true)
 
@@ -139,7 +141,7 @@ func _draw() -> void:
 	var since: float = _time - FLIGHT_SECONDS
 	var grow: float = clampf(since / BURST_SECONDS, 0.0, 1.0)
 	_draw_ground_ring(since, alpha * grow)
-	if since < BURST_SECONDS:
+	if since < BURST_SECONDS and not _painted:
 		var b: float = since / BURST_SECONDS
 		draw_arc(crown, 14.0 + 40.0 * b, 0.0, TAU, 32, Color(JINX_COLOR, (1.0 - b) * 0.9), 4.0, true)
 		draw_circle(crown, 20.0 * (1.0 - b), Color(1.0, 1.0, 0.85, 1.0 - b))

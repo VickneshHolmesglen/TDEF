@@ -18,10 +18,12 @@ const TILT: float = -0.6
 const RISE: float = 18.0
 
 var _age: float = 0.0
+var _painted: bool = false
 
 
 func _ready() -> void:
 	z_index = 3
+	_painted = PaintedVfx.play(self, &"Slash", Vector2(0.0, -RISE), REACH, COLOR, TILT) != null
 
 
 func _process(delta: float) -> void:
@@ -32,6 +34,8 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if _painted:
+		return
 	draw_set_transform(Vector2(0.0, -RISE), TILT)
 	var cut: float = clampf(_age / CUT_SECONDS, 0.0, 1.0)
 	var fade: float = 1.0 - clampf((_age - CUT_SECONDS) / (LIFETIME - CUT_SECONDS), 0.0, 1.0)

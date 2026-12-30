@@ -1,0 +1,506 @@
+[
+  {
+    "id": "VFX_Fire_Impact",
+    "name": "Fire Impact",
+    "category": "element",
+    "element": "fire",
+    "duration": 0.7,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "A painted fireball with a dark rim bursts, throws embers and leaves smoke.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Fire_Impact.py",
+    "file": "res://effects/VFX_Fire_Impact.efkefc",
+    "runtime": "exports/VFX_Fire_Impact.efk",
+    "preview": "previews/VFX_Fire_Impact.png",
+    "particle_budget": 19,
+    "layers": 7
+  },
+  {
+    "id": "VFX_Arrow_Impact",
+    "name": "Arrow Impact",
+    "category": "hit",
+    "element": "physical",
+    "duration": 0.35,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "A quick pale star, a puff of dust and wooden splinters.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Arrow_Impact.py",
+    "file": "res://effects/VFX_Arrow_Impact.efkefc",
+    "runtime": "exports/VFX_Arrow_Impact.efk",
+    "preview": "previews/VFX_Arrow_Impact.png",
+    "particle_budget": 11,
+    "layers": 4
+  },
+  {
+    "id": "VFX_Blessing",
+    "name": "Blessing",
+    "category": "element",
+    "element": "holy",
+    "duration": 1.2,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "Light gathers on the ground and motes and stars climb; near-white so the game can tint it.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Blessing.py",
+    "file": "res://effects/VFX_Blessing.efkefc",
+    "runtime": "exports/VFX_Blessing.efk",
+    "preview": "previews/VFX_Blessing.png",
+    "particle_budget": 19,
+    "layers": 4
+  },
+  {
+    "id": "VFX_Combust",
+    "name": "Combust",
+    "category": "element",
+    "element": "fire",
+    "duration": 0.8,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "Fire ignites poison: an orange fireball inside a toxic green rim, with green smoke.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Combust.py",
+    "file": "res://effects/VFX_Combust.efkefc",
+    "runtime": "exports/VFX_Combust.efk",
+    "preview": "previews/VFX_Combust.png",
+    "particle_budget": 21,
+    "layers": 8
+  },
+  {
+    "id": "VFX_Death_Puff",
+    "name": "Death Puff",
+    "category": "hit",
+    "element": "physical",
+    "duration": 0.6,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "A monster goes up in a painted puff with a few flecks; near-white so the game can tint it.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Death_Puff.py",
+    "file": "res://effects/VFX_Death_Puff.efkefc",
+    "runtime": "exports/VFX_Death_Puff.efk",
+    "preview": "previews/VFX_Death_Puff.png",
+    "particle_budget": 15,
+    "layers": 5
+  },
+  {
+    "id": "VFX_Explosion",
+    "name": "Explosion",
+    "category": "element",
+    "element": "fire",
+    "duration": 1.1,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "A heavy painted blast: white star, rolling fireball, thrown rock, then a column of dark smoke over a scorch.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Explosion.py",
+    "file": "res://effects/VFX_Explosion.efkefc",
+    "runtime": "exports/VFX_Explosion.efk",
+    "preview": "previews/VFX_Explosion.png",
+    "particle_budget": 36,
+    "layers": 12
+  },
+  {
+    "id": "VFX_Frost_Impact",
+    "name": "Frost Impact",
+    "category": "element",
+    "element": "ice",
+    "duration": 0.7,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "Painted ice shards burst out of a pale star over a frost ring; snow settles.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Frost_Impact.py",
+    "file": "res://effects/VFX_Frost_Impact.efkefc",
+    "runtime": "exports/VFX_Frost_Impact.efk",
+    "preview": "previews/VFX_Frost_Impact.png",
+    "particle_budget": 17,
+    "layers": 7
+  },
+  {
+    "id": "VFX_Ground_Slam",
+    "name": "Ground Slam",
+    "category": "hit",
+    "element": "earth",
+    "duration": 1.0,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "The ground cracks under a ring of dust while stones jump.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Ground_Slam.py",
+    "file": "res://effects/VFX_Ground_Slam.efkefc",
+    "runtime": "exports/VFX_Ground_Slam.efk",
+    "preview": "previews/VFX_Ground_Slam.png",
+    "particle_budget": 24,
+    "layers": 5
+  },
+  {
+    "id": "VFX_Lightning_Impact",
+    "name": "Lightning Impact",
+    "category": "element",
+    "element": "lightning",
+    "duration": 0.45,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "Forked bolts snap outward twice around a white star, with hard sparks.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Lightning_Impact.py",
+    "file": "res://effects/VFX_Lightning_Impact.efkefc",
+    "runtime": "exports/VFX_Lightning_Impact.efk",
+    "preview": "previews/VFX_Lightning_Impact.png",
+    "particle_budget": 14,
+    "layers": 5
+  },
+  {
+    "id": "VFX_Magic_Impact",
+    "name": "Magic Impact",
+    "category": "element",
+    "element": "arcane",
+    "duration": 0.6,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "A turning swirl opens behind a diamond star and scatters glints; near-white so the game can tint it.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Magic_Impact.py",
+    "file": "res://effects/VFX_Magic_Impact.efkefc",
+    "runtime": "exports/VFX_Magic_Impact.efk",
+    "preview": "previews/VFX_Magic_Impact.png",
+    "particle_budget": 13,
+    "layers": 5
+  },
+  {
+    "id": "VFX_Muzzle_Blast",
+    "name": "Muzzle Blast",
+    "category": "hit",
+    "element": "fire",
+    "duration": 0.45,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "A tongue of fire and smoke driven along +X, the way the shot leaves.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Muzzle_Blast.py",
+    "file": "res://effects/VFX_Muzzle_Blast.efkefc",
+    "runtime": "exports/VFX_Muzzle_Blast.efk",
+    "preview": "previews/VFX_Muzzle_Blast.png",
+    "particle_budget": 13,
+    "layers": 5
+  },
+  {
+    "id": "VFX_Poison_Impact",
+    "name": "Poison Impact",
+    "category": "element",
+    "element": "poison",
+    "duration": 0.8,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "A dark-rimmed toxic glob splats, throws drops and lets bubbles rise.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Poison_Impact.py",
+    "file": "res://effects/VFX_Poison_Impact.efkefc",
+    "runtime": "exports/VFX_Poison_Impact.efk",
+    "preview": "previews/VFX_Poison_Impact.png",
+    "particle_budget": 23,
+    "layers": 7
+  },
+  {
+    "id": "VFX_Scald",
+    "name": "Scald",
+    "category": "element",
+    "element": "water",
+    "duration": 0.9,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "Ice flashes to steam: a warm star, then white billows climbing and tearing apart.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Scald.py",
+    "file": "res://effects/VFX_Scald.efkefc",
+    "runtime": "exports/VFX_Scald.efk",
+    "preview": "previews/VFX_Scald.png",
+    "particle_budget": 19,
+    "layers": 7
+  },
+  {
+    "id": "VFX_Shout",
+    "name": "Shout",
+    "category": "element",
+    "element": "physical",
+    "duration": 0.6,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "Hard speed lines burst off the caster over a rolling wave; near-white so the game can tint it.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Shout.py",
+    "file": "res://effects/VFX_Shout.efkefc",
+    "runtime": "exports/VFX_Shout.efk",
+    "preview": "previews/VFX_Shout.png",
+    "particle_budget": 11,
+    "layers": 5
+  },
+  {
+    "id": "VFX_Slash",
+    "name": "Slash",
+    "category": "hit",
+    "element": "physical",
+    "duration": 0.4,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "One bright painted crescent cuts across, followed by thin sparks; near-white so the game can tint it.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Slash.py",
+    "file": "res://effects/VFX_Slash.efkefc",
+    "runtime": "exports/VFX_Slash.efk",
+    "preview": "previews/VFX_Slash.png",
+    "particle_budget": 11,
+    "layers": 4
+  },
+  {
+    "id": "VFX_Spark",
+    "name": "Spark",
+    "category": "hit",
+    "element": "physical",
+    "duration": 0.3,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "A hard little star and flying sparks; near-white so the game can tint it.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Spark.py",
+    "file": "res://effects/VFX_Spark.efkefc",
+    "runtime": "exports/VFX_Spark.efk",
+    "preview": "previews/VFX_Spark.png",
+    "particle_budget": 11,
+    "layers": 3
+  },
+  {
+    "id": "VFX_Stone_Impact",
+    "name": "Stone Impact",
+    "category": "hit",
+    "element": "earth",
+    "duration": 0.7,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "Painted dust billows out of the hit and stone chunks tumble away.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Stone_Impact.py",
+    "file": "res://effects/VFX_Stone_Impact.efkefc",
+    "runtime": "exports/VFX_Stone_Impact.efk",
+    "preview": "previews/VFX_Stone_Impact.png",
+    "particle_budget": 19,
+    "layers": 7
+  },
+  {
+    "id": "VFX_Ultimate",
+    "name": "Ultimate",
+    "category": "element",
+    "element": "holy",
+    "duration": 1.4,
+    "loop": false,
+    "attach": "impact",
+    "peak": 0.03,
+    "impact": 0.4,
+    "light": [
+      1,
+      0.85,
+      0.6
+    ],
+    "seed": 1729,
+    "design": "The biggest beat in the game: a huge star, two waves, a crown of painted cloud and rising glints; near-white so the game can tint it.",
+    "delivery": {
+      "kind": "targeted"
+    },
+    "built_by": "effekseer-vfx",
+    "source": "vfx/src/VFX_Ultimate.py",
+    "file": "res://effects/VFX_Ultimate.efkefc",
+    "runtime": "exports/VFX_Ultimate.efk",
+    "preview": "previews/VFX_Ultimate.png",
+    "particle_budget": 32,
+    "layers": 10
+  }
+]

@@ -24,12 +24,16 @@ extends Node2D
 const DURATION: float = 0.25
 const SPARK_COLOR: Color = Color(0.75, 0.78, 0.82)  ## silver/grey — distinct from a plain white flash
 
+const PAINTED_REACH: float = 22.0
+
 var _elapsed: float = 0.0
 
 @onready var _particles: CPUParticles2D = $CPUParticles2D
 
 
 func _ready() -> void:
+	if PaintedVfx.play(self, &"Spark", Vector2.ZERO, PAINTED_REACH, SPARK_COLOR) != null:
+		return
 	_particles.amount = 3  ## mid of the GDD's 2-4 particle spec
 	_particles.lifetime = DURATION
 	_particles.one_shot = true

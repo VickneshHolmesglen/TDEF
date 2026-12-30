@@ -25,6 +25,7 @@ const DARK: Color = Color(0.16, 0.09, 0.05)
 var _time: float = 0.0
 var _radius: float = 0.0
 var _still: bool = false
+var _painted: bool = false
 var _color: Color = Color.WHITE
 var _categories: Array[String] = []
 ## Per mark: position on the ground, category index, delay, size.
@@ -40,6 +41,7 @@ func setup(ultimate_id: StringName, radius: float) -> void:
 	_categories = UltimateComboTable.categories_of(ultimate_id)
 	_color = UltimateMeter.color_for(ultimate_id)
 	z_index = 7
+	_painted = PaintedVfx.play(self, &"Ultimate", Vector2.ZERO, radius, _color.lightened(0.25)) != null
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(ultimate_id)
 	for i: int in MARK_COUNT:
@@ -83,14 +85,16 @@ func _place_name() -> void:
 
 
 func _draw() -> void:
-	_draw_rings()
+	if not _painted:
+		_draw_rings()
 	if _still:
 		return
 	for mark: Dictionary in _marks:
 		var t: float = (_time - float(mark[&"delay"])) / MARK_SECONDS
 		if t > 0.0 and t < 1.0:
 			_draw_mark(mark[&"at"], mark[&"kind"], mark[&"size"], t)
-	_draw_flare()
+	if not _painted:
+		_draw_flare()
 
 
 func _draw_rings() -> void:

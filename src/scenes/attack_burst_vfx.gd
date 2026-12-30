@@ -6,6 +6,8 @@ extends Node2D
 ## comes from AttackStyle (arrow, cannon, magic, siege); see that class for
 ## what each one draws. Placed by MissionScene (muzzle) and ProjectileVisual
 ## (impact) and frees itself after the style's lifetime.
+## The burst itself is a painted Effekseer effect (PaintedVfx); what is drawn here
+## stands in when that can't play, and draws the small arrow and magic muzzles.
 ## Reduce Motion: no flying debris or drifting smoke, only the flash and ring.
 
 enum Kind { MUZZLE, IMPACT }
@@ -15,6 +17,16 @@ const SMOKE_COLOR: Color = Color(0.7, 0.68, 0.66)
 const SPLINTER_COLOR: Color = Color(0.72, 0.56, 0.36)
 const DEBRIS_GRAVITY: float = 260.0  ## world px/s^2, pulls debris back down
 const RUNE_TICKS: int = 6
+## Painted reach against the style's burst radius: the drawn debris flew this far too.
+const PAINTED_REACH: float = 1.5
+## Painted impact per style. MAGIC picks by element instead.
+const PAINTED_IMPACTS: Dictionary[StringName, StringName] = {
+	AttackStyle.ARROW: &"Arrow_Impact", AttackStyle.CANNON: &"Stone_Impact", AttackStyle.SIEGE: &"Explosion",
+	AttackStyle.AXE: &"Slash", AttackStyle.BROOD: &"Slash", AttackStyle.ROLL: &"Stone_Impact",
+	AttackStyle.WALL: &"Stone_Impact", AttackStyle.MOTH: &"Fire_Impact", AttackStyle.TONGUE: &"Poison_Impact",
+	AttackStyle.SPORE: &"Poison_Impact", AttackStyle.SPIRIT: &"Magic_Impact", AttackStyle.SHADOW: &"Magic_Impact",
+	AttackStyle.RAY: &"Magic_Impact", AttackStyle.RIFT: &"Magic_Impact",
+}
 
 var _style: StringName = AttackStyle.CANNON
 var _kind: Kind = Kind.IMPACT
@@ -24,6 +36,7 @@ var _params: Dictionary = {}
 var _life: float = 0.3
 var _time: float = 0.0
 var _still: bool = false
+var _painted: bool = false
 ## Per-chunk launch velocity, rolled once in setup().
 var _debris_velocity: PackedVector2Array = PackedVector2Array()
 ## Per-puff drift velocity, rolled once in setup().
@@ -32,9 +45,10 @@ var _smoke_velocity: PackedVector2Array = PackedVector2Array()
 
 ## Starts the burst. direction: the shot's travel direction (muzzle: towards
 ## the target; impact: the way the shot was moving). color: the element colour
-## for magic, ignored by the other styles.
+## for magic, ignored by the other styles. element: the magic shot's element.
+## Set position and scale first: the painted burst starts here.
 ## Example: fx.setup(AttackStyle.CANNON, AttackBurstVfx.Kind.IMPACT, Color.WHITE, Vector2.RIGHT)
-func setup(style: StringName, kind: Kind, color: Color, direction: Vector2) -> void:
+func setup(style: StringName, kind: Kind, color: Color, direction: Vector2, element: String = "") -> void:
 	_style = style
 	_kind = kind
 	_params = AttackStyle.params(style)
@@ -45,8 +59,28 @@ func setup(style: StringName, kind: Kind, color: Color, direction: Vector2) -> v
 		_life *= 0.75
 	_still = ReduceMotion.enabled()
 	z_index = 5
+	_painted = _play_painted(element)
 	_roll_particles()
 	queue_redraw()
+
+
+## Starts the painted burst beside this node, so it can outlast it.
+func _play_painted(element: String) -> bool:
+	var reach: float = PAINTED_REACH * scale.x
+	if _kind == Kind.MUZZLE:
+		if _style != AttackStyle.CANNON and _style != AttackStyle.SIEGE:
+			return false
+		return PaintedVfx.play(get_parent(), &"Muzzle_Blast", position, (_params["muzzle"] as float) * reach,
+				Color.WHITE, _direction.angle(), z_index) != null
+	reach *= _params["impact"] as float
+	if _style == AttackStyle.MAGIC:
+		return PaintedVfx.play_element(get_parent(), element, position, reach, _color, z_index) != null
+	if not PAINTED_IMPACTS.has(_style):
+		return false
+	var id: StringName = PAINTED_IMPACTS[_style]
+	var tint: Color = _color if id == &"Magic_Impact" or id == &"Slash" else Color.WHITE
+	return PaintedVfx.play(get_parent(), id, position, reach, tint, _direction.angle() + PI * 0.5 if id == &"Slash" else 0.0,
+			z_index) != null
 
 
 ## Seconds the burst lives before freeing itself.
@@ -102,6 +136,8 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if _painted:
+		return
 	var p: float = clampf(_time / _life, 0.0, 1.0)
 	var size: float = _params["impact"] as float if _kind == Kind.IMPACT else _params["muzzle"] as float
 	_draw_smoke(p, size)

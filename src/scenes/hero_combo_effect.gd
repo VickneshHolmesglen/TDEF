@@ -25,11 +25,13 @@ const WAVE_EDGE_COLOR: Color = Color(0.95, 0.66, 0.22)
 const CRACK_COLOR: Color = Color(0.2, 0.13, 0.08)
 const CRACK_SEGMENTS: int = 7
 const CHIP_COUNT: int = 9
+const PAINTED_SLASH_PX: float = 36.0
 
 var _step: int = 0
 var _from: Vector2 = Vector2.ZERO
 var _splash_radius: float = 64.0
 var _time: float = 0.0
+var _painted: bool = false
 var _crack: PackedVector2Array = PackedVector2Array()
 var _chips: Array[Vector2] = []
 
@@ -62,7 +64,14 @@ func _is_slam() -> bool:
 
 
 func _process(delta: float) -> void:
+	var arrival: float = SLAM_CRACK_SECONDS if _is_slam() else FLIGHT_SECONDS
+	var arrives: bool = _time < arrival and _time + delta >= arrival
 	_time += delta
+	if arrives and _is_slam():
+		_painted = PaintedVfx.play(get_parent(), &"Ground_Slam", position, _splash_radius, Color.WHITE, 0.0, z_index) != null
+	elif arrives:
+		_painted = PaintedVfx.play(get_parent(), &"Slash", position - Vector2(0.0, CHEST_PX), PAINTED_SLASH_PX, WAVE_COLOR,
+				(-_from).angle() + PI * 0.5 + (0.45 if _step == 0 else -0.45), z_index) != null
 	if _time >= lifetime():
 		queue_free()
 		return
@@ -77,6 +86,8 @@ func _draw() -> void:
 
 
 func _draw_sweep() -> void:
+	if _painted:
+		return
 	var up := Vector2(0.0, -CHEST_PX)
 	var flight: float = 1.0 if ReduceMotion.enabled() else clampf(_time / FLIGHT_SECONDS, 0.0, 1.0)
 	var fade: float = 1.0 - clampf((_time - FLIGHT_SECONDS) / FADE_SECONDS, 0.0, 1.0)
@@ -123,10 +134,13 @@ func _draw_slam() -> void:
 	var grown: float = 1.0 if ReduceMotion.enabled() else 1.0 - pow(1.0 - after, 3.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, GROUND_SQUASH))
 	var radius: float = _splash_radius * lerpf(0.25, 1.0, grown)
-	draw_circle(Vector2.ZERO, radius, Color(WAVE_EDGE_COLOR, 0.28 * (1.0 - after)))
+	if not _painted:
+		draw_circle(Vector2.ZERO, radius, Color(WAVE_EDGE_COLOR, 0.28 * (1.0 - after)))
 	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 40, Color(WAVE_EDGE_COLOR, 0.9 * fade), 7.0 * (1.0 - after) + 2.0, true)
 	draw_arc(Vector2.ZERO, radius - 2.0, 0.0, TAU, 40, Color(WAVE_COLOR, 0.9 * fade), 3.0 * (1.0 - after) + 1.0, true)
 	draw_set_transform(Vector2.ZERO)
+	if _painted:
+		return
 	for chip: Vector2 in _chips:
 		var reach: Vector2 = chip * Vector2(1.0, GROUND_SQUASH) * _splash_radius * grown
 		var hop: float = sin(PI * minf(after * 1.6, 1.0)) * 26.0 * chip.length()

@@ -34,6 +34,7 @@ var _cell: float = 64.0
 var _time: float = 0.0
 var _life: float = LIFE_SECONDS
 var _still: bool = false
+var _painted: bool = false
 var _feet: Callable = Callable()
 var _shielded: Callable = Callable()
 var _bolt: PackedVector2Array = PackedVector2Array()
@@ -59,7 +60,28 @@ func setup(data: HeroSkillEffectResource, aim: Vector2, cell: float, feet: Calla
 		_life = maxf(BUFF_SECONDS, data.buff_duration if data.cast_shield > 0.0 else 0.0)
 	if data.delivery == "beam":
 		_build_bolt()
+	_painted = _play_painted()
 	queue_redraw()
+
+
+## The painted part of the look. Reach rings, flying shots, the beam and the
+## channel's whirl stay drawn: they show exact lines and distances.
+func _play_painted() -> bool:
+	var host: Node = get_parent()
+	if _data.damage_type == "":
+		return PaintedVfx.play(self, &"Blessing", Vector2.ZERO, _cell, _color) != null
+	match _data.delivery:
+		"melee_arc":
+			return PaintedVfx.play(host, &"Slash", position, _radius, _color, _aim.angle() + PI * 0.5, z_index) != null
+		"beam":
+			return PaintedVfx.play_element(host, _data.damage_type, position + _aim - Vector2(0.0, CHEST_PX), 40.0, _color,
+					z_index) != null
+		"aoe_zone":
+			var at: Vector2 = position + (_aim if _data.zone_at_target else Vector2.ZERO)
+			if _data.damage_type == "physical":
+				return PaintedVfx.play(host, &"Ground_Slam", at, _radius, Color.WHITE, 0.0, z_index) != null
+			return PaintedVfx.play_element(host, _data.damage_type, at, _radius * 0.8, _color, z_index) != null
+	return false
 
 
 ## The colour a skill is drawn in: its element, steel for physical blows, green
@@ -131,6 +153,8 @@ func _draw_swing(t: float) -> void:
 	var wash := outer.duplicate()
 	wash.append(Vector2.ZERO)
 	draw_colored_polygon(wash, Color(_color, 0.16 * fade))
+	if _painted:
+		return
 	outer.append_array(inner)
 	draw_colored_polygon(outer, Color(_color, 0.85 * fade))
 	draw_polyline(outer, Color(DARK, 0.7 * fade), 2.0, true)
@@ -171,7 +195,8 @@ func _draw_bolt(t: float) -> void:
 	draw_polyline(_bolt, Color(_color, 0.35 * fade), 13.0, true)
 	draw_polyline(_bolt, Color(_color, 0.95 * fade), 6.0, true)
 	draw_polyline(_bolt, Color(PALE, fade), 2.5, true)
-	draw_circle(_bolt[_bolt.size() - 1], 14.0 * fade, Color(PALE, 0.8 * fade))
+	if not _painted:
+		draw_circle(_bolt[_bolt.size() - 1], 14.0 * fade, Color(PALE, 0.8 * fade))
 
 
 ## A burst rolling out to the zone's edge, with the element rising inside it.
@@ -182,6 +207,8 @@ func _draw_zone(at: Vector2, t: float) -> void:
 	draw_circle(at, _radius * grow * 0.6, Color(_color.lightened(0.35), 0.3 * fade))
 	draw_arc(at, _radius * grow, 0.0, TAU, 56, Color(DARK, 0.45 * fade), 10.0, true)
 	draw_arc(at, _radius * grow, 0.0, TAU, 56, Color(_color.lightened(0.2), fade), 6.0, true)
+	if _painted:
+		return
 	var height: float = 1.0 if _still else sin(clampf(t * 1.1 + 0.12, 0.0, 1.0) * PI)
 	for i: int in ZONE_MARKS:
 		# Golden-angle spiral, back to front so the near marks overlap the far ones.
@@ -253,7 +280,7 @@ func _draw_buff() -> void:
 		var ring: float = reach * (1.0 if _still else 1.0 - pow(1.0 - t, 3.0))
 		draw_circle(Vector2.ZERO, ring, Color(_color, 0.14 * (1.0 - t)))
 		draw_arc(Vector2.ZERO, ring, 0.0, TAU, 56, Color(_color, 1.0 - t), 5.0, true)
-		for i: int in 10:
+		for i: int in 0 if _painted else 10:
 			var foot: Vector2 = Vector2.from_angle(float(i) * 2.4) * _cell * (0.3 + 0.07 * i) * Vector2(1.0, GROUND_SQUASH)
 			var climb: float = 0.5 if _still else t
 			draw_circle(foot + Vector2(0.0, -70.0 * climb), 3.5, Color(_color.lightened(0.4), 1.0 - t))

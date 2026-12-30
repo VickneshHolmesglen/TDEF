@@ -59,6 +59,9 @@ const ARCHETYPE_DESTROY_CONFIGS: Dictionary[String, Dictionary] = {
 	},
 }
 
+## Painted blast radius against the tower's width.
+const PAINTED_REACH: float = 0.9
+
 var _elapsed: float = 0.0
 var _self_destruct_time: float = FLASH_DURATION
 var _footprint_size: Vector2 = Vector2(64.0, 64.0)
@@ -76,7 +79,8 @@ func configure(archetype: String, element: String, footprint_size: Vector2) -> v
 	var color: Color = config["color"] as Color
 	if archetype == "elemental" and ProjectileVisual.ELEMENT_COLORS.has(element):
 		color = ProjectileVisual.ELEMENT_COLORS[element]
-	_spawn_burst(color, config)
+	if PaintedVfx.play(get_parent(), &"Explosion", position, footprint_size.x * PAINTED_REACH, Color.WHITE, 0.0, z_index) == null:
+		_spawn_burst(color, config)
 
 
 func _spawn_burst(color: Color, config: Dictionary) -> void:

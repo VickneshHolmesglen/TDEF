@@ -68,6 +68,9 @@ const GOO_DROP_SPEED_MAX: float = 120.0
 const GOO_DROP_FLIGHT: float = 0.45
 const GOO_DROP_ARC_PX: float = 18.0
 
+## Painted puff radius in px by tier (STANDARD, ELITE, BOSS).
+const PAINTED_REACH: Array[float] = [22.0, 32.0, 60.0]
+
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 
 var _elapsed: float = 0.0
@@ -95,7 +98,9 @@ func configure(monster_id: StringName, tier: int, goo_splat: bool = false, ghost
 
 	if ghost:
 		_spawn_dissolve_ghost(monster_id, tier, config)
-	_spawn_particle_burst(config)
+	if PaintedVfx.play(get_parent(), &"Death_Puff", position, PAINTED_REACH[clampi(tier, 0, PAINTED_REACH.size() - 1)],
+			config["color"] as Color, 0.0, z_index) == null:
+		_spawn_particle_burst(config)
 	if (config.get("ring_diameter", 0.0) as float) > 0.0:
 		_spawn_shockwave_ring(config)
 

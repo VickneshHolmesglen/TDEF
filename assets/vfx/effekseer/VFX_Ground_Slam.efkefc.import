@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://chfelhvcgdxfp"
+path="res://.godot/imported/VFX_Ground_Slam.efkefc-50a288ba3314814d9aa71997717af8f6.res"
+
+[deps]
+
+source_file="res://assets/vfx/effekseer/VFX_Ground_Slam.efkefc"
+dest_files=["res://.godot/imported/VFX_Ground_Slam.efkefc-50a288ba3314814d9aa71997717af8f6.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

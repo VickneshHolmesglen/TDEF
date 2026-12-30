@@ -280,3 +280,7 @@ theme/custom="res://assets/ui/hd2d_theme.tres"
 [physics]
 
 3d/physics_engine="Jolt Physics"
+
+[effekseer]
+
+color_space=1

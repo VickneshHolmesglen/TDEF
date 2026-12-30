@@ -348,8 +348,8 @@ func _spawn_impact_burst() -> void:
 	burst.name = "ImpactBurst"
 	parent.add_child(burst)
 	burst.global_position = global_position
-	burst.setup(_style, AttackBurstVfx.Kind.IMPACT, _color, _heading)
 	burst.scale = Vector2.ONE * (_look.get("burst", 1.0) as float)
+	burst.setup(_style, AttackBurstVfx.Kind.IMPACT, _color, _heading, _element)
 
 
 ## design/gdd/tower.md "AoE Detonation": plays on every BALLISTIC AoE arrival,

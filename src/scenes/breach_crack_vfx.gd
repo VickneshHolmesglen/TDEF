@@ -21,6 +21,7 @@ const FLASH_RADIUS: float = 6.0
 
 var _color: Color = Color(0.85, 0.3, 0.36)
 var _elapsed: float = 0.0
+var _painted: bool = false
 var _cracks: Array[PackedVector2Array] = []
 
 
@@ -41,6 +42,7 @@ func _ready() -> void:
 ## Sets the crack colour (the Breacher path colour).
 func setup(color: Color) -> void:
 	_color = color
+	_painted = PaintedVfx.play(self, &"Spark", Vector2.ZERO, CRACK_LENGTH * 1.5, color.lightened(0.25)) != null
 
 
 ## Number of crack lines drawn (for tests).
@@ -60,7 +62,8 @@ func _draw() -> void:
 	var t: float = clampf(_elapsed / DURATION, 0.0, 1.0)
 	var grow: float = minf(t * 3.0, 1.0)
 	var alpha: float = 1.0 - t * t
-	draw_circle(Vector2.ZERO, FLASH_RADIUS * (1.0 - t), Color(1.0, 1.0, 1.0, alpha))
+	if not _painted:
+		draw_circle(Vector2.ZERO, FLASH_RADIUS * (1.0 - t), Color(1.0, 1.0, 1.0, alpha))
 	for crack in _cracks:
 		var scaled := PackedVector2Array()
 		for p in crack:

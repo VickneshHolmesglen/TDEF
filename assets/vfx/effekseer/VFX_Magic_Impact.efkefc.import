@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://q7xp8pj7lyam"
+path="res://.godot/imported/VFX_Magic_Impact.efkefc-34a3ed953b47958b3af1ddb4b36d0c83.res"
+
+[deps]
+
+source_file="res://assets/vfx/effekseer/VFX_Magic_Impact.efkefc"
+dest_files=["res://.godot/imported/VFX_Magic_Impact.efkefc-34a3ed953b47958b3af1ddb4b36d0c83.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

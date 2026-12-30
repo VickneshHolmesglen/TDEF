@@ -27,7 +27,11 @@ const CRACK_EDGE: Color = Color(0.62, 0.55, 0.45)
 const CHIP_COLOR: Color = Color(0.58, 0.55, 0.5)
 const CHIP_SHADE: Color = Color(0.3, 0.27, 0.25)
 
+## Painted reach: the cracks plus the dust they throw.
+const PAINTED_REACH: float = 46.0
+
 var _age: float = 0.0
+var _painted: bool = false
 ## Each crack: polyline points in ground space (unsquashed, pixels).
 var _cracks: Array[PackedVector2Array] = []
 ## Each chip: x, y = horizontal velocity; z = up speed scale.
@@ -55,10 +59,12 @@ func setup(source_offset: Vector2, rng_seed: int = 0) -> void:
 		var dir: Vector2 = away.rotated(rng.randf_range(-1.1, 1.1))
 		var speed: float = CHIP_SPEED * rng.randf_range(0.5, 1.0)
 		_chips.append(Vector3(dir.x * speed, dir.y * speed * GROUND_SQUASH, rng.randf_range(0.6, 1.0)))
-	var dust := TowerBuildDust.new()
-	dust.name = "SlamDust"
-	add_child(dust)
-	dust.setup(DUST_STRENGTH, rng.randi())
+	_painted = PaintedVfx.play(self, &"Ground_Slam", Vector2.ZERO, PAINTED_REACH) != null
+	if not _painted:
+		var dust := TowerBuildDust.new()
+		dust.name = "SlamDust"
+		add_child(dust)
+		dust.setup(DUST_STRENGTH, rng.randi())
 	z_index = 1
 	queue_redraw()
 
@@ -87,6 +93,8 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if _painted:
+		return
 	var t: float = progress()
 	var alpha: float = 1.0 - t * t
 	var snap: float = clampf(_age / CRACK_SNAP_SECONDS, 0.0, 1.0)

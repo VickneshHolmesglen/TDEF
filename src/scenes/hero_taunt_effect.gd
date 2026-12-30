@@ -22,6 +22,7 @@ var _radius: float = 0.0
 var _seconds: float = 0.0
 var _feet: Callable = Callable()
 var _time: float = 0.0
+var _painted: bool = false
 
 
 ## radius: the taunt's reach in world units. seconds: how long monsters stay on
@@ -33,6 +34,7 @@ func setup(radius: float, seconds: float, feet: Callable) -> void:
 	_feet = feet
 	z_index = 2
 	global_position = _feet.call()
+	_painted = PaintedVfx.play(self, &"Shout", Vector2.ZERO, radius, COLOR) != null
 
 
 func _process(delta: float) -> void:
@@ -49,7 +51,7 @@ func _draw() -> void:
 	var fade: float = clampf((_seconds - _time) / FADE_SECONDS, 0.0, 1.0)
 	var wave: float = 1.0 if still else clampf(_time / WAVE_SECONDS, 0.0, 1.0)
 	var reach: float = _radius * (1.0 - pow(1.0 - wave, 3.0))
-	if wave < 1.0:
+	if wave < 1.0 and not _painted:
 		draw_circle(Vector2.ZERO, reach, Color(COLOR, 0.2 * (1.0 - wave)))
 		draw_arc(Vector2.ZERO, reach, 0.0, TAU, 64, Color(DARK, 0.5 * (1.0 - wave)), 16.0, true)
 		draw_arc(Vector2.ZERO, reach, 0.0, TAU, 64, Color(HOT, 1.0 - wave), 8.0, true)
@@ -59,7 +61,7 @@ func _draw() -> void:
 		var from: float = turn + slot * i
 		draw_arc(Vector2.ZERO, reach, from, from + slot * 0.6, 6, Color(DARK, 0.4 * fade), 6.0, true)
 		draw_arc(Vector2.ZERO, reach, from, from + slot * 0.6, 6, Color(COLOR, 0.85 * fade), 3.0, true)
-	if not still and _time < SHOUT_SECONDS:
+	if not still and not _painted and _time < SHOUT_SECONDS:
 		_draw_shout(_time / SHOUT_SECONDS)
 
 

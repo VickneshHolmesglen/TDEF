@@ -28,6 +28,7 @@ var _from: Vector2 = Vector2.ZERO
 var _to: Vector2 = Vector2.ZERO
 var _pierce: bool = false
 var _time: float = 0.0
+var _painted: bool = false
 
 
 ## to: the ground point the bolt stops over, relative to this node.
@@ -52,6 +53,9 @@ func _flight() -> float:
 
 
 func _process(delta: float) -> void:
+	if _time < _flight() and _time + delta >= _flight():
+		_painted = PaintedVfx.play(get_parent(), &"Spark", position + _to, 44.0 if _pierce else 28.0,
+				(PIERCE_COLOR if _pierce else STREAK_COLOR).lightened(0.3), 0.0, z_index) != null
 	_time += delta
 	if _time >= lifetime():
 		queue_free()
@@ -70,7 +74,7 @@ func _draw() -> void:
 	_draw_streak(tail, head, 5.0 if _pierce else 3.0, Color(BOLT_COLOR, 0.95 * fade))
 	if run < 1.0:
 		_draw_bolt(head, heading, color)
-	else:
+	elif not _painted:
 		_draw_spark(1.0 - fade, fade, color)
 	var flash: float = 1.0 - clampf(_time / 0.08, 0.0, 1.0)
 	if flash > 0.0:

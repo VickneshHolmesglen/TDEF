@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://b8kxal78eua4j"
+path="res://.godot/imported/VFX_Arrow_Impact.efkefc-f23a6a9eabf508b72ba9ae3e14520b16.res"
+
+[deps]
+
+source_file="res://assets/vfx/effekseer/VFX_Arrow_Impact.efkefc"
+dest_files=["res://.godot/imported/VFX_Arrow_Impact.efkefc-f23a6a9eabf508b72ba9ae3e14520b16.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true
