@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3 uid="uid://pausemenuscene"]
+[gd_scene load_steps=3 format=3 uid="uid://pausemenuscene"]
 
 [ext_resource type="Script" path="res://src/gameplay/ui/pause_menu/pause_menu.gd" id="1_ctrl"]
+[ext_resource type="Script" path="res://src/gameplay/ui/pause_menu/controls_grid.gd" id="2_controls"]
 
 [node name="PauseMenu" type="CanvasLayer"]
 script = ExtResource("1_ctrl")
@@ -39,6 +40,10 @@ text = "PAUSE_SETTINGS"
 [node name="ObjectiveButton" type="Button" parent="ButtonStack"]
 layout_mode = 2
 text = "PAUSE_OBJECTIVE"
+
+[node name="ControlsButton" type="Button" parent="ButtonStack"]
+layout_mode = 2
+text = "PAUSE_CONTROLS"
 
 [node name="QuitToSanctuaryButton" type="Button" parent="ButtonStack"]
 layout_mode = 2
@@ -208,6 +213,42 @@ offset_left = 380.0
 offset_top = 520.0
 offset_right = 500.0
 offset_bottom = 560.0
+text = "PAUSE_BACK"
+
+[node name="ControlsPanel" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.9)
+visible = false
+
+[node name="ControlsContent" type="Control" parent="ControlsPanel"]
+
+[node name="TitleLabel" type="Label" parent="ControlsPanel/ControlsContent"]
+layout_mode = 0
+offset_left = 330.0
+offset_top = 60.0
+offset_right = 950.0
+offset_bottom = 100.0
+theme_override_font_sizes/font_size = 28
+text = "PAUSE_CONTROLS"
+
+[node name="ControlsGrid" type="GridContainer" parent="ControlsPanel/ControlsContent"]
+layout_mode = 0
+offset_left = 330.0
+offset_top = 110.0
+offset_right = 950.0
+offset_bottom = 590.0
+script = ExtResource("2_controls")
+
+[node name="BackButton" type="Button" parent="ControlsPanel/ControlsContent"]
+layout_mode = 0
+offset_left = 330.0
+offset_top = 606.0
+offset_right = 450.0
+offset_bottom = 646.0
 text = "PAUSE_BACK"
 
 [node name="QuitToMainMenuConfirmPanel" type="ColorRect" parent="."]

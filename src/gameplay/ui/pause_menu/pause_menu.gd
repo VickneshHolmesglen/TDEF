@@ -57,6 +57,7 @@ const VOLUME_BUSES: Array[StringName] = [&"Music", &"SFX", &"Voice", &"UI"]
 @onready var _resume_button: Button = $ButtonStack/ResumeButton
 @onready var _settings_button: Button = $ButtonStack/SettingsButton
 @onready var _objective_button: Button = $ButtonStack/ObjectiveButton
+@onready var _controls_button: Button = $ButtonStack/ControlsButton
 @onready var _quit_to_sanctuary_button: Button = $ButtonStack/QuitToSanctuaryButton
 @onready var _quit_to_main_menu_button: Button = $ButtonStack/QuitToMainMenuButton
 
@@ -67,6 +68,9 @@ const VOLUME_BUSES: Array[StringName] = [&"Music", &"SFX", &"Voice", &"UI"]
 @onready var _objective_text_label: Label = $ObjectivePanel/ObjectiveContent/ObjectiveTextLabel
 @onready var _bounties_label: Label = $ObjectivePanel/ObjectiveContent/BountiesLabel
 @onready var _objective_back_button: Button = $ObjectivePanel/ObjectiveContent/BackButton
+
+@onready var _controls_panel: Control = $ControlsPanel
+@onready var _controls_back_button: Button = $ControlsPanel/ControlsContent/BackButton
 
 @onready var _quit_confirm_panel: Control = $QuitToMainMenuConfirmPanel
 @onready var _quit_confirm_yes_button: Button = $QuitToMainMenuConfirmPanel/ConfirmContent/ConfirmButtons/YesButton
@@ -95,6 +99,9 @@ func _ready() -> void:
 	_settings_back_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CANCEL)
 	_objective_back_button.pressed.connect(_on_objective_back_pressed)
 	_objective_back_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CANCEL)
+	_controls_button.pressed.connect(_on_controls_pressed)
+	_controls_back_button.pressed.connect(_on_controls_back_pressed)
+	_controls_back_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CANCEL)
 	_quit_confirm_yes_button.pressed.connect(_on_quit_confirm_yes_pressed)
 	_quit_confirm_cancel_button.pressed.connect(_on_quit_confirm_cancel_pressed)
 	_quit_confirm_cancel_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CANCEL)
@@ -126,6 +133,8 @@ func _exit_tree() -> void:
 	_quit_to_main_menu_button.pressed.disconnect(_on_quit_to_main_menu_pressed)
 	_settings_back_button.pressed.disconnect(_on_settings_back_pressed)
 	_objective_back_button.pressed.disconnect(_on_objective_back_pressed)
+	_controls_button.pressed.disconnect(_on_controls_pressed)
+	_controls_back_button.pressed.disconnect(_on_controls_back_pressed)
 	_quit_confirm_yes_button.pressed.disconnect(_on_quit_confirm_yes_pressed)
 	_quit_confirm_cancel_button.pressed.disconnect(_on_quit_confirm_cancel_pressed)
 	if GEventBus.mission_launched.is_connected(_on_mission_launched):
@@ -147,6 +156,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_settings_back_pressed()
 	elif _objective_panel.visible:
 		_on_objective_back_pressed()
+	elif _controls_panel.visible:
+		_on_controls_back_pressed()
 	elif _quit_confirm_panel.visible:
 		_on_quit_confirm_cancel_pressed()
 	else:
@@ -160,7 +171,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## over a light dim, with no title. Now a "Paused" title and full-width
 ## chrome buttons on a chrome card, matching the main menu's overlays. The
 ## card sits behind ButtonStack; sub-panels still cover both when open.
-const PAUSE_CARD_HALF_SIZE: Vector2 = Vector2(180, 190)
+const PAUSE_CARD_HALF_SIZE: Vector2 = Vector2(180, 217)
 const PAUSE_BUTTON_HEIGHT: float = 44.0
 
 
@@ -182,7 +193,7 @@ func _style_button_stack() -> void:
 	stack.add_child(title)
 	stack.move_child(title, 0)
 
-	for button: Button in [_resume_button, _settings_button, _objective_button, _quit_to_sanctuary_button, _quit_to_main_menu_button]:
+	for button: Button in [_resume_button, _settings_button, _objective_button, _controls_button, _quit_to_sanctuary_button, _quit_to_main_menu_button]:
 		button.custom_minimum_size = Vector2(0, PAUSE_BUTTON_HEIGHT)
 		button.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
 		button.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
@@ -231,7 +242,7 @@ func _style_sub_panels() -> void:
 	var buttons: HBoxContainer = $QuitToMainMenuConfirmPanel/ConfirmContent/ConfirmButtons
 	buttons.offset_right = message.offset_right
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	for panel: ColorRect in [_settings_panel, _objective_panel, _quit_confirm_panel]:
+	for panel: ColorRect in [_settings_panel, _objective_panel, _controls_panel, _quit_confirm_panel]:
 		panel.color = Color(0, 0, 0, 0)
 		var content: Control = panel.get_child(0) as Control
 		var bounds := Rect2()
@@ -257,6 +268,7 @@ func _toggle_pause() -> void:
 		# next time it's re-opened via `pause`.
 		_settings_panel.visible = false
 		_objective_panel.visible = false
+		_controls_panel.visible = false
 		_quit_confirm_panel.visible = false
 		_set_button_stack_focusable(true)
 
@@ -277,6 +289,7 @@ func _set_button_stack_focusable(focusable: bool) -> void:
 	_resume_button.focus_mode = mode
 	_settings_button.focus_mode = mode
 	_objective_button.focus_mode = mode
+	_controls_button.focus_mode = mode
 	_quit_to_sanctuary_button.focus_mode = mode
 	_quit_to_main_menu_button.focus_mode = mode
 
@@ -322,6 +335,22 @@ func _on_objective_back_pressed() -> void:
 	_objective_panel.visible = false
 	_set_button_stack_focusable(true)
 	_objective_button.grab_focus()
+
+
+# ---------------------------------------------------------------------------
+# Controls sub-panel (controls_grid.gd lists the bindings)
+# ---------------------------------------------------------------------------
+
+func _on_controls_pressed() -> void:
+	_controls_panel.visible = true
+	_set_button_stack_focusable(false)
+	_controls_back_button.grab_focus()
+
+
+func _on_controls_back_pressed() -> void:
+	_controls_panel.visible = false
+	_set_button_stack_focusable(true)
+	_controls_button.grab_focus()
 
 
 # ---------------------------------------------------------------------------

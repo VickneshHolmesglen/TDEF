@@ -183,6 +183,29 @@ PAUSE_TITLE,Paused
 PAUSE_RESUME,Resume
 PAUSE_SETTINGS,Settings
 PAUSE_OBJECTIVE,Objective
+PAUSE_CONTROLS,Controls
+CONTROLS_KEYBOARD,Keyboard and mouse
+CONTROLS_GAMEPAD,Gamepad
+CONTROLS_MOVE,Move
+CONTROLS_ROLL,Roll
+CONTROLS_SPRINT,Sprint (hold)
+CONTROLS_STANCE,Switch stance
+CONTROLS_TAUNT,Taunt
+CONTROLS_SKILLS,Skills 1 to 4
+CONTROLS_ULTIMATE,Ultimate
+CONTROLS_BOMB,Throw a bomb
+CONTROLS_REPAIR,Repair a tower
+CONTROLS_LANE,Open the other lane
+CONTROLS_EMOTE,Emote
+CONTROLS_SPEED,Game speed
+CONTROLS_UNDO,Undo last tower
+CONTROLS_PAUSE,Pause
+CONTROLS_RIGHT_CLICK,Right-click
+CONTROLS_LEFT_STICK,Left stick
+CONTROLS_DPAD_UP,D-pad up
+CONTROLS_DPAD_DOWN,D-pad down
+CONTROLS_DPAD_LEFT,D-pad left
+CONTROLS_DPAD_RIGHT,D-pad right
 PAUSE_QUIT_TO_SANCTUARY,Quit to Sanctuary
 PAUSE_QUIT_TO_MAIN_MENU,Quit to Main Menu
 PAUSE_BUS_MUSIC,Music
@@ -618,7 +641,6 @@ HUD_WRATH_BREAK,Wrath! Hit it hard or stun it to break the slam
 HUD_WRATH_BROKEN,Wrath broken! It takes extra damage
 HUD_DODGE,Roll: C / right-click
 HERO_DODGED,Dodged!
-HUD_SPRINT,Sprint: hold Shift
 HUD_SPRINTING,Sprinting: no basic attacks
 HUD_WINDED,Winded!
 HUD_STANCE_CLOSE,Stance: Close (Q)
@@ -626,7 +648,7 @@ HUD_STANCE_LONGSHOT,Stance: Longshot (Q)
 HUD_TAUNT,Taunt: T
 HUD_TAUNTING,Taunting!
 HUD_TAUNT_WAIT,Taunt: ready in %d s
-HUD_EMOTE,Emote: V
+HUD_CONTROLS_HINT,Controls: Esc
 HERO_EMOTE_WAVE,Hello there!
 HERO_EMOTE_SALUTE,For the Sanctuary!
 HERO_EMOTE_DANCE,La la la!

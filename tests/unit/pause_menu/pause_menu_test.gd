@@ -124,7 +124,7 @@ func test_pause_input_action_defined_in_project_settings() -> void:
 # ---------------------------------------------------------------------------
 
 func test_pause_menu_each_sub_panel_has_a_card_around_its_content() -> void:
-	for path: String in ["SettingsPanel/SettingsContent", "ObjectivePanel/ObjectiveContent",
+	for path: String in ["SettingsPanel/SettingsContent", "ObjectivePanel/ObjectiveContent", "ControlsPanel/ControlsContent",
 			"QuitToMainMenuConfirmPanel/ConfirmContent"]:
 		var content: Control = _pause_menu.get_node(path)
 		var card: Control = content.get_node_or_null("SubPanelCard")
@@ -162,3 +162,16 @@ func test_pause_menu_unpausing_with_settings_open_restores_paused_card() -> void
 	assert_bool((_pause_menu.get_node("SettingsPanel") as Control).visible).is_false()
 	assert_bool((_pause_menu.get_node("ButtonStack") as Control).visible).is_true()
 	assert_bool((_pause_menu.get_node("PauseCard") as Control).visible).is_true()
+
+
+func test_pause_menu_controls_page_lists_the_real_bindings() -> void:
+	_pause_menu._toggle_pause()
+	_pause_menu._on_controls_pressed()
+	var grid: GridContainer = _pause_menu.get_node("ControlsPanel/ControlsContent/ControlsGrid")
+	assert_bool(grid.is_visible_in_tree()).is_true()
+	assert_int(grid.get_child_count()).is_equal((grid.ROWS.size() + 1) * 3)
+	assert_str(grid.keys_text([&"taunt"])).is_equal("T")
+	assert_str(grid.keys_text([&"dodge"])).is_equal("C / " + tr("CONTROLS_RIGHT_CLICK"))
+	assert_str(grid.pad_text([&"ultimate"])).is_equal("Y")
+	_pause_menu._on_controls_back_pressed()
+	assert_bool(grid.is_visible_in_tree()).is_false()

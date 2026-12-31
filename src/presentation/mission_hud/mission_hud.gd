@@ -136,8 +136,16 @@ const BODY_FONT_SIZE: int = 16
 const GOLD_FONT_SIZE: int = 20
 const GOLD_TEXT_COLOR: Color = Color(1.0, 0.82, 0.42)
 const HP_BAR_FILL_COLOR: Color = Color(0.36, 0.72, 0.36)
+## At half HP the bar turns amber; when HeroFeedback calls it low, red and pulsing.
+const HP_BAR_HURT_COLOR: Color = Color(0.92, 0.66, 0.2)
+const HP_BAR_LOW_COLOR: Color = Color(0.9, 0.24, 0.18)
+const HP_HURT_FRACTION: float = 0.5
+const LOW_TEXT_COLOR: Color = Color(1.0, 0.55, 0.45)
+const HP_PULSE_SECONDS: float = 0.45
 const CARD_BORDER_COLOR: Color = Color(0.81, 0.66, 0.38, 0.45)  # gold rule (HD-2D skin)
 var _hero_hp_bar: ProgressBar = null
+var _hero_hp_pulse: Tween = null
+var _stance_line: StanceLine = null
 var _loot_card: PanelContainer = null
 
 ## AC-61: mirrors _active_tower_hp_bars 1:1 (tower_id -> its rendered Label) so
@@ -979,6 +987,27 @@ func _on_hero_health_changed(current_health: float, max_health: float) -> void:
 	if _hero_hp_bar != null:
 		_hero_hp_bar.max_value = maxf(max_health, 1.0)
 		_hero_hp_bar.value = current_health
+		_show_hero_hp_state(current_health, max_health)
+
+
+func _show_hero_hp_state(current: float, maximum: float) -> void:
+	var low: bool = current < maximum * HeroFeedback.LOW_HP_FRACTION
+	var alarm: bool = HeroFeedback.is_low_hp(current, maximum) and not ReduceMotion.enabled()  # not when fallen
+	var color: Color = HP_BAR_FILL_COLOR
+	if low:
+		color = HP_BAR_LOW_COLOR
+	elif current <= maximum * HP_HURT_FRACTION:
+		color = HP_BAR_HURT_COLOR
+	(_hero_hp_bar.get_theme_stylebox("fill") as StyleBoxTexture).modulate_color = color
+	_hero_hp_label.add_theme_color_override("font_color", LOW_TEXT_COLOR if low else ShellChromeStyle.UI_PARCHMENT)
+	var pulsing: bool = _hero_hp_pulse != null and _hero_hp_pulse.is_valid()
+	if alarm and not pulsing:
+		_hero_hp_pulse = create_tween().set_loops()
+		_hero_hp_pulse.tween_property(_hero_hp_bar, "modulate", Color(1.5, 1.3, 1.3), HP_PULSE_SECONDS)
+		_hero_hp_pulse.tween_property(_hero_hp_bar, "modulate", Color.WHITE, HP_PULSE_SECONDS)
+	elif not alarm and pulsing:
+		_hero_hp_pulse.kill()
+		_hero_hp_bar.modulate = Color.WHITE
 
 
 ## Hidden "Wading" line under the Hero HP line (below the set-effect list,
@@ -1049,7 +1078,8 @@ func _stop_dodge_tween() -> void:
 		_dodge_tween.kill()
 
 
-## The sprint line under the dodge bar.
+## The stance line under the dodge bar. While sprinting or winded the sprint line takes its
+## place, so nothing below moves.
 func _build_sprint_label() -> void:
 	_sprint_label = Label.new()
 	_sprint_label.name = "SprintLabel"
@@ -1059,12 +1089,22 @@ func _build_sprint_label() -> void:
 	var chrome: Node = _dodge_bar.get_parent()
 	chrome.add_child(_sprint_label)
 	chrome.move_child(_sprint_label, _dodge_bar.get_index() + 1)
-	_show_sprint_line(&"HUD_SPRINT", ShellChromeStyle.UI_PARCHMENT)
+	_stance_line = StanceLine.new()  # self-subscribing
+	chrome.add_child(_stance_line)
+	chrome.move_child(_stance_line, _sprint_label.get_index() + 1)
+	_hide_sprint_line()
 
 
 func _show_sprint_line(text_key: StringName, color: Color) -> void:
 	_sprint_label.text = tr(text_key)
 	_sprint_label.add_theme_color_override("font_color", color)
+	_sprint_label.visible = true
+	_stance_line.visible = false
+
+
+func _hide_sprint_line() -> void:
+	_sprint_label.visible = false
+	_stance_line.visible = true
 
 
 ## A winded line stays up until its time is over: the sprint that just broke
@@ -1074,7 +1114,7 @@ func _on_hero_sprint_changed(active: bool) -> void:
 		_stop_winded_tween()
 		_show_sprint_line(&"HUD_SPRINTING", SPRINTING_COLOR)
 	elif _winded_tween == null or not _winded_tween.is_valid():
-		_show_sprint_line(&"HUD_SPRINT", ShellChromeStyle.UI_PARCHMENT)
+		_hide_sprint_line()
 
 
 func _on_hero_winded(seconds: float) -> void:
@@ -1082,7 +1122,7 @@ func _on_hero_winded(seconds: float) -> void:
 	_show_sprint_line(&"HUD_WINDED", WINDED_COLOR)
 	_winded_tween = create_tween()
 	_winded_tween.tween_interval(seconds)
-	_winded_tween.tween_callback(_show_sprint_line.bind(&"HUD_SPRINT", ShellChromeStyle.UI_PARCHMENT))
+	_winded_tween.tween_callback(_hide_sprint_line)
 
 
 func _stop_winded_tween() -> void:
@@ -1340,6 +1380,8 @@ func _on_boss_hp_changed(entity_id: int, current_hp: float, max_hp: float) -> vo
 ## AC-59.
 func _on_breach_count_changed_display() -> void:
 	_breach_counter_label.text = tr("HUD_BREACHES") % _breach_count
+	_breach_counter_label.add_theme_color_override("font_color",
+			LOW_TEXT_COLOR if _breach_count > 0 else ShellChromeStyle.UI_PARCHMENT)
 
 
 ## monster.md "Breach counter pulses (scale pop 1.2x, 0.3s)". Restarts on
@@ -1590,7 +1632,8 @@ func _build_right_column() -> void:
 
 	var gate_line := EndlessGateLine.new()  # self-subscribing, Endless and escort missions only
 	chrome.add_child(gate_line)
-	chrome.move_child(gate_line, _wave_label.get_index() + 1)
+	chrome.move_child(_breach_counter_label, _wave_label.get_index() + 1)
+	chrome.move_child(gate_line, _breach_counter_label.get_index() + 1)
 	var gate_lines := GateLines.new()  # self-subscribing, two-gate missions only
 	chrome.add_child(gate_lines)
 	chrome.move_child(gate_lines, gate_line.get_index() + 1)
@@ -1610,11 +1653,10 @@ func _build_right_column() -> void:
 	_hero_hp_bar = ProgressBar.new()
 	_hero_hp_bar.name = "HeroHpBar"
 	_hero_hp_bar.show_percentage = false
-	_hero_hp_bar.custom_minimum_size = Vector2(0, 6)
 	_hero_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hero_hp_bar.max_value = 1.0
 	_hero_hp_bar.value = 1.0
-	_hero_hp_bar.custom_minimum_size = Vector2(0, 8)
+	_hero_hp_bar.custom_minimum_size = Vector2(0, 14)
 	# HD-2D skin: pixel trough from the theme; green fill on the skin's bar
 	# texture (keeps its darker bottom lip).
 	var hp_fill := StyleBoxTexture.new()
@@ -1626,12 +1668,9 @@ func _build_right_column() -> void:
 	chrome.move_child(_hero_hp_bar, _hero_hp_label.get_index() + 1)
 	_build_dodge_bar()
 	_build_sprint_label()
-	var stance_line := StanceLine.new()  # self-subscribing
-	chrome.add_child(stance_line)
-	chrome.move_child(stance_line, _sprint_label.get_index() + 1)
 	var taunt_line := TauntLine.new()  # self-subscribing
 	chrome.add_child(taunt_line)
-	chrome.move_child(taunt_line, stance_line.get_index() + 1)
+	chrome.move_child(taunt_line, _stance_line.get_index() + 1)
 	var xp_bar := HeroXpBar.new()  # self-subscribing
 	chrome.add_child(xp_bar)
 	chrome.move_child(xp_bar, taunt_line.get_index() + 1)
@@ -1641,9 +1680,9 @@ func _build_right_column() -> void:
 	var companion_badge := CompanionBadge.new()  # self-subscribing
 	chrome.add_child(companion_badge)
 	chrome.move_child(companion_badge, bomb_belt.get_index() + 1)
-	var emote_line := EmoteLine.new()  # self-subscribing
-	chrome.add_child(emote_line)
-	chrome.move_child(emote_line, companion_badge.get_index() + 1)
+	var controls_hint := ControlsHintLine.new()  # self-subscribing
+	chrome.add_child(controls_hint)
+	chrome.move_child(controls_hint, companion_badge.get_index() + 1)
 
 	_skill_cooldown_host.add_theme_constant_override("separation", 4)
 

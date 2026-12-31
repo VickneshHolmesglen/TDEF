@@ -136,8 +136,8 @@ func test_hero_model_pose_leaves_head_and_hand_as_they_were() -> void:
 		assert_float(model._skeleton.get_bone_pose_rotation(index).angle_to(before[index])).is_less(0.01)
 
 
-func test_emote_line_steps_aside_during_a_wave() -> void:
-	var line := auto_free(EmoteLine.new()) as EmoteLine
+func test_controls_hint_steps_aside_during_a_wave() -> void:
+	var line := auto_free(ControlsHintLine.new()) as ControlsHintLine
 	add_child(line)
 	line._on_mission_phase_changed("SCOUT", "WAVE_ACTIVE", 0.0)
 	assert_bool(line.visible).is_false()

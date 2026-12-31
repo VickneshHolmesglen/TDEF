@@ -1,17 +1,17 @@
-class_name EmoteLine
+class_name ControlsHintLine
 extends Label
 
-## Hero panel line naming the emote key (GDD hero.md Rule 26f). It steps aside
-## during a wave, when the panel has more urgent things to say. Self-subscribing.
+## Hero panel line saying where all keys are listed (pause menu, Controls). It steps
+## aside during a wave, when the panel has more urgent things to say. Self-subscribing.
 ##
-## Example: chrome.add_child(EmoteLine.new())
+## Example: chrome.add_child(ControlsHintLine.new())
 
 const COLOR: Color = Color(0.78, 0.74, 0.66)
 
 
 func _ready() -> void:
-	name = "EmoteLine"
-	text = tr(&"HUD_EMOTE")
+	name = "ControlsHintLine"
+	text = tr(&"HUD_CONTROLS_HINT")
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_font_size_override("font_size", 12)
