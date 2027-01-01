@@ -46,7 +46,7 @@ func test_intermission_entry_spawns_a_fresh_instance_not_the_prior_one() -> void
 	_hud._on_mission_phase_changed("WAVE_ACTIVE", "INTERMISSION", 0.0)
 
 	assert_object(_hud._planning_cluster).is_not_null()
-	assert_object(_hud._planning_cluster).is_not_equal(scout_instance)
+	assert_object(_hud._planning_cluster).is_not_same(scout_instance)
 
 
 # ---------------------------------------------------------------------------

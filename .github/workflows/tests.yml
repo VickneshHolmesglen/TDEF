@@ -25,6 +25,8 @@ jobs:
             tests/unit
             tests/integration
           report-name: test-results
+          # Minutes. A full run takes 8 to 11 depending on the runner; the default is 10.
+          timeout: 20
           # Publishing needs a token that may write checks; ours is read-only, which
           # failed every run. The step below uploads the same reports.
           publish-report: false
