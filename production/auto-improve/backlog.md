@@ -173,7 +173,7 @@ Audio
 - [x] UI sound set: hover, confirm, cancel, error. Done 2026-12-30: confirm, cancel and error were already there; the missing hover is now a quiet wooden tick when you move the mouse onto a usable button, or the focus with keys or a gamepad (`UiAudioBinder.CUE_HOVER`, `synth_ui_hover.py`).
 - [x] Ambient sound loop per map. Done 2026-12-30: the four weather maps had one; the other eight now have theirs (`Hd2dSceneryProfile.ambience`, `synth_map_ambience.py`), The Gap and The Foothills also a night one, and all of them play 10 dB louder because the music hid them (`Hd2dScenery.AMBIENCE_GAIN_DB`).
 - [x] Sanctuary town ambience and building sounds. Done 2026-12-30: pressing a building already had its sound; now the town has a loop for each time of day that turns with the light, and every building is heard at work from where it stands, more often the higher its tier (`TownSounds`, `synth_town_ambience.py`).
-- [ ] Tension cue when the gate is low.
+- [x] Tension cue when the gate is low. Done 2027-01-02: at 30 % strength timber groans and an alarm bell strikes, and a heartbeat with shivering strings joins the battle music, louder as the gate wears away. Works for one gate, two gates and the caravan; the last two had no banner before (`GateTension`, `urgent_dread.ogg`, `gate_failing.wav`).
 
 Controls, comfort and accessibility
 - [ ] Game speed 1x / 2x / 3x. (Note 2026-12-30: `GameSpeed` and the HUD's speed button already do this and were seen working; confirm and tick.)
@@ -200,6 +200,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Gate alarm follow-ups: nobody has listened to it yet (taste, level, and whether the heartbeat tires when a gate stays weak for several waves; `GateTension.FIRST_TENSION` and `DREAD_BELOW_MUSIC_DB` set that) (found 2027-01-02).
 - [ ] Town sound follow-ups: nobody has listened to them yet (taste, level, whether the hammering tires; `WORK_GAIN_DB` and the waits in `TownSounds` set that); the merchant and the villagers up close are silent; the number of creatures in the Menagerie does not change how often it is heard; the sounds stop at once when a mission is launched instead of fading (found 2026-12-30).
 - [ ] Map ambience follow-ups: nobody has listened to the loops yet (taste, level, whether 48 s is long enough before the whistles and knocks repeat); on a night mission the Duskwood keeps its bird calls and only The Gap and The Foothills have a night loop; the loops sit under the Music slider, so music at 0 silences them too (found 2026-12-30).
 - [x] Night missions still draw daytime sunbeams over the dark map (seen on The Gap at night). `light_beams` should be off or turned into dim moonlight at night (found 2026-12-30).

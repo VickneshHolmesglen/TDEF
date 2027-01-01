@@ -1586,3 +1586,13 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves and settings match the backup. Driver deleted.
 - Commit: cbe21bdf
 - Follow-ups: Found: listen to the sounds; the merchant and villagers are silent; the number of creatures does not change the Menagerie's sound; the town's sound stops at once when a mission starts.
+
+## 2027-01-02 05:10 done — You can hear when the gate is about to break
+- Item: Queue, Audio: "Tension cue when the gate is low". The Hero respawn item above it is still `needs-user`.
+- Change: at 30 % strength or less, groaning timber and three alarm-bell strokes play once. A heartbeat with high shivering strings then joins the battle music, locked to its beat and louder as the gate wears away. It works for the one gate, both gates in Two Gates, and the caravan. The last two had no "failing" banner before; now they do, and with two gates it names the one in trouble. Both sounds are synthesized, no samples. Files: gate_tension.gd (new), event_bus.gd, music_ambient_controller.gd, music_ambient_map.gd/.tres, audio_cue_dispatcher.gd, wave_callout.gd, strength_line.gd, mission_scene.gd, strings.csv, urgent_dread.ogg, gate_failing.wav and its cue, the two synth scripts, SOURCES.md, the audio GDD.
+- Design calls: the heartbeat plays only during a wave, so the calm between waves stays calm, and it comes back the next wave if the gate is still weak. The bell is a sound effect, so it is still heard with the music off. Each gate warns once per mission, even if it is mended and struck again.
+- Proof: import pass run. 7 new test cases and 1 extended. Eight affected test folders (735 cases): 0 failures. Live and silent in a real window on The Gap, with one gate and with two; a driver sent the leaks. Banner, red gate line and music layer came on at 7/25 and 4/15, the layer stopped when the wave ended, and the tension reset on leaving. The recorded mix did not clip (peak 0.84).
+- Not checked: nobody has listened to it. I judged it by loudness and spectrograms, so taste and balance need your ears. Your real profile's volume sliders are still all at 0, so turn them up first. The caravan is covered by tests only, and the sound was not recorded in a crowded late wave.
+- Real saves: the live runs used the test folder; the real saves and settings match the backup. Driver deleted.
+- Commit: 0d62f01f
+- Follow-ups: Found: listen to it, above all when a gate stays weak for several waves.
