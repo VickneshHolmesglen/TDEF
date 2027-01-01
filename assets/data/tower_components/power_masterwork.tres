@@ -8,5 +8,4 @@ component_id = "power_masterwork_t3"
 effect_type = "poison"
 effect_value = 0.1
 effect_duration = 3.0
-constellation_eligibility_tag = ""
 damaged = false

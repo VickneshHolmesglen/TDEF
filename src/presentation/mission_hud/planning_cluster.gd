@@ -250,6 +250,7 @@ var _spec_taken_label: Label = null
 ## Tower veterancy line on the tower card (stars, kills, bonus, next rank),
 ## above Target; fed by tower_veterancy_shown, shown with Sell.
 var _veterancy_label: Label = null
+var _constellation_label: Label = null
 var _veterancy_tower_id: int = -1
 var _veterancy_rank: int = 0
 var _veterancy_kills: int = 0
@@ -299,7 +300,8 @@ func _ready() -> void:
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
 	GEventBus.tower_targeting_mode_changed.connect(_on_tower_targeting_mode_changed)
 	_build_spec_buttons()
-	_build_veterancy_label()
+	_veterancy_label = _build_tower_line("VeterancyLabel", VETERANCY_LABEL_POSITION, VETERANCY_LABEL_SIZE)
+	_constellation_label = _build_tower_line("ConstellationLabel", CONSTELLATION_LABEL_POSITION, CONSTELLATION_LABEL_SIZE)
 	GEventBus.tower_specialization_offered.connect(_on_tower_specialization_offered)
 	GEventBus.tower_specialized.connect(_on_tower_specialized)
 	GEventBus.tower_veterancy_shown.connect(_on_tower_veterancy_shown)
@@ -959,20 +961,31 @@ const VETERANCY_LABEL_FONT_SIZE: int = 11
 const VETERANCY_LABEL_COLOR: Color = Color(1.0, 0.86, 0.45)
 
 
-func _build_veterancy_label() -> void:
-	_veterancy_label = Label.new()
-	_veterancy_label.name = "VeterancyLabel"
-	_veterancy_label.position = VETERANCY_LABEL_POSITION
-	_veterancy_label.size = VETERANCY_LABEL_SIZE
-	_veterancy_label.visible = false
-	_veterancy_label.clip_text = true
-	_veterancy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_veterancy_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_veterancy_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_veterancy_label.add_theme_font_size_override("font_size", VETERANCY_LABEL_FONT_SIZE)
-	_veterancy_label.add_theme_color_override("font_color", VETERANCY_LABEL_COLOR)
-	_veterancy_label.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
-	add_child(_veterancy_label)
+## What its constellations give the tower: above the veterancy line, up to three bonuses.
+const CONSTELLATION_LABEL_POSITION: Vector2 = Vector2(976, 496)
+const CONSTELLATION_LABEL_SIZE: Vector2 = Vector2(144, 60)
+
+
+func _build_tower_line(line_name: String, at: Vector2, line_size: Vector2) -> Label:
+	var label := Label.new()
+	label.name = line_name
+	label.position = at
+	label.size = line_size
+	label.visible = false
+	label.clip_text = true
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", VETERANCY_LABEL_FONT_SIZE)
+	label.add_theme_color_override("font_color", VETERANCY_LABEL_COLOR)
+	label.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
+	add_child(label)
+	return label
+
+
+## The tower card's constellation line, for tests and the live check.
+func get_constellation_label() -> Label:
+	return _constellation_label
 
 
 ## The tower card's veterancy line, for tests and the live check.
@@ -1018,6 +1031,9 @@ func _refresh_veterancy_label() -> void:
 			and _inspected_tower_id != -1
 	if _veterancy_label.visible:
 		_veterancy_label.text = veterancy_text(_veterancy_rank, _veterancy_kills)
+	var constellation := Constellation.find(get_tree()) if is_inside_tree() else null
+	_constellation_label.text = constellation.bonus_lines(_inspected_tower_id) if constellation != null else ""
+	_constellation_label.visible = _veterancy_label.visible and _constellation_label.text != ""
 
 
 ## The label naming the inspected tower's branch, for tests and the live check.

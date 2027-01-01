@@ -26,12 +26,9 @@ extends Node
 ## authoring slip); this file's own test suite asserts the mathematically
 ## consistent anchor (6,5) instead of blindly reproducing the AC text.
 ##
-## bonus_type placeholder (OQ-2/OQ-3, unresolved game-designer content
-## questions in constellation.md): Tower System has no Power-component/
-## stat-application handler for constellation_activated yet (confirmed absent
-## from tower_system.gd), so bonus_type is inert data today — BONUS_TYPE_PLACEHOLDER
-## is a directionally-correct placeholder ("damage_pct", per OQ-2's own
-## example), not a real content decision, pending a future game-designer pass.
+## In the game since 2027-01-02: MissionScene mounts it, a tower's tag is its sign
+## (TowerSystem.star_sign), and TowerSystem reads bonus_for() whenever a tower shoots.
+## ConstellationOverlay draws the links, MissionHud announces them.
 ##
 ## restore_order = 24 (design/gdd/save-persistence.md) — Discovery Ledger
 ## only; the active-instance table is mission-scoped and never persisted (it
@@ -72,7 +69,26 @@ const SHAPE_RUNE_STAT_DELTA: Dictionary[String, Dictionary] = {
 	"cross_plus": {&"additive_bonus_total": 0.05},
 }
 
-const BONUS_TYPE_PLACEHOLDER: String = "damage_pct"
+const DAMAGE: String = "damage_pct"
+const CRIT: String = "crit_pct"
+const HASTE: String = "haste_pct"
+## What each shape gives its towers.
+const SHAPE_BONUS_TYPE: Dictionary[String, String] = {
+	"triad_line": DAMAGE,
+	"quad_line": CRIT,
+	"l_corner": HASTE,
+	"cross_plus": DAMAGE,
+}
+## The lines drawn between a shape's cells, as index pairs into its offsets.
+const SHAPE_LINKS: Dictionary[String, Array] = {
+	"triad_line": [[0, 1], [1, 2]],
+	"quad_line": [[0, 1], [1, 2], [2, 3]],
+	"l_corner": [[0, 1], [1, 2], [0, 3]],
+	"cross_plus": [[0, 1], [0, 2], [0, 3], [0, 4]],
+}
+const GROUP_NAME: StringName = &"constellation"
+## Stands for the tower still in the player's hand in ConstellationInstance.member_tower_ids.
+const GHOST_ID: int = 0
 
 ## 4 axis directions per Core Rule 1: 0°(horizontal), 90°(vertical),
 ## 45°(diagonal), 135°(anti-diagonal). Chosen so the first cell (i=0) is
@@ -109,7 +125,13 @@ var _discovery_ledger: Dictionary[String, bool] = {}
 var _grid = null
 
 
+## The mission's constellations, or null outside a mission.
+static func find(tree: SceneTree) -> Constellation:
+	return tree.get_first_node_in_group(GROUP_NAME) as Constellation
+
+
 func _ready() -> void:
+	add_to_group(GROUP_NAME)
 	_grid = GGrid
 	GEventBus.tower_placed.connect(_on_tower_placed)
 	GEventBus.tower_removed.connect(_on_tower_removed)
@@ -215,8 +237,10 @@ static func _lexicographic_min(cells: Array[Vector2i]) -> Vector2i:
 	return best
 
 
-static func _format_pattern_id(shape_id: String, anchor: Vector2i) -> String:
-	return "%s@(%d,%d)" % [shape_id, anchor.x, anchor.y]
+## Two lines (or corners) can share an anchor and run different ways, so every
+## orientation but the first adds its number: "triad_line@(3,5)#1".
+static func _format_pattern_id(shape_id: String, anchor: Vector2i, orientation: int = 0) -> String:
+	return "%s@(%d,%d)%s" % [shape_id, anchor.x, anchor.y, "#%d" % orientation if orientation > 0 else ""]
 
 
 ## Formula 1: constellation_bonus_value = min(bonus_cap, base_unit_bonus *
@@ -265,40 +289,69 @@ func _handle_tower_departed(tower_id: int, reason: String) -> void:
 # ---------------------------------------------------------------------------
 
 func _recheck_patterns_near(changed_cell: Vector2i) -> void:
-	var neighborhood: Array[Vector2i] = _grid.get_occupied_cells_in_radius(changed_cell, PATTERN_SEARCH_RADIUS)
-	var occupied_set: Dictionary[Vector2i, bool] = {}
-	for cell: Vector2i in neighborhood:
-		occupied_set[cell] = true
+	for instance: ConstellationInstance in _new_instances_at(changed_cell, {}):
+		_activate_instance(instance)
 
+
+## The constellations a tower of sign `tag` would complete on `cell`, the strongest first.
+## It stands in them as GHOST_ID. Empty for a taken cell or a tower without a sign.
+## Example: constellation.would_form(Vector2i(4, 4), "fire")
+func would_form(cell: Vector2i, tag: String) -> Array[ConstellationInstance]:
+	if tag == "" or _grid.get_occupant(cell) != -1:
+		return []
+	var found: Array[ConstellationInstance] = _new_instances_at(cell, {cell: tag})
+	found.sort_custom(func(a: ConstellationInstance, b: ConstellationInstance) -> bool:
+		return a.bonus_value > b.bonus_value)
+	return found
+
+
+## Every shape through `cell` that is complete and not active yet. `ghosts` (cell -> tag)
+## counts as towers that stand there.
+func _new_instances_at(cell: Vector2i, ghosts: Dictionary) -> Array[ConstellationInstance]:
+	var occupied_set: Dictionary[Vector2i, bool] = {}
+	for occupied: Vector2i in _grid.get_occupied_cells_in_radius(cell, PATTERN_SEARCH_RADIUS):
+		occupied_set[occupied] = true
+	for ghost: Vector2i in ghosts:
+		occupied_set[ghost] = true
+
+	var found: Array[ConstellationInstance] = []
 	var catalogue: Dictionary = _get_catalogue()
 	for shape_id: String in catalogue:
-		for variant: Array in (catalogue[shape_id] as Array):
-			for offset: Vector2i in variant:
-				var anchor_candidate: Vector2i = changed_cell - offset
+		var variants: Array = catalogue[shape_id]
+		for orientation: int in variants.size():
+			for offset: Vector2i in variants[orientation]:
 				var member_cells: Array[Vector2i] = []
-				for o: Vector2i in variant:
-					member_cells.append(anchor_candidate + o)
-				var canonical_anchor: Vector2i = _lexicographic_min(member_cells)
-				var pattern_id: String = _format_pattern_id(shape_id, canonical_anchor)
+				for o: Vector2i in variants[orientation]:
+					member_cells.append(cell - offset + o)
+				var anchor: Vector2i = _lexicographic_min(member_cells)
+				var pattern_id: String = _format_pattern_id(shape_id, anchor, orientation)
 				if _active_instances.has(pattern_id):
 					continue
-				var result: Dictionary = _check_eligibility(member_cells, occupied_set)
+				var result: Dictionary = _check_eligibility(member_cells, occupied_set, ghosts)
 				if not (result["valid"] as bool):
 					continue
-				_activate_instance(shape_id, canonical_anchor, pattern_id, member_cells,
-						result["member_tower_ids"] as Array[int])
+				var instance := ConstellationInstance.new()
+				instance.pattern_id = pattern_id
+				instance.shape_id = shape_id
+				instance.anchor_cell = anchor
+				instance.member_cells = member_cells
+				instance.member_tower_ids = result["member_tower_ids"] as Array[int]
+				instance.bonus_type = SHAPE_BONUS_TYPE[shape_id]
+				instance.bonus_value = _compute_bonus_value(shape_id)
+				found.append(instance)
+	return found
 
 
 ## Core Rule 2: every cell must be occupied by an eligible (non-empty-tag)
 ## tower, AND all member towers must share the identical tag value.
-func _check_eligibility(member_cells: Array[Vector2i], occupied_set: Dictionary) -> Dictionary:
+func _check_eligibility(member_cells: Array[Vector2i], occupied_set: Dictionary, ghosts: Dictionary) -> Dictionary:
 	var tag: String = ""
 	var member_tower_ids: Array[int] = []
 	for cell: Vector2i in member_cells:
 		if not occupied_set.get(cell, false):
 			return {"valid": false}
-		var tower_id: int = _grid.get_occupant(cell)
-		var cell_tag: String = _tag_cache.get(tower_id, "")
+		var tower_id: int = GHOST_ID if ghosts.has(cell) else _grid.get_occupant(cell)
+		var cell_tag: String = ghosts.get(cell, _tag_cache.get(tower_id, ""))
 		if cell_tag == "":
 			return {"valid": false}
 		if tag == "":
@@ -313,27 +366,18 @@ func _check_eligibility(member_cells: Array[Vector2i], occupied_set: Dictionary)
 # Activation / Deactivation (Core Rules 4-7)
 # ---------------------------------------------------------------------------
 
-func _activate_instance(shape_id: String, anchor: Vector2i, pattern_id: String,
-		member_cells: Array[Vector2i], member_tower_ids: Array[int]) -> void:
-	var instance := ConstellationInstance.new()
-	instance.shape_id = shape_id
-	instance.anchor_cell = anchor
-	instance.member_cells = member_cells
-	instance.member_tower_ids = member_tower_ids
-	instance.bonus_type = BONUS_TYPE_PLACEHOLDER
-	instance.bonus_value = _compute_bonus_value(shape_id)
-
-	_active_instances[pattern_id] = instance
-	for tower_id: int in member_tower_ids:
+func _activate_instance(instance: ConstellationInstance) -> void:
+	_active_instances[instance.pattern_id] = instance
+	for tower_id: int in instance.member_tower_ids:
 		if not _tower_membership.has(tower_id):
 			_tower_membership[tower_id] = []
-		(_tower_membership[tower_id] as Array).append(pattern_id)
+		(_tower_membership[tower_id] as Array).append(instance.pattern_id)
 
-	GEventBus.constellation_activated.emit(pattern_id, anchor, instance.bonus_type, instance.bonus_value)
+	GEventBus.constellation_activated.emit(instance.pattern_id, instance.anchor_cell, instance.bonus_type, instance.bonus_value)
 
-	if not _discovery_ledger.get(shape_id, false):
-		_discovery_ledger[shape_id] = true
-		GEventBus.constellation_rune_discovered.emit("rune_%s" % shape_id, pattern_id)
+	if not _discovery_ledger.get(instance.shape_id, false):
+		_discovery_ledger[instance.shape_id] = true
+		GEventBus.constellation_rune_discovered.emit("rune_%s" % instance.shape_id, instance.pattern_id)
 
 
 ## Scrubs pattern_id from EVERY member tower's reverse-index entry, not only
@@ -359,6 +403,68 @@ func is_active(pattern_id: String) -> bool:
 
 func is_discovered(shape_id: String) -> bool:
 	return _discovery_ledger.get(shape_id, false)
+
+
+# ---------------------------------------------------------------------------
+# What the rest of the mission reads
+# ---------------------------------------------------------------------------
+
+## The share `tower_id` gains of `bonus_type` (DAMAGE, CRIT, HASTE). Of several
+## constellations that give the same, only the strongest counts, as with auras: a full
+## block of towers holds dozens of overlapping shapes.
+## Example: damage *= 1.0 + constellation.bonus_for(id, Constellation.DAMAGE)
+func bonus_for(tower_id: int, bonus_type: String) -> float:
+	var best: float = 0.0
+	for pattern_id: String in _tower_membership.get(tower_id, []):
+		var instance: ConstellationInstance = _active_instances[pattern_id]
+		if instance.bonus_type == bonus_type:
+			best = maxf(best, instance.bonus_value)
+	return best
+
+
+## Everything `tower_id` gains, one bonus to a line, "" for nothing.
+## Example: "+20% damage\n+14% crit chance"
+func bonus_lines(tower_id: int) -> String:
+	var lines: PackedStringArray = []
+	for bonus_type: String in [DAMAGE, CRIT, HASTE]:
+		var value: float = bonus_for(tower_id, bonus_type)
+		if value > 0.0:
+			lines.append(bonus_text(bonus_type, value))
+	return "\n".join(lines)
+
+
+## Pairs of tower ids that an active constellation links, each pair once.
+func links() -> Array[Vector2i]:
+	var pairs: Dictionary[Vector2i, bool] = {}
+	for instance: ConstellationInstance in _active_instances.values():
+		for pair: Vector2i in links_of(instance):
+			pairs[pair] = true
+	return pairs.keys()
+
+
+## The links of one constellation, the lower tower id first.
+static func links_of(instance: ConstellationInstance) -> Array[Vector2i]:
+	var pairs: Array[Vector2i] = []
+	for link: Array in SHAPE_LINKS[instance.shape_id]:
+		var a: int = instance.member_tower_ids[link[0]]
+		var b: int = instance.member_tower_ids[link[1]]
+		pairs.append(Vector2i(mini(a, b), maxi(a, b)))
+	return pairs
+
+
+## Example: name_of("triad_line") == "The Spear"
+static func name_of(shape_id: String) -> String:
+	return TranslationServer.translate(StringName("CONSTELLATION_" + shape_id.to_upper()))
+
+
+## Example: shape_of("quad_line@(3,5)#2") == "quad_line"
+static func shape_of(pattern_id: String) -> String:
+	return pattern_id.get_slice("@", 0)
+
+
+## Example: bonus_text(DAMAGE, 0.1) == "+10% damage"
+static func bonus_text(bonus_type: String, value: float) -> String:
+	return TranslationServer.translate(StringName("CONSTELLATION_BONUS_" + bonus_type.to_upper())) % roundi(value * 100.0)
 
 
 # ---------------------------------------------------------------------------

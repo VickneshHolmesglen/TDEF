@@ -8,5 +8,4 @@ component_id = "power_reinforced_t2"
 effect_type = "slow"
 effect_value = 0.12
 effect_duration = 2.0
-constellation_eligibility_tag = ""
 damaged = false

@@ -238,6 +238,24 @@ var _undo_ids: Array[int] = []
 var boons: MissionBoons = null
 
 
+## Bonuses for towers that stand in a constellation together. Injected by MissionScene;
+## null (none) in tests.
+var constellation: Constellation = null
+
+
+func _constellation_bonus(state: TowerMissionState, bonus_type: String) -> float:
+	return constellation.bonus_for(state.tower_id, bonus_type) if constellation != null else 0.0
+
+
+## The sign towers need in common to form a constellation, the one on the badge of their
+## build tile: the element, or else the archetype. Support towers have none ("").
+## Example: star_sign(firebolt_turret) == "fire"; star_sign(archer) == "physical"
+static func star_sign(data: TowerBlueprintData) -> String:
+	if data.foundation.archetype == "support":
+		return ""
+	return data.weapon.element if data.weapon.element != "" else String(data.foundation.archetype)
+
+
 func _boon_attack_speed_mult() -> float:
 	return boons.attack_speed_mult() if boons != null else 1.0
 
@@ -339,6 +357,7 @@ func _tick_combat(delta: float) -> void:
 ## What every bonus together multiplies the tower's attack speed by.
 func _haste_of(state: TowerMissionState) -> float:
 	return _boon_attack_speed_mult() * _overcharge_mult(state) \
+			* (1.0 + _constellation_bonus(state, Constellation.HASTE)) \
 			* (1.0 + state.haste_buff_fraction + _rally_haste(state)) * veterancy_attack_speed_multiplier(state.rank)
 
 
@@ -752,6 +771,7 @@ func place_tower_at(blueprint_id: StringName, center: Vector2) -> bool:
 	state.focus = data.focus.duplicate_deep()
 	state.native_targeting_mode = state.focus.targeting_mode
 	state.power = data.power.duplicate_deep()
+	state.power.constellation_eligibility_tag = star_sign(data)
 	# Shaft/Top (new 2026-09-01): data.shaft/data.top are nullable on
 	# TowerBlueprintData (pre-existing static blueprints predate this
 	# feature) -- substitute a fresh, inert ShaftComponent.new()/
@@ -1258,7 +1278,8 @@ func _try_attack(state: TowerMissionState, ready_target: int = -1) -> bool:
 func _rolls_crit(state: TowerMissionState) -> bool:
 	var boon_crit: float = boons.crit_bonus() if boons != null else 0.0
 	var top_crit_chance_bonus: float = state.top.bonus_value if state.top.bonus_type == "crit_chance" else 0.0
-	return randf() < (state.weapon.crit_chance + top_crit_chance_bonus + boon_crit)
+	return randf() < (state.weapon.crit_chance + top_crit_chance_bonus + boon_crit
+			+ _constellation_bonus(state, Constellation.CRIT))
 
 
 ## What one hit of this tower deals to the monster in `entry` (a _monster_cache
@@ -1281,7 +1302,8 @@ func _hit_damage(state: TowerMissionState, entry: Dictionary, is_crit: bool) -> 
 	var aura_mult: float = 1.0 + state.damage_buff_fraction + _rally_damage(state)  # TD-tower-008 fix
 	var rank_mult: float = veterancy_multiplier(state.rank)
 	var boon_mult: float = boons.tower_damage_mult(state.weapon.element) if boons != null else 1.0
-	var damage: float = base_damage * crit_mult * vs_tag_mult * boss_mult * aura_mult * rank_mult * boon_mult
+	var constellation_mult: float = 1.0 + _constellation_bonus(state, Constellation.DAMAGE)
+	var damage: float = base_damage * crit_mult * vs_tag_mult * boss_mult * aura_mult * rank_mult * boon_mult * constellation_mult
 	var resistance: float = _resolve_element_resistance(state.weapon.element, entry)
 	return damage * (1.0 - resistance)
 

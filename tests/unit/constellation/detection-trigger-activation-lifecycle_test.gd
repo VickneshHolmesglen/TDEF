@@ -112,7 +112,7 @@ func test_activation_fires_exactly_once_with_correct_pattern_id_quad_line() -> v
 
 func test_single_event_completing_two_shapes_fires_both_independently() -> void:
 	# l_corner@(20,20) (base orientation) needs (20,20),(21,20),(22,20),(20,21).
-	# A SEPARATE, deliberately-overlapping triad_line@(20,21) (45-degree
+	# A SEPARATE, deliberately-overlapping triad_line@(20,21)#2 (45-degree
 	# diagonal) needs (20,21),(21,22),(22,23) — sharing member cell (20,21)
 	# with the l_corner, but along a different axis so it does not coincide
 	# with the l_corner's own run. Placing every member except the shared
@@ -132,10 +132,10 @@ func test_single_event_completing_two_shapes_fires_both_independently() -> void:
 	_place(5, Vector2i(20, 20), "solar")  # completes the l_corner's own run
 	assert_int(_count_activations_for("triad_line@(20,20)")).is_equal(1)
 	assert_int(_count_activations_for("l_corner@(20,20)")).is_equal(0)
-	assert_int(_count_activations_for("triad_line@(20,21)")).is_equal(0)
+	assert_int(_count_activations_for("triad_line@(20,21)#2")).is_equal(0)
 
 	# This single event completes BOTH l_corner@(20,20) (the shared cell)
-	# AND the separate diagonal triad_line@(20,21) — two independent
+	# AND the separate diagonal triad_line@(20,21)#2 — two independent
 	# activations from one placement event (AC-12), sharing member tower 6.
 	var count_before: int = _spy.count("constellation_activated")
 	_place(6, Vector2i(20, 21), "solar")
@@ -146,7 +146,7 @@ func test_single_event_completing_two_shapes_fires_both_independently() -> void:
 	for emission: Array in new_emissions:
 		new_pattern_ids.append(emission[0] as String)
 	assert_bool(new_pattern_ids.has("l_corner@(20,20)")).is_true()
-	assert_bool(new_pattern_ids.has("triad_line@(20,21)")).is_true()
+	assert_bool(new_pattern_ids.has("triad_line@(20,21)#2")).is_true()
 
 	# No precedence/suppression — each carries its own independently-correct
 	# bonus_value (0.155 for l_corner, 0.100 for triad_line).
@@ -155,5 +155,5 @@ func test_single_event_completing_two_shapes_fires_both_independently() -> void:
 		var bonus_value: float = emission[3] as float
 		if pattern_id == "l_corner@(20,20)":
 			assert_float(bonus_value).is_equal_approx(0.155, 0.001)
-		elif pattern_id == "triad_line@(20,21)":
+		elif pattern_id == "triad_line@(20,21)#2":
 			assert_float(bonus_value).is_equal_approx(0.100, 0.001)

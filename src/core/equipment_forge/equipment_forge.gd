@@ -97,6 +97,8 @@ var _equipment_discovery_ledger: Dictionary[StringName, bool] = {}
 ## outright, regardless of which two of the three types are involved — no
 ## queueing. Replaces Story 010's narrower `_craft_resolving`.
 var _forge_resolving: bool = false
+## Every rune ever handed over, so that a used one never comes back.
+var _received_runes: Dictionary[StringName, bool] = {}
 var _available_runes: Dictionary[StringName, Dictionary] = {}  ## rune_id -> {rune_source, stat_delta, is_known}
 
 
@@ -150,6 +152,7 @@ func _on_tarot_rune_discovered(rune_id: String, _card_id: String) -> void:
 
 
 func _add_available_rune(rune_id: StringName, rune_source: String) -> void:
+	_received_runes[rune_id] = true
 	if _available_runes.has(rune_id):
 		return
 	_available_runes[rune_id] = {
@@ -157,6 +160,16 @@ func _add_available_rune(rune_id: StringName, rune_source: String) -> void:
 		"stat_delta": {"additive_bonus_total": RUNE_ADDITIVE_BONUS},
 		"is_known": true,  ## always true when added live via a discovery event
 	}
+
+
+## Runes are found in missions, where no Forge is mounted to hear of it, so a Forge picks
+## them up from the Encyclopedia, which always listens.
+func _collect_found_runes() -> void:
+	for rune_source: String in ["constellation", "tarot"]:
+		for entry: Dictionary in GEncyclopedia.get_entries(rune_source + "_rune"):
+			var rune_id := StringName(entry["entry_id"] as String)
+			if not _received_runes.has(rune_id):
+				_add_available_rune(rune_id, rune_source)
 
 
 ## Story 015 (AC-24/AC-25): single source of truth for "is this rune_id
@@ -599,7 +612,7 @@ func get_save_key() -> String:
 	return "equipment_forge"
 
 
-## AC-12: payload contains EXACTLY these two ledgers, no item-instance data —
+## AC-12: payload contains only the Forge's own ledgers, no item-instance data —
 ## actual Equipment item instances (rune_slot_count/imbued_runes) are
 ## Inventory's data (InventorySlot, Story 010), never duplicated here.
 func get_save_data() -> Dictionary:
@@ -621,6 +634,7 @@ func get_save_data() -> Dictionary:
 	return {
 		"equipment_discovery_ledger": discovery_data,
 		"available_runes": runes_data,
+		"received_runes": PackedStringArray(_received_runes.keys()),
 	}
 
 
@@ -671,6 +685,13 @@ func restore_save_data(data: Dictionary) -> bool:
 
 	_equipment_discovery_ledger = restored_discovery
 	_available_runes = restored_runes
+	_received_runes.clear()
+	# Absent in saves from before 2027-01-02, which only know the runes still unused.
+	for rune_id: StringName in restored_runes:
+		_received_runes[rune_id] = true
+	if data.get("received_runes") is PackedStringArray:
+		for rune_id: String in data["received_runes"]:
+			_received_runes[StringName(rune_id)] = true
 	_run_boot_discovery_sweep()
 	return true
 
@@ -680,6 +701,7 @@ func restore_save_data(data: Dictionary) -> bool:
 ## flagged (a recipe already both-true at session start would otherwise
 ## never fire recipe_discovered).
 func _run_boot_discovery_sweep() -> void:
+	_collect_found_runes()
 	for recipe: EquipmentRecipeResource in GGameDataRegistry.get_all_equipment_recipes().values():
 		if is_discovered(recipe.recipe_id):
 			continue
@@ -694,6 +716,7 @@ func _run_boot_discovery_sweep() -> void:
 func reset_to_defaults() -> void:
 	_equipment_discovery_ledger.clear()
 	_available_runes.clear()
+	_received_runes.clear()
 
 
 # ---------------------------------------------------------------------------

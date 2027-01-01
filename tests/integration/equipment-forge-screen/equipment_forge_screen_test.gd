@@ -576,7 +576,7 @@ func test_rune_row_shows_source_frame_and_effect() -> void:
 	_rebuild_all()
 	var row: Button = _screen.call("get_rune_button", &"rune_triad_line")
 	assert_str((row.find_child("Frame", true, false) as RuneFrame).source).is_equal("constellation")
-	assert_str((row.find_child("RuneName", true, false) as Label).text).is_equal("Triad Line")
+	assert_str((row.find_child("RuneName", true, false) as Label).text).is_equal("The Spear")
 	assert_str((row.find_child("Effect", true, false) as Label).text).contains("+5")
 
 

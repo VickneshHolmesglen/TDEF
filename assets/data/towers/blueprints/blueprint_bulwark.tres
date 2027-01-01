@@ -50,7 +50,6 @@ component_id = "power_none"
 effect_type = ""
 effect_value = 0.0
 effect_duration = 0.0
-constellation_eligibility_tag = "physical_bulwark"
 damaged = false
 
 [resource]

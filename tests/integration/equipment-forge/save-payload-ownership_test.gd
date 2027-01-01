@@ -31,18 +31,31 @@ func test_restore_order_is_32() -> void:
 
 
 # ---------------------------------------------------------------------------
-# AC-12: payload contains exactly two entries, no item-instance data
+# AC-12: payload contains only the Forge's own ledgers, no item-instance data
 # ---------------------------------------------------------------------------
 
-func test_save_payload_contains_exactly_two_ledger_entries() -> void:
+func test_save_payload_contains_exactly_its_own_ledgers() -> void:
 	_forge._equipment_discovery_ledger[&"recipe_iron_sword"] = true
 	_forge._on_constellation_rune_discovered("rune_triad_line", "pattern_triad_line")
 
 	var saved: Dictionary = _forge.get_save_data()
 
-	assert_int(saved.size()).is_equal(2)
+	assert_int(saved.size()).is_equal(3)
+	assert_bool(saved.has("received_runes")).is_true()
 	assert_bool(saved.has("equipment_discovery_ledger")).is_true()
 	assert_bool(saved.has("available_runes")).is_true()
+
+
+## Runes are found in missions, where no Forge is mounted to hear about it.
+func test_forge_picks_up_runes_found_while_it_was_away_once() -> void:
+	GEncyclopedia._on_constellation_rune_discovered("rune_triad_line", "triad_line@(2,4)")
+	_forge._run_boot_discovery_sweep()
+	assert_str(_forge.get_available_rune(&"rune_triad_line").get("rune_source", "")).is_equal("constellation")
+
+	# Used up, saved and loaded again: it must not come back.
+	_forge._available_runes.erase(&"rune_triad_line")
+	assert_bool(_forge.restore_save_data(_forge.get_save_data())).is_true()
+	assert_dict(_forge.get_available_rune(&"rune_triad_line")).is_empty()
 
 
 func test_save_payload_contains_no_item_instance_data() -> void:

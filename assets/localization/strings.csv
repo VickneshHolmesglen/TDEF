@@ -543,6 +543,26 @@ HINT_HERO_TITLE,Your hero fights too
 HINT_HERO_BODY,Move with WASD or the arrow keys. Press 1-4 to cast your skills. Press C or right-click to roll: blows pass through you. Fighting near your towers teaches your hero new skills.
 HINT_INTERMISSION_TITLE,Wave cleared
 HINT_INTERMISSION_BODY,"Between waves you can build and sell. The Next Wave card on the right shows what's coming."
+TIP_FLYER_TITLE,They fly
+TIP_FLYER_BODY,"Towers that lob their shots can't hit flyers: Archer, Firebolt, Frostbolt. Longshot Sniper, Venom Dart, Storm Turret and Skyhook Ballista can, and so can your hero."
+TIP_STEALTH_TITLE,Something unseen
+TIP_STEALTH_BODY,"Towers can't shoot a hidden monster. Walk your hero up to it and it shows itself, or build a Seer's Lantern near the road."
+TIP_THIEF_TITLE,Thief!
+TIP_THIEF_BODY,It is after your gold. Kill it before it runs back to where it came from and you get everything it took.
+TIP_CAPTAIN_TITLE,A captain
+TIP_CAPTAIN_BODY,"Captains are tougher, bring a power of their own and rally once when they are hurt. They leave a hoard behind."
+TIP_BOSS_TITLE,The boss is here
+TIP_BOSS_BODY,"When its health runs low it plants itself and winds up a blow that wrecks nearby towers. Hit it with everything in those three seconds and the blow never lands."
+TIP_GATE_TITLE,One got through
+TIP_GATE_BODY,"Every monster that reaches the gate wears it down, and big ones do far more harm. When the gate falls, the mission is lost."
+TIP_CACHE_TITLE,Supplies
+TIP_CACHE_BODY,"A crate has dropped on the map. Walk your hero over it before it disappears, for gold and some health."
+TIP_ULTIMATE_TITLE,Your Ultimate
+TIP_ULTIMATE_BODY,Four equipped skills give your hero an Ultimate. Press R with monsters close by. It takes a while to charge again.
+TIP_TRAPS_TITLE,Traps go on the road
+TIP_TRAPS_BODY,"The last tiles in the build list are traps. Put them on the road itself, where they strike whatever walks over them."
+TIP_CONSTELLATION_TITLE,Constellations
+TIP_CONSTELLATION_BODY,"Three towers with the same badge, side by side in a line, form a constellation and get stronger. Lines of four, corners and crosses work too."
 FORGE_NEXT_RECIPES_HEADER,Next recipes
 FORGE_NEXT_RECIPE_NEEDS_TECH,Needs %s (Defense Building)
 FORGE_COST_PROGRESS,%d/%d %s
@@ -576,6 +596,16 @@ HUD_DARE_LOST,"Lost: one got through"
 HUD_DARE_WON_TITLE,"Dare won! Choose an extra boon"
 HUD_TOAST_DARE_WON,Dare won: an extra boon is waiting
 HUD_TOAST_DARE_LOST,Dare lost: one got through
+HUD_TOAST_CONSTELLATION_FORMED,%s formed: %s
+HUD_TOAST_CONSTELLATION_BROKEN,A constellation broke
+HUD_TOAST_CONSTELLATION_RUNE,New rune for the Forge: %s
+CONSTELLATION_TRIAD_LINE,The Spear
+CONSTELLATION_QUAD_LINE,The Hunter
+CONSTELLATION_L_CORNER,The Plough
+CONSTELLATION_CROSS_PLUS,The Great Star
+CONSTELLATION_BONUS_DAMAGE_PCT,+%d%% damage
+CONSTELLATION_BONUS_CRIT_PCT,+%d%% crit chance
+CONSTELLATION_BONUS_HASTE_PCT,+%d%% attack speed
 HUD_BOONS_ACTIVE_STACKS,x%d
 BOON_RARITY_COMMON,Common
 BOON_RARITY_RARE,Rare

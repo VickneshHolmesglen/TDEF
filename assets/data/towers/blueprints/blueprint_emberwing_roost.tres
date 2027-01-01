@@ -39,7 +39,6 @@ component_id = "power_emberwing_burn_t2"
 effect_type = "burn"
 effect_value = 0.06
 effect_duration = 3.0
-constellation_eligibility_tag = "elemental_fire"
 
 [resource]
 script = ExtResource("1")

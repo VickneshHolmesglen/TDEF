@@ -717,9 +717,10 @@ func _add_rune_label(parent: Control, label_name: String, text: String, font_siz
 	return label
 
 
-## "rune_apex_predator" -> "Apex Predator".
+## "rune_apex_predator" -> "Apex Predator"; a constellation's rune bears its name.
 func _rune_display_name(rune_id: StringName) -> String:
-	return String(rune_id).trim_prefix("rune_").capitalize()
+	var id: String = String(rune_id).trim_prefix("rune_")
+	return Constellation.name_of(id) if Constellation.SHAPE_N.has(id) else id.capitalize()
 
 
 func _rune_effect_text(rune_id: StringName) -> String:

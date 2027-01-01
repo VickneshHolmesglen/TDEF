@@ -50,7 +50,6 @@ component_id = "power_frostbolt_slow_t1"
 effect_type = "slow"
 effect_value = 0.15
 effect_duration = 2.0
-constellation_eligibility_tag = "elemental_frost"
 damaged = false
 
 [resource]
