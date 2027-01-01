@@ -137,7 +137,7 @@ func test_gatehouse_replaces_the_ruins_at_the_goal_only() -> void:
 	assert_array(_scenery._gatehouses).contains_exactly([Vector2i(5, 2)])
 
 
-func test_gate_cracks_on_materials_of_its_own() -> void:
+func test_one_gate_cracks_alone_and_each_part_is_one_mesh() -> void:
 	var grid: Grid = auto_free(Grid.new())
 	add_child(grid)
 	var config := GridConfig.new()
@@ -150,11 +150,21 @@ func test_gate_cracks_on_materials_of_its_own() -> void:
 	for i: int in 2:
 		var gate: GateVisual = auto_free(GateVisual.new())
 		add_child(gate)
-		gate.setup(Vector2i(5, 2), false, grid, Callable(), _scenery)
+		gate.setup(Vector2i(5, 2), i == 1, grid, Callable(), _scenery)
 		gates.append(gate)
-	gates[0].take_leak(4, 25)
-	assert_array(gates[0]._cracking).is_not_empty()
-	for material: ShaderMaterial in gates[0]._cracking:
-		assert_float(material.get_shader_parameter(&"cracks")).is_equal_approx(0.4, 0.001)
-	for material: ShaderMaterial in gates[1]._cracking:
-		assert_float(float(material.get_shader_parameter(&"cracks") if material.get_shader_parameter(&"cracks") != null else 0.0)).is_equal(0.0)
+	gates[0].take_leak(4, 25)  # before the merged meshes are there
+	TowerMeshMerger.finish_pending()
+	assert_int(TowerMeshMerger._parts.size()).is_less_equal(TowerMeshMerger.MAX_PARTS)
+	var looks: Array[Mesh] = []
+	for i: int in 2:
+		var shown: Array[MeshInstance3D] = []
+		for node: Node in gates[i].get_model().find_children("*", "MeshInstance3D", true, false):
+			if (node as MeshInstance3D).is_visible_in_tree():
+				shown.append(node as MeshInstance3D)
+		assert_int(shown.size()).is_equal(3)  # body with banner, two door leaves
+		for mesh: MeshInstance3D in shown:
+			assert_str(String(mesh.name)).is_equal(TowerMeshMerger.NODE_NAME)
+			var cracks: Variant = mesh.get_instance_shader_parameter(&"cracks")
+			assert_float(cracks if cracks != null else 0.0).is_equal_approx(0.4 if i == 0 else 0.0, 0.001)
+		looks.append((gates[i].get_model().find_child(TowerMeshMerger.NODE_NAME, true, false) as MeshInstance3D).mesh)
+	assert_object(looks[0]).is_not_same(looks[1])  # blue and red banner

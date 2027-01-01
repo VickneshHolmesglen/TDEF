@@ -1732,7 +1732,7 @@ func _on_lane_switch_denied(seconds_left: float) -> void:
 			tr("OVERCHARGE_NOTE_COOLING") % ceili(seconds_left) if seconds_left > 0.0 else tr("LANE_SWITCH_CARAVAN"))
 
 
-## A gatehouse on each gate, red on the main lane. `gates` is empty outside
+## A gatehouse on each gate, blue on the main lane. `gates` is empty outside
 ## two-gate missions; those get one on their only gate, unless the ground is flat 2D.
 func _on_gates_placed(gates: Array[Vector2i], _strength: int) -> void:
 	for visual: GateVisual in _gate_visuals.values():

@@ -44,10 +44,10 @@ uniform vec4 skin_tint : source_color = vec4(0.0); // alpha: how much of the old
 uniform float skin_glint = 0.0;
 // Crystals that turn, see FACET_GLOW.
 uniform bool facets = false;
-// Battered stone and wood (GateVisual): 0 whole, 1 cracked all over.
-uniform float cracks = 0.0;
-const float CRACK_PX = 24.0; // size of the pieces between the cracks
 #endif
+// Battered stone and wood (GateVisual), set per object: 0 whole, 1 cracked all over.
+instance uniform float cracks = 0.0;
+const float CRACK_PX = 24.0; // size of the pieces between the cracks
 // Turning crystals: their faces keep a side in the light and a deeper one, or
 // the glow would wash the whole stone out and nobody could see it turn.
 const float FACET_GLOW = 0.3;
@@ -76,7 +76,6 @@ float blotch(vec3 p) {
 	return clamp(0.5 + 0.2 * wide + 0.07 * fine, 0.0, 1.0);
 }
 
-#ifndef MERGED
 vec3 crack_seed(vec3 cell) {
 	vec3 p = fract(cell * vec3(0.1031, 0.1030, 0.0973));
 	p += dot(p, p.yxz + 33.33);
@@ -98,7 +97,6 @@ float crack_distance(vec3 p) {
 	}
 	return (second - nearest) * CRACK_PX;
 }
-#endif
 
 void vertex() {
 #ifdef MERGED
@@ -160,8 +158,7 @@ void fragment() {
 		surface_rough = clamp(roughness * (0.55 + 0.75 * rough_cavity.x), 0.08, 1.0);
 		c *= mix(1.0, rough_cavity.y, 0.5);
 	}
-#ifndef MERGED
-	if (cracks > 0.0) {
+	if (cracks > 0.0 && relief > 0.0 && metal < 0.5) {
 		// They start in a few patches and spread and widen from there.
 		float reach = smoothstep(-0.12, 0.1, cracks - blotch(part_pos * 0.7 + 40.0));
 		float gap = crack_distance(part_pos);
@@ -169,7 +166,6 @@ void fragment() {
 		c *= 1.0 + 0.35 * reach * (1.0 - smoothstep(width, width + 2.5, gap)); // chipped, lighter rim
 		c = mix(c, vec3(0.07, 0.05, 0.05), 0.9 * reach * (1.0 - smoothstep(width * 0.6, width, gap)));
 	}
-#endif
 	float shine = metal;
 	if (skin_cover.a > 0.0) {
 		float facing_up = dot(normalize(NORMAL), (VIEW_MATRIX * vec4(world_up, 0.0)).xyz);

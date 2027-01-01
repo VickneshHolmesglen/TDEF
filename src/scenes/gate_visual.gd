@@ -9,7 +9,7 @@ extends Node2D
 ##   3. fall(): the doors are thrown down and the gatehouse sinks into rubble.
 ## The model lives in Hd2dScenery; bar, sign and splinters are drawn here.
 ## Without scenery the gate is a flat shape. Reduce Motion: no shaking or
-## bobbing, fewer splinters. The cracks are drawn by painted_tower.gdshader.
+## bobbing, fewer splinters. The cracks are drawn by painted_tower_body.gdshaderinc.
 ##
 ## Example:
 ##   visual.setup(gate, false, GGrid, _terrain_lift, scenery)
@@ -46,8 +46,6 @@ var _sign: Label = null
 var _still: bool = false
 var _marked: bool = false
 var _sign_below: bool = false
-## The gatehouse's own copies of its stone and wood materials, which crack.
-var _cracking: Array[ShaderMaterial] = []
 var _damage: float = 0.0
 var _leaked: int = 0
 var _fallen: bool = false
@@ -58,7 +56,7 @@ var _time: float = 0.0
 var _base_y: float = 0.0
 
 
-## Raises the gatehouse on `gate`; `second` gives it the blue cloth and roofs.
+## Raises the gatehouse on `gate`; `second` gives it red cloth and roofs instead of blue.
 ## `lift_source` tells how far the terrain raises a point on screen.
 func setup(gate: Vector2i, second: bool, grid: Grid, lift_source: Callable, scenery: Hd2dScenery = null) -> void:
 	_scenery = scenery
@@ -116,9 +114,10 @@ func get_damage() -> float:
 
 func _set_damage(damage: float) -> void:
 	_damage = clampf(damage, 0.0, 1.0)
-	for material: ShaderMaterial in _cracking:
-		# The root makes the very first blow leave a mark.
-		material.set_shader_parameter(&"cracks", sqrt(_damage))
+	if is_instance_valid(_model):
+		for mesh: Node in _model.find_children("*", "MeshInstance3D", true, false):
+			# The root makes the very first blow leave a mark.
+			(mesh as MeshInstance3D).set_instance_shader_parameter(&"cracks", sqrt(_damage))
 	_pose()
 
 
@@ -165,11 +164,12 @@ func _build_model(at: Vector2, gate: Vector2i, second: bool, grid: Grid) -> void
 	for mesh: Node in _model.find_children("*", "VisualInstance3D", true, false):
 		(mesh as VisualInstance3D).layers = Hd2dScenery.RENDER_LAYER
 	for leaf: Node in _model.find_children("leaf_*", "Node3D", true, false):
-		_leaves.append(leaf as Node3D)
-	(_model.find_child("banner_blue" if not second else "banner_red", true, false) as Node3D).hide()
+		_leaves.append(_pivot_for(leaf as Node3D))
+	_model.find_child("banner_second" if not second else "banner_main", true, false).free()
 	if _scenery.profile != null and _scenery.profile.art_style == "painted":
 		TowerModel3D.repaint(_model)
-		_own_cracking_materials()
+		# The second gate is another mesh: it flies the other banner.
+		TowerMeshMerger.merge(_model, MODEL_PATH + ("|second" if second else ""), 1, null)
 	_model.scale = Vector3.ONE * MODEL_PX
 	# The model's road runs along +X, out of the map.
 	if gate.y == 0:
@@ -182,16 +182,16 @@ func _build_model(at: Vector2, gate: Vector2i, second: bool, grid: Grid) -> void
 	_base_y = _model.position.y
 
 
-## Towers share the repainted materials, so the gate cracks copies of its own.
-func _own_cracking_materials() -> void:
-	for node: Node in _model.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		for i: int in mi.mesh.get_surface_count():
-			if TowerModel3D.surface_for(mi.mesh.surface_get_material(i) as BaseMaterial3D) not in ["rock", "wood"]:
-				continue
-			var own: ShaderMaterial = mi.get_surface_override_material(i).duplicate() as ShaderMaterial
-			mi.set_surface_override_material(i, own)
-			_cracking.append(own)
+## Wraps a door leaf in a pivot, because TowerMeshMerger draws one mesh per pivot and the
+## leaves swing by themselves.
+func _pivot_for(leaf: Node3D) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = leaf.name
+	pivot.transform = leaf.transform
+	_model.add_child(pivot)
+	leaf.transform = Transform3D.IDENTITY
+	leaf.reparent(pivot, false)
+	return pivot
 
 
 func _process(delta: float) -> void:

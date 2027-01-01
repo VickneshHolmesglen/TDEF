@@ -18,11 +18,11 @@
 	"nodes": [
 		{
 			"mesh": 0,
-			"name": "banner_blue"
+			"name": "banner_second"
 		},
 		{
 			"mesh": 1,
-			"name": "banner_red"
+			"name": "banner_main"
 		},
 		{
 			"mesh": 2,
@@ -60,7 +60,7 @@
 	"materials": [
 		{
 			"doubleSided": true,
-			"name": "tk_pennant_blue",
+			"name": "tk_pennant_red",
 			"pbrMetallicRoughness": {
 				"baseColorTexture": {
 					"index": 0
@@ -429,8 +429,8 @@
 	"images": [
 		{
 			"mimeType": "image/png",
-			"name": "pennant_blue",
-			"uri": "../towers3d/textures/pennant_blue.png"
+			"name": "pennant_red",
+			"uri": "../towers3d/textures/pennant_red.png"
 		},
 		{
 			"mimeType": "image/png",

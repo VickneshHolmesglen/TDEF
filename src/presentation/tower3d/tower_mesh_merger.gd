@@ -50,6 +50,7 @@ static var _results_lock := Mutex.new()
 
 ## Merges the meshes of `piece`, an instance of the kit file `path`, that show at `tier`.
 ## True if it is drawn merged now; false while that is still being built, or impossible.
+## `path` names the look: pieces with other meshes need another one (GateVisual).
 static func merge(piece: Node3D, path: String, tier: int, look: TowerSkinResource) -> bool:
 	piece.set_meta(WISH, [path, tier, look])
 	if _failed:
@@ -92,8 +93,12 @@ static func merge(piece: Node3D, path: String, tier: int, look: TowerSkinResourc
 			shown.name = NODE_NAME
 			shown.layers = Hd2dScenery.RENDER_LAYER
 			pivot.add_child(shown)
-			# A jam or hit flash that began on the kit meshes goes on.
-			shown.material_overlay = _kit_meshes(piece)[0].material_overlay
+			# A jam, hit flash or cracks (GateVisual) that began on the kit meshes go on.
+			var kit: MeshInstance3D = _kit_meshes(piece)[0]
+			shown.material_overlay = kit.material_overlay
+			var cracks: Variant = kit.get_instance_shader_parameter(&"cracks")
+			if cracks != null:
+				shown.set_instance_shader_parameter(&"cracks", cracks)
 		if shown != null:
 			shown.visible = ready
 			if ready:

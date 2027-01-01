@@ -48,6 +48,14 @@ second fell from a typical 260-400 (worst ~500) to 190-330. Still over the budge
 - What is left: towers and scenery ~80 with shadows, water mirror ~35, status card ~40,
   build list ~30, painted effects ~8 per emitter.
 
+### Slice 4: the gatehouse (2027-01-01)
+
+A gatehouse used 32 draws (16 surfaces, each again in the shadow map). `GateVisual` now goes
+through `TowerMeshMerger`, whose textures it shares: 6 draws (body with banner, two door
+leaves). Cracks are an `instance uniform`, so no gate needs materials of its own. Until the
+merger has worked through the tower pieces (about 6 s into a session's first mission) the gate
+draws its kit meshes. The Gap, 12 towers: 191 planning, 161 first wave.
+
 ## Consequences
 - After slice 1 The Gap with 12 towers took about 530 draws while planning and 330-380 in
   the first wave; after slice 2 about 175 and 155. **The river maps are still over the

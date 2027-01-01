@@ -4,13 +4,13 @@ Run headless from the repo root (it renders previews and exports the model):
 
     blender --background --factory-startup --python tools/asset-pipeline/blender/gatehouse.py -- <preview_dir>
 
-Built with tower_kit.py's palette plus a blue cloth (its texture joins the tower
+Built with tower_kit.py's palette plus a red cloth (its texture joins the tower
 kit's shared ones). Two round towers with an arch between them, about 1.7 units
 wide along Y, the road running through along X; monsters arrive from -X. It
 stands on z = 0. Nodes of their own, for the game to move or hide:
 
 - "leaf_l", "leaf_r": the door leaves, origin on the hinge.
-- "banner_red", "banner_blue": cloths, flags and roofs; the game shows one of them, so the
+- "banner_main", "banner_second": cloths, flags and roofs; the game shows one of them, so the
   two gates of a map can be told apart.
 - "gatehouse_body": everything else.
 """
@@ -30,7 +30,7 @@ PREVIEW_DIR = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else tempfi
 
 exec(open(f"{ROOT}/tools/asset-pipeline/blender/tower_kit.py").read())
 TEX_DIR = f"{PREVIEW_DIR}/textures"
-PALETTE["pennant_blue"] = ((0.10, 0.27, 0.58), 0.04, 0.0, 0.8, 0.0)
+PALETTE["pennant_red"] = ((0.62, 0.12, 0.10), 0.04, 0.0, 0.8, 0.0)
 TOWER_Y = 0.6
 TOWER_R = 0.23
 WALL_H = 0.95
@@ -136,7 +136,7 @@ def build_gatehouse():
         b.append(cylinder("torch", 0.022, 0.13, (-0.26, side * 0.38, 0.52), (0, 0, 0), "wood", None, verts=6, bevel=0.0))
         b.append(cylinder("fire", 0.035, 0.07, (-0.26, side * 0.38, 0.62), (0, 0, 0), "flame", None, verts=6, bevel=0.0))
     for piece in [join(b, "gatehouse_body"), build_leaf(-1), build_leaf(1),
-                  build_banner("banner_red", "pennant"), build_banner("banner_blue", "pennant_blue")]:
+                  build_banner("banner_main", "pennant"), build_banner("banner_second", "pennant_red")]:
         piece.parent = root
     return root
 
@@ -155,13 +155,13 @@ def export(root):
     with open(f"{OUT_DIR}/gatehouse.gltf", "w") as out:
         json.dump(doc, out, indent="\t")
     shutil.copyfile(f"{PREVIEW_DIR}/gatehouse.bin", f"{OUT_DIR}/gatehouse.bin")
-    shutil.copyfile(f"{TEX_DIR}/pennant_blue.png", f"{SHARED_TEXTURES}/pennant_blue.png")
+    shutil.copyfile(f"{TEX_DIR}/pennant_red.png", f"{SHARED_TEXTURES}/pennant_red.png")
 
 
 if "Cube" in bpy.data.objects:
     bpy.data.objects.remove(bpy.data.objects["Cube"], do_unlink=True)
 gatehouse = build_gatehouse()
-bpy.data.objects["banner_blue"].hide_render = True
+bpy.data.objects["banner_second"].hide_render = True
 render_piece(gatehouse, f"{PREVIEW_DIR}/gatehouse_a.png", 2.6, CAMERA_PITCH_DEG, 60.0)
 render_piece(gatehouse, f"{PREVIEW_DIR}/gatehouse_b.png", 2.6, CAMERA_PITCH_DEG, 0.0)
 export(gatehouse)
