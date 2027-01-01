@@ -150,9 +150,11 @@ class CritBurst extends Node2D:
 		tween.chain().tween_callback(queue_free)
 
 	func _draw() -> void:
+		var batch := ShapeBatch.new()
 		for i: int in RAYS:
 			var out: Vector2 = Vector2.from_angle(TAU * (float(i) + 0.5) / float(RAYS))
 			var side: Vector2 = out.orthogonal() * RAY_HALF_WIDTH
 			var tip: Vector2 = out * (LONG_RAY if i % 2 == 0 else SHORT_RAY)
-			draw_colored_polygon(PackedVector2Array([out * INNER_RADIUS + side, tip, out * INNER_RADIUS - side]),
+			batch.polygon(PackedVector2Array([out * INNER_RADIUS + side, tip, out * INNER_RADIUS - side]),
 					Color(1.0, 1.0, 1.0, ALPHA))
+		batch.flush(self)

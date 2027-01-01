@@ -90,55 +90,64 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var batch := ShapeBatch.new()
 	match _state:
 		State.WAITING:
-			_draw_waiting()
+			_draw_waiting(batch)
 		State.OPENING:
-			_draw_opening(_end_time / OPEN_SECONDS)
+			_draw_opening(batch, _end_time / OPEN_SECONDS)
 		State.VANISHING:
 			var k: float = 1.0 - _end_time / VANISH_SECONDS
-			_draw_crate(Vector2.ZERO, k, k, false)
+			_draw_crate(batch, Vector2.ZERO, k, k, false)
+	batch.flush(self)
+	if _state == State.OPENING:
+		_draw_gold(_end_time / OPEN_SECONDS)
 
 
-func _draw_waiting() -> void:
+func _draw_waiting(batch: ShapeBatch) -> void:
 	var fall: float = clampf(_time / DROP_SECONDS, 0.0, 1.0)
-	draw_circle(Vector2(0.0, 2.0), 15.0 * (0.4 + 0.6 * fall), Color(0.0, 0.0, 0.0, 0.3 * fall))
+	batch.circle(Vector2(0.0, 2.0), 15.0 * (0.4 + 0.6 * fall), Color(0.0, 0.0, 0.0, 0.3 * fall))
 	if fall < 1.0:
 		var y: float = -DROP_HEIGHT * (1.0 - fall * fall)
-		_draw_crate(Vector2(0.0, y), 1.0, 1.0, false)
+		_draw_crate(batch, Vector2(0.0, y), 1.0, 1.0, false)
 		return
 	var since: float = _time - DROP_SECONDS
 	# Landing: a dust ring and a squash that settles.
 	if since < 0.35:
 		var d: float = since / 0.35
-		draw_arc(Vector2(0.0, 2.0), 14.0 + 26.0 * d, 0.0, TAU, 32, Color(0.85, 0.78, 0.62, 0.7 * (1.0 - d)), 3.0, true)
+		batch.arc(Vector2(0.0, 2.0), Vector2.ONE * (14.0 + 26.0 * d), 0.0, TAU, 32, Color(0.85, 0.78, 0.62, 0.7 * (1.0 - d)), 3.0)
 	var squash: float = 1.0 if _still else 1.0 - 0.25 * maxf(0.0, 1.0 - since / 0.18)
 	var frac: float = get_time_fraction()
 	var pulse: float = fmod(since, 1.2) / 1.2
-	draw_arc(Vector2.ZERO, 18.0 + 14.0 * pulse, 0.0, TAU, 32, Color(GOLD, 0.5 * (1.0 - pulse)), 2.5, true)
-	draw_arc(Vector2.ZERO, 24.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 32, Color(GOLD, 0.85), 3.0, true)
-	_draw_crate(Vector2.ZERO, 1.0, squash, false)
+	batch.arc(Vector2.ZERO, Vector2.ONE * (18.0 + 14.0 * pulse), 0.0, TAU, 32, Color(GOLD, 0.5 * (1.0 - pulse)), 2.5)
+	batch.arc(Vector2.ZERO, Vector2.ONE * 24.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 32, Color(GOLD, 0.85), 3.0)
+	_draw_crate(batch, Vector2.ZERO, 1.0, squash, false)
 	var remaining: float = frac * _lifetime
 	var arrow_on: bool = remaining > BLINK_SECONDS or fmod(remaining, 0.4) > 0.2
 	if arrow_on:
 		var bob: float = 0.0 if _still else 4.0 * sin(since * 5.0)
-		_draw_arrow(Vector2(0.0, -46.0 + bob))
+		_draw_arrow(batch, Vector2(0.0, -46.0 + bob))
 
 
-func _draw_opening(k: float) -> void:
+func _draw_opening(batch: ShapeBatch, k: float) -> void:
 	var fade: float = clampf(1.0 - (k - 0.6) / 0.4, 0.0, 1.0)
-	draw_arc(Vector2.ZERO, 14.0 + 50.0 * k, 0.0, TAU, 40, Color(1.0, 0.95, 0.7, 0.9 * (1.0 - k)), 4.0, true)
-	_draw_crate(Vector2.ZERO, fade, 1.0, true)
+	batch.arc(Vector2.ZERO, Vector2.ONE * (14.0 + 50.0 * k), 0.0, TAU, 40, Color(1.0, 0.95, 0.7, 0.9 * (1.0 - k)), 4.0)
+	_draw_crate(batch, Vector2.ZERO, fade, 1.0, true)
 	# Lid tumbles up and off to the side.
 	var lid_pos := Vector2(18.0 * k, -22.0 - 60.0 * k + 90.0 * k * k)
-	draw_set_transform(lid_pos, 2.5 * k, Vector2.ONE)
-	draw_rect(Rect2(-15.0, -4.0, 30.0, 8.0), Color(WOOD, fade))
-	draw_rect(Rect2(-15.0, -4.0, 30.0, 8.0), Color(OUTLINE, fade), false, 2.0)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	batch.pose = Transform2D(2.5 * k, lid_pos)
+	batch.polygon(ShapeBatch.corners(Rect2(-15.0, -4.0, 30.0, 8.0)), Color(WOOD, fade))
+	batch.polyline(ShapeBatch.corners(Rect2(-15.0, -4.0, 30.0, 8.0)), Color(OUTLINE, fade), 2.0, true)
+	batch.pose = Transform2D.IDENTITY
 	for dir: Vector2 in _coin_dirs:
 		var p: Vector2 = Vector2(0.0, -16.0) + dir * k + Vector2(0.0, 120.0 * k * k)
-		draw_circle(p, 4.0, Color(GOLD, fade))
-		draw_arc(p, 4.0, 0.0, TAU, 12, Color(OUTLINE, 0.8 * fade), 1.5, true)
+		batch.circle(p, 4.0, Color(GOLD, fade))
+		batch.arc(p, Vector2.ONE * 4.0, 0.0, TAU, 12, Color(OUTLINE, 0.8 * fade), 1.5)
+
+
+## The "+N" that rises from the opened crate.
+func _draw_gold(k: float) -> void:
+	var fade: float = clampf(1.0 - (k - 0.6) / 0.4, 0.0, 1.0)
 	var font: Font = ThemeDB.fallback_font
 	var text: String = "+%d" % _gold
 	var text_pos := Vector2(-16.0, -40.0 - 30.0 * k)
@@ -148,25 +157,24 @@ func _draw_opening(k: float) -> void:
 
 ## The crate with its bottom centre at `base`; `scale_y` squashes it, `open`
 ## (lid_off) leaves the lid off.
-func _draw_crate(base: Vector2, alpha: float, scale_y: float, lid_off: bool) -> void:
+func _draw_crate(batch: ShapeBatch, base: Vector2, alpha: float, scale_y: float, lid_off: bool) -> void:
 	if alpha <= 0.0:
 		return
 	var w: float = 30.0 * (2.0 - scale_y) * alpha
 	var h: float = 24.0 * scale_y * alpha
 	var rect := Rect2(base.x - w / 2.0, base.y - h, w, h)
-	draw_rect(rect, Color(WOOD, alpha))
-	draw_rect(Rect2(rect.position.x + w * 0.62, rect.position.y, w * 0.38, h), Color(WOOD_SHADE, alpha))
-	draw_rect(Rect2(rect.position.x, rect.position.y + h * 0.42, w, h * 0.16), Color(BAND, alpha))
-	draw_line(rect.position + Vector2(3.0, 3.0), rect.end - Vector2(3.0, 3.0), Color(WOOD_SHADE, alpha), 2.0)
+	batch.polygon(ShapeBatch.corners(rect), Color(WOOD, alpha))
+	batch.polygon(ShapeBatch.corners(Rect2(rect.position.x + w * 0.62, rect.position.y, w * 0.38, h)), Color(WOOD_SHADE, alpha))
+	batch.polygon(ShapeBatch.corners(Rect2(rect.position.x, rect.position.y + h * 0.42, w, h * 0.16)), Color(BAND, alpha))
+	batch.line(rect.position + Vector2(3.0, 3.0), rect.end - Vector2(3.0, 3.0), Color(WOOD_SHADE, alpha), 2.0)
 	if lid_off:
-		draw_rect(Rect2(rect.position.x + 3.0, rect.position.y, w - 6.0, 4.0), Color(GOLD, alpha))
-	draw_rect(rect, Color(OUTLINE, alpha), false, 2.0)
+		batch.polygon(ShapeBatch.corners(Rect2(rect.position.x + 3.0, rect.position.y, w - 6.0, 4.0)), Color(GOLD, alpha))
+	batch.polyline(ShapeBatch.corners(rect), Color(OUTLINE, alpha), 2.0, true)
 
 
-func _draw_arrow(tip: Vector2) -> void:
+func _draw_arrow(batch: ShapeBatch, tip: Vector2) -> void:
 	var pts := PackedVector2Array([tip, tip + Vector2(-9.0, -10.0), tip + Vector2(-4.0, -10.0),
 			tip + Vector2(-4.0, -20.0), tip + Vector2(4.0, -20.0), tip + Vector2(4.0, -10.0),
 			tip + Vector2(9.0, -10.0)])
-	draw_colored_polygon(pts, GOLD)
-	pts.append(pts[0])
-	draw_polyline(pts, OUTLINE, 2.0)
+	batch.polygon(pts, GOLD)
+	batch.polyline(pts, OUTLINE, 2.0, true)

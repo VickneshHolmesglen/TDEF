@@ -93,8 +93,12 @@ func _process(delta: float) -> void:
 
 func _follow_waders(delta: float) -> void:
 	var wading: Dictionary[int, Dictionary] = {}
-	for entity: MonsterEntity in _monsters.call():
-		if is_instance_valid(entity) and entity.has_feet_on_ground():
+	# Untyped: a monster freed this frame may still be listed, and a typed loop cannot hold it.
+	for listed: Variant in _monsters.call():
+		if not is_instance_valid(listed):
+			continue
+		var entity := listed as MonsterEntity
+		if entity.has_feet_on_ground():
 			_follow(wading, entity.entity_id, entity.global_position, entity, delta)
 	var friends: Array[Vector2] = _friends.call()
 	for i: int in friends.size():

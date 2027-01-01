@@ -56,6 +56,16 @@ leaves). Cracks are an `instance uniform`, so no gate needs materials of its own
 merger has worked through the tower pieces (about 6 s into a session's first mission) the gate
 draws its kit meshes. The Gap, 12 towers: 191 planning, 161 first wave.
 
+### Slice 5: combat peaks (2027-01-01)
+
+One chain lightning strike cost 48 draws, the markers round one monster up to 193 (every dash,
+pip and crown point was a draw of its own). `MonsterInstance._draw()`, `ChainLightningVfx`, the
+hero's bolt, supply caches and crit bursts now collect into a `ShapeBatch`. The price is script
+time: up to 0.6 ms for a monster wearing every marker at once, far less for a normal one.
+Wave 8 with 12 towers: The Twinpass 311 -> 263 typical, 407 -> 333 peak; The Mirefen about 250
+typical, 290 peak. Breaks 280-295, mostly HUD. What is left at the peaks: painted bursts
+(4 draws each), damage numbers (3 each), the HUD (about 60).
+
 ## Consequences
 - After slice 1 The Gap with 12 towers took about 530 draws while planning and 330-380 in
   the first wave; after slice 2 about 175 and 155. **The river maps are still over the

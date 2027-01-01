@@ -120,3 +120,14 @@ func test_no_dust_in_the_rain() -> void:
 	_monster()
 	_run(2.0)
 	assert_int(_trails.get_puff_count()).is_equal(0)
+
+
+func test_a_monster_freed_while_listed_does_not_stop_the_others() -> void:
+	var gone := MonsterEntity.new()
+	_monsters.append(gone)
+	_monster(2)
+	gone.free()
+	for i: int in 30:
+		_monsters[1].position.x += 2.0 * 64.0 * STEP
+		_trails._process(STEP)
+	assert_int(_trails.get_puff_count()).is_greater(0)

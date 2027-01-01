@@ -256,6 +256,8 @@ const STATUS_PIP_GAP: float = 3.0
 const STATUS_ROW_GAP: float = 10.0  ## head top to the row's centre line
 
 
+## Collects the markers of one _draw().
+var _ink := ShapeBatch.new()
 var _tier: int = 0
 ## Half-extent of the actual rendered sprite (texture size x uniform_scale),
 ## computed fresh in configure() — badges/nameplate position relative to
@@ -740,15 +742,15 @@ func _set_sky_shadow_t(value: float) -> void:
 ## ring at the full landing size.
 func _draw_sky_drop_shadow() -> void:
 	var r: float = SKY_DROP_SHADOW_RADIUS_PX
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
+	_ink.pose = Transform2D(0.0, Vector2(1.0, 0.5), 0.0, Vector2.ZERO)
 	var fill: Color = SKY_DROP_SHADOW_COLOR
 	fill.a *= _sky_shadow_t
-	draw_circle(Vector2.ZERO, r * lerpf(0.25, 1.0, _sky_shadow_t), fill)
+	_ink.circle(Vector2.ZERO, r * lerpf(0.25, 1.0, _sky_shadow_t), fill)
 	if _sky_overhead:
 		var ring: Color = SKY_DROP_RING_COLOR
 		ring.a *= 0.5 + 0.5 * sin(_sky_shadow_t * TAU * 3.0)
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, ring, 2.0, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_ink.arc(Vector2.ZERO, Vector2.ONE * r, 0.0, TAU, 32, ring, 2.0)
+	_ink.pose = Transform2D.IDENTITY
 
 
 ## The last entrance played (PORTAL until play_spawn_entrance is called).
@@ -791,12 +793,12 @@ func _draw_landing_dust() -> void:
 	var spread: float = 1.0 - _land_t
 	var r: float = maxf(_sprite_half_size.x, 14.0) * (0.7 + spread * 0.9)
 	var color := Color(LAND_DUST_COLOR, 0.9 * _land_t)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.45))
-	draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, color, 5.0 * _land_t + 1.5, true)
+	_ink.pose = Transform2D(0.0, Vector2(1.0, 0.45), 0.0, Vector2.ZERO)
+	_ink.arc(Vector2.ZERO, Vector2.ONE * r, 0.0, TAU, 32, color, 5.0 * _land_t + 1.5)
 	for i: int in 6:
 		var p: Vector2 = Vector2.from_angle(TAU * float(i) / 6.0 + 0.4) * r
-		draw_circle(p, 8.0 * _land_t + 2.0, color)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_ink.circle(p, 8.0 * _land_t + 2.0, color)
+	_ink.pose = Transform2D.IDENTITY
 
 
 ## Siege breaker (2026-12-18): rears back, then lunges forward along its
@@ -1167,29 +1169,28 @@ func _draw_burrow() -> void:
 			var fade: float = 1.0 - k / float(BURROW_FURROW_PATCHES + 1)
 			var at: Vector2 = feet + back * w * BURROW_FURROW_SPACING * k * Vector2(1.0, AFFIX_RING_Y_SQUASH)
 			var r: float = w * (0.62 - 0.07 * k) * grow
-			draw_set_transform(at, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
-			draw_circle(Vector2.ZERO, r, Color(BURROW_MOUND_DARK, 0.75 * fade))
-			draw_circle(Vector2(-r * 0.2, -r * 0.25), r * 0.55, Color(BURROW_MOUND_MID, 0.7 * fade))
+			_ink.pose = Transform2D(0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH), 0.0, at)
+			_ink.circle(Vector2.ZERO, r, Color(BURROW_MOUND_DARK, 0.75 * fade))
+			_ink.circle(Vector2(-r * 0.2, -r * 0.25), r * 0.55, Color(BURROW_MOUND_MID, 0.7 * fade))
 		# Tremor ring: grows and fades once per BURROW_TREMOR_SECONDS.
-		draw_set_transform(feet, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
+		_ink.pose = Transform2D(0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH), 0.0, feet)
 		if not still:
 			var p: float = fmod(_burrow_time, BURROW_TREMOR_SECONDS) / BURROW_TREMOR_SECONDS
-			draw_arc(Vector2.ZERO, w * (1.1 + 0.9 * p) * grow, 0.0, TAU, 32,
-					Color(BURROW_MOUND_LIGHT, 0.55 * (1.0 - p)), 2.5)
-		draw_circle(Vector2.ZERO, w * 1.3 * grow, Color(0.0, 0.0, 0.0, 0.3))
+			_ink.arc(Vector2.ZERO, Vector2.ONE * (w * (1.1 + 0.9 * p) * grow), 0.0, TAU, 32, Color(BURROW_MOUND_LIGHT, 0.55 * (1.0 - p)), 2.5)
+		_ink.circle(Vector2.ZERO, w * 1.3 * grow, Color(0.0, 0.0, 0.0, 0.3))
 		# Dome with a dark rim so it stands off the painted ground.
-		draw_set_transform(feet + Vector2(0.0, -3.0 + bob * 0.3), 0.0, Vector2(1.0, BURROW_MOUND_SQUASH))
-		draw_circle(Vector2.ZERO, w * 1.08 * grow, BURROW_MOUND_RIM)
-		draw_circle(Vector2.ZERO, w * grow, BURROW_MOUND_DARK)
-		draw_circle(Vector2(0.0, -w * 0.12), w * 0.8 * grow, BURROW_MOUND_MID)
-		draw_circle(Vector2(-w * 0.28, -w * 0.38), w * 0.38 * grow, BURROW_MOUND_LIGHT)
-		draw_circle(Vector2(w * 0.3, -w * 0.15), w * 0.2 * grow, BURROW_MOUND_LIGHT)
-		draw_set_transform(Vector2.ZERO)
+		_ink.pose = Transform2D(0.0, Vector2(1.0, BURROW_MOUND_SQUASH), 0.0, feet + Vector2(0.0, -3.0 + bob * 0.3))
+		_ink.circle(Vector2.ZERO, w * 1.08 * grow, BURROW_MOUND_RIM)
+		_ink.circle(Vector2.ZERO, w * grow, BURROW_MOUND_DARK)
+		_ink.circle(Vector2(0.0, -w * 0.12), w * 0.8 * grow, BURROW_MOUND_MID)
+		_ink.circle(Vector2(-w * 0.28, -w * 0.38), w * 0.38 * grow, BURROW_MOUND_LIGHT)
+		_ink.circle(Vector2(w * 0.3, -w * 0.15), w * 0.2 * grow, BURROW_MOUND_LIGHT)
+		_ink.pose = Transform2D.IDENTITY
 		for i: int in 6:
 			var a: float = float(i) * 1.7 + _burrow_time * 5.0
 			var c := feet + Vector2(cos(a) * w * 0.8,
 					-absf(sin(a * 1.3)) * w * 0.5 - w * 0.4) * grow
-			draw_circle(c, 3.2 * grow, BURROW_MOUND_DARK if i % 2 == 0 else BURROW_MOUND_LIGHT)
+			_ink.circle(c, 3.2 * grow, BURROW_MOUND_DARK if i % 2 == 0 else BURROW_MOUND_LIGHT)
 	if _puff_t > 0.0 and not still:
 		var t: float = 1.0 - _puff_t
 		for i: int in BURROW_PUFF_CLODS:
@@ -1198,7 +1199,7 @@ func _draw_burrow() -> void:
 			var arc: float = 34.0 * t * (1.0 - t) * 4.0 * (0.6 + 0.4 * float(i % 2))
 			var c := feet + Vector2(cos(a) * reach, sin(a) * reach * 0.35 - arc)
 			var col: Color = BURROW_MOUND_MID if i % 3 else BURROW_MOUND_DARK
-			draw_circle(c, (4.5 - 2.2 * t), Color(col, _puff_t))
+			_ink.circle(c, (4.5 - 2.2 * t), Color(col, _puff_t))
 
 
 ## Boss phase 2: swells the body to ENRAGE_SCALE (a springy pop, or instantly
@@ -1789,20 +1790,20 @@ func _draw_guard_wall() -> void:
 	var a0: float = mid - GUARD_WALL_HALF_SPAN
 	var a1: float = mid + GUARD_WALL_HALF_SPAN
 	if _guard_wall == GUARD_WALL_GUARDING:
-		draw_arc(center, r + 3.0, a0, a1, 24, Color(color, 0.25), width + 8.0, true)  # soft glow
+		_ink.arc(center, Vector2.ONE * (r + 3.0), a0, a1, 24, Color(color, 0.25), width + 8.0)  # soft glow
 	if _guard_wall == GUARD_WALL_DOWN:
 		var gap: float = deg_to_rad(14.0)
-		draw_arc(center, r, a0, mid - gap, 12, Color(0.05, 0.1, 0.2, alpha), width + 3.0, true)
-		draw_arc(center, r, mid + gap, a1, 12, Color(0.05, 0.1, 0.2, alpha), width + 3.0, true)
-		draw_arc(center, r, a0, mid - gap, 12, Color(color, alpha), width, true)
-		draw_arc(center, r, mid + gap, a1, 12, Color(color, alpha), width, true)
+		_ink.arc(center, Vector2.ONE * r, a0, mid - gap, 12, Color(0.05, 0.1, 0.2, alpha), width + 3.0)
+		_ink.arc(center, Vector2.ONE * r, mid + gap, a1, 12, Color(0.05, 0.1, 0.2, alpha), width + 3.0)
+		_ink.arc(center, Vector2.ONE * r, a0, mid - gap, 12, Color(color, alpha), width)
+		_ink.arc(center, Vector2.ONE * r, mid + gap, a1, 12, Color(color, alpha), width)
 		return
-	draw_arc(center, r, a0, a1, 24, Color(0.05, 0.1, 0.2, alpha * 0.8), width + 3.0, true)  # dark edge
-	draw_arc(center, r, a0, a1, 24, Color(color, alpha), width, true)
-	draw_arc(center, r + width * 0.5 - 1.0, a0, a1, 24, Color(color.lightened(0.5), alpha), 1.5, true)
+	_ink.arc(center, Vector2.ONE * r, a0, a1, 24, Color(0.05, 0.1, 0.2, alpha * 0.8), width + 3.0)  # dark edge
+	_ink.arc(center, Vector2.ONE * r, a0, a1, 24, Color(color, alpha), width)
+	_ink.arc(center, Vector2.ONE * (r + width * 0.5 - 1.0), a0, a1, 24, Color(color.lightened(0.5), alpha), 1.5)
 	for k: int in 3:
 		var a: float = mid + GUARD_WALL_HALF_SPAN * 0.6 * float(k - 1)
-		draw_circle(center + Vector2(cos(a), sin(a)) * r, 1.8, Color(0.15, 0.25, 0.45, alpha))
+		_ink.circle(center + Vector2(cos(a), sin(a)) * r, 1.8, Color(0.15, 0.25, 0.45, alpha))
 
 
 ## Heal circle: faint green fill and a dashed rim at the WorldRange radius
@@ -1813,21 +1814,21 @@ func _draw_heal_aura() -> void:
 	var dim: float = 0.45 if _heal_down else 1.0
 	var r: float = WorldRange.radius_px(_heal_radius_cells)
 	if _heal_radius_cells > 0:
-		draw_circle(Vector2.ZERO, r, Color(color, (0.05 + 0.07 * _heal_charge) * dim))
+		_ink.circle(Vector2.ZERO, r, Color(color, (0.05 + 0.07 * _heal_charge) * dim))
 		var dashes: int = maxi(12, int(TAU * r / (HEAL_RIM_DASH * 2.0)))
 		var step: float = TAU / float(dashes)
 		for i: int in dashes:
 			var a: float = float(i) * step
-			draw_arc(Vector2.ZERO, r, a, a + step * 0.5, 3, Color(color, 0.5 * dim), 2.0, true)
+			_ink.arc(Vector2.ZERO, Vector2.ONE * r, a, a + step * 0.5, 3, Color(color, 0.5 * dim), 2.0)
 		if _heal_charge > 0.0 and not _heal_down:
 			var start: float = -PI * 0.5
-			draw_arc(Vector2.ZERO, r, start, start + TAU * _heal_charge, 48, Color(0.05, 0.2, 0.08, 0.5), 5.0, true)
-			draw_arc(Vector2.ZERO, r, start, start + TAU * _heal_charge, 48, Color(color, 0.85), 3.0, true)
+			_ink.arc(Vector2.ZERO, Vector2.ONE * r, start, start + TAU * _heal_charge, 48, Color(0.05, 0.2, 0.08, 0.5), 5.0)
+			_ink.arc(Vector2.ZERO, Vector2.ONE * r, start, start + TAU * _heal_charge, 48, Color(color, 0.85), 3.0)
 	if _heal_wave_t > 0.0:
 		var grow: float = 1.0 if ReduceMotion.enabled() else ease(1.0 - _heal_wave_t, 0.5)
 		var wave_r: float = maxf(r * grow, 4.0)
-		draw_arc(Vector2.ZERO, wave_r, 0.0, TAU, 48, Color(color.lightened(0.4), 0.9 * _heal_wave_t), 5.0, true)
-		draw_circle(Vector2.ZERO, wave_r, Color(color, 0.12 * _heal_wave_t))
+		_ink.arc(Vector2.ZERO, Vector2.ONE * wave_r, 0.0, TAU, 48, Color(color.lightened(0.4), 0.9 * _heal_wave_t), 5.0)
+		_ink.circle(Vector2.ZERO, wave_r, Color(color, 0.12 * _heal_wave_t))
 
 
 ## Priority-target marker over a healer's head: a green medic cross on a
@@ -1838,14 +1839,14 @@ func _draw_heal_marker() -> void:
 	var c := Vector2(0.0, -_sprite_half_size.y - HEAL_MARK_GAP + bob)
 	var alpha: float = 0.55 if _heal_down else 1.0
 	var rad: float = HEAL_MARK_RADIUS
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-rad * 0.55, rad * 0.7), c + Vector2(rad * 0.55, rad * 0.7),
+	_ink.polygon(PackedVector2Array([c + Vector2(-rad * 0.55, rad * 0.7), c + Vector2(rad * 0.55, rad * 0.7),
 			c + Vector2(0.0, rad * 1.55)]), Color(0.04, 0.12, 0.05, 0.85 * alpha))
-	draw_circle(c, rad + 2.0, Color(0.04, 0.12, 0.05, 0.85 * alpha))
-	draw_circle(c, rad, Color(HEAL_AURA_COLOR, alpha))
+	_ink.circle(c, rad + 2.0, Color(0.04, 0.12, 0.05, 0.85 * alpha))
+	_ink.circle(c, rad, Color(HEAL_AURA_COLOR, alpha))
 	var arm: float = rad * 0.62
 	var thick: float = rad * 0.42
-	draw_rect(Rect2(c + Vector2(-arm, -thick * 0.5), Vector2(arm * 2.0, thick)), Color(1, 1, 1, alpha))
-	draw_rect(Rect2(c + Vector2(-thick * 0.5, -arm), Vector2(thick, arm * 2.0)), Color(1, 1, 1, alpha))
+	_ink.polygon(ShapeBatch.corners(Rect2(c + Vector2(-arm, -thick * 0.5), Vector2(arm * 2.0, thick))), Color(1, 1, 1, alpha))
+	_ink.polygon(ShapeBatch.corners(Rect2(c + Vector2(-thick * 0.5, -arm), Vector2(thick, arm * 2.0))), Color(1, 1, 1, alpha))
 
 
 ## Guard link: a dashed pale-blue line with a dark underlay from this
@@ -1862,9 +1863,9 @@ func _draw_guard_link() -> void:
 	var dir: Vector2 = (to - from) / length
 	from += dir * gap
 	to -= dir * gap
-	draw_dashed_line(from, to, Color(0.05, 0.1, 0.2, 0.45), GUARD_LINK_WIDTH + 2.0, GUARD_LINK_DASH, true, true)
-	draw_dashed_line(from, to, Color(color, 0.8), GUARD_LINK_WIDTH, GUARD_LINK_DASH, true, true)
-	draw_circle(to, 3.0, Color(color, 0.9))
+	_ink.dashed_line(from, to, Color(0.05, 0.1, 0.2, 0.45), GUARD_LINK_WIDTH + 2.0, GUARD_LINK_DASH)
+	_ink.dashed_line(from, to, Color(color, 0.8), GUARD_LINK_WIDTH, GUARD_LINK_DASH)
+	_ink.circle(to, 3.0, Color(color, 0.9))
 
 
 ## STATUS_ORDER ids for a bitmask (bit i = STATUS_ORDER[i]).
@@ -1964,24 +1965,24 @@ func _draw_charge_arrow() -> void:
 	var half_w: float = CHARGE_CHEVRON_HALF_WIDTH
 	# A faint charge lane ties the chevrons to the monster about to bolt.
 	var lane_end: Vector2 = foot + facing * (start + CHARGE_CHEVRON_STEP * float(CHARGE_CHEVRONS) + CHARGE_CHEVRON_DEPTH)
-	draw_line(foot, lane_end, Color(0.55, 0.08, 0.04, 0.18 + 0.22 * _windup_t), half_w * 1.6, true)
+	_ink.line(foot, lane_end, Color(0.55, 0.08, 0.04, 0.18 + 0.22 * _windup_t), half_w * 1.6)
 	for k: int in CHARGE_CHEVRONS:
 		var lit: float = clampf(_windup_t * float(CHARGE_CHEVRONS) - float(k), 0.0, 1.0)
 		var tip: Vector2 = foot + facing * (start + CHARGE_CHEVRON_STEP * float(k) + CHARGE_CHEVRON_DEPTH)
 		var back: Vector2 = tip - facing * CHARGE_CHEVRON_DEPTH
 		var pts := PackedVector2Array([back + side * half_w, tip, back - side * half_w])
-		draw_polyline(pts, Color(0.1, 0.03, 0.02, 0.55 + 0.3 * lit), CHARGE_CHEVRON_WIDTH + 4.0, true)
+		_ink.polyline(pts, Color(0.1, 0.03, 0.02, 0.55 + 0.3 * lit), CHARGE_CHEVRON_WIDTH + 4.0)
 		var col: Color = CHARGE_IDLE_COLOR.lerp(CHARGE_HOT_COLOR, lit)
 		if lit >= 1.0 and not ReduceMotion.enabled():
 			col = col.lightened(0.25 * (0.5 + 0.5 * sin(_charge_time * 18.0)))
-		draw_polyline(pts, Color(col, 0.45 + 0.55 * lit), CHARGE_CHEVRON_WIDTH, true)
+		_ink.polyline(pts, Color(col, 0.45 + 0.55 * lit), CHARGE_CHEVRON_WIDTH)
 	# Dust kicked up by the pawing hind feet.
 	if not ReduceMotion.enabled():
 		for i: int in 3:
 			var ph: float = fmod(_charge_time * 2.5 + float(i) / 3.0, 1.0)
 			var p: Vector2 = foot - facing * (_sprite_half_size.x * 0.5 + 10.0 * ph) + side * (float(i - 1) * 7.0) \
 					+ Vector2(0.0, -8.0 * ph)
-			draw_circle(p, 3.0 + 4.0 * ph, Color(0.62, 0.52, 0.38, 0.5 * (1.0 - ph)))
+			_ink.circle(p, 3.0 + 4.0 * ph, Color(0.62, 0.52, 0.38, 0.5 * (1.0 - ph)))
 
 
 ## Speed lines trailing behind a dashing (pale) or rushing (red) monster.
@@ -1994,7 +1995,7 @@ func _draw_sprint_streaks(color: Color) -> void:
 		var jig: float = 0.0 if ReduceMotion.enabled() else 6.0 * sin(_charge_time * 20.0 + float(i) * 1.7)
 		var a: Vector2 = c - facing * (_sprite_half_size.x * 0.7 + jig) + side * off
 		var b: Vector2 = a - facing * (CHARGE_STREAK_LENGTH * (0.7 + 0.3 * float(i % 2)))
-		draw_line(a, b, color, 2.5, true)
+		_ink.line(a, b, color, 2.5)
 
 
 ## Loot sack marker: a burlap sack bulging with gold coins on a dark disc,
@@ -2005,21 +2006,22 @@ func _draw_loot_sack() -> void:
 	var c := Vector2(0.0, -_sprite_half_size.y - HEAL_MARK_GAP - (FLY_HEIGHT_PX if _flying else 0.0) + bob)
 	var rad: float = LOOT_SACK_RADIUS
 	var dark := Color(0.12, 0.08, 0.02, 0.85)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-rad * 0.55, rad * 0.7), c + Vector2(rad * 0.55, rad * 0.7),
+	_ink.polygon(PackedVector2Array([c + Vector2(-rad * 0.55, rad * 0.7), c + Vector2(rad * 0.55, rad * 0.7),
 			c + Vector2(0.0, rad * 1.55)]), dark)
-	draw_circle(c, rad + 3.0, dark)
-	draw_circle(c, rad + 1.0, Color(LOOT_GOLD_COLOR, 0.9))
-	draw_circle(c + Vector2(0.0, rad * 0.15), rad * 0.78, LOOT_SACK_COLOR)  # sack body
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-rad * 0.3, -rad * 0.35), c + Vector2(rad * 0.3, -rad * 0.35),
+	_ink.circle(c, rad + 3.0, dark)
+	_ink.circle(c, rad + 1.0, Color(LOOT_GOLD_COLOR, 0.9))
+	_ink.circle(c + Vector2(0.0, rad * 0.15), rad * 0.78, LOOT_SACK_COLOR)  # sack body
+	_ink.polygon(PackedVector2Array([c + Vector2(-rad * 0.3, -rad * 0.35), c + Vector2(rad * 0.3, -rad * 0.35),
 			c + Vector2(rad * 0.5, -rad * 0.8), c + Vector2(-rad * 0.5, -rad * 0.8)]), LOOT_SACK_COLOR)  # neck
-	draw_line(c + Vector2(-rad * 0.32, -rad * 0.4), c + Vector2(rad * 0.32, -rad * 0.4), Color(0.3, 0.18, 0.08), 2.0)
+	_ink.line(c + Vector2(-rad * 0.32, -rad * 0.4), c + Vector2(rad * 0.32, -rad * 0.4), Color(0.3, 0.18, 0.08), 2.0)
 	for coin: Vector2 in [Vector2(-0.3, -0.85), Vector2(0.1, -0.95), Vector2(0.4, -0.75)]:
-		draw_circle(c + coin * rad, rad * 0.24, LOOT_GOLD_COLOR)  # coins spilling from the neck
+		_ink.circle(c + coin * rad, rad * 0.24, LOOT_GOLD_COLOR)  # coins spilling from the neck
 	var glint: float = 0.5 + 0.5 * sin(_sack_time * 6.0)
-	draw_circle(c + Vector2(-rad * 0.3, -rad * 0.05), rad * 0.16, Color(1, 0.95, 0.7, 0.4 + 0.4 * glint))
+	_ink.circle(c + Vector2(-rad * 0.3, -rad * 0.05), rad * 0.16, Color(1, 0.95, 0.7, 0.4 + 0.4 * glint))
 	var font: Font = ThemeDB.fallback_font
 	var text: String = "%d" % _carried_gold
 	var pos := c + Vector2(rad + 5.0, 5.0)
+	_ink.flush(self)  # the sack goes under its text
 	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, 5, Color(0.12, 0.08, 0.02, 0.95))
 	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, LOOT_GOLD_COLOR)
 
@@ -2035,49 +2037,49 @@ func _draw_status_pips() -> void:
 func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 	var r: float = STATUS_PIP_SIZE * 0.5
 	var color: Color = STATUS_COLORS.get(status, Color.WHITE)
-	draw_circle(c, r + 1.5, Color(0, 0, 0, 0.6))  # dark backing for contrast on any sprite
+	_ink.circle(c, r + 1.5, Color(0, 0, 0, 0.6))  # dark backing for contrast on any sprite
 	match status:
 		&"burn":
-			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.8, r * 0.7), c + Vector2(-r * 0.8, r * 0.7)]), color)
+			_ink.polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.8, r * 0.7), c + Vector2(-r * 0.8, r * 0.7)]), color)
 		&"poison":
-			draw_circle(c + Vector2(0, r * 0.25), r * 0.65, color)
-			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.55, 0), c + Vector2(-r * 0.55, 0)]), color)
+			_ink.circle(c + Vector2(0, r * 0.25), r * 0.65, color)
+			_ink.polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.55, 0), c + Vector2(-r * 0.55, 0)]), color)
 		&"bleed":
-			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.7, 0), c + Vector2(0, r), c + Vector2(-r * 0.7, 0)]), color)
+			_ink.polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.7, 0), c + Vector2(0, r), c + Vector2(-r * 0.7, 0)]), color)
 		&"slow":
-			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.75, -r * 0.35), c + Vector2(0, r * 0.45), c + Vector2(r * 0.75, -r * 0.35)]), color, 2.5)
+			_ink.polyline(PackedVector2Array([c + Vector2(-r * 0.75, -r * 0.35), c + Vector2(0, r * 0.45), c + Vector2(r * 0.75, -r * 0.35)]), color, 2.5)
 		&"stun":
 			var star := PackedVector2Array()
 			for k: int in range(10):
 				var rad: float = r if k % 2 == 0 else r * 0.45
 				var a: float = -PI * 0.5 + k * PI / 5.0
 				star.append(c + Vector2(cos(a), sin(a)) * rad)
-			draw_colored_polygon(star, color)
+			_ink.polygon(star, color)
 		&"shred":
-			draw_arc(c, r * 0.55, 0.0, TAU, 16, color, 2.0, true)
+			_ink.arc(c, Vector2.ONE * (r * 0.55), 0.0, TAU, 16, color, 2.0)
 			for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-				draw_line(c + d * r * 0.3, c + d * r * 0.95, color, 2.0)
-			draw_circle(c, 1.5, color)
+				_ink.line(c + d * r * 0.3, c + d * r * 0.95, color, 2.0)
+			_ink.circle(c, 1.5, color)
 		&"chill":
 			for k: int in range(3):
 				var d := Vector2.from_angle(PI * 0.5 + k * PI / 3.0) * r * 0.9
-				draw_line(c - d, c + d, color, 2.0)
+				_ink.line(c - d, c + d, color, 2.0)
 				var tip: Vector2 = d * 0.6
 				for sgn: float in [1.0, -1.0]:
 					var side: Vector2 = d.rotated(PI * 0.25 * sgn).normalized() * r * 0.3
-					draw_line(c + tip, c + tip + side, color, 1.5)
-					draw_line(c - tip, c - tip - side, color, 1.5)
+					_ink.line(c + tip, c + tip + side, color, 1.5)
+					_ink.line(c - tip, c - tip - side, color, 1.5)
 		&"guard":
-			draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.75, -r * 0.8), c + Vector2(r * 0.75, -r * 0.8),
+			_ink.polygon(PackedVector2Array([c + Vector2(-r * 0.75, -r * 0.8), c + Vector2(r * 0.75, -r * 0.8),
 					c + Vector2(r * 0.7, r * 0.1), c + Vector2(0, r), c + Vector2(-r * 0.7, r * 0.1)]), color)
-			draw_line(c + Vector2(0, -r * 0.6), c + Vector2(0, r * 0.6), Color(0.15, 0.25, 0.45), 1.5)
+			_ink.line(c + Vector2(0, -r * 0.6), c + Vector2(0, r * 0.6), Color(0.15, 0.25, 0.45), 1.5)
 		&"taunt":
-			draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.36, -r * 0.95), c + Vector2(r * 0.36, -r * 0.95),
+			_ink.polygon(PackedVector2Array([c + Vector2(-r * 0.36, -r * 0.95), c + Vector2(r * 0.36, -r * 0.95),
 					c + Vector2(r * 0.16, r * 0.25), c + Vector2(-r * 0.16, r * 0.25)]), color)
-			draw_circle(c + Vector2(0, r * 0.68), r * 0.24, color)
+			_ink.circle(c + Vector2(0, r * 0.68), r * 0.24, color)
 		&"haste":
 			for dy: float in [-r * 0.45, r * 0.35]:
-				draw_polyline(PackedVector2Array([c + Vector2(-r * 0.7, dy + r * 0.35), c + Vector2(0, dy - r * 0.35), c + Vector2(r * 0.7, dy + r * 0.35)]), color, 2.0)
+				_ink.polyline(PackedVector2Array([c + Vector2(-r * 0.7, dy + r * 0.35), c + Vector2(0, dy - r * 0.35), c + Vector2(r * 0.7, dy + r * 0.35)]), color, 2.0)
 
 
 func _draw() -> void:
@@ -2095,6 +2097,7 @@ func _draw() -> void:
 		AttackGroundMark.draw_tower_mark(self, _tower_mark_offset, _tower_mark_t, pulse_amount(_tower_mark_time))
 	elif _tower_mark_fade > 0.0:
 		AttackGroundMark.draw_tower_mark_outcome(self, _tower_mark_offset, _tower_mark_landed, _tower_mark_fade)
+	# The rest is collected and drawn in one call (ADR-0050).
 	if _burrow_t > 0.0 or _puff_t > 0.0:
 		_draw_burrow()
 	if _land_t > 0.0:
@@ -2156,6 +2159,8 @@ func _draw() -> void:
 			_draw_reach_outline(TELEGRAPH_COLOR, _resolve_alpha, false)
 		else:
 			_draw_reach_outline(RESOLVE_WHIFF_COLOR, _resolve_alpha, true)
+	_ink.pose = Transform2D.IDENTITY
+	_ink.flush(self)
 
 
 ## Outline of the reach circle. Dashed while a wind-up is live (the shape is the non-color cue);
@@ -2165,22 +2170,22 @@ func _draw_reach_outline(color: Color, alpha: float, dashed: bool) -> void:
 	var c: Vector2 = _telegraph_center_offset
 	var draw_color := Color(color.r, color.g, color.b, alpha)
 	if not dashed:
-		draw_arc(c, radius, 0.0, TAU, 64, draw_color, TELEGRAPH_OUTLINE_WIDTH)
+		_ink.arc(c, Vector2.ONE * radius, 0.0, TAU, 64, draw_color, TELEGRAPH_OUTLINE_WIDTH)
 		return
 	# Dashes of about TELEGRAPH_DASH world units with equal gaps.
 	var dashes: int = maxi(8, int(TAU * radius / (TELEGRAPH_DASH * 2.0)))
 	var step: float = TAU / float(dashes)
 	for i in range(dashes):
 		var a: float = float(i) * step
-		draw_arc(c, radius, a, a + step * 0.5, 4, draw_color, TELEGRAPH_OUTLINE_WIDTH)
+		_ink.arc(c, Vector2.ONE * radius, a, a + step * 0.5, 4, draw_color, TELEGRAPH_OUTLINE_WIDTH)
 
 
 ## Countdown bar under the sprite (the second non-color cue): dark track, red fill, red border.
 func _draw_progress_bar() -> void:
 	var top_left := Vector2(-TELEGRAPH_BAR_SIZE.x * 0.5, _sprite_half_size.y + TELEGRAPH_BAR_GAP)
-	draw_rect(Rect2(top_left, TELEGRAPH_BAR_SIZE), Color(0.14, 0.12, 0.09), true)
-	draw_rect(Rect2(top_left, Vector2(TELEGRAPH_BAR_SIZE.x * _telegraph_progress, TELEGRAPH_BAR_SIZE.y)), TELEGRAPH_COLOR, true)
-	draw_rect(Rect2(top_left, TELEGRAPH_BAR_SIZE), TELEGRAPH_COLOR, false, 1.0)
+	_ink.polygon(ShapeBatch.corners(Rect2(top_left, TELEGRAPH_BAR_SIZE)), Color(0.14, 0.12, 0.09))
+	_ink.polygon(ShapeBatch.corners(Rect2(top_left, Vector2(TELEGRAPH_BAR_SIZE.x * _telegraph_progress, TELEGRAPH_BAR_SIZE.y))), TELEGRAPH_COLOR)
+	_ink.polyline(ShapeBatch.corners(Rect2(top_left, TELEGRAPH_BAR_SIZE)), TELEGRAPH_COLOR, 1.0, true)
 
 
 ## Blinker: the closing tear at the start point, the streak to here and the
@@ -2193,20 +2198,20 @@ func _draw_blink_tear() -> void:
 	var r: float = _sprite_half_size.x * 0.55
 	var glow := Color(BLINK_COLOR, BLINK_COLOR.a * t)
 	var core := Color(BLINK_CORE_COLOR, BLINK_CORE_COLOR.a * t)
-	draw_line(origin, feet, Color(BLINK_COLOR, 0.45 * t), 6.0 * t + 1.0, true)
-	draw_line(origin, feet, Color(BLINK_CORE_COLOR, 0.5 * t), 2.0, true)
+	_ink.line(origin, feet, Color(BLINK_COLOR, 0.45 * t), 6.0 * t + 1.0)
+	_ink.line(origin, feet, Color(BLINK_CORE_COLOR, 0.5 * t), 2.0)
 	# Departure: a slit that pinches shut.
 	var tear_h: float = r * 1.4 * (1.0 if still else t)
 	var tear := PackedVector2Array([origin + Vector2(0.0, -tear_h), origin + Vector2(r * 0.28, 0.0),
 			origin + Vector2(0.0, tear_h * 0.35), origin + Vector2(-r * 0.28, 0.0)])
-	draw_colored_polygon(tear, glow)
-	draw_polyline(tear + PackedVector2Array([tear[0]]), core, 1.5, true)
+	_ink.polygon(tear, glow)
+	_ink.polyline(tear + PackedVector2Array([tear[0]]), core, 1.5)
 	# Arrival: a ring bursting outward.
 	var grow: float = 1.6 if still else (1.0 - t) * 1.4 + 0.8
-	draw_set_transform(feet, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
-	draw_arc(Vector2.ZERO, r * grow, 0.0, TAU, 24, glow, 4.0, true)
-	draw_arc(Vector2.ZERO, r * grow * 0.7, 0.0, TAU, 20, core, 1.5, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_ink.pose = Transform2D(0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH), 0.0, feet)
+	_ink.arc(Vector2.ZERO, Vector2.ONE * (r * grow), 0.0, TAU, 24, glow, 4.0)
+	_ink.arc(Vector2.ZERO, Vector2.ONE * (r * grow * 0.7), 0.0, TAU, 20, core, 1.5)
+	_ink.pose = Transform2D.IDENTITY
 
 
 ## Shardback: one standing crystal per stack in a ring round the feet, the
@@ -2227,31 +2232,31 @@ func _draw_shard_crystals() -> void:
 		var w: float = 4.5
 		var tip := base + Vector2(0.0, -h - fly * 0.4)
 		var outline := PackedVector2Array([base + Vector2(-w, 0.0), tip, base + Vector2(w, 0.0)])
-		draw_colored_polygon(outline, Color(SHARD_CRYSTAL_COLOR, SHARD_CRYSTAL_COLOR.a * alpha))
-		draw_polyline(outline, Color(SHARD_CRYSTAL_EDGE, SHARD_CRYSTAL_EDGE.a * alpha), 1.5, true)
+		_ink.polygon(outline, Color(SHARD_CRYSTAL_COLOR, SHARD_CRYSTAL_COLOR.a * alpha))
+		_ink.polyline(outline, Color(SHARD_CRYSTAL_EDGE, SHARD_CRYSTAL_EDGE.a * alpha), 1.5)
 		# Glint down the middle facet.
-		draw_line(base + Vector2(0.0, -h * 0.35), tip, Color(SHARD_CRYSTAL_EDGE, 0.6 * alpha), 1.0, true)
+		_ink.line(base + Vector2(0.0, -h * 0.35), tip, Color(SHARD_CRYSTAL_EDGE, 0.6 * alpha), 1.0)
 
 
 ## Warded: an amber ring round the body with three glyph ticks; a pop throws eight arc shards outward as it fades.
 func _draw_ward() -> void:
 	var r: float = _sprite_half_size.x * 0.7
 	var centre := Vector2(0.0, _sprite_half_size.y * 0.1)
-	draw_set_transform(centre, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH + 0.2))
+	_ink.pose = Transform2D(0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH + 0.2), 0.0, centre)
 	if _ward_charges > 0:
-		draw_arc(Vector2.ZERO, r + 2.0, 0.0, TAU, 32, WARD_GLOW, 6.0, true)
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, WARD_COLOR, 2.0, true)
+		_ink.arc(Vector2.ZERO, Vector2.ONE * (r + 2.0), 0.0, TAU, 32, WARD_GLOW, 6.0)
+		_ink.arc(Vector2.ZERO, Vector2.ONE * r, 0.0, TAU, 32, WARD_COLOR, 2.0)
 		for i: int in 3:
 			var a: float = -PI * 0.5 + TAU * float(i) / 3.0
 			var dir := Vector2(cos(a), sin(a))
-			draw_line(dir * (r - 5.0), dir * (r + 5.0), WARD_COLOR, 3.0, true)
+			_ink.line(dir * (r - 5.0), dir * (r + 5.0), WARD_COLOR, 3.0)
 	if _ward_pop_t > 0.0:
 		var fly: float = 0.0 if ReduceMotion.enabled() else (1.0 - _ward_pop_t) * r * 0.8
 		var c := Color(WARD_COLOR, WARD_COLOR.a * _ward_pop_t)
 		for i: int in 8:
 			var a: float = TAU * float(i) / 8.0
-			draw_arc(Vector2.ZERO, r + fly, a + 0.12, a + TAU / 8.0 - 0.12, 4, c, 3.0, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_ink.arc(Vector2.ZERO, Vector2.ONE * (r + fly), a + 0.12, a + TAU / 8.0 - 0.12, 4, c, 3.0)
+	_ink.pose = Transform2D.IDENTITY
 
 
 ## Flattened ring under the feet (drawn first, so it sits under the sprite
@@ -2261,12 +2266,12 @@ func _draw_curl_plates() -> void:
 	# Around the body, not at the sprite's feet: the curled ball sits low.
 	var r: float = _sprite_half_size.x * 0.6
 	var feet := Vector2(0.0, _sprite_half_size.y * 0.3)
-	draw_set_transform(feet, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
+	_ink.pose = Transform2D(0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH), 0.0, feet)
 	for i: int in 6:
 		var a: float = TAU * float(i) / 6.0
-		draw_arc(Vector2.ZERO, r, a + 0.08, a + TAU / 6.0 - 0.08, 6, CURL_PLATE_COLOR, 7.0, true)
-		draw_arc(Vector2.ZERO, r + 3.5, a + 0.1, a + TAU / 6.0 - 0.1, 6, CURL_PLATE_EDGE, 1.5, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_ink.arc(Vector2.ZERO, Vector2.ONE * r, a + 0.08, a + TAU / 6.0 - 0.08, 6, CURL_PLATE_COLOR, 7.0)
+		_ink.arc(Vector2.ZERO, Vector2.ONE * (r + 3.5), a + 0.1, a + TAU / 6.0 - 0.1, 6, CURL_PLATE_EDGE, 1.5)
+	_ink.pose = Transform2D.IDENTITY
 
 
 ## `ring_scale` widens it (a captain's second affix rings the first).
@@ -2274,68 +2279,68 @@ func _draw_affix_ring(affix: StringName, ring_scale: float = 1.0) -> void:
 	var color: Color = AFFIX_COLORS[affix]
 	var r: float = _sprite_half_size.x * 0.9 * ring_scale
 	var feet := Vector2(0.0, _sprite_half_size.y * 0.75)
-	draw_set_transform(feet, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
+	_ink.pose = Transform2D(0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH), 0.0, feet)
 	match affix:
 		&"swift":
 			for i: int in 12:
 				var a: float = TAU * float(i) / 12.0
-				draw_arc(Vector2.ZERO, r, a, a + TAU / 24.0, 4, color, 3.0, true)
+				_ink.arc(Vector2.ZERO, Vector2.ONE * r, a, a + TAU / 24.0, 4, color, 3.0)
 		&"fortified":
-			draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, color, 6.0, true)
+			_ink.arc(Vector2.ZERO, Vector2.ONE * r, 0.0, TAU, 40, color, 6.0)
 		&"regenerating":
-			draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, color, 2.5, true)
+			_ink.arc(Vector2.ZERO, Vector2.ONE * r, 0.0, TAU, 40, color, 2.5)
 		&"vengeful":
-			draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, color, 2.5, true)
-			draw_arc(Vector2.ZERO, r * 0.75, 0.0, TAU, 40, color, 2.5, true)
+			_ink.arc(Vector2.ZERO, Vector2.ONE * r, 0.0, TAU, 40, color, 2.5)
+			_ink.arc(Vector2.ZERO, Vector2.ONE * (r * 0.75), 0.0, TAU, 40, color, 2.5)
 		&"shielded":
 			for i: int in 10:
 				var a: float = TAU * float(i) / 10.0
-				draw_circle(Vector2(cos(a), sin(a)) * r, 3.0, color)
+				_ink.circle(Vector2(cos(a), sin(a)) * r, 3.0, color)
 		&"splitting":
 			# A ring cracked into two halves, hinting at the two bodies inside.
-			draw_arc(Vector2.ZERO, r, 0.2, PI - 0.2, 20, color, 4.0, true)
-			draw_arc(Vector2.ZERO, r, PI + 0.2, TAU - 0.2, 20, color, 4.0, true)
+			_ink.arc(Vector2.ZERO, Vector2.ONE * r, 0.2, PI - 0.2, 20, color, 4.0)
+			_ink.arc(Vector2.ZERO, Vector2.ONE * r, PI + 0.2, TAU - 0.2, 20, color, 4.0)
 		&"risen":
 			# A broken ring of wisps: six short arcs with a dot between each.
 			for i: int in 6:
 				var a: float = TAU * float(i) / 6.0
-				draw_arc(Vector2.ZERO, r, a, a + TAU / 10.0, 6, color, 3.0, true)
-				draw_circle(Vector2(cos(a + TAU / 8.0), sin(a + TAU / 8.0)) * r, 2.5, color)
+				_ink.arc(Vector2.ZERO, Vector2.ONE * r, a, a + TAU / 10.0, 6, color, 3.0)
+				_ink.circle(Vector2(cos(a + TAU / 8.0), sin(a + TAU / 8.0)) * r, 2.5, color)
 		&"golden":
 			# A bright double ring with four-point glints circling it.
-			draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, color, 3.5, true)
-			draw_arc(Vector2.ZERO, r * 0.8, 0.0, TAU, 40, Color(color, 0.45), 2.0, true)
+			_ink.arc(Vector2.ZERO, Vector2.ONE * r, 0.0, TAU, 40, color, 3.5)
+			_ink.arc(Vector2.ZERO, Vector2.ONE * (r * 0.8), 0.0, TAU, 40, Color(color, 0.45), 2.0)
 			for i: int in GOLDEN_GLINTS:
 				var a: float = TAU * float(i) / float(GOLDEN_GLINTS) + _golden_time * GOLDEN_GLINT_SPEED
 				var at := Vector2(cos(a), sin(a)) * r
 				var s: float = 4.0 + 2.0 * sin(_golden_time * 5.0 + float(i))
-				draw_colored_polygon(PackedVector2Array([at + Vector2(0.0, -s), at + Vector2(s * 0.35, 0.0),
+				_ink.polygon(PackedVector2Array([at + Vector2(0.0, -s), at + Vector2(s * 0.35, 0.0),
 						at + Vector2(0.0, s), at + Vector2(-s * 0.35, 0.0)]), Color(1.0, 0.97, 0.75))
-				draw_colored_polygon(PackedVector2Array([at + Vector2(-s, 0.0), at + Vector2(0.0, -s * 0.35),
+				_ink.polygon(PackedVector2Array([at + Vector2(-s, 0.0), at + Vector2(0.0, -s * 0.35),
 						at + Vector2(s, 0.0), at + Vector2(0.0, s * 0.35)]), Color(1.0, 0.97, 0.75))
 		&"vampiric":
 			# A thin ring with fangs pointing inward.
-			draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, color, 2.0, true)
+			_ink.arc(Vector2.ZERO, Vector2.ONE * r, 0.0, TAU, 40, color, 2.0)
 			for i: int in 6:
 				var a: float = TAU * float(i) / 6.0
 				var dir := Vector2(cos(a), sin(a))
 				var side := Vector2(-dir.y, dir.x) * r * 0.12
-				draw_colored_polygon(PackedVector2Array([dir * r + side, dir * r - side, dir * r * 0.72]), color)
-	draw_set_transform(Vector2.ZERO)
+				_ink.polygon(PackedVector2Array([dir * r + side, dir * r - side, dir * r * 0.72]), color)
+	_ink.pose = Transform2D.IDENTITY
 
 
 ## Boss phase 2: a jagged red star-ring at the feet, wider than any affix ring.
 func _draw_enrage_ring() -> void:
 	var r: float = _sprite_half_size.x * 1.05
 	var feet := Vector2(0.0, _sprite_half_size.y * 0.75)
-	draw_set_transform(feet, 0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH))
+	_ink.pose = Transform2D(0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH), 0.0, feet)
 	var points := PackedVector2Array()
 	for i: int in ENRAGE_RING_SPIKES * 2 + 1:
 		var a: float = TAU * float(i) / float(ENRAGE_RING_SPIKES * 2)
 		points.append(Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.82))
-	draw_polyline(points, ENRAGE_COLOR, 3.0, true)
-	draw_arc(Vector2.ZERO, r * 0.82, 0.0, TAU, 48, Color(ENRAGE_COLOR, 0.35), 6.0, true)
-	draw_set_transform(Vector2.ZERO)
+	_ink.polyline(points, ENRAGE_COLOR, 3.0)
+	_ink.arc(Vector2.ZERO, Vector2.ONE * (r * 0.82), 0.0, TAU, 48, Color(ENRAGE_COLOR, 0.35), 6.0)
+	_ink.pose = Transform2D.IDENTITY
 
 
 ## Shielded affix: a faint full bubble round the body plus a bright arc
@@ -2345,13 +2350,13 @@ func _draw_shield_bubble() -> void:
 	var center: Vector2 = _sprite.position
 	var r: float = maxf(_sprite_half_size.x, _sprite_half_size.y) * SHIELD_BUBBLE_RADIUS_SCALE
 	if _shield_fraction > 0.0:
-		draw_circle(center, r, Color(color, 0.12))
-		draw_arc(center, r, 0.0, TAU, 40, Color(color, 0.3), 1.5, true)
+		_ink.circle(center, r, Color(color, 0.12))
+		_ink.arc(center, Vector2.ONE * r, 0.0, TAU, 40, Color(color, 0.3), 1.5)
 		var start: float = -PI * 0.5
-		draw_arc(center, r, start, start + TAU * _shield_fraction, 40, Color(color, 0.9), 3.0, true)
+		_ink.arc(center, Vector2.ONE * r, start, start + TAU * _shield_fraction, 40, Color(color, 0.9), 3.0)
 	if _shield_break_t > 0.0:
 		var grow: float = 1.0 + (1.0 - _shield_break_t) * 0.6
-		draw_arc(center, r * grow, 0.0, TAU, 40, Color(color.lightened(0.4), _shield_break_t), 4.0 * _shield_break_t + 1.0, true)
+		_ink.arc(center, Vector2.ONE * (r * grow), 0.0, TAU, 40, Color(color.lightened(0.4), _shield_break_t), 4.0 * _shield_break_t + 1.0)
 
 
 ## Vampiric drain: drops on a ring that shrinks from 1.8x the body into it
@@ -2368,8 +2373,8 @@ func _draw_vampiric_drain() -> void:
 	for i: int in VAMPIRIC_DRAIN_DROPS:
 		var a: float = TAU * float(i) / float(VAMPIRIC_DRAIN_DROPS) + turn
 		var p: Vector2 = center + Vector2(cos(a), sin(a)) * r
-		draw_circle(p, 6.0, Color(0.1, 0.0, 0.02, alpha * 0.8))
-		draw_circle(p, 4.5, Color(color.lightened(0.2), alpha))
+		_ink.circle(p, 6.0, Color(0.1, 0.0, 0.02, alpha * 0.8))
+		_ink.circle(p, 4.5, Color(color.lightened(0.2), alpha))
 
 
 ## Name tag for an affixed elite: "<Affix> <name>", or "" without an affix.
@@ -2389,7 +2394,7 @@ func _draw_elite_badge() -> void:
 		center + Vector2(0.0, half * 0.5),
 		center + Vector2(half, -half * 0.4),
 	])
-	draw_polyline(points, ELITE_BADGE_COLOR, 2.5, true)
+	_ink.polyline(points, ELITE_BADGE_COLOR, 2.5)
 
 
 ## A simple 3-point crown silhouette (base band + left/center/right spikes,
@@ -2398,7 +2403,7 @@ func _draw_elite_badge() -> void:
 func _draw_crown(center: Vector2, color: Color) -> void:
 	var half: float = BOSS_BADGE_SIZE * 0.5
 	var base_rect := Rect2(center + Vector2(-half, half * 0.2), Vector2(BOSS_BADGE_SIZE, half * 0.6))
-	draw_rect(base_rect, color, true)
+	_ink.polygon(ShapeBatch.corners(base_rect), color)
 	var point_width: float = half * 0.6
 	for i in range(3):
 		var spike_x: float = center.x - half + point_width * (0.5 + float(i) * 1.1)
@@ -2408,4 +2413,4 @@ func _draw_crown(center: Vector2, color: Color) -> void:
 			Vector2(spike_x, center.y - spike_height),
 			Vector2(spike_x + point_width * 0.5, center.y + half * 0.2),
 		])
-		draw_colored_polygon(points, color)
+		_ink.polygon(points, color)

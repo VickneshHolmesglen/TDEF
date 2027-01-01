@@ -124,3 +124,12 @@ func test_a_new_map_starts_clean() -> void:
 	_ripples.reset()
 	assert_int(_ripples.get_ring_count()).is_equal(0)
 	assert_int(_ripples.multimesh.visible_instance_count).is_equal(0)
+
+
+func test_a_monster_freed_while_listed_does_not_stop_the_others() -> void:
+	var gone := MonsterEntity.new()
+	_monsters.append(gone)
+	_monster(2, IN_RIVER)
+	gone.free()
+	_ripples._process(STEP)
+	assert_int(_ripples.get_ring_count()).is_equal(1)

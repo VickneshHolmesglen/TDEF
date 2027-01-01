@@ -256,22 +256,24 @@ func _draw_bolt(t: float) -> void:
 	if _aim.length() < 1.0:
 		return
 	var fade: float = 1.0 - t
+	var batch := ShapeBatch.new()
 	if _data.damage_type == "lightning":  # a dark edge, or it is lost on a pale road
 		var edge := Color(LIGHTNING_EDGE, 0.75 * fade)
-		draw_polyline(_bolt, edge, 11.0, true)
-		ChainLightningVfx.draw_forks(self, _forks, edge, edge)
-	ChainLightningVfx.draw_forks(self, _forks, Color(_color, 0.6 * fade), Color(PALE, fade))
-	draw_polyline(_bolt, Color(_color, 0.35 * fade), 13.0, true)
-	draw_polyline(_bolt, Color(_color, 0.95 * fade), 6.0, true)
-	draw_polyline(_bolt, Color(PALE, fade), 2.5, true)
+		batch.polyline(_bolt, edge, 11.0)
+		ChainLightningVfx.draw_forks(batch, _forks, edge, edge)
+	ChainLightningVfx.draw_forks(batch, _forks, Color(_color, 0.6 * fade), Color(PALE, fade))
+	batch.polyline(_bolt, Color(_color, 0.35 * fade), 13.0)
+	batch.polyline(_bolt, Color(_color, 0.95 * fade), 6.0)
+	batch.polyline(_bolt, Color(PALE, fade), 2.5)
 	var end: Vector2 = _bolt[-1]
 	if _data.damage_type == "lightning":
 		for i: int in 7:  # sparks thrown off the struck monster
 			var way := Vector2.from_angle(float(i) * TAU / 7.0 + 0.4)
 			var out: float = 1.0 if _still else minf(t * 4.0, 1.0)
-			draw_line(end + way * 12.0 * out, end + way * (18.0 + 6.0 * float(i % 3)) * out, Color(_color.lightened(0.3), fade), 3.0, true)
+			batch.line(end + way * 12.0 * out, end + way * (18.0 + 6.0 * float(i % 3)) * out, Color(_color.lightened(0.3), fade), 3.0)
 	if not _painted:
-		draw_circle(end, 14.0 * fade, Color(PALE, 0.8 * fade))
+		batch.circle(end, 14.0 * fade, Color(PALE, 0.8 * fade))
+	batch.flush(self)
 
 
 ## A zone: first the ball on its way (if one is thrown), then the burst.

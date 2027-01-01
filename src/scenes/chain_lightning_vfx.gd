@@ -111,10 +111,10 @@ static func forks(bolt: PackedVector2Array) -> Array[PackedVector2Array]:
 
 
 ## Draws twigs thinner than the bolt they leave, glow under core.
-static func draw_forks(on: CanvasItem, twigs: Array[PackedVector2Array], glow: Color, core: Color) -> void:
+static func draw_forks(batch: ShapeBatch, twigs: Array[PackedVector2Array], glow: Color, core: Color) -> void:
 	for twig: PackedVector2Array in twigs:
-		on.draw_polyline(twig, glow, GLOW_WIDTH * 0.5, true)
-		on.draw_polyline(twig, core, CORE_WIDTH * 0.55, true)
+		batch.polyline(twig, glow, GLOW_WIDTH * 0.5)
+		batch.polyline(twig, core, CORE_WIDTH * 0.55)
 
 
 func _rejag() -> void:
@@ -130,15 +130,18 @@ func _draw() -> void:
 	var fade: float = 1.0 - clampf(_time / LIFETIME, 0.0, 1.0)
 	var glow: Color = Color(_color, 0.45 * fade)
 	var core: Color = Color(CORE_COLOR, fade)
-	draw_forks(self, _forks, glow, core)
+	var batch := ShapeBatch.new()
+	draw_forks(batch, _forks, glow, core)
 	for bolt: PackedVector2Array in _bolts:
-		draw_polyline(bolt, glow, GLOW_WIDTH, true)
-		draw_polyline(bolt, core, CORE_WIDTH, true)
+		batch.polyline(bolt, glow, GLOW_WIDTH)
+		batch.polyline(bolt, core, CORE_WIDTH)
 	if _painted:
+		batch.flush(self)
 		return
 	# A spark flash on each monster the chain jumped to (not the first target:
 	# its own impact burst already plays).
 	var spark: float = SPARK_RADIUS * (0.6 + 0.4 * fade)
 	for i: int in range(1, _points.size()):
-		draw_circle(_points[i], spark, Color(_color, 0.5 * fade))
-		draw_circle(_points[i], spark * 0.45, core)
+		batch.circle(_points[i], spark, Color(_color, 0.5 * fade))
+		batch.circle(_points[i], spark * 0.45, core)
+	batch.flush(self)

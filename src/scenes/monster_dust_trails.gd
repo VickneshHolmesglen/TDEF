@@ -83,8 +83,12 @@ func _process(delta: float) -> void:
 func _follow_monsters(delta: float) -> void:
 	var running: Dictionary[int, Dictionary] = {}
 	if not ReduceMotion.enabled() and _scenery.profile.weather != "rain":
-		for entity: MonsterEntity in _monsters.call():
-			if not is_instance_valid(entity) or not entity.has_feet_on_ground() \
+		# Untyped: a monster freed this frame may still be listed, and a typed loop cannot hold it.
+		for listed: Variant in _monsters.call():
+			if not is_instance_valid(listed):
+				continue
+			var entity := listed as MonsterEntity
+			if not entity.has_feet_on_ground() \
 					or GGrid.is_wading(GGrid.world_to_cell(entity.global_position)):
 				continue
 			var id: int = entity.entity_id

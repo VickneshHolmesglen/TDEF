@@ -58,6 +58,20 @@ func line(from: Vector2, to: Vector2, color: Color, width: float) -> void:
 	polygon(PackedVector2Array([from - side, to - side, to + side, from + side]), color)
 
 
+## Dashes and gaps of `dash` px each.
+func dashed_line(from: Vector2, to: Vector2, color: Color, width: float, dash: float) -> void:
+	var way: Vector2 = from.direction_to(to)
+	var length: float = from.distance_to(to)
+	var at: float = 0.0
+	while at < length:
+		line(from + way * at, from + way * minf(at + dash, length), color, width)
+		at += dash * 2.0
+
+
+static func corners(rect: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
+
+
 ## A line through `points`, back to the first one if `closed`. Seamless, so a
 ## see-through colour stays even.
 func polyline(points: PackedVector2Array, color: Color, width: float, closed: bool = false) -> void:
