@@ -27,3 +27,18 @@ func test_dented_polygon_fills_only_its_own_area() -> void:
 	var batch := ShapeBatch.new()
 	batch.polygon(PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 10), Vector2(5, 2), Vector2(0, 10)]), Color.RED)
 	assert_int(batch.triangle_count()).is_equal(3 + 2 * 5)  # fill, then the soft edge
+
+
+func test_polyline_is_an_even_seamless_strip() -> void:
+	var batch := ShapeBatch.new()
+	batch.polyline(PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(20, 0)]), Color.RED, 2.0)
+	assert_int(batch.triangle_count()).is_equal(2 * 6)
+	for i: int in 3:  # the solid edges lie half a width off the line
+		assert_float(absf(batch._points[i * 4 + 1].y)).is_equal_approx(1.0, 0.001)
+		assert_float(batch._points[i * 4 + 1].y).is_equal_approx(-batch._points[i * 4 + 2].y, 0.001)
+
+
+func test_full_circle_arc_closes_on_itself() -> void:
+	var batch := ShapeBatch.new()
+	batch.arc(Vector2.ZERO, Vector2(10, 5), 0.0, TAU, 24, Color.RED, 2.0)
+	assert_int(batch.triangle_count()).is_equal(24 * 6)

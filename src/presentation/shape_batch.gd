@@ -24,10 +24,11 @@ var _colors := PackedColorArray()
 var _indices := PackedInt32Array()
 
 
-func ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
+## `steps`: corners around the edge; raise it for shapes wider than about 20 px.
+func ellipse(center: Vector2, radii: Vector2, color: Color, steps: int = ROUND_STEPS) -> void:
 	var points := PackedVector2Array()
-	for i: int in ROUND_STEPS:
-		var a: float = TAU * float(i) / ROUND_STEPS
+	for i: int in steps:
+		var a: float = TAU * float(i) / steps
 		points.append(center + Vector2(cos(a) * radii.x, sin(a) * radii.y))
 	polygon(points, color)
 
@@ -40,6 +41,44 @@ func circle(center: Vector2, radius: float, color: Color) -> void:
 func line(from: Vector2, to: Vector2, color: Color, width: float) -> void:
 	var side: Vector2 = (to - from).normalized().orthogonal() * width * 0.5
 	polygon(PackedVector2Array([from - side, to - side, to + side, from + side]), color)
+
+
+## A line through `points`, back to the first one if `closed`. Seamless, so a
+## see-through colour stays even.
+func polyline(points: PackedVector2Array, color: Color, width: float, closed: bool = false) -> void:
+	var path: PackedVector2Array = pose * points
+	var n: int = path.size()
+	if n < 2:
+		return
+	var half: float = width * 0.5 * pose.get_scale().x
+	var clear := Color(color, 0.0)
+	var first: int = _points.size()
+	for i: int in n:
+		var before: Vector2 = path[i] - path[(i + n - 1) % n] if closed or i > 0 else path[1] - path[0]
+		var after: Vector2 = path[(i + 1) % n] - path[i] if closed or i < n - 1 else before
+		var side: Vector2 = before.normalized().orthogonal()
+		var middle: Vector2 = (side + after.normalized().orthogonal()).normalized()
+		if middle == Vector2.ZERO:
+			middle = side
+		middle /= maxf(middle.dot(side), 0.34)
+		_points.append_array([path[i] + middle * (half + SOFT_PX), path[i] + middle * half,
+				path[i] - middle * half, path[i] - middle * (half + SOFT_PX)])
+		_colors.append_array([clear, color, color, clear])
+	for i: int in (n if closed else n - 1):
+		var a: int = first + i * 4
+		var b: int = first + ((i + 1) % n) * 4
+		for k: int in 3:
+			_indices.append_array([a + k, b + k, a + k + 1, b + k, b + k + 1, a + k + 1])
+
+
+## Part of an ellipse's edge, from angle `from` to `to` (radians).
+func arc(center: Vector2, radii: Vector2, from: float, to: float, steps: int, color: Color, width: float) -> void:
+	var closed: bool = absf(to - from) >= TAU
+	var points := PackedVector2Array()
+	for i: int in (steps if closed else steps + 1):
+		var a: float = lerpf(from, to, float(i) / steps)
+		points.append(center + Vector2(cos(a) * radii.x, sin(a) * radii.y))
+	polyline(points, color, width, closed)
 
 
 ## A filled polygon, dented or not, with an outline of `border` px around it if asked.

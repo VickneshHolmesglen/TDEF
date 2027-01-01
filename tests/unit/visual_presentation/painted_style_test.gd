@@ -107,6 +107,8 @@ func _loose_props() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for n: Node in _scenery.find_children("*", "MeshInstance3D", false, false):
 		out.append((n as MeshInstance3D).position)
+		if String(n.name).begins_with("PaintedProps"):
+			out.append_array((n as MeshInstance3D).mesh.get_faces())
 	for n: Node in _scenery.find_children("*Batch*", "MultiMeshInstance3D", false, false):
 		var mm: MultiMesh = (n as MultiMeshInstance3D).multimesh
 		for i: int in mm.instance_count:

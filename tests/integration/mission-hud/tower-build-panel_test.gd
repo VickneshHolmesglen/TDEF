@@ -56,7 +56,7 @@ func test_boss_tower_joins_the_list_once_its_boss_was_beaten() -> void:
 	GAchievements._totals.erase(key)
 	assert_bool(_cluster()._build_buttons.has(&"headsmans_axe")).is_true()
 	assert_bool(_cluster()._build_buttons.has(&"ogres_maul")).is_false()
-	assert_object((_cluster()._build_buttons[&"headsmans_axe"] as Button).get_node_or_null(^"NewTag")).is_not_null()
+	assert_str(_cluster()._tile_marks.mark_of(_cluster()._build_buttons[&"headsmans_axe"])[&"new_tag"]).is_not_empty()
 
 
 func test_build_list_has_one_entry_per_real_blueprint() -> void:
@@ -96,20 +96,28 @@ func test_tiles_show_price_and_role() -> void:
 	var archer: Button = _cluster()._build_buttons[&"archer"]
 	var firebolt: Button = _cluster()._build_buttons[&"firebolt_turret"]
 
-	assert_str((archer.get_node(^"PriceTag") as Label).text).is_equal("10g")
-	assert_str((archer.get_node(^"RoleBadge") as BuildTileBadge).role).is_equal("physical")
-	assert_str((firebolt.get_node(^"RoleBadge") as BuildTileBadge).role).is_equal("fire")
+	var marks: BuildTileMarks = _cluster()._tile_marks
+	assert_str(marks.mark_of(archer)[&"price"]).is_equal("10g")
+	assert_str(marks.mark_of(archer)[&"role"]).is_equal("physical")
+	assert_str(marks.mark_of(firebolt)[&"role"]).is_equal("fire")
 
 
 func test_price_turns_red_and_trap_dims_when_gold_is_short() -> void:
-	var price: Label = _cluster()._build_buttons[&"archer"].get_node(^"PriceTag")
+	var marks: BuildTileMarks = _cluster()._tile_marks
+	var archer: Button = _cluster()._build_buttons[&"archer"]
 	var trap: Button = _cluster()._trap_buttons.values()[0]
-	assert_that(price.get_theme_color(&"font_color")).is_equal(PlanningCluster.TILE_PRICE_SHORT_COLOR)
-	assert_that((trap.get_node(^"TrapFace") as Control).modulate).is_equal(PlanningCluster.TRAP_FACE_DISABLED)
+	assert_that(marks.mark_of(archer)[&"price_color"]).is_equal(PlanningCluster.TILE_PRICE_SHORT_COLOR)
+	assert_bool(trap.disabled).is_true()
 
 	GEventBus.resources_changed.emit(100, &"test_setup")
-	assert_that(price.get_theme_color(&"font_color")).is_equal(PlanningCluster.TILE_PRICE_COLOR)
-	assert_that((trap.get_node(^"TrapFace") as Control).modulate).is_equal(Color.WHITE)
+	assert_that(marks.mark_of(archer)[&"price_color"]).is_equal(PlanningCluster.TILE_PRICE_COLOR)
+	assert_bool(trap.disabled).is_false()
+
+
+## The marks draw over every tile: last in the list, yet never laid out as a tile.
+func test_tile_marks_are_drawn_last() -> void:
+	var marks: BuildTileMarks = _cluster()._tile_marks
+	assert_int(marks.get_index()).is_equal(marks.get_parent().get_child_count() - 1)
 
 
 func test_tile_is_square_and_icon_only() -> void:

@@ -1,18 +1,15 @@
 class_name BuildTileBadge
-extends Control
+extends RefCounted
 
 ## Small role mark in the corner of a build-palette tile: the tower's element, or
 ## its archetype when it has none. Many towers share a similar silhouette at tile
 ## size, so this is what tells Firebolt from Archer. Every role has its own shape
 ## as well as its own colour, so colour is never the only cue.
 ##
-## Usage: `button.add_child(BuildTileBadge.make(BuildTileBadge.role_of(data)))`
+## Drawn by BuildTileMarks: `BuildTileBadge.add_to(batch, BuildTileBadge.role_of(data), at)`
 
 const RADIUS: float = 7.5
 const BACK_COLOR: Color = Color(0.05, 0.06, 0.09, 0.92)
-
-var role: String = ""
-
 
 ## Example: role_of(firebolt_turret) -> "fire"; role_of(rally_banner) -> "support".
 static func role_of(data: TowerBlueprintData) -> String:
@@ -23,19 +20,9 @@ static func color_of(for_role: String) -> Color:
 	return ProjectileVisual.ELEMENT_COLORS.get(for_role, ProjectileVisual.ARCHETYPE_COLORS.get(for_role, Color.WHITE))
 
 
-static func make(for_role: String) -> BuildTileBadge:
-	var badge := BuildTileBadge.new()
-	badge.name = "RoleBadge"
-	badge.role = for_role
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.size = Vector2.ONE * RADIUS * 2.0
-	return badge
-
-
-func _draw() -> void:
-	var c: Vector2 = size * 0.5
+## Adds the badge for `role`, centred on `c`, to `batch`.
+static func add_to(batch: ShapeBatch, role: String, c: Vector2) -> void:
 	var ink: Color = color_of(role).lightened(0.25)
-	var batch := ShapeBatch.new()
 	batch.circle(c, RADIUS, BACK_COLOR)
 	match role:
 		"fire":  # flame
@@ -65,7 +52,6 @@ func _draw() -> void:
 			batch.line(c + Vector2(4, -4), c + Vector2(-4, 4), ink, 2.0)
 		_:  # elemental with no fixed element
 			batch.polygon(_points(c, [0, -5, 5, 0, 0, 5, -5, 0]), ink)
-	batch.flush(self)
 
 
 ## Flat x, y pairs around `c`.

@@ -30,6 +30,7 @@ const PULSE_GROWTH: float = 0.25
 const SWIRL_SPEED: float = 0.35
 const SWIRL_ARMS: int = 3
 const MOTE_COUNT: int = 6
+const EDGE_STEPS: int = 48
 ## How far motes rise above the rift before fading (world units).
 const MOTE_RISE: float = 34.0
 const COLOR_CORE: Color = Color(0.13, 0.05, 0.2, 0.85)
@@ -130,24 +131,23 @@ func _draw() -> void:
 		return
 	var r: float = RADIUS * _openness * (1.0 + PULSE_GROWTH * _pulse)
 	var fade: float = clampf(_openness, 0.0, 1.0)
+	var batch := ShapeBatch.new()
 	# Rising motes first: in screen space (unsquashed), above the rift.
 	for i: int in MOTE_COUNT:
 		var phase: float = fmod(_time * 0.6 + float(i) / float(MOTE_COUNT), 1.0)
 		var a: float = TAU * float(i) / float(MOTE_COUNT) + float(i) * 1.7
 		var base := Vector2(cos(a) * r * 0.7, sin(a) * r * 0.7 * Y_SQUASH)
 		var p := base + Vector2(0.0, -MOTE_RISE * phase)
-		draw_circle(p, 2.5 * (1.0 - phase) + 1.0, Color(COLOR_RIM, fade * (1.0 - phase)))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, Y_SQUASH))
-	draw_circle(Vector2.ZERO, r + 3.0, Color(COLOR_OUTLINE, COLOR_OUTLINE.a * fade))
-	draw_circle(Vector2.ZERO, r, Color(COLOR_RIFT, COLOR_RIFT.a * fade))
-	draw_circle(Vector2.ZERO, r * 0.62, Color(COLOR_CORE, COLOR_CORE.a * fade))
+		batch.circle(p, 2.5 * (1.0 - phase) + 1.0, Color(COLOR_RIM, fade * (1.0 - phase)))
+	var flat := Vector2(1.0, Y_SQUASH)
+	batch.ellipse(Vector2.ZERO, flat * (r + 3.0), Color(COLOR_OUTLINE, COLOR_OUTLINE.a * fade), EDGE_STEPS)
+	batch.ellipse(Vector2.ZERO, flat * r, Color(COLOR_RIFT, COLOR_RIFT.a * fade), EDGE_STEPS)
+	batch.ellipse(Vector2.ZERO, flat * r * 0.62, Color(COLOR_CORE, COLOR_CORE.a * fade), EDGE_STEPS)
 	# Swirl arms spiralling into the core.
 	for arm: int in SWIRL_ARMS:
 		var start: float = _swirl + TAU * float(arm) / float(SWIRL_ARMS)
-		draw_arc(Vector2.ZERO, r * 0.82, start, start + PI * 0.55, 12,
-				Color(COLOR_RIM, 0.8 * fade), 3.0, true)
-		draw_arc(Vector2.ZERO, r * 0.45, start + PI * 0.3, start + PI * 0.8, 10,
-				Color(COLOR_RIM, 0.55 * fade), 2.0, true)
+		batch.arc(Vector2.ZERO, flat * r * 0.82, start, start + PI * 0.55, 12, Color(COLOR_RIM, 0.8 * fade), 2.2)
+		batch.arc(Vector2.ZERO, flat * r * 0.45, start + PI * 0.3, start + PI * 0.8, 10, Color(COLOR_RIM, 0.55 * fade), 1.5)
 	var rim := COLOR_RIM.lerp(Color.WHITE, _pulse * 0.6)
-	draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(rim, fade), 3.0 + 3.0 * _pulse, true)
-	draw_set_transform(Vector2.ZERO)
+	batch.arc(Vector2.ZERO, flat * r, 0.0, TAU, EDGE_STEPS, Color(rim, fade), 2.2 + 2.2 * _pulse)
+	batch.flush(self)

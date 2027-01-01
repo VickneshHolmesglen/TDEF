@@ -23,9 +23,24 @@ animals.
   and not adopted: hills, which change range and price, almost vanish, and it is not
   cheaper.
 
+**Slice 2 (2027-01-01)**
+- **Painted props**: rocks, debris, rubble, columns, spires, campfire kit and loose props
+  (`MERGED_PROP_NAMES`) become one mesh per surface texture, colours baked per vertex.
+- **Build palette** (`BuildTileMarks`): faces, role badges, trap pictures, prices and NEW
+  tags of all tiles are drawn kind by kind, four draws together.
+- **HUD text**: no theme shadow (`MissionHud.make_theme()`). It doubled the cost of every
+  label and kept neighbours from sharing a draw; on dark cards it did not show.
+- Spawn portals, tower badges and route arrows use `ShapeBatch` (new: `polyline`, `arc`).
+
 ## Consequences
-- The same scene now takes about 530 draws while planning and 380 in combat. **Still over
-  the budget of 200**; most of the rest is 2D interface and effects, and shadows.
+- After slice 1 The Gap with 12 towers took about 530 draws while planning and 330-380 in
+  the first wave; after slice 2 about 175 and 155. **The river maps are still over the
+  budget of 200**: 225-240 planning, 257-283 in the first wave. About 40 of those are the
+  water's mirror view, the rest mostly 2D effects. Late waves were not measured.
+- Merging the props adds about 57 ms to loading a mission.
+- A prop that moves or hides after the build must not be in `MERGED_PROP_NAMES`, nor be an
+  unnamed painted mesh.
+- A new build tile must be registered with `BuildTileMarks.set_tile()`.
 - Never call mesh or texture reads from worker threads: concurrent reads returned nothing
   or hung.
 - Tests must call `TowerMeshMerger.finish_pending()` before looking at merged meshes.

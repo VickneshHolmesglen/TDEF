@@ -39,6 +39,9 @@ const PAINTED_PROP_SHADER: Shader = preload("res://src/shaders/painted_prop.gdsh
 ## skip the inverse-transpose normal fix a MeshInstance3D gets, which visibly
 ## changes their triplanar texture blend and lighting (live-checked 2026-12-05).
 const BATCHED_PROP_NAMES: Array[String] = ["Rock", "Debris", "BankStone", "Rubble"]
+## Named props _merge_painted_props() also takes: nothing moves or hides them after the
+## build. It works normals out per vertex, so stretched ones are safe here.
+const MERGED_PROP_NAMES: Array[String] = ["Rock", "Debris", "BankStone", "Rubble", "Column", "Spire", "Campfire"]
 ## The painted look wants clarity: lighter haze and a gentler miniature blur.
 const PAINTED_HAZE_SCALE: float = 0.35
 const PAINTED_TILT_SHIFT_SCALE: float = 0.5
@@ -191,8 +194,8 @@ func build(cols: int, rows: int, cell_size: float, cells: Dictionary) -> void:
 		_build_motes()
 	_build_weather()
 	# Last, once every material is final: one draw per kit model and skin.
+	_merge_painted_props()
 	_batch_kit_props()
-	_merge_loose_props()
 
 
 ## The 2D gameplay layer's light for this mission (ADR-0042 unit pass): a
@@ -1328,35 +1331,44 @@ func _merged_mesh(root: Node3D) -> ArrayMesh:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
+	var read: Dictionary[String, Array] = {}  # many props share a model; reading one is slow
 	for child: Node in root.get_children():
 		var mi := child as MeshInstance3D
-		var mat := mi.material_override as ShaderMaterial if mi != null else null
-		if mat == null or mat.shader != PAINTED_PROP_SHADER or mi.mesh == null:
+		if mi == null or mi.mesh == null:
 			continue
-		var top: Color = (mat.get_shader_parameter(&"top_color") as Color).srgb_to_linear()
-		var bottom: Color = (mat.get_shader_parameter(&"bottom_color") as Color).srgb_to_linear()
-		var g_bottom: float = mat.get_shader_parameter(&"grad_bottom")
-		var g_height: float = mat.get_shader_parameter(&"grad_height")
-		var over_world: bool = mat.get_shader_parameter(&"world_gradient") == true
 		var xf: Transform3D = mi.transform
 		var n_basis: Basis = xf.basis.inverse().transposed()
-		var arrays: Array = mi.mesh.surface_get_arrays(0)
-		var part_verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var part_normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		var offset: int = verts.size()
-		for i in part_verts.size():
-			var v: Vector3 = part_verts[i]
-			verts.append(xf * v)
-			normals.append((n_basis * part_normals[i]).normalized())
-			var y: float = (xf.basis * v).y if over_world else v.y
-			colors.append(bottom.lerp(top, clampf((y - g_bottom) / g_height, 0.0, 1.0)))
-		var part_indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-		if part_indices.is_empty():
+		for surface: int in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(surface) as ShaderMaterial
+			if mat == null or mat.shader != PAINTED_PROP_SHADER:
+				continue
+			var top: Color = (mat.get_shader_parameter(&"top_color") as Color).srgb_to_linear()
+			var bottom: Color = (mat.get_shader_parameter(&"bottom_color") as Color).srgb_to_linear()
+			var g_bottom: float = mat.get_shader_parameter(&"grad_bottom")
+			var g_height: float = mat.get_shader_parameter(&"grad_height")
+			var over_world: bool = mat.get_shader_parameter(&"world_gradient") == true
+			var source: String = "%d|%d" % [mi.mesh.get_instance_id(), surface]
+			if not read.has(source):
+				read[source] = mi.mesh.surface_get_arrays(surface)
+			var arrays: Array = read[source]
+			var part_verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var part_colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+			var part_normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var offset: int = verts.size()
 			for i in part_verts.size():
-				indices.append(offset + i)
-		else:
-			for i: int in part_indices:
-				indices.append(offset + i)
+				var v: Vector3 = part_verts[i]
+				verts.append(xf * v)
+				normals.append((n_basis * part_normals[i]).normalized())
+				var y: float = (xf.basis * v).y if over_world else v.y
+				var painted: Color = bottom.lerp(top, clampf((y - g_bottom) / g_height, 0.0, 1.0))
+				colors.append(painted if part_colors.is_empty() else painted * part_colors[i])
+			var part_indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			if part_indices.is_empty():
+				for i in part_verts.size():
+					indices.append(offset + i)
+			else:
+				for i: int in part_indices:
+					indices.append(offset + i)
 	root.free()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -2359,24 +2371,25 @@ func _batch_kit_props() -> void:
 			m.queue_free()
 
 
-## Merges the unnamed painted boxes (fence rails, pillar feet, props of the build
-## passes) into one mesh per surface texture. Each vertex takes the colour its own
-## material gave it, so nothing changes on screen.
-func _merge_loose_props() -> void:
+## Merges every still, painted prop (rocks, debris, rubble, columns, spires, fence rails,
+## props of the build passes) into one mesh per surface texture: one draw, and one more in
+## the shadow map, however many there are. Each vertex takes the colour its own material
+## gave it, so nothing changes on screen.
+func _merge_painted_props() -> void:
 	if not _painted():
 		return
 	var groups: Dictionary[String, Array] = {}
 	for child: Node in get_children():
 		var mi := child as MeshInstance3D
-		if mi == null or not String(mi.name).begins_with("@") or mi.mesh == null or mi.mesh.get_surface_count() != 1 \
-				or mi.get_child_count() > 0 or not mi.visible or mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+		if mi == null or mi.mesh == null or mi.mesh.get_surface_count() == 0 or mi.get_child_count() > 0 \
+				or not mi.visible or mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
 			continue
-		var mat := mi.material_override as ShaderMaterial
-		if mat == null or mat.shader != PAINTED_PROP_SHADER or mat.next_pass != null:
+		var base_name: String = String(mi.name).trim_prefix("@").get_slice("@", 0).rstrip("0123456789")
+		if not String(mi.name).begins_with("@") and not MERGED_PROP_NAMES.has(base_name):
 			continue
-		var surface := mat.get_shader_parameter(&"surface") as Texture2D
-		var key: String = "%s|%s|%s" % [surface.resource_path if surface != null else "",
-				mat.get_shader_parameter(&"relief"), mat.get_shader_parameter(&"surface_px")]
+		var key: String = _painted_key(mi)
+		if key == "":
+			continue
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append(mi)
@@ -2384,7 +2397,7 @@ func _merge_loose_props() -> void:
 		var members: Array = groups[key]
 		if members.size() < 2:
 			continue
-		var mat := (members[0] as MeshInstance3D).material_override.duplicate() as ShaderMaterial
+		var mat := (members[0] as MeshInstance3D).get_active_material(0).duplicate() as ShaderMaterial
 		mat.set_shader_parameter(&"top_color", Color.WHITE)
 		mat.set_shader_parameter(&"bottom_color", Color.WHITE)
 		var bundle := Node3D.new()
@@ -2396,7 +2409,24 @@ func _merge_loose_props() -> void:
 		merged.mesh = _merged_mesh(bundle)
 		merged.material_override = mat
 		_own(merged)
-		merged.name = "LooseProps"
+		merged.name = "PaintedProps"
+
+
+## What _merge_painted_props() may merge `mi` with: props of equal key share every
+## setting except their colours. "" = leave it alone.
+func _painted_key(mi: MeshInstance3D) -> String:
+	var key: String = ""
+	for i: int in mi.mesh.get_surface_count():
+		var mat := mi.get_active_material(i) as ShaderMaterial
+		if mat == null or mat.shader != PAINTED_PROP_SHADER or mat.next_pass != null:
+			return ""
+		var surface := mat.get_shader_parameter(&"surface") as Texture2D
+		var own: String = "%s|%s|%s" % [surface.resource_path if surface != null else "",
+				mat.get_shader_parameter(&"relief"), mat.get_shader_parameter(&"surface_px")]
+		if key != "" and own != key:
+			return ""
+		key = own
+	return key
 
 
 func _own(node: VisualInstance3D) -> void:

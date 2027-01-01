@@ -1120,16 +1120,18 @@ func _ensure_badge_overlay() -> Node2D:
 ## Both used to draw in _draw(), under the sprite; the perk badge moved here
 ## 2026-11-04 when the chevrons showed that layer was hidden.
 func _draw_badge_overlay() -> void:
+	var batch := ShapeBatch.new()
 	if _has_perk_badge:
 		var badge_pos := Vector2(TARGET_DISPLAY_HEIGHT * 0.35, -TARGET_DISPLAY_HEIGHT * 0.45)
-		_rank_badge.draw_circle(badge_pos, PERK_BADGE_RADIUS, PERK_BADGE_COLOR)
-		_rank_badge.draw_arc(badge_pos, PERK_BADGE_RADIUS, 0.0, TAU, 24, Color(0.95, 0.95, 0.9), 1.5, true)
+		batch.circle(badge_pos, PERK_BADGE_RADIUS, PERK_BADGE_COLOR)
+		batch.arc(badge_pos, Vector2.ONE * PERK_BADGE_RADIUS, 0.0, TAU, 24, Color(0.95, 0.95, 0.9), 1.5)
 	for i: int in _rank:
 		var y: float = RANK_CHEVRON_BASE_Y - float(i) * RANK_CHEVRON_SPACING
 		var w: float = RANK_CHEVRON_HALF_WIDTH
 		var points := PackedVector2Array([Vector2(-w, y - w * 0.6), Vector2(0.0, y), Vector2(w, y - w * 0.6)])
-		_rank_badge.draw_polyline(points, RANK_CHEVRON_OUTLINE, RANK_CHEVRON_WIDTH + 2.0, true)
-		_rank_badge.draw_polyline(points, RANK_CHEVRON_COLOR, RANK_CHEVRON_WIDTH, true)
+		batch.polyline(points, RANK_CHEVRON_OUTLINE, RANK_CHEVRON_WIDTH + 2.0)
+		batch.polyline(points, RANK_CHEVRON_COLOR, RANK_CHEVRON_WIDTH)
+	batch.flush(_rank_badge)
 
 
 ## Draws the element-tint identity ring and the TARGETING weapon-slot glow, in

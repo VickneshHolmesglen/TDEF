@@ -254,7 +254,17 @@ var _effect_signature: String = ""
 var _last_known_routes: Array = []
 
 
+## The HUD's labels sit on dark cards or carry an outline, so the project theme's 1 px
+## text shadow does not show there. Without it a label costs half the draw calls, and
+## neighbours can share one (ADR-0050, slice 2).
+static func make_theme() -> Theme:
+	var hud_theme := Theme.new()
+	hud_theme.set_color(&"font_shadow_color", &"Label", Color(0, 0, 0, 0))
+	return hud_theme
+
+
 func _ready() -> void:
+	($CombatCluster as Control).theme = make_theme()
 	_build_side_panels()
 	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
 	GEventBus.monster_spawned.connect(_on_monster_spawned)

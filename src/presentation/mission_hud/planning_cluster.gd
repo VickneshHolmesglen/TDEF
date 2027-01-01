@@ -91,15 +91,10 @@ const TILE_ICON_MARGIN: float = 4.0
 ## against the busy rock-textured mission backdrop -- explicit near-opaque
 ## styleboxes per button state make the tile face read clearly regardless
 ## of what's rendered behind it.
-const NEW_TAG_COLOR: Color = Color(1.0, 0.85, 0.35)
-const TILE_BG_NORMAL: Color = Color(0.13, 0.14, 0.17, 0.96)
 const TILE_BG_HOVER: Color = Color(0.20, 0.22, 0.27, 0.98)
 const TILE_BG_PRESSED: Color = Color(0.09, 0.10, 0.12, 0.98)
-const TILE_BG_DISABLED: Color = Color(0.13, 0.14, 0.17, 0.7)
 const TILE_PRICE_COLOR: Color = Color(1.0, 0.86, 0.5)
 const TILE_PRICE_SHORT_COLOR: Color = Color(1.0, 0.5, 0.42)  ## the purse can't cover it
-## Matches the default theme's dimming of a disabled Button's icon.
-const TRAP_FACE_DISABLED: Color = Color(1.0, 1.0, 1.0, 0.4)
 ## Grid Placement Cursor (design/ux/interaction-patterns.md's own pattern) --
 ## a single footprint-sized rect that follows the mouse while a blueprint is
 ## selected, colored by TowerSystem.get_placement_preview()'s own validity
@@ -141,6 +136,8 @@ var _hover_cost: int = -1
 var _build_buttons: Dictionary[StringName, Button] = {}
 ## Path traps (2026-12-13): trap kind -> its build tile, after the towers.
 var _trap_buttons: Dictionary[StringName, Button] = {}
+## Prices, role badges and trap pictures of every tile, in one node.
+var _tile_marks := BuildTileMarks.new()
 ## One still 3D render per modelled blueprint (_tower_icon()), shared by its
 ## build tile and the placement ghost.
 var _tower_views: Dictionary[StringName, TowerViewport3D] = {}
@@ -293,8 +290,12 @@ func _ready() -> void:
 	_cover_cell_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_placement_cursor.get_parent().add_child(_cover_cell_host)
 	_placement_cursor.get_parent().move_child(_cover_cell_host, _placement_cursor.get_index())
+	theme = MissionHud.make_theme()
+	_build_list.add_child(_tile_marks.faces)  # before the tiles, so they draw over it
 	_build_tower_list()
 	_build_trap_tiles()
+	_build_list.add_child(_tile_marks)  # after the tiles, so it draws over them
+	_build_list.sort_children.connect(_tile_marks.refresh)
 	# TextureRect's default expand_mode (EXPAND_KEEP_SIZE) makes its minimum
 	# size equal the texture's native resolution, and Control.set_size()
 	# clamps up to minimum size -- without this, _update_placement_preview_
@@ -501,6 +502,7 @@ static var _dash_texture_cache: ImageTexture = null
 ## Children of the line, so the overlay host still holds one node per route.
 func _add_route_chevrons(line: Line2D, cell_px: float) -> void:
 	var half: float = cell_px * 0.13
+	var shapes: Array[PackedVector2Array] = []
 	for i: int in range(1, line.get_point_count(), ROUTE_CHEVRON_EVERY):
 		var from: Vector2 = line.get_point_position(i - 1)
 		var to: Vector2 = line.get_point_position(i)
@@ -509,16 +511,19 @@ func _add_route_chevrons(line: Line2D, cell_px: float) -> void:
 		var dir: Vector2 = (to - from).normalized()
 		var side: Vector2 = dir.orthogonal()
 		var tip: Vector2 = (from + to) * 0.5 + dir * half
-		var chevron := Polygon2D.new()
-		chevron.color = ROUTE_CHEVRON_COLOR
-		chevron.antialiased = true
-		chevron.polygon = PackedVector2Array([
+		shapes.append(PackedVector2Array([
 			tip,
 			tip - dir * half * 1.6 + side * half * 1.2,
 			tip - dir * half * 1.0,
 			tip - dir * half * 1.6 - side * half * 1.2,
-		])
-		line.add_child(chevron)
+		]))
+	var chevrons := Node2D.new()
+	chevrons.draw.connect(func() -> void:
+		var batch := ShapeBatch.new()
+		for shape: PackedVector2Array in shapes:
+			batch.polygon(shape, ROUTE_CHEVRON_COLOR)
+		batch.flush(chevrons))
+	line.add_child(chevrons)
 
 
 ## Story 007 (Rules 11f-11i, PC-5 composition half): dispatches to the full
@@ -747,7 +752,7 @@ func set_pre_wave_interactivity(is_pre_wave: bool) -> void:
 		for button: Button in _build_buttons.values():
 			button.disabled = true
 		for button: Button in _trap_buttons.values():
-			_set_trap_disabled(button, true)
+			button.disabled = true
 	else:
 		_refresh_affordability()
 
@@ -1083,57 +1088,16 @@ func _build_tower_list() -> void:
 		button.set_meta(ButtonFeedbackBinder.META_KEY, ButtonFeedbackBinder.KIND_NONE)
 		button.pressed.connect(_on_tower_button_pressed.bind(blueprint_id))
 		button.focus_entered.connect(_on_tile_focused.bind(_show_tower_stats.bind(blueprint_id)))
-		if is_new.call(blueprint_id):
-			button.add_child(_new_tag())
-		var badge: BuildTileBadge = BuildTileBadge.make(BuildTileBadge.role_of(data))
-		badge.position = Vector2(TILE_SIZE.x - badge.size.x - 1.0, 1.0)
-		button.add_child(badge)
-		button.add_child(_price_tag(data.placement_cost))
+		_tile_marks.set_tile(button, {role = BuildTileBadge.role_of(data), price = "%dg" % data.placement_cost,
+				new_tag = tr("BUILD_TILE_NEW") if is_new.call(blueprint_id) else ""})
 		_build_list.add_child(button)
 		_build_buttons[blueprint_id] = button
 	_refresh_affordability()
 
 
-## "NEW" in the corner of a boss tower's tile until the player has built one.
-func _new_tag() -> Label:
-	var tag: Label = _tile_tag("NewTag", tr("BUILD_TILE_NEW"), NEW_TAG_COLOR)
-	tag.position = Vector2(3.0, -2.0)
-	return tag
-
-
-## What the tile costs on flat ground, along its bottom edge.
-func _price_tag(cost: int) -> Label:
-	var tag: Label = _tile_tag("PriceTag", "%dg" % cost, TILE_PRICE_COLOR)
-	tag.add_theme_font_size_override("font_size", 13)
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	tag.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	tag.offset_right = -3.0
-	return tag
-
-
-## Small outlined text drawn over a tile's icon.
-func _tile_tag(tag_name: String, text: String, color: Color) -> Label:
-	var tag := Label.new()
-	tag.name = tag_name
-	tag.text = text
-	tag.add_theme_font_size_override("font_size", 11)
-	tag.add_theme_color_override("font_color", color)
-	tag.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.03))
-	tag.add_theme_constant_override("outline_size", 5)
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return tag
-
-
-func _set_trap_disabled(button: Button, disabled: bool) -> void:
-	button.disabled = disabled
-	(button.get_node(^"TrapFace") as Control).modulate = TRAP_FACE_DISABLED if disabled else Color.WHITE
-
-
 ## Red price = not enough gold. PRE_WAVE also disables tiles, but leaves the price alone.
-static func _tint_price(button: Button, affordable: bool) -> void:
-	(button.get_node(^"PriceTag") as Label).add_theme_color_override("font_color",
-			TILE_PRICE_COLOR if affordable else TILE_PRICE_SHORT_COLOR)
+func _tint_price(button: Button, affordable: bool) -> void:
+	_tile_marks.set_price_color(button, TILE_PRICE_COLOR if affordable else TILE_PRICE_SHORT_COLOR)
 
 
 ## Path traps (2026-12-13): one tile per trap kind after the tower tiles, in
@@ -1152,13 +1116,7 @@ func _build_trap_tiles() -> void:
 		button.toggle_mode = true
 		button.button_group = _build_button_group
 		button.set_meta(ButtonFeedbackBinder.META_KEY, ButtonFeedbackBinder.KIND_NONE)
-		var face := Control.new()
-		face.name = "TrapFace"
-		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		face.draw.connect(_draw_trap_face.bind(face, res.effect))
-		button.add_child(face)
-		button.add_child(_price_tag(res.cost))
+		_tile_marks.set_tile(button, {trap = res.effect, price = "%dg" % res.cost})
 		button.pressed.connect(_on_trap_button_pressed.bind(kind))
 		button.focus_entered.connect(_on_tile_focused.bind(_show_trap_stats.bind(kind)))
 		_build_list.add_child(button)
@@ -1168,60 +1126,7 @@ func _build_trap_tiles() -> void:
 
 ## A trap tile face per effect: spikes (a plate with three raised spikes),
 ## tar (a black pool with a bubble) or snare (open toothed jaws).
-func _draw_trap_face(face: Control, effect: String = "spikes") -> void:
-	var c: Vector2 = face.size * 0.5 + Vector2(0.0, 6.0)
-	if effect == "tar":
-		var pool := PackedVector2Array()
-		for k: int in 18:
-			var a: float = TAU * float(k) / 18.0
-			pool.append(c + Vector2(cos(a) * 18.0, sin(a) * 9.0) * (1.0 + 0.07 * sin(float(k) * 2.3)))
-		face.draw_colored_polygon(pool, PathTrapVisual.COLOR_TAR_RIM)
-		var inner := PackedVector2Array()
-		for p: Vector2 in pool:
-			inner.append(c + (p - c) * 0.82)
-		face.draw_colored_polygon(inner, PathTrapVisual.COLOR_TAR)
-		pool.append(pool[0])
-		face.draw_polyline(pool, PathTrapVisual.COLOR_OUTLINE, 1.5)
-		face.draw_arc(c + Vector2(4.0, -3.0), 5.0, PI, TAU, 8, PathTrapVisual.COLOR_TAR_SHEEN, 1.5)
-		face.draw_line(c + Vector2(-11.0, -1.0), c + Vector2(-4.0, -3.0), PathTrapVisual.COLOR_TAR_SHEEN, 1.5)
-		return
-	if effect == "barricade":
-		# Four sharpened stakes on a cross beam.
-		for k: int in 4:
-			var base: Vector2 = c + Vector2(-15.0 + 10.0 * float(k), 8.0)
-			var h: float = 26.0 - float(k % 2) * 4.0
-			var stake := PackedVector2Array([base + Vector2(-3.5, 0.0), base + Vector2(-3.5, -h + 6.0),
-					base + Vector2(0.0, -h), base + Vector2(3.5, -h + 6.0), base + Vector2(3.5, 0.0)])
-			face.draw_colored_polygon(stake, PathTrapVisual.COLOR_WOOD_LIGHT if k % 2 == 0 else PathTrapVisual.COLOR_WOOD)
-			stake.append(stake[0])
-			face.draw_polyline(stake, PathTrapVisual.COLOR_OUTLINE, 1.2)
-		face.draw_line(c + Vector2(-19.0, -4.0), c + Vector2(19.0, -4.0), PathTrapVisual.COLOR_OUTLINE, 5.0)
-		face.draw_line(c + Vector2(-19.0, -4.0), c + Vector2(19.0, -4.0), PathTrapVisual.COLOR_ROPE, 2.5)
-		return
-	if effect == "snare":
-		face.draw_line(c + Vector2(-20.0, 0.0), c + Vector2(20.0, 0.0), PathTrapVisual.COLOR_OUTLINE, 4.0)
-		face.draw_line(c + Vector2(-20.0, 0.0), c + Vector2(20.0, 0.0), PathTrapVisual.COLOR_IRON, 2.0)
-		for side: float in [-1.0, 1.0]:
-			var pts := PackedVector2Array()
-			for k: int in 13:
-				var a: float = PI * float(k) / 12.0
-				var p: Vector2 = c + Vector2(-cos(a) * 15.0, side * sin(a) * 8.0)
-				pts.append(p)
-				if k % 2 == 1:
-					face.draw_line(p, p + (c - p).normalized() * 3.5, PathTrapVisual.COLOR_STEEL, 1.5)
-			face.draw_polyline(pts, PathTrapVisual.COLOR_OUTLINE, 3.5)
-			face.draw_polyline(pts, PathTrapVisual.COLOR_STEEL, 2.0)
-		return
-	var plate := PackedVector2Array([c + Vector2(-15, -5), c + Vector2(15, -5), c + Vector2(17, 5), c + Vector2(-17, 5)])
-	face.draw_colored_polygon(plate, PathTrapVisual.COLOR_WOOD)
-	plate.append(plate[0])
-	face.draw_polyline(plate, PathTrapVisual.COLOR_OUTLINE, 1.5)
-	for x: float in [-9.0, 0.0, 9.0]:
-		var base: Vector2 = c + Vector2(x, 0.0)
-		var tip: Vector2 = base + Vector2(0.0, -16.0)
-		face.draw_colored_polygon(PackedVector2Array([base + Vector2(-3.5, 0), tip, base]), PathTrapVisual.COLOR_STEEL)
-		face.draw_colored_polygon(PackedVector2Array([base, tip, base + Vector2(3.5, 0)]), PathTrapVisual.COLOR_STEEL_DARK)
-		face.draw_polyline(PackedVector2Array([base + Vector2(-3.5, 0), tip, base + Vector2(3.5, 0)]), PathTrapVisual.COLOR_OUTLINE, 1.0)
+
 
 
 ## Gives a build tile focus (gamepad): `preferred` (a blueprint id or trap kind) when it
@@ -1287,17 +1192,15 @@ func _on_trap_selected(kind: StringName) -> void:
 ## comment) so each tile reads clearly against the busy rock-textured
 ## mission backdrop instead of blending into it under the default theme.
 func _apply_tile_style(button: Button) -> void:
-	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+	for state: StringName in [&"normal", &"disabled"]:  # BuildTileMarks draws these faces
+		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	for state: StringName in [&"hover", &"pressed"]:
 		var style := StyleBoxFlat.new()
 		match state:
 			&"hover":
 				style.bg_color = TILE_BG_HOVER
 			&"pressed":
 				style.bg_color = TILE_BG_PRESSED
-			&"disabled":
-				style.bg_color = TILE_BG_DISABLED
-			_:
-				style.bg_color = TILE_BG_NORMAL
 		style.corner_radius_top_left = 4
 		style.corner_radius_top_right = 4
 		style.corner_radius_bottom_left = 4
@@ -1433,8 +1336,11 @@ func _on_tower_placed(_payload: TowerPlacedEvent) -> void:
 	button.pivot_offset = button.size * 0.5
 	button.scale = Vector2.ONE
 	_placement_pulse_tween = create_tween()
-	_placement_pulse_tween.tween_property(button, "scale", Vector2.ONE * PLACEMENT_PULSE_SCALE, PLACEMENT_PULSE_DURATION * 0.5)
-	_placement_pulse_tween.tween_property(button, "scale", Vector2.ONE, PLACEMENT_PULSE_DURATION * 0.5)
+	var pulse: Callable = func(amount: float) -> void:
+		button.scale = Vector2.ONE * amount
+		_tile_marks.refresh()
+	_placement_pulse_tween.tween_method(pulse, 1.0, PLACEMENT_PULSE_SCALE, PLACEMENT_PULSE_DURATION * 0.5)
+	_placement_pulse_tween.tween_method(pulse, PLACEMENT_PULSE_SCALE, 1.0, PLACEMENT_PULSE_DURATION * 0.5)
 
 
 ## Re-checks every row's affordability whenever gold changes (SCOUT/
@@ -1464,7 +1370,7 @@ func _refresh_affordability() -> void:
 	var traps: Dictionary[StringName, TrapResource] = PathTraps.catalog()
 	for kind: StringName in _trap_buttons:
 		var affordable: bool = GMissionEconomy.can_afford(traps[kind].cost)
-		_set_trap_disabled(_trap_buttons[kind], not affordable)
+		_trap_buttons[kind].disabled = not affordable
 		_tint_price(_trap_buttons[kind], affordable)
 
 

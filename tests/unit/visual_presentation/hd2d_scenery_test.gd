@@ -116,19 +116,15 @@ func test_kit_props_are_batched_into_multimeshes() -> void:
 	# Assert: no loose kit prop nodes are left...
 	for n: Node in _scenery.find_children("*", "MeshInstance3D", false, false):
 		var base: String = String(n.name).trim_prefix("@").get_slice("@", 0).rstrip("0123456789")
-		var is_kit: bool = (n as MeshInstance3D).material_override == null
-		assert_bool(is_kit and Hd2dScenery.BATCHED_PROP_NAMES.has(base)).override_failure_message("unbatched kit prop %s" % n.name).is_false()
-	# ...and each batch carries its props' materials on its own mesh.
-	var batches: Array[Node] = _scenery.find_children("*Batch*", "MultiMeshInstance3D", false, false)
-	assert_int(batches.size()).is_greater(0)
-	var instances: int = 0
-	for n: Node in batches:
-		var mm: MultiMesh = (n as MultiMeshInstance3D).multimesh
-		instances += mm.instance_count
-		for i in mm.mesh.get_surface_count():
-			assert_object(mm.mesh.surface_get_material(i)).is_not_null()
-	assert_int(instances).is_greater(batches.size())
-	# Ruin rubble is batched too; stretched spires and columns stay separate
-	# (MultiMesh would skew their normals).
-	assert_int(_scenery.find_children("RubbleBatch*", "MultiMeshInstance3D", false, false).size()).is_greater(0)
-	assert_int(_scenery.find_children("Spire*", "MeshInstance3D", false, false).size()).is_greater(0)
+		assert_bool(Hd2dScenery.MERGED_PROP_NAMES.has(base)).override_failure_message("unmerged prop %s" % n.name).is_false()
+	assert_array(_scenery.find_children("*Batch*", "MultiMeshInstance3D", false, false)).is_empty()
+	# ...they share one mesh per surface texture, colours baked into its vertices.
+	var merged: Array[Node] = _scenery.find_children("PaintedProps*", "MeshInstance3D", false, false)
+	assert_int(merged.size()).is_between(1, 4)
+	for n: Node in merged:
+		var mi := n as MeshInstance3D
+		assert_int(mi.mesh.get_surface_count()).is_equal(1)
+		assert_object(mi.get_active_material(0)).is_not_null()
+		var colors: PackedColorArray = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		assert_int(colors.size()).is_greater(0)
+		assert_bool(colors.has(Color.WHITE)).is_false()
