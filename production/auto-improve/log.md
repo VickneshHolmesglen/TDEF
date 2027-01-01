@@ -1646,3 +1646,13 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves and settings match the backup. Driver deleted.
 - Commit: c9956580
 - Follow-ups: Roadmap: slices 2 to 4 (a dared wave that looks it, bigger dares for an Epic boon, dares in the Records). Found: balance, no sound when accepting with J, no tip for the first dare, and a pile of loot messages briefly covers the card.
+
+## 2027-01-02 06:36 done — A dared wave looks dared
+- Item: Roadmap, "Wave dares", slice 2 of 4. The only open Queue item, Hero respawn, is `needs-user`.
+- Change: each of the six dares has its own colour. Accept one and the spawn portals open at once in that colour, wider and with more sparks; take it back and they close. Every monster of the dared wave has a glowing edge in the same colour, and so have the dare's name on its card and the line on the status card. Files: wave_dares.gd, monster_manager.gd, spawn_portal.gd, monster_instance.gd, unit_model_3d.gd, dared_body.gdshader (new), dare_card.gd, dare_line.gd, the wave dares spec.
+- Design calls: the glow stays after a leak, because the dare's rule does too. Bosses and raised monsters wear it as well. Reduce Motion holds the glow still. The dares' rules and prizes are unchanged.
+- Proof: import pass run. 3 new test cases; one checks that every monster model can wear the glow. Six affected test folders (1,211 cases): 0 failures, one leftover-node warning. Live and muted in a real window on The Gap: a driver offered and accepted a dare before wave 1, and the wave came out in its colour. All six colours were viewed on a goblin, a brute and a Shardback. My first version looked like neon wire and hid the monsters' paint, so I toned it down. Stealth fading and the white hit flash still work on top, and a scene with six glowing brutes took 131 draw calls with and without the glow. No script errors, only known texture-path warnings and the resource note at exit.
+- Not checked: night and snow maps, a boss and a crowded late wave were not seen live in the glow, nor the taking back of a dare or Reduce Motion. The colour-blind mode does not change these colours; the dare's name is always written out.
+- Real saves: my first live run used your real profile by mistake, because the switch to the test folder did not take. Nothing was written: saves and settings are identical to the backup made just before. Later runs used the test folder. Driver deleted.
+- Commit: 2404dbfa
+- Follow-ups: Roadmap: slices 3 and 4 (bigger dares for an Epic boon, dares in the Records).
