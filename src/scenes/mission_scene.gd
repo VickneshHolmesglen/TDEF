@@ -278,6 +278,9 @@ func _ready() -> void:
 	wave_pressure.name = "WavePressure"
 	wave_pressure.monster_manager = _monster_manager
 	_gameplay_root.add_child(wave_pressure)
+	var gate_tension := GateTension.new()
+	gate_tension.name = "GateTension"
+	_gameplay_root.add_child(gate_tension)
 	hero_feedback.set_impact(impact)
 	_gameplay_root.add_child(hero_feedback)
 	# Gridless ranges (option C, ADR-0005 amendment 2026-11-04): range, splash,

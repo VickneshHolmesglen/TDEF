@@ -94,6 +94,18 @@ signal wave_countdown_warning(seconds_remaining: int)
 ## Emitted by WavePressure. Key subscribers: Audio (battle music layers).
 signal wave_pressure_changed(pressure: float)
 
+## How close the weakest gate, or the caravan, is to breaking: 0 while it holds,
+## 0.5 when it starts to fail, 1 when nothing is left. 0 when the mission closes.
+## Emitted by GateTension. Key subscribers: Audio (dread layer of the battle music).
+signal gate_tension_changed(tension: float)
+
+## `gate` is close to breaking, once per gate and mission. TwoGates.NO_GATE when the
+## map has only one. Emitted by GateTension. Key subscribers: WaveCallout, audio.
+signal gate_failing(gate: Vector2i)
+
+## The same for the caravan of an escort mission.
+signal caravan_failing()
+
 ## Every second during Scout Phase and Intermission.
 ## Key subscribers: Mission HUD.
 signal phase_timer_tick(phase: String, seconds_remaining: float)

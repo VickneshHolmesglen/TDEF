@@ -1,4 +1,4 @@
-"""Synthesizes the two layers that join the battle music as a wave gets dangerous.
+"""Synthesizes the three layers that join the battle music as a wave gets dangerous.
 
 Built 2026-12-30 by the auto-improve agent (backlog "Music that layers up with
 wave pressure"). Pure numpy/scipy synthesis, no samples:
@@ -6,11 +6,13 @@ wave pressure"). Pure numpy/scipy synthesis, no samples:
 - urgent_drums.ogg: low war drums in a 3-3-2 pulse, with a lighter hand drum.
 - urgent_fury.ogg: rolling toms, a snare on the half-time beat, low strings
   chugging in eighths and a cymbal that swells into every eighth bar.
+- urgent_dread.ogg (2027-01-02): a heartbeat and high shivering strings, for a gate
+  that is close to breaking.
 
-Both are cut to fit assets/audio/music/urgent.ogg: same sample count, same 160
+All are cut to fit assets/audio/music/urgent.ogg: same sample count, same 160
 BPM grid, and the strings play the root of the chord found in each bar of the
 music. MusicAmbientController plays the
-three in one AudioStreamSynchronized. Run this again if urgent.ogg changes, and
+four in one AudioStreamSynchronized. Run this again if urgent.ogg changes, and
 check BPM and BEAT_OFFSET_S first.
 
 Usage (repo root): python tools/audio/synth_battle_layers.py
@@ -36,6 +38,7 @@ BEAT_OFFSET_S = -0.060 + 0.008
 # Loudness of each layer's loud part, dB below the music's own.
 DRUMS_BELOW_MUSIC_DB = 2.0
 FURY_BELOW_MUSIC_DB = 3.0
+DREAD_BELOW_MUSIC_DB = 5.0
 
 rng = np.random.default_rng(SEED)
 
@@ -182,6 +185,34 @@ def fury(samples: int, notes: list[int]) -> np.ndarray:
     return hall(loop.audio, 0.28)
 
 
+def shiver(freq: float) -> np.ndarray:
+    """A bar of high strings bowed fast and short, rubbing against a half step above."""
+    t = times(BEATS_PER_BAR * BEAT + 0.12)
+    out = np.zeros(len(t))
+    for cents, level in ((-8.0, 1.0), (7.0, 1.0), (100.0, 0.45)):
+        f = freq * 2 ** (cents / 1200)
+        wander = 2 * np.pi * np.cumsum(f * (1 + 0.003 * np.sin(2 * np.pi * rng.uniform(4.5, 6) * t))) / SR
+        for h in range(1, int(7000 / f) + 1):
+            out += level * np.sin(h * wander + rng.uniform(0, 2 * np.pi)) / h ** 1.3
+    bow = 0.45 + 0.55 * np.abs(np.sin(np.pi * t / (BEAT / 4)))  # sixteenths
+    return out * bow * np.clip(t / 0.12, 0, 1) * np.clip((t[-1] - t) / 0.12, 0, 1)
+
+
+def dread(samples: int, notes: list[int]) -> np.ndarray:
+    loop = Loop(samples)
+    lub, dub = drum(58, 1.5, 0.16, 0.06, 0.6), drum(72, 1.4, 0.10, 0.05, 0.4)
+    bows = {note: [shiver(523.25 * 2 ** (note / 12)) for _ in range(2)] for note in set(notes)}
+    for bar in range(BARS):
+        at = bar * BEATS_PER_BAR
+        for beat in (0.0, 2.0):  # 80 a minute
+            loop.hit(lub, at + beat, 1.0)
+            loop.hit(dub, at + beat + 0.75, 0.7)
+        swell = 0.10 + 0.05 * (bar % 4)  # leans in over four bars, then lets go
+        loop.hit(bows[notes[bar]][0], at, swell, -0.5)
+        loop.hit(bows[notes[bar]][1], at, swell, 0.5)
+    return hall(loop.audio, 0.3)
+
+
 def loud_part_db(x: np.ndarray) -> float:
     """RMS of the louder half of the 100 ms blocks."""
     block = SR // 10
@@ -194,6 +225,7 @@ def main() -> None:
     layers = {
         "urgent_drums": (war_drums(len(music)), DRUMS_BELOW_MUSIC_DB),
         "urgent_fury": (fury(len(music), chord_roots(music)), FURY_BELOW_MUSIC_DB),
+        "urgent_dread": (dread(len(music), chord_roots(music)), DREAD_BELOW_MUSIC_DB),
     }
     total = music.copy()
     for name, (audio, below) in layers.items():

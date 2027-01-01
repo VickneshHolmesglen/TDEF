@@ -35,7 +35,6 @@ var _queue: Array[Dictionary] = []
 var _showing: bool = false
 var _tween: Tween = null
 var _total_waves: int = 0
-var _gate_warned: bool = false
 var _terminal: bool = false
 ## Only the first breach of a mission attempt gets a callout: breaches can come
 ## several per wave, and a banner for each would drown out every other beat (the
@@ -64,7 +63,8 @@ func _ready() -> void:
 	GEventBus.wave_completed.connect(_on_wave_completed)
 	GEventBus.monster_spawned.connect(_on_monster_spawned)
 	GEventBus.monster_breached.connect(_on_monster_breached)
-	GEventBus.endless_gate_changed.connect(_on_endless_gate_changed)
+	GEventBus.gate_failing.connect(_on_gate_failing)
+	GEventBus.caravan_failing.connect(_on_caravan_failing)
 	GEventBus.endless_record_broken.connect(_on_endless_record_broken)
 	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
 	GEventBus.boss_phase_changed.connect(_on_boss_phase_changed)
@@ -77,7 +77,8 @@ func _exit_tree() -> void:
 	GEventBus.wave_completed.disconnect(_on_wave_completed)
 	GEventBus.monster_spawned.disconnect(_on_monster_spawned)
 	GEventBus.monster_breached.disconnect(_on_monster_breached)
-	GEventBus.endless_gate_changed.disconnect(_on_endless_gate_changed)
+	GEventBus.gate_failing.disconnect(_on_gate_failing)
+	GEventBus.caravan_failing.disconnect(_on_caravan_failing)
 	GEventBus.endless_record_broken.disconnect(_on_endless_record_broken)
 	GEventBus.mission_phase_changed.disconnect(_on_mission_phase_changed)
 	GEventBus.boss_phase_changed.disconnect(_on_boss_phase_changed)
@@ -270,12 +271,16 @@ func _on_wave_completed(wave_number: int, _enemies_remaining: int, _was_boss_bre
 	show_callout(tr("HUD_CALLOUT_WAVE_CLEARED"), tr("HUD_CALLOUT_FORTIFY"))
 
 
-## Warns once when the gate is close to breaking.
-func _on_endless_gate_changed(strength: int, max_strength: int) -> void:
-	if _gate_warned or _terminal or not EndlessGateLine.is_weak(strength, max_strength):
-		return
-	_gate_warned = true
-	show_callout(tr("HUD_CALLOUT_GATE_WEAK"), tr("HUD_CALLOUT_GATE_WEAK_SUBTITLE"), PHASE_ACCENT)
+## GateTension warns once per gate and mission; with two gates the subtitle says which.
+func _on_gate_failing(gate: Vector2i) -> void:
+	var subtitle: String = tr("HUD_CALLOUT_GATE_WEAK_SUBTITLE")
+	if gate != TwoGates.NO_GATE:
+		subtitle = tr("HUD_CALLOUT_GATE_WEAK_WHICH") % tr(TwoGates.name_key(gate, GGrid))
+	show_callout(tr("HUD_CALLOUT_GATE_WEAK"), subtitle, PHASE_ACCENT)
+
+
+func _on_caravan_failing() -> void:
+	show_callout(tr("HUD_CALLOUT_CARAVAN_WEAK"), tr("HUD_CALLOUT_CARAVAN_WEAK_SUBTITLE"), PHASE_ACCENT)
 
 
 func _on_endless_record_broken(_mission_id: String, waves: int) -> void:
@@ -346,7 +351,6 @@ func _on_mission_phase_changed(_previous_phase: String, new_phase: String, _time
 		"SCOUT":
 			_terminal = false
 			_breach_announced = false
-			_gate_warned = false
 			_total_waves = 0
 			_clear()
 		"MISSION_COMPLETE", "DEFEAT":

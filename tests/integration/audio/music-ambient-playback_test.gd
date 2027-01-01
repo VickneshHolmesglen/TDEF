@@ -209,6 +209,7 @@ func _start_wave_with_layers() -> void:
 	var map: MusicAmbientMap = _fixture_map()
 	map.urgent_drums = _fixture_stream()
 	map.urgent_fury = _fixture_stream()
+	map.urgent_dread = _fixture_stream()
 	_controller.set_stream_map(map)
 	_phase("SCOUT", "WAVE_ACTIVE")
 	_controller.advance_time(1.0)
@@ -274,3 +275,21 @@ func test_map_without_layers_plays_the_plain_stem() -> void:
 	GEventBus.wave_pressure_changed.emit(1.0)
 	_controller.advance_time(1.0)
 	assert_object(_controller.get_stem_player(S.URGENT).stream).is_same(map.urgent)
+
+
+func test_dread_follows_the_gate_not_the_monsters_and_only_in_a_wave() -> void:
+	_start_wave_with_layers()
+	GEventBus.wave_pressure_changed.emit(1.0)
+	_controller.advance_time(2.0)
+	assert_float(_controller.get_layer_level(2)).is_equal(0.0)
+	GEventBus.gate_tension_changed.emit(0.6)
+	_controller.advance_time(2.0)
+	assert_float(_controller.get_layer_level(2)).is_equal_approx(0.6, 0.001)
+	assert_float(_layer_db(2)).is_equal_approx(MusicAmbientController.level_to_volume_db(0.6), 0.01)
+	_phase("WAVE_ACTIVE", "INTERMISSION")
+	_controller.advance_time(0.5)
+	assert_float(_controller.get_layer_level(2)).is_equal(0.0)
+	# The gate is still weak, so the next wave brings it back.
+	_phase("INTERMISSION", "WAVE_ACTIVE")
+	_controller.advance_time(2.0)
+	assert_float(_controller.get_layer_level(2)).is_equal_approx(0.6, 0.001)

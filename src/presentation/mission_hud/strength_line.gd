@@ -10,8 +10,6 @@ extends VBoxContainer
 
 const STRONG_COLOR: Color = Color(0.55, 0.78, 0.95)
 const WEAK_COLOR: Color = Color(1.0, 0.36, 0.26)
-## At or below this share of its strength it reads as failing.
-const WEAK_SHARE: float = 0.3
 const FLASH_SECONDS: float = 0.5
 
 var _label: Label
@@ -37,19 +35,13 @@ func _init() -> void:
 	add_child(_bar)
 
 
-## True when it is close to breaking.
-## Example: is_weak(7, 25) == true
-static func is_weak(strength: int, max_strength: int) -> bool:
-	return float(strength) <= float(max_strength) * WEAK_SHARE
-
-
 ## Test/live-check accessor.
 func get_text() -> String:
 	return _label.text
 
 
 func show_strength(text: String, strength: int, max_strength: int) -> void:
-	var color: Color = WEAK_COLOR if is_weak(strength, max_strength) else STRONG_COLOR
+	var color: Color = WEAK_COLOR if GateTension.is_weak(strength, max_strength) else STRONG_COLOR
 	_label.text = text
 	_label.add_theme_color_override("font_color", color)
 	_fill.modulate_color = color

@@ -7,7 +7,7 @@ const MAP_PATH: String = "res://assets/data/audio/music_ambient_map.tres"
 const SOURCES_PATH: String = "res://assets/audio/sfx/SOURCES.md"
 const STEM_FIELDS: Array[StringName] = [
 	&"contemplative", &"measured", &"urgent", &"measured_urgent",
-	&"ambient_base_bed", &"ambient_combat_layer", &"urgent_drums", &"urgent_fury",
+	&"ambient_base_bed", &"ambient_combat_layer", &"urgent_drums", &"urgent_fury", &"urgent_dread",
 ]
 
 
@@ -21,7 +21,7 @@ func test_real_map_has_every_slot_filled_with_loopable_length_streams() -> void:
 		assert_float(stream.get_length()).override_failure_message("%s is under 8 s" % field).is_greater_equal(8.0)
 
 
-## The stems and ambient beds are CC0 recordings; only the two battle layers are synthesized.
+## The stems and ambient beds are CC0 recordings; only the three battle layers are synthesized.
 func test_sources_log_records_every_stem() -> void:
 	var sources: String = FileAccess.get_file_as_string(SOURCES_PATH)
 	for field: StringName in STEM_FIELDS:
@@ -35,6 +35,7 @@ func test_battle_layers_are_as_long_as_the_music_they_join() -> void:
 	var music: int = _played_frames(map.urgent)
 	assert_int(_played_frames(map.urgent_drums)).is_equal(music)
 	assert_int(_played_frames(map.urgent_fury)).is_equal(music)
+	assert_int(_played_frames(map.urgent_dread)).is_equal(music)
 
 
 ## Counts what is really played: urgent.ogg's own header claims 60 ms too many.

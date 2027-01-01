@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="MusicAmbientMap" load_steps=10 format=3]
+[gd_resource type="Resource" script_class="MusicAmbientMap" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://src/core/audio/music_ambient_map.gd" id="1"]
 [ext_resource type="AudioStream" path="res://assets/audio/music/contemplative.ogg" id="2"]
@@ -9,6 +9,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/ambient/ambient_combat_layer.ogg" id="7"]
 [ext_resource type="AudioStream" path="res://assets/audio/music/urgent_drums.ogg" id="8"]
 [ext_resource type="AudioStream" path="res://assets/audio/music/urgent_fury.ogg" id="9"]
+[ext_resource type="AudioStream" path="res://assets/audio/music/urgent_dread.ogg" id="10"]
 
 [resource]
 script = ExtResource("1")
@@ -17,6 +18,7 @@ measured = ExtResource("3")
 urgent = ExtResource("4")
 urgent_drums = ExtResource("8")
 urgent_fury = ExtResource("9")
+urgent_dread = ExtResource("10")
 measured_urgent = ExtResource("5")
 ambient_base_bed = ExtResource("6")
 ambient_combat_layer = ExtResource("7")
