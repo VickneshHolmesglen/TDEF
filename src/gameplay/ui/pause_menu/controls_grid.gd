@@ -18,6 +18,7 @@ const ROWS: Dictionary[String, Array] = {
 	"CONTROLS_EMOTE": [&"emote"],
 	"CONTROLS_SPEED": [&"game_speed_cycle"],
 	"CONTROLS_BUILD": [&"build"],
+	"CONTROLS_OVERCHARGE": [&"build"],
 	"CONTROLS_START_WAVE": [&"start_wave"],
 	"CONTROLS_UNDO": [&"undo_placement"],
 	"CONTROLS_PAUSE": [&"pause"],

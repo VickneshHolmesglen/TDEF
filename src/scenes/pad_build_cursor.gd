@@ -24,6 +24,8 @@ signal cancelled()
 signal hud_left()
 signal undo_pressed()
 signal ready_pressed()
+## A during a wave, when there is no cursor.
+signal wave_action_pressed()
 
 const BUILD_PHASES: Array[String] = ["SCOUT", "INTERMISSION"]
 const REPEAT_DELAY: float = 0.3
@@ -75,6 +77,11 @@ func get_cell() -> Vector2i:
 ## True while the gamepad is the last device used and building is possible.
 func wants_prompts() -> bool:
 	return _pad_in_use and _can_build()
+
+
+## True while the gamepad is the last device used and a wave is being fought.
+func is_wave_action_available() -> bool:
+	return _pad_in_use and _phase == "WAVE_ACTIVE" and bool(can_open.call())
 
 
 ## True while a HUD button, not the map, takes the gamepad's input.
@@ -134,6 +141,9 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed(&"build") and _can_build():
 			open()
 			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed(&"build") and is_wave_action_available():
+			get_viewport().set_input_as_handled()  # before a HUD button the mouse left focused
+			wave_action_pressed.emit()
 		return
 	if is_in_hud():
 		if event.is_action_pressed(&"ui_cancel"):

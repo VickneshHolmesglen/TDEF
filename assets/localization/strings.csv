@@ -199,6 +199,7 @@ CONTROLS_LANE,Open the other lane
 CONTROLS_EMOTE,Emote
 CONTROLS_SPEED,Game speed
 CONTROLS_BUILD,Build or pick a tower
+CONTROLS_OVERCHARGE,Overcharge a tower (wave)
 CONTROLS_START_WAVE,Start the wave (building)
 CONTROLS_UNDO,Undo last tower (building)
 CONTROLS_PAUSE,Pause
@@ -662,6 +663,8 @@ HUD_PAD_CANCEL,Cancel
 HUD_PAD_DONE,Done
 HUD_PAD_UNDO,Undo
 HUD_PAD_START_WAVE,Start wave
+HUD_PAD_OVERCHARGE,Overcharge (%dg)
+HUD_PAD_OVERCHARGE_WAIT,Overcharge in %ds
 HERO_EMOTE_WAVE,Hello there!
 HERO_EMOTE_SALUTE,For the Sanctuary!
 HERO_EMOTE_DANCE,La la la!

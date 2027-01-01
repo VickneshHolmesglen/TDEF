@@ -620,6 +620,27 @@ func overcharge_cooldown_remaining(tower_id: int) -> float:
 	return state.overcharge_cooldown if state != null else 0.0
 
 
+## The tower nearest `from` that can be overcharged now, else the nearest one still
+## cooling down; -1 for none. The gamepad's pick, as it has no pointer. Support towers
+## are skipped: their pulse only renews a fixed buff, so a faster one gains nothing.
+## Example: _tower_system.overcharge_target(hero.global_position)
+func overcharge_target(from: Vector2) -> int:
+	var best: int = -1
+	var best_ready: bool = false
+	var best_distance: float = INF
+	for tower_id: int in placed_towers:
+		var state: TowerMissionState = placed_towers[tower_id] as TowerMissionState
+		if state.weapon != null and state.weapon.projectile_type == "AURA":
+			continue
+		var is_ready: bool = state.overcharge_cooldown <= 0.0
+		var distance: float = state.world_position.distance_squared_to(from)
+		if best == -1 or (is_ready and not best_ready) or (is_ready == best_ready and distance < best_distance):
+			best = tower_id
+			best_ready = is_ready
+			best_distance = distance
+	return best
+
+
 ## True while `tower_id` fires at the overcharged rate.
 func is_overcharged(tower_id: int) -> bool:
 	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState

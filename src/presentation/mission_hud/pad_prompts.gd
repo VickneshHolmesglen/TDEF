@@ -41,7 +41,7 @@ func _ready() -> void:
 		boon_panel.visibility_changed.connect(_place)
 
 
-## Shows `prompts`, pairs of [button letter, text key]; an empty array hides the row.
+## Shows `prompts`, pairs of [button letter, text key or finished text]; an empty array hides the row.
 func show_prompts(prompts: Array) -> void:
 	if prompts == _shown:
 		return

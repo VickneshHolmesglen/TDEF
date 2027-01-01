@@ -175,3 +175,38 @@ func test_prompts_follow_the_step_and_hide_for_the_mouse() -> void:
 	_scene.get_viewport().push_input(click)
 	_scene._refresh_pad_prompts()
 	assert_bool(_hud._pad_prompts.visible).is_false()
+
+
+func test_a_during_a_wave_overcharges_the_nearest_ready_tower() -> void:
+	var near: Vector2i = _free_cell()
+	assert_bool(_scene._tower_system.place_tower(&"archer", near)).is_true()
+	var far: Vector2i = _free_cell()
+	assert_bool(_scene._tower_system.place_tower(&"archer", far)).is_true()
+	var near_id: int = GGrid.get_occupant(near)
+	var far_id: int = GGrid.get_occupant(far)
+	_scene._hero.global_position = GGrid.cell_to_world(near)
+	GEventBus.mission_phase_changed.emit("PRE_WAVE", "WAVE_ACTIVE", 0.0)
+	_scene._refresh_pad_target()
+	assert_object(_scene._pad_target_ring).is_null()  # no gamepad in use yet
+	_tap(JOY_BUTTON_A)
+	assert_bool(_scene._tower_system.is_overcharged(near_id)).is_true()
+	assert_bool(_scene._tower_system.is_overcharged(far_id)).is_false()
+	_scene._refresh_pad_target()
+	assert_int(_scene._pad_target_id).is_equal(far_id)
+	assert_object(_scene._pad_target_ring).is_not_null()
+	_tap(JOY_BUTTON_A)
+	assert_bool(_scene._tower_system.is_overcharged(far_id)).is_true()
+	# Both cooling: back to the nearest, and the hint counts down.
+	_scene._refresh_pad_target()
+	_scene._refresh_pad_prompts()
+	assert_int(_scene._pad_target_id).is_equal(near_id)
+	assert_str(_hud._pad_prompts.get_prompts()[0][1]).is_equal(tr("HUD_PAD_OVERCHARGE_WAIT") % 20)
+	GEventBus.mission_phase_changed.emit("WAVE_ACTIVE", "INTERMISSION", 0.0)
+	_scene._refresh_pad_target()
+	assert_int(_scene._pad_target_id).is_equal(-1)
+
+
+func test_the_gamepad_never_overcharges_a_support_tower() -> void:
+	var cell: Vector2i = _free_cell()
+	assert_bool(_scene._tower_system.place_tower(&"rally_banner", cell)).is_true()
+	assert_int(_scene._tower_system.overcharge_target(GGrid.cell_to_world(cell))).is_equal(-1)

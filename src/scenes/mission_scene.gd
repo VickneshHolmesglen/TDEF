@@ -221,6 +221,9 @@ var _reach_overlay: TowerReachOverlay = null
 ## Gamepad building, and the tower or trap last built with it (focused first next time).
 var _pad_cursor: PadBuildCursor = null
 var _pad_last_choice: StringName = &""
+## The ring on the tower A would overcharge during a wave, and that tower's id.
+var _pad_target_ring: TowerSelectionRing = null
+var _pad_target_id: int = -1
 
 
 ## Half the width of a tower's body for picking it with the mouse, px.
@@ -1949,6 +1952,7 @@ func _on_tower_blueprint_selected(blueprint_id: StringName) -> void:
 ## ADR-0044: the hero sprite rides the terrain under them, so they visibly walk
 ## up slopes (gameplay position and collision stay on the flat map).
 func _process(_delta: float) -> void:
+	_refresh_pad_target()
 	_refresh_pad_prompts()
 	_update_tower_reach(_hovered_tower_id())
 	if not is_instance_valid(_hero):
@@ -2227,6 +2231,7 @@ func _setup_pad_cursor() -> void:
 	_pad_cursor.confirmed.connect(_on_pad_confirmed)
 	_pad_cursor.cancelled.connect(_on_pad_cancelled)
 	_pad_cursor.hud_left.connect(_on_pad_hud_left)
+	_pad_cursor.wave_action_pressed.connect(_on_pad_overcharge)
 	_pad_cursor.undo_pressed.connect(func() -> void: GEventBus.tower_undo_requested.emit())
 	_pad_cursor.ready_pressed.connect(func() -> void: GEventBus.player_ready.emit())
 
@@ -2298,10 +2303,49 @@ func _disarm() -> void:
 	_update_placement_preview()
 
 
+## During a wave A overcharges the tower nearest the hero, ready ones first.
+func _on_pad_overcharge() -> void:
+	_refresh_pad_target()
+	if _pad_target_id != -1:
+		_tower_system.overcharge_tower(_pad_target_id)
+
+
+## Rings that tower, so the player sees what A will do before pressing it.
+func _refresh_pad_target() -> void:
+	var target: int = -1
+	if _pad_cursor.is_wave_action_available() and _living_hero_position() != Vector2.INF:
+		target = _tower_system.overcharge_target(_living_hero_position())
+	var vis: TowerInstance = _tower_visuals.get(target) as TowerInstance
+	if not is_instance_valid(vis):
+		target = -1
+	if target == _pad_target_id:
+		return
+	_pad_target_id = target
+	if _pad_target_ring != null:
+		_pad_target_ring.queue_free()
+		_pad_target_ring = null
+	if target == -1:
+		return
+	_pad_target_ring = TowerSelectionRing.new()
+	_pad_target_ring.name = "PadTargetRing"
+	_pad_target_ring.crown_y = SabotageEffect.crown_y_for(vis)
+	_pad_target_ring.position = vis.position
+	_dynamic_visuals_root.add_child(_pad_target_ring)
+
+
+func _pad_overcharge_text() -> String:
+	var wait: float = _tower_system.overcharge_cooldown_remaining(_pad_target_id)
+	if wait > 0.0:
+		return tr("HUD_PAD_OVERCHARGE_WAIT") % ceili(wait)
+	return tr("HUD_PAD_OVERCHARGE") % _tower_system.overcharge_cost(_pad_target_id)
+
+
 func _refresh_pad_prompts() -> void:
 	_pad_cursor.show_marker = not _is_armed()
 	var prompts: Array = []
-	if not _pad_cursor.wants_prompts():
+	if _pad_target_id != -1:
+		prompts = [["A", _pad_overcharge_text()]]
+	elif not _pad_cursor.wants_prompts():
 		pass
 	elif not _pad_cursor.is_active():
 		prompts = [["A", "HUD_PAD_BUILD"]]
