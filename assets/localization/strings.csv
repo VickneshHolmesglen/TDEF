@@ -199,6 +199,7 @@ CONTROLS_LANE,Open the other lane
 CONTROLS_EMOTE,Emote
 CONTROLS_SPEED,Game speed
 CONTROLS_BUILD,Build or pick a tower
+CONTROLS_BUILD_KEYS,Pick a tower from the list
 CONTROLS_OVERCHARGE,Overcharge a tower (wave)
 CONTROLS_START_WAVE,Start the wave (building)
 CONTROLS_UNDO,Undo last tower (building)
@@ -521,7 +522,7 @@ HUD_CALLOUT_BREACH_SUBTITLE,Every monster that gets through damages the gate
 HUD_GAME_SPEED,Speed %dx
 HUD_GAME_SPEED_TOOLTIP,Change game speed (F)
 HINT_BUILD_TITLE,Build your defense
-HINT_BUILD_BODY,"Pick a tower on the left, then click an open tile beside the path to build it. Towers cost gold."
+HINT_BUILD_BODY,"Pick a tower on the left (or press F1 to F9), then click an open tile beside the path to build it. Towers cost gold."
 HINT_READY_TITLE,Call the first wave
 HINT_READY_BODY,"Build more if you can afford it. When you're set, press Space or Ready. Press F any time to speed up."
 HINT_HERO_TITLE,Your hero fights too

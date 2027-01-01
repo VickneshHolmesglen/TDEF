@@ -18,6 +18,7 @@ const ROWS: Dictionary[String, Array] = {
 	"CONTROLS_EMOTE": [&"emote"],
 	"CONTROLS_SPEED": [&"game_speed_cycle"],
 	"CONTROLS_BUILD": [&"build"],
+	"CONTROLS_BUILD_KEYS": PlanningCluster.BUILD_ACTIONS,
 	"CONTROLS_OVERCHARGE": [&"build"],
 	"CONTROLS_START_WAVE": [&"start_wave"],
 	"CONTROLS_UNDO": [&"undo_placement"],
@@ -45,7 +46,8 @@ func _ready() -> void:
 
 
 ## The keyboard and mouse inputs of `actions`; of several actions only the first key each.
-## Example: keys_text([&"dodge"]) -> "C / Right-click"
+## More than four show as a range.
+## Example: keys_text([&"dodge"]) -> "C / Right-click"; the build keys -> "F1 - F9"
 func keys_text(actions: Array) -> String:
 	var names: PackedStringArray = []
 	for action: StringName in actions:
@@ -60,6 +62,8 @@ func keys_text(actions: Array) -> String:
 				names.append(tr("CONTROLS_RIGHT_CLICK"))
 			elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 				names.append(tr("CONTROLS_LEFT_CLICK"))
+	if actions.size() > 4 and names.size() > 1:
+		return "%s - %s" % [names[0], names[-1]]
 	return " / ".join(names) if not names.is_empty() else NONE
 
 

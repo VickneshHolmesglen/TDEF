@@ -82,7 +82,8 @@ func test_build_tile_reacts_to_presses_and_placement() -> void:
 	button.disabled = true
 	_cluster()._preview_blueprint_id = &"archer"
 	_cluster()._on_tower_placed(null)
-	await await_millis(80)
+	# Stepped by hand: the slow frame after building the HUD can play the whole pop at once.
+	(button.get_meta(ButtonFeedbackBinder._TWEEN_META) as Tween).custom_step(PlanningCluster.PLACEMENT_PULSE_DURATION * 0.5)
 	assert_float(button.scale.x).is_greater(1.02)
 
 
@@ -210,6 +211,29 @@ func test_pressing_an_entry_emits_tower_blueprint_selected() -> void:
 # _on_resources_changed()'s own doc comment for why this doesn't derive
 # affordability from resources_changed's own delta payload)
 # ---------------------------------------------------------------------------
+
+func test_f_keys_pick_the_first_tiles_they_are_shown_on() -> void:
+	GEventBus.resources_changed.emit(1000, &"test_setup")
+	var ids: Array = _cluster()._build_buttons.keys()
+	assert_str(_cluster()._tile_marks.mark_of(_cluster()._build_buttons[ids[1]])[&"key"]).is_equal("F2")
+	assert_str(_cluster()._tile_marks.mark_of(_cluster()._build_buttons[ids[9]])[&"key"]).is_empty()
+	var picked: Array[StringName] = []
+	var on_pick: Callable = func(id: StringName) -> void: picked.append(id)
+	GEventBus.tower_blueprint_selected.connect(on_pick)
+	var press := InputEventKey.new()
+	press.physical_keycode = KEY_F2
+	press.pressed = true
+	_cluster()._unhandled_key_input(press)
+	assert_bool(_cluster()._build_buttons[ids[1]].button_pressed).is_true()
+	# Too expensive: its stats only.
+	GMissionEconomy._on_grid_initialized(0, 0, 0.0)
+	_cluster()._refresh_affordability()
+	press.physical_keycode = KEY_F3
+	_cluster()._unhandled_key_input(press)
+	GEventBus.tower_blueprint_selected.disconnect(on_pick)
+	assert_array(picked).is_equal([ids[1]] as Array[StringName])
+	assert_bool(_cluster()._tower_stats_panel.visible).is_true()
+
 
 func test_unaffordable_entry_is_disabled_at_zero_gold() -> void:
 	@warning_ignore("unsafe_property_access")

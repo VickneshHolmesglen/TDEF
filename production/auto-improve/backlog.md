@@ -178,7 +178,7 @@ Audio
 Controls, comfort and accessibility
 - [ ] Game speed 1x / 2x / 3x. (Note 2026-12-30: `GameSpeed` and the HUD's speed button already do this and were seen working; confirm and tick.)
 - [ ] Build while paused; auto-start next wave toggle.
-- [ ] Hotkeys for towers and skills, shown on their buttons.
+- [x] Hotkeys for towers and skills, shown on their buttons. Done 2027-01-01: F1 to F9 for the first nine build tiles (1-4 stay the skills).
 - [ ] First-mission tutorial with contextual tips.
 - [ ] Colourblind-friendly option for status and range colours.
 - [ ] Gamepad radial build menu.

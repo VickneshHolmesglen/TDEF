@@ -87,6 +87,9 @@ const TILE_SIZE: Vector2 = Vector2(42, 42)  ## 3 columns fit the 160 px side pan
 ## Icon inset inside a tile: 12 -> 4 (player-requested 2026-11-08, bigger
 ## tower icons; the 3D renders are framed tight, see TOWER_ICON_FRAME_MARGIN).
 const TILE_ICON_MARGIN: float = 4.0
+## Keys (F1 to F9) for the first tiles of the build list, in order.
+const BUILD_ACTIONS: Array[StringName] = [&"build_1", &"build_2", &"build_3", &"build_4", &"build_5",
+		&"build_6", &"build_7", &"build_8", &"build_9"]
 ## Player-reported 2026-08-16: default theme buttons read as too translucent
 ## against the busy rock-textured mission backdrop -- explicit near-opaque
 ## styleboxes per button state make the tile face read clearly regardless
@@ -1109,10 +1112,40 @@ func _build_tower_list() -> void:
 		button.pressed.connect(_on_tower_button_pressed.bind(blueprint_id))
 		button.focus_entered.connect(_on_tile_focused.bind(_show_tower_stats.bind(blueprint_id)))
 		_tile_marks.set_tile(button, {role = BuildTileBadge.role_of(data), price = "%dg" % data.placement_cost,
-				new_tag = tr("BUILD_TILE_NEW") if is_new.call(blueprint_id) else ""})
+				new_tag = tr("BUILD_TILE_NEW") if is_new.call(blueprint_id) else "",
+				key = _build_key_text(_build_buttons.size())})
 		_build_list.add_child(button)
 		_build_buttons[blueprint_id] = button
 	_refresh_affordability()
+
+
+## The key that picks the build tile at `index`, or "" past the last one.
+func _build_key_text(index: int) -> String:
+	if index >= BUILD_ACTIONS.size():
+		return ""
+	for event: InputEvent in InputMap.action_get_events(BUILD_ACTIONS[index]):
+		if event is InputEventKey:
+			return OS.get_keycode_string((event as InputEventKey).physical_keycode)
+	return ""
+
+
+## F1 to F9 pick a tower like a click on its tile. One that costs too much only shows
+## its stats, with its price in red.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or event.is_echo():
+		return
+	for index: int in mini(BUILD_ACTIONS.size(), _build_buttons.size()):
+		if not event.is_action_pressed(BUILD_ACTIONS[index]):
+			continue
+		get_viewport().set_input_as_handled()
+		var blueprint_id: StringName = _build_buttons.keys()[index]
+		var button: Button = _build_buttons[blueprint_id]
+		if button.disabled:
+			_show_tower_stats(blueprint_id)
+		else:
+			button.button_pressed = true
+			button.pressed.emit()
+		return
 
 
 ## Red price = not enough gold. PRE_WAVE also disables tiles, but leaves the price alone.

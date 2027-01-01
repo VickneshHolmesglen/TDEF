@@ -1,8 +1,8 @@
 class_name BuildTileMarks
 extends Node2D
 
-## Everything the build palette's tiles have in common: role badges, trap pictures, prices
-## and NEW tags on top, and the plain faces (`faces`) underneath. Drawn for all tiles at
+## Everything the build palette's tiles have in common: role badges, trap pictures, prices,
+## keys and NEW tags on top, and the plain faces (`faces`) underneath. Drawn for all tiles at
 ## once, kind by kind, they cost four draw calls instead of about six per tile (ADR-0050,
 ## slice 2).
 ##
@@ -19,6 +19,7 @@ const NEW_SIZE: int = 11
 const OUTLINE_PX: int = 5
 const OUTLINE_COLOR: Color = Color(0.1, 0.07, 0.03)
 const NEW_COLOR: Color = Color(1.0, 0.85, 0.35)
+const KEY_COLOR: Color = Color(0.78, 0.86, 1.0)
 const PRICE_RIGHT_PX: float = 3.0
 const PRICE_BOTTOM_PX: float = 4.0
 const TRAP_DISABLED: Color = Color(1.0, 1.0, 1.0, 0.4)  ## matches a disabled Button's icon
@@ -29,7 +30,7 @@ const FACE_DISABLED_COLOR: Color = Color(0.13, 0.14, 0.17, 0.7)
 
 ## The faces of idle and disabled tiles. A hovered or pressed tile draws its own.
 var faces := Node2D.new()
-## Tile -> {role, trap, price, new_tag: String; price_color: Color}. Empty text = not drawn.
+## Tile -> {role, trap, price, new_tag, key: String; price_color: Color}. Empty text = not drawn.
 var _tiles: Dictionary[Button, Dictionary] = {}
 var _poses: Dictionary[Button, Transform2D] = {}  # where each tile was last drawn
 
@@ -109,15 +110,17 @@ func _draw() -> void:
 
 ## All outlines first, then all letters: text of one kind and size shares a draw.
 func _draw_texts(outline: bool) -> void:
-	for is_new: bool in [false, true]:
+	for kind: StringName in [&"price", &"new_tag", &"key"]:
 		for button: Button in _tiles:
-			var text: String = _tiles[button].get(&"new_tag" if is_new else &"price", "")
+			var text: String = _tiles[button].get(kind, "")
 			if text == "" or not button.visible:
 				continue
 			var font: Font = button.get_theme_font(&"font", &"Label")
-			var font_size: int = NEW_SIZE if is_new else PRICE_SIZE
+			var font_size: int = PRICE_SIZE if kind == &"price" else NEW_SIZE
 			var at := Vector2(3.0, font.get_ascent(font_size) - 2.0)
-			if not is_new:
+			if kind == &"new_tag" and _tiles[button].get(&"key", "") != "":
+				at.y += NEW_SIZE  # below the key
+			elif kind == &"price":
 				at = Vector2(button.size.x - PRICE_RIGHT_PX - font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x,
 						button.size.y - font.get_descent(font_size) - PRICE_BOTTOM_PX).round()
 			draw_set_transform_matrix(button.get_transform())
@@ -125,4 +128,11 @@ func _draw_texts(outline: bool) -> void:
 				draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, OUTLINE_PX, OUTLINE_COLOR)
 			else:
 				draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
-						NEW_COLOR if is_new else _tiles[button].get(&"price_color", Color.WHITE))
+						_text_color(button, kind))
+
+
+func _text_color(button: Button, kind: StringName) -> Color:
+	match kind:
+		&"new_tag": return NEW_COLOR
+		&"key": return KEY_COLOR
+	return _tiles[button].get(&"price_color", Color.WHITE)

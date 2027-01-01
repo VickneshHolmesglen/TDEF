@@ -172,6 +172,7 @@ func test_pause_menu_controls_page_lists_the_real_bindings() -> void:
 	assert_int(grid.get_child_count()).is_equal((grid.ROWS.size() + 1) * 3)
 	assert_str(grid.keys_text([&"taunt"])).is_equal("T")
 	assert_str(grid.keys_text([&"dodge"])).is_equal("C / " + tr("CONTROLS_RIGHT_CLICK"))
+	assert_str(grid.keys_text(PlanningCluster.BUILD_ACTIONS)).is_equal("F1 - F9")
 	assert_str(grid.pad_text([&"ultimate"])).is_equal("Y")
 	_pause_menu._on_controls_back_pressed()
 	assert_bool(grid.is_visible_in_tree()).is_false()
