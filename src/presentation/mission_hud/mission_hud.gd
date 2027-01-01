@@ -377,6 +377,7 @@ func _ready() -> void:
 	_build_effect_list()
 	_build_right_column()
 	_build_speed_button()
+	_build_wave_clock_buttons()
 	# Top-centre boss HP bar with phase notches; driven from _boss_state below.
 	_boss_health_bar = BossHealthBar.new()
 	add_child(_boss_health_bar)
@@ -433,6 +434,7 @@ func _exit_tree() -> void:
 	GEventBus.monster_ward_broken.disconnect(_on_monster_ward_broken)
 	GEventBus.wave_started.disconnect(_on_wave_started)
 	GEventBus.phase_timer_tick.disconnect(_on_phase_timer_tick)
+	GEventBus.wave_clock_changed.disconnect(_on_wave_clock_changed)
 	GEventBus.wave_countdown_warning.disconnect(_on_wave_countdown_warning)
 	GEventBus.materials_earned.disconnect(_on_materials_earned)
 	GEventBus.resources_changed.disconnect(_on_resources_changed)
@@ -522,6 +524,7 @@ func _on_mission_launched_show_combat_cluster(_mission_id: String, modifiers: Pa
 ## Cluster's re-instantiate/teardown/partial-interactivity lifecycle.
 func _on_mission_phase_changed(previous_phase: String, new_phase: String, _timestamp: float) -> void:
 	_current_phase = new_phase
+	_on_wave_clock_changed(GWaveManager.is_held(), GWaveManager.is_auto_waves())
 	_phase_label.text = tr("HUD_PHASE") % phase_display_name(new_phase)  # AC-63 (PC-4)
 	# Story 012 (AC-70) fix: originally gated on previous_phase == "IDLE"
 	# specifically — but WaveManager never resets its own _phase back to IDLE
@@ -1448,7 +1451,13 @@ func _on_phase_timer_tick(phase: String, seconds_remaining: float) -> void:
 	if phase == "PRE_WAVE":
 		_on_wave_countdown_warning(ceili(seconds_remaining))
 		return
-	_phase_timer_label.text = tr("HUD_PHASE_TIMER") % seconds_remaining
+	var auto_call_in: float = GWaveManager.auto_call_in()
+	if GWaveManager.is_held():
+		_phase_timer_label.text = tr("HUD_TIMER_HELD") % seconds_remaining
+	elif auto_call_in >= 0.0:
+		_phase_timer_label.text = tr("HUD_WAVE_INCOMING") % ceili(auto_call_in)
+	else:
+		_phase_timer_label.text = tr("HUD_PHASE_TIMER") % seconds_remaining
 
 
 ## Player-facing name for a WaveManager phase id (2026-10-04 smoke check: the
@@ -2164,11 +2173,63 @@ func _on_speed_button_pressed() -> void:
 	if not game_speed.speed_changed.is_connected(_update_speed_button):
 		game_speed.speed_changed.connect(_update_speed_button)
 	game_speed.cycle()
+	_drop_mouse_focus(_speed_button)
 
 
 func _update_speed_button(multiplier: float) -> void:
 	if _speed_button != null:
 		_speed_button.text = tr("HUD_GAME_SPEED") % int(multiplier)
+
+
+# ---------------------------------------------------------------------------
+# Wave clock (wave-manager.md Rules 12b and 12c): Hold stops the building
+# countdown, Auto lets waves call themselves. WaveManager owns both states.
+# ---------------------------------------------------------------------------
+
+var _hold_button: Button = null
+var _auto_waves_button: Button = null
+
+
+func _build_wave_clock_buttons() -> void:
+	var row := HBoxContainer.new()
+	row.name = "WaveClockRow"
+	row.add_theme_constant_override("separation", 4)
+	_hold_button = _make_wave_clock_button("HUD_HOLD_TOOLTIP", GEventBus.wave_hold_requested)
+	_auto_waves_button = _make_wave_clock_button("HUD_AUTO_WAVES_TOOLTIP", GEventBus.auto_waves_requested)
+	_auto_waves_button.text = tr("HUD_AUTO_WAVES")
+	row.add_child(_hold_button)
+	row.add_child(_auto_waves_button)
+	var chrome: Node = _speed_button.get_parent()
+	chrome.add_child(row)
+	chrome.move_child(row, _speed_button.get_index() + 1)
+	GEventBus.wave_clock_changed.connect(_on_wave_clock_changed)
+	_on_wave_clock_changed(GWaveManager.is_held(), GWaveManager.is_auto_waves())
+
+
+func _make_wave_clock_button(tooltip_key: String, request: Signal) -> Button:
+	var button := Button.new()
+	button.toggle_mode = true
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.tooltip_text = tr(tooltip_key)
+	button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
+	button.pressed.connect(func() -> void:
+		request.emit()
+		_drop_mouse_focus(button))
+	return button
+
+
+func _on_wave_clock_changed(held: bool, auto_waves: bool) -> void:
+	_hold_button.disabled = _current_phase != "SCOUT" and _current_phase != "INTERMISSION"
+	_hold_button.set_pressed_no_signal(held)
+	_hold_button.text = tr("HUD_HOLD_ACTIVE" if held else "HUD_HOLD")
+	_auto_waves_button.set_pressed_no_signal(auto_waves)
+
+
+## A clicked button keeps the focus, and Space (start the wave) would press it again.
+func _drop_mouse_focus(button: Button) -> void:
+	if not _input_mode_tracker.is_focus_ring_visible():
+		button.release_focus()
 
 
 # ---------------------------------------------------------------------------

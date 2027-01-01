@@ -2076,6 +2076,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		_update_placement_preview()
 	elif event is InputEventKey and event.is_action_pressed(&"start_wave"):
 		GEventBus.player_ready.emit()
+	elif event.is_action_pressed(&"hold_countdown"):
+		GEventBus.wave_hold_requested.emit()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"auto_waves"):
+		GEventBus.auto_waves_requested.emit()
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"dodge"):
 		if _hero.try_roll():
 			get_viewport().set_input_as_handled()

@@ -73,6 +73,10 @@ enum Phase {
 @export var scout_duration_sec: float = 60.0
 @export var pre_wave_duration_sec: float = 10.0
 @export var intermission_duration_sec: float = 30.0
+## Automatic waves (Rule 12c): seconds of INTERMISSION before the next wave is called.
+@export var auto_wave_delay_sec: float = 5.0
+## Automatic waves: the shorter PRE_WAVE countdown after an INTERMISSION.
+@export var auto_pre_wave_duration_sec: float = 3.0
 @export var watchdog_stall_sec: float = 30.0
 @export var watchdog_force_sec: float = 60.0
 
@@ -82,6 +86,12 @@ enum Phase {
 
 var _phase: Phase = Phase.IDLE
 var _phase_locked: bool = false
+## Rule 12b: the SCOUT or INTERMISSION countdown stands still while the player builds.
+var _held: bool = false
+## Rule 12c: waves call themselves. Lasts until the game closes, across missions.
+var _auto_waves: bool = false
+## Boon choices still open; automatic waves wait for them.
+var _boons_pending: int = 0
 var _wave_index: int = 0            # 0 = no wave started; 1..N = active wave
 var _enemies_alive: int = 0         # clamped >= 0
 var _all_spawns_fired: bool = false
@@ -123,6 +133,26 @@ const EARLY_CALL_MIN_SECONDS: float = 1.0
 ## HUD previews the early-call bonus with it.
 func get_wave_reward_scalar() -> float:
 	return _wave_reward_scalar
+
+
+## Read-only: true while the building countdown stands still (Rule 12b).
+func is_held() -> bool:
+	return _held
+
+
+## Read-only: true while waves call themselves (Rule 12c).
+func is_auto_waves() -> bool:
+	return _auto_waves
+
+
+## Seconds until the next wave is called automatically, or -1.0 when it won't be:
+## automatic waves are off, the countdown is held, a boon choice is open, or the
+## phase is not INTERMISSION.
+func auto_call_in() -> float:
+	if not _auto_waves or _held or _boons_pending > 0 or _phase != Phase.INTERMISSION:
+		return -1.0
+	var elapsed: float = _intermission_timer.wait_time - _intermission_timer.time_left
+	return maxf(0.0, auto_wave_delay_sec - elapsed)
 
 ## ADR-0036 (Rule 7/F2/F3): Formula F2's unclamped running multiplicative
 ## product across all equipped tarot_reward_scalar_mult cards. Reset in
@@ -280,6 +310,9 @@ func _ready() -> void:
 	_wave_config_loader = _default_load_wave_config
 
 	GEventBus.player_ready.connect(_on_player_ready)
+	GEventBus.wave_hold_requested.connect(_on_wave_hold_requested)
+	GEventBus.auto_waves_requested.connect(_on_auto_waves_requested)
+	GEventBus.boon_offer_changed.connect(_on_boon_offer_changed)
 	GEventBus.templates_ready.connect(_on_templates_ready)
 	GEventBus.monster_spawned.connect(_on_monster_spawned)
 	GEventBus.monster_died.connect(_on_monster_died)
@@ -297,6 +330,9 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	GEventBus.player_ready.disconnect(_on_player_ready)
+	GEventBus.wave_hold_requested.disconnect(_on_wave_hold_requested)
+	GEventBus.auto_waves_requested.disconnect(_on_auto_waves_requested)
+	GEventBus.boon_offer_changed.disconnect(_on_boon_offer_changed)
 	GEventBus.templates_ready.disconnect(_on_templates_ready)
 	GEventBus.monster_spawned.disconnect(_on_monster_spawned)
 	GEventBus.monster_died.disconnect(_on_monster_died)
@@ -385,6 +421,7 @@ func _stop_phase_timers() -> void:
 	_watchdog_stall_timer.stop()
 	_watchdog_force_timer.stop()
 	_phase_tick_timer.stop()
+	_set_held(false)
 
 
 func _phase_name(phase: Phase) -> String:
@@ -433,9 +470,16 @@ func _enter_scout() -> void:
 
 
 func _enter_pre_wave() -> void:
-	_pre_wave_timer.start()
+	# Rule 12c: a short countdown for automatic waves. Wave 1 keeps the full one.
+	var shortened: bool = _auto_waves and _wave_index > 0
+	if shortened:
+		var full_duration: float = _pre_wave_timer.wait_time
+		_pre_wave_timer.start(auto_pre_wave_duration_sec)
+		_pre_wave_timer.wait_time = full_duration  # start() overwrote it; the running countdown keeps its time
+	else:
+		_pre_wave_timer.start()
 	_phase_tick_timer.start()
-	GEventBus.wave_countdown_warning.emit(roundi(pre_wave_duration_sec))
+	GEventBus.wave_countdown_warning.emit(roundi(auto_pre_wave_duration_sec if shortened else pre_wave_duration_sec))
 
 
 func _enter_wave_active() -> void:
@@ -1129,6 +1173,12 @@ func _on_pre_wave_timer_timeout() -> void:
 ## _enter_pre_wave()/_enter_intermission() and stopped by _stop_phase_timers()
 ## on every other transition, but guarded rather than assumed.
 func _on_phase_tick_timer_timeout() -> void:
+	_emit_phase_tick()
+	if auto_call_in() == 0.0:
+		_on_player_ready()
+
+
+func _emit_phase_tick() -> void:
 	var duration_timer: Timer
 	match _phase:
 		Phase.SCOUT:
@@ -1188,6 +1238,35 @@ func _on_player_ready() -> void:
 			_transition_to(Phase.WAVE_ACTIVE)
 		_:
 			pass  # silently ignored (WAVE_ACTIVE and all other phases)
+
+
+## Rule 12b: stops or restarts the SCOUT or INTERMISSION countdown. Building goes on.
+func _on_wave_hold_requested() -> void:
+	if _phase != Phase.SCOUT and _phase != Phase.INTERMISSION:
+		return
+	_set_held(not _held)
+	_emit_phase_tick()
+
+
+func _set_held(held: bool) -> void:
+	_scout_timer.paused = held
+	_intermission_timer.paused = held
+	if held == _held:
+		return
+	_held = held
+	GEventBus.wave_clock_changed.emit(_held, _auto_waves)
+
+
+## Rule 12c: takes effect at once, also in the middle of an INTERMISSION.
+func _on_auto_waves_requested() -> void:
+	_auto_waves = not _auto_waves
+	GEventBus.wave_clock_changed.emit(_held, _auto_waves)
+	if _phase == Phase.INTERMISSION:
+		_emit_phase_tick()
+
+
+func _on_boon_offer_changed(_offer: Array[StringName], pending: int) -> void:
+	_boons_pending = pending
 
 
 ## ADR-0036 (tarot.md Rule 7's table): consumes the 3 modifier_type values

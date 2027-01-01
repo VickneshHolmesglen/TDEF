@@ -133,6 +133,18 @@ signal wave_stalled(wave_number: int, enemies_remaining: int)
 ## Wave Manager ignores this event outside SCOUT and INTERMISSION (Rules 9 and 12).
 signal player_ready()
 
+## The player asks to stop or restart the building countdown (HUD button or key).
+## Wave Manager ignores it outside SCOUT and INTERMISSION (wave-manager.md Rule 12b).
+signal wave_hold_requested()
+
+## The player asks to turn automatic waves on or off (wave-manager.md Rule 12c).
+signal auto_waves_requested()
+
+## Emitted by Wave Manager when either of the two changes: `held` = the building
+## countdown stands still, `auto_waves` = waves follow each other by themselves.
+## Key subscribers: Mission HUD.
+signal wave_clock_changed(held: bool, auto_waves: bool)
+
 # =============================================================================
 # Pause System
 # =============================================================================

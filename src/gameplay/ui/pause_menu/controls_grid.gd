@@ -21,6 +21,8 @@ const ROWS: Dictionary[String, Array] = {
 	"CONTROLS_BUILD_KEYS": PlanningCluster.BUILD_ACTIONS,
 	"CONTROLS_OVERCHARGE": [&"build"],
 	"CONTROLS_START_WAVE": [&"start_wave"],
+	"CONTROLS_HOLD": [&"hold_countdown"],
+	"CONTROLS_AUTO_WAVES": [&"auto_waves"],
 	"CONTROLS_UNDO": [&"undo_placement"],
 	"CONTROLS_PAUSE": [&"pause"],
 }
@@ -36,7 +38,7 @@ const NONE: String = "-"
 
 func _ready() -> void:
 	columns = 3
-	add_theme_constant_override("v_separation", 8)
+	add_theme_constant_override("v_separation", 5)
 	for heading: String in ["", "CONTROLS_KEYBOARD", "CONTROLS_GAMEPAD"]:
 		_add_cell(tr(heading) if heading != "" else "", ShellChromeStyle.UI_ACCENT)
 	for row: String in ROWS:
