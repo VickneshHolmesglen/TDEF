@@ -45,6 +45,7 @@ const WRATHS_BROKEN: StringName = &"wraths_broken"  ## Boss Wraths interrupted.
 const SPECIAL_WINS: StringName = &"special_wins"    ## Night, Escort or Two Gates missions won.
 const BOUNTIES: StringName = &"bounties"            ## Bounties collected.
 const CRAFTED: StringName = &"crafted"              ## Tower parts and hero gear made.
+const DARES_WON: StringName = &"dares_won"          ## Wave dares won, great ones included.
 ## Read from the system that owns them; only the best is kept.
 const HERO_LEVEL: StringName = &"hero_level"
 const MAPS: StringName = &"maps"                    ## Maps cleared.
@@ -63,6 +64,8 @@ const WINS: StringName = &"wins"
 const GOLD_EARNED: StringName = &"gold_earned"      ## In missions; see GOLD_NOT_EARNED.
 const TOWERS_BUILT: StringName = &"towers_built"    ## Placed and still standing when a wave began.
 const LEAKS: StringName = &"leaks"                  ## Monsters that got through a gate.
+const DARES_FOUGHT: StringName = &"dares_fought"    ## Accepted and still so when the wave began.
+const GREAT_DARES_WON: StringName = &"great_dares_won"
 
 ## Tallies: one total per tower, monster or map, kept as "<tally>:<id>".
 const TOWER_KILLS: StringName = &"tower_kills"      ## By blueprint id.
@@ -77,7 +80,7 @@ const STATS: Array[StringName] = [
 	KILLS, BOSS_KILLS, CAPTAINS, REACTIONS, VETERANS, WAVES, HERO_KILLS, DODGES, ULTIMATES, BIG_BLASTS,
 	WRATHS_BROKEN, SPECIAL_WINS, BOUNTIES, CRAFTED, HERO_LEVEL, MAPS, HARD_MAPS, NIGHTMARE_MAPS, STARS,
 	ENDLESS_WAVE, OBJECTIVES, SPECIES, KEEP_WORKS, DISCOVERIES, BATTLE_SECONDS, MISSIONS, WINS, GOLD_EARNED,
-	TOWERS_BUILT, LEAKS,
+	TOWERS_BUILT, LEAKS, DARES_WON, DARES_FOUGHT, GREAT_DARES_WON,
 ]
 
 ## Gold the player starts with or gets back rather than earns.
@@ -151,6 +154,7 @@ func _connect_events() -> void:
 	GEventBus.tower_ranked_up.connect(_on_tower_ranked_up)
 	GEventBus.wave_started.connect(_on_wave_started)
 	GEventBus.wave_completed.connect(_on_wave_completed)
+	GEventBus.wave_dare_changed.connect(_on_wave_dare_changed)
 	GEventBus.tower_placed.connect(_on_tower_placed)
 	GEventBus.tower_removed.connect(_on_tower_removed)
 	GEventBus.monster_breached.connect(func(_id: int, _monster: StringName, _tier: int) -> void: _count(LEAKS))
@@ -395,6 +399,15 @@ func _on_wave_completed(_wave: int, _remaining: int, was_boss_breached: bool) ->
 	if not was_boss_breached:
 		_count(WAVES)
 	_read_standing()  # a new Endless best
+
+
+func _on_wave_dare_changed(dare_id: StringName, state: WaveDares.State) -> void:
+	if state == WaveDares.State.RUNNING:
+		_count(DARES_FOUGHT)
+	elif state == WaveDares.State.WON:
+		_count(DARES_WON)
+		if WaveDares.is_great(dare_id):
+			_count(GREAT_DARES_WON)
 
 
 func _on_hero_bomb_exploded(_at: Vector2, _radius: float, hits: int) -> void:

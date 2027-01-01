@@ -962,6 +962,8 @@ ACHV_OLD_GUARD_TITLE,The Old Guard
 ACHV_OLD_GUARD_TASK,Raise %d towers to the highest veteran rank
 ACHV_HOLD_THE_LINE_TITLE,Hold the Line
 ACHV_HOLD_THE_LINE_TASK,Clear %d waves
+ACHV_DAREDEVIL_TITLE,Daredevil
+ACHV_DAREDEVIL_TASK,Win %d dares by letting nothing through
 ACHV_OWN_TWO_HANDS_TITLE,Own Two Hands
 ACHV_OWN_TWO_HANDS_TASK,Defeat %d monsters with your hero
 ACHV_UNTOUCHABLE_TITLE,Untouchable
@@ -1039,6 +1041,8 @@ RECORDS_STAT_HERO_KILLS,Slain by your hero
 RECORDS_STAT_BOSSES,Bosses beaten
 RECORDS_STAT_LEAKS,Got past you
 RECORDS_STAT_TOWERS,Towers built
+RECORDS_STAT_DARES,Dares won
+RECORDS_STAT_GREAT_DARES,Great dares won
 TROPHY_INFO_NONE,Empty plinth · Beat the boss of %s to raise its statue.
 TROPHY_INFO_BRONZE,%s · Bronze statue · Defeated: %d · Silver at %d
 TROPHY_INFO_SILVER,%s · Silver statue · Defeated: %d · Gold at %d

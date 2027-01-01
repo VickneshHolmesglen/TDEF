@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="AchievementCatalog" load_steps=27 format=3]
+[gd_resource type="Resource" script_class="AchievementCatalog" load_steps=28 format=3]
 
 [ext_resource type="Script" path="res://src/core/achievements/achievement_catalog.gd" id="1"]
 [ext_resource type="Script" path="res://src/core/achievements/achievement_resource.gd" id="2"]
@@ -50,6 +50,14 @@ category = 0
 counts = &"waves"
 targets = PackedInt32Array(50, 500, 1500)
 icon_path = "res://assets/art/items/phys_bulwark.png"
+
+[sub_resource type="Resource" id="daredevil"]
+script = ExtResource("2")
+achievement_id = &"daredevil"
+category = 0
+counts = &"dares_won"
+targets = PackedInt32Array(3, 30, 100)
+icon_path = "res://assets/art/items/sup_mod_ruthless.png"
 
 [sub_resource type="Resource" id="own_two_hands"]
 script = ExtResource("2")
@@ -197,5 +205,5 @@ icon_path = "res://assets/art/items/refined_essence.png"
 
 [resource]
 script = ExtResource("1")
-achievements = Array[ExtResource("2")]([SubResource("monster_slayer"), SubResource("giant_killer"), SubResource("captains_bane"), SubResource("alchemist"), SubResource("old_guard"), SubResource("hold_the_line"), SubResource("own_two_hands"), SubResource("untouchable"), SubResource("full_power"), SubResource("big_bang"), SubResource("not_today"), SubResource("seasoned"), SubResource("pathfinder"), SubResource("stargazer"), SubResource("hard_road"), SubResource("nightmare_walker"), SubResource("no_end_in_sight"), SubResource("special_orders"), SubResource("bounty_hunter"), SubResource("beyond_the_call"), SubResource("master_smith"), SubResource("creature_keeper"), SubResource("master_builder"), SubResource("curious_mind")])
+achievements = Array[ExtResource("2")]([SubResource("monster_slayer"), SubResource("giant_killer"), SubResource("captains_bane"), SubResource("alchemist"), SubResource("old_guard"), SubResource("hold_the_line"), SubResource("daredevil"), SubResource("own_two_hands"), SubResource("untouchable"), SubResource("full_power"), SubResource("big_bang"), SubResource("not_today"), SubResource("seasoned"), SubResource("pathfinder"), SubResource("stargazer"), SubResource("hard_road"), SubResource("nightmare_walker"), SubResource("no_end_in_sight"), SubResource("special_orders"), SubResource("bounty_hunter"), SubResource("beyond_the_call"), SubResource("master_smith"), SubResource("creature_keeper"), SubResource("master_builder"), SubResource("curious_mind")])
 medal_gold = PackedInt32Array(15, 40, 100)

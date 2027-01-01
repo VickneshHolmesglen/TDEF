@@ -20,14 +20,18 @@ const MAP_PICTURE_PX: float = 118.0
 const TOWER_MARGIN: float = 1.04
 const MARCH_SPEED: float = 26.0
 const TOWER_TURN_SECONDS: float = 14.0
-const LEDGER_COLUMNS: int = 5
+const LEDGER_COLUMNS: int = 6
 ## Each entry's caption is RECORDS_STAT_<key>.
 const LEDGER: Array[Array] = [
 	["TIME", Achievements.BATTLE_SECONDS], ["MISSIONS", Achievements.MISSIONS], ["WINS", Achievements.WINS],
 	["WAVES", Achievements.WAVES], ["GOLD", Achievements.GOLD_EARNED], ["KILLS", Achievements.KILLS],
 	["HERO_KILLS", Achievements.HERO_KILLS], ["BOSSES", Achievements.BOSS_KILLS], ["LEAKS", Achievements.LEAKS],
-	["TOWERS", Achievements.TOWERS_BUILT],
+	["TOWERS", Achievements.TOWERS_BUILT], ["DARES", Achievements.DARES_WON], ["GREAT_DARES", Achievements.GREAT_DARES_WON],
 ]
+## Wins shown with their share of the tries.
+const SHARE_OF: Dictionary[StringName, StringName] = {
+	Achievements.WINS: Achievements.MISSIONS, Achievements.DARES_WON: Achievements.DARES_FOUGHT,
+}
 
 ## Defaults to the GAchievements autoload.
 var achievements: Achievements = null
@@ -211,7 +215,7 @@ func _ledger_value(stat: StringName) -> String:
 	var total: int = achievements.get_total(stat)
 	if stat == Achievements.BATTLE_SECONDS:
 		return play_time(total)
-	var missions: int = achievements.get_total(Achievements.MISSIONS)
-	if stat == Achievements.WINS and missions > 0:
-		return tr("RECORDS_WINS_SHARE") % [grouped(total), roundi(100.0 * minf(1.0, float(total) / missions))]
+	var tries: int = achievements.get_total(SHARE_OF[stat]) if SHARE_OF.has(stat) else 0
+	if tries > 0:
+		return tr("RECORDS_WINS_SHARE") % [grouped(total), roundi(100.0 * minf(1.0, float(total) / tries))]
 	return grouped(total)

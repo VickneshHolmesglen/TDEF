@@ -64,7 +64,7 @@ func test_achievements_catalog_is_valid_and_every_text_exists() -> void:
 			assert_str(achievement.task(medals)).not_contains("ACHV_").not_contains("%") \
 				.contains(str(achievement.targets[mini(medals, 2)]))
 	for category: int in AchievementResource.Category.values():
-		assert_int(catalog.in_category(category).size()).is_equal(6)
+		assert_int(catalog.in_category(category).size()).is_between(1, 8)  # what a tab of the Hall holds
 
 
 func test_achievements_marks_fit_what_the_game_holds() -> void:
@@ -113,11 +113,24 @@ func test_achievements_other_deeds_count_only_when_earned() -> void:
 	assert_int(_achv.get_total(Achievements.SPECIAL_WINS)).is_equal(3)
 
 
+func test_achievements_dares_count_when_fought_and_when_won() -> void:
+	const State := WaveDares.State
+	for step: Array in [[&"iron_hides", State.OFFERED], [&"iron_hides", State.TAKEN], [&"iron_hides", State.OFFERED],
+			[&"iron_hides", State.TAKEN], [&"iron_hides", State.RUNNING], [&"iron_hides", State.LOST],
+			[&"iron_tide", State.TAKEN], [&"iron_tide", State.RUNNING], [&"iron_tide", State.WON],
+			[&"wildblood", State.RUNNING], [&"wildblood", State.WON], [&"", State.NONE]]:
+		_achv._on_wave_dare_changed(step[0], step[1])
+	assert_int(_achv.get_total(Achievements.DARES_FOUGHT)).is_equal(3)
+	assert_int(_achv.get_total(Achievements.DARES_WON)).is_equal(2)
+	assert_int(_achv.get_total(Achievements.GREAT_DARES_WON)).is_equal(1)
+
+
 ## The deeds counted by a one-line listener are wired on the real autoload.
 func test_achievements_autoload_hears_the_event_bus() -> void:
 	for event: Signal in [GEventBus.captain_slain, GEventBus.elemental_reaction, GEventBus.hero_dodged_blow,
 			GEventBus.hero_ultimate_unleashed, GEventBus.hero_xp_progress_changed, GEventBus.bounty_collected,
-			GEventBus.component_crafted, GEventBus.hero_equipment_crafted, GEventBus.mission_launched]:
+			GEventBus.component_crafted, GEventBus.hero_equipment_crafted, GEventBus.mission_launched,
+			GEventBus.wave_dare_changed]:
 		var heard: bool = event.get_connections().any(func(link: Dictionary) -> bool:
 				return (link["callable"] as Callable).get_object() == GAchievements)
 		assert_bool(heard).override_failure_message(String(event.get_name())).is_true()
