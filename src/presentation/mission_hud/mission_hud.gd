@@ -386,6 +386,7 @@ func _ready() -> void:
 	add_child(wave_report)
 	# Between-wave boon choice (wave-boons spec 2026-12-07); self-subscribing.
 	_boon_panel = BoonPickPanel.new()
+	wave_report.boon_panel = _boon_panel
 	add_child(_boon_panel)
 	_pad_prompts = PadPrompts.new()
 	_pad_prompts.boon_panel = _boon_panel

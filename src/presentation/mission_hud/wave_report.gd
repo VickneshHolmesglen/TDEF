@@ -12,11 +12,12 @@ extends Control
 ## input (MOUSE_FILTER_IGNORE on the whole subtree). Mounted by MissionHud._ready(),
 ## same as WaveCallout.
 ##
-## Layout: the panel sits in the HUD's right-hand column, right-aligned with
+## Layout: a short report sits in the HUD's right-hand column, right-aligned with
 ## the side cards, directly above the Next Wave card and below the status
 ## column, so it never covers the lane's spawn end on the left (approved by
-## the user 2026-12-06). Below the Next Wave card is Sell/Ready, so "above"
-## is the only free slot in that column.
+## the user 2026-12-06). When it is too tall for that slot (long loot list, many
+## towers) it moves just left of the column, above the boon choice, so it covers
+## none of the cards (2027-01-01).
 ##
 ## Usage:
 ## [codeblock]
@@ -62,6 +63,8 @@ var _wave_number: int = 0
 ## The HUD's right-hand status column; the panel's top never rises above its
 ## bottom edge. Optional (null: the screen top is the limit).
 var right_column: Control = null
+## The boon choice at the bottom centre, kept clear while it is open. Optional.
+var boon_panel: BoonPickPanel = null
 ## Cached Next Wave card (PlanningCluster.NEXT_WAVE_CARD_GROUP); the planning
 ## cluster is rebuilt each phase, so this is re-looked-up once it goes stale.
 var _next_wave_card: Control = null
@@ -278,8 +281,7 @@ func _process(_delta: float) -> void:
 	layout_panel()
 
 
-## Places the panel in the right-hand column above the Next Wave card (see the
-## class doc). Re-run every frame while shown, since the Next Wave card and
+## Places the panel in or beside the right-hand column (see the class doc). Re-run every frame while shown, since the Next Wave card and
 ## the status column can change height.
 func layout_panel() -> void:
 	if not is_instance_valid(_next_wave_card) or not _next_wave_card.is_inside_tree():
@@ -291,13 +293,18 @@ func layout_panel() -> void:
 	if is_instance_valid(right_column) and right_column.is_visible_in_tree():
 		top_limit = right_column.get_global_rect().end.y + STACK_GAP
 	_panel.reset_size()
+	if _panel.size.y > bottom - top_limit:
+		bottom = FALLBACK_BOTTOM
+		if is_instance_valid(boon_panel) and boon_panel.is_visible_in_tree():
+			bottom = minf(bottom, boon_panel.get_top() - STACK_GAP)
+		_panel.position = panel_position(_panel.size, PlanningCluster.COMPOSITION_CARD_LEFT, STACK_GAP, bottom)
+		return
 	_panel.position = panel_position(_panel.size, size.x, top_limit, bottom)
 
 
 ## Top-left corner for a panel of [param panel_size] right-aligned in an area
 ## [param area_width] wide, its bottom at [param bottom], but never above
-## [param top_limit] (a tall report then overlaps downward rather than
-## climbing over the status column).
+## [param top_limit].
 ## Example: panel_position(Vector2(400, 140), 1280, 262, 517) -> (872, 377).
 static func panel_position(panel_size: Vector2, area_width: float, top_limit: float, bottom: float) -> Vector2:
 	return Vector2(area_width - RIGHT_MARGIN - panel_size.x, maxf(top_limit, bottom - panel_size.y))

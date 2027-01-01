@@ -216,6 +216,28 @@ func test_wave_report_sits_right_between_status_column_and_next_wave_card() -> v
 	card.free()
 
 
+func test_wave_report_too_tall_for_the_column_moves_beside_it_and_stays_on_screen() -> void:
+	# Arrange: a long loot list leaves no room above the Next Wave card.
+	_report.size = Vector2(1280.0, 720.0)
+	var column := Control.new()
+	column.position = Vector2(1128.0, 8.0)
+	column.size = Vector2(144.0, 520.0)
+	add_child(column)
+	_report.right_column = column
+	for id: int in range(1, 11):
+		_place(id, "weap_arrow", "ranged")
+		_report._on_tower_wave_summary(_summary(id, 50.0 * id, 5, 1))
+	# Act
+	_report.show_report()
+	_report.layout_panel()
+	# Assert: clear of the column and of the screen edges.
+	var rect: Rect2 = (_report.get_node("Panel") as Control).get_global_rect()
+	assert_bool(rect.intersects(column.get_global_rect())).is_false()
+	assert_bool(Rect2(0.0, 0.0, 1280.0, 720.0).encloses(rect)).is_true()
+	assert_bool(rect.position.x > 640.0).is_true()
+	column.free()
+
+
 func test_wave_report_mission_totals_accumulate_across_waves_and_reset_on_scout() -> void:
 	# Arrange
 	_place(1, "weap_arrow", "ranged")
