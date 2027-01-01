@@ -210,3 +210,23 @@ func test_the_gamepad_never_overcharges_a_support_tower() -> void:
 	var cell: Vector2i = _free_cell()
 	assert_bool(_scene._tower_system.place_tower(&"rally_banner", cell)).is_true()
 	assert_int(_scene._tower_system.overcharge_target(GGrid.cell_to_world(cell))).is_equal(-1)
+
+
+func test_a_click_on_a_support_tower_mid_wave_costs_nothing_and_says_why() -> void:
+	var cell: Vector2i = _free_cell()
+	assert_bool(_scene._tower_system.place_tower(&"rally_banner", cell)).is_true()
+	var tower_id: int = GGrid.get_occupant(cell)
+	GEventBus.mission_phase_changed.emit("PRE_WAVE", "WAVE_ACTIVE", 0.0)
+	var reasons: Array[StringName] = []
+	var spent: Array[int] = []
+	var on_denied: Callable = func(_id: int, reason: StringName, _left: float, _cost: int) -> void: reasons.append(reason)
+	var on_gold: Callable = func(delta: int, _source: StringName) -> void: spent.append(delta)
+	GEventBus.tower_overcharge_denied.connect(on_denied)
+	GEventBus.resources_changed.connect(on_gold)
+	var vis: TowerInstance = _scene._tower_visuals[tower_id]
+	_scene.overcharge_tower_at(vis.position)
+	GEventBus.tower_overcharge_denied.disconnect(on_denied)
+	GEventBus.resources_changed.disconnect(on_gold)
+	assert_array(reasons).is_equal([TowerSystem.OVERCHARGE_NO_EFFECT])
+	assert_array(spent).is_empty()
+	assert_bool(_scene._tower_system.is_overcharged(tower_id)).is_false()

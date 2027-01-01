@@ -569,6 +569,7 @@ const OVERCHARGE_NOT_IN_WAVE: StringName = &"not_in_wave"
 const OVERCHARGE_COOLING: StringName = &"cooling"
 const OVERCHARGE_NO_GOLD: StringName = &"no_gold"
 const OVERCHARGE_UNKNOWN: StringName = &"unknown"
+const OVERCHARGE_NO_EFFECT: StringName = &"no_effect"
 
 
 ## Hero skills (2026-12-23): every tower whose centre is within `radius` world
@@ -620,9 +621,15 @@ func overcharge_cooldown_remaining(tower_id: int) -> float:
 	return state.overcharge_cooldown if state != null else 0.0
 
 
+## A Support tower's pulse only renews a fixed buff, so firing faster gains it nothing:
+## it can't be overcharged.
+func _is_support(state: TowerMissionState) -> bool:
+	return state.weapon != null and state.weapon.projectile_type == "AURA"
+
+
 ## The tower nearest `from` that can be overcharged now, else the nearest one still
 ## cooling down; -1 for none. The gamepad's pick, as it has no pointer. Support towers
-## are skipped: their pulse only renews a fixed buff, so a faster one gains nothing.
+## are skipped (_is_support).
 ## Example: _tower_system.overcharge_target(hero.global_position)
 func overcharge_target(from: Vector2) -> int:
 	var best: int = -1
@@ -630,7 +637,7 @@ func overcharge_target(from: Vector2) -> int:
 	var best_distance: float = INF
 	for tower_id: int in placed_towers:
 		var state: TowerMissionState = placed_towers[tower_id] as TowerMissionState
-		if state.weapon != null and state.weapon.projectile_type == "AURA":
+		if _is_support(state):
 			continue
 		var is_ready: bool = state.overcharge_cooldown <= 0.0
 		var distance: float = state.world_position.distance_squared_to(from)
@@ -660,6 +667,8 @@ func overcharge_tower(tower_id: int) -> StringName:
 		return OVERCHARGE_UNKNOWN
 	if _current_phase != Phase.WAVE_ACTIVE:
 		result = OVERCHARGE_NOT_IN_WAVE
+	elif _is_support(state):
+		result = OVERCHARGE_NO_EFFECT
 	elif state.overcharge_cooldown > 0.0:
 		result = OVERCHARGE_COOLING
 	elif not GMissionEconomy.can_afford(overcharge_cost(tower_id)):

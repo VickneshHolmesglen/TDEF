@@ -2197,6 +2197,8 @@ func _on_tower_overcharge_denied(tower_id: int, reason: StringName, cooldown_lef
 			text = tr("OVERCHARGE_NOTE_COOLING") % ceili(cooldown_left)
 		TowerSystem.OVERCHARGE_NO_GOLD:
 			text = tr("OVERCHARGE_NOTE_NO_GOLD") % cost
+		TowerSystem.OVERCHARGE_NO_EFFECT:
+			text = tr("OVERCHARGE_NOTE_NO_EFFECT")
 		_:
 			return
 	TowerOverchargeGlow.spawn_note(tower_vis, _overcharge_note_spot(tower_vis), text, Color(1.0, 0.62, 0.5))

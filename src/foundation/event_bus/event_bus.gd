@@ -786,7 +786,7 @@ signal tower_specialized(tower_id: int, path: StringName)
 signal tower_overcharged(tower_id: int, duration: float)
 
 ## Emitted by TowerSystem.overcharge_tower() when it refuses: `reason` is
-## TowerSystem.OVERCHARGE_NOT_IN_WAVE / _COOLING / _NO_GOLD, with the seconds
+## TowerSystem.OVERCHARGE_NOT_IN_WAVE / _COOLING / _NO_GOLD / _NO_EFFECT, with the seconds
 ## of cooldown left and the gold price. Subscribers: MissionScene (a short
 ## note over the tower), AudioCueDispatcher (denied sound).
 signal tower_overcharge_denied(tower_id: int, reason: StringName, cooldown_left: float, cost: int)
