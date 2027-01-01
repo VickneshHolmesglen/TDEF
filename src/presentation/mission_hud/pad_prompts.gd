@@ -77,6 +77,9 @@ func _button_badge(letter: String) -> Label:
 	var circle := StyleBoxFlat.new()
 	circle.bg_color = BUTTON_COLORS.get(letter, ShellChromeStyle.UI_PARCHMENT)
 	circle.set_corner_radius_all(12)
+	if letter.length() > 1:  # LB/RB is a pill
+		circle.content_margin_left = 8.0
+		circle.content_margin_right = 8.0
 	badge.add_theme_stylebox_override("normal", circle)
 	return badge
 

@@ -143,6 +143,10 @@ var _build_buttons: Dictionary[StringName, Button] = {}
 var _trap_buttons: Dictionary[StringName, Button] = {}
 ## Prices, role badges and trap pictures of every tile, in one node.
 var _tile_marks := BuildTileMarks.new()
+## The gamepad's ring of build tiles, see open_build_wheel().
+var _build_wheel := PadBuildWheel.new()
+var _wheel_looked_at: Callable
+var _wheel_picked: Callable
 ## One still 3D render per modelled blueprint (_tower_icon()), shared by its
 ## build tile and the placement ghost.
 var _tower_views: Dictionary[StringName, TowerViewport3D] = {}
@@ -326,6 +330,12 @@ func _ready() -> void:
 	# back to the tower art's full native resolution (found live via MCP:
 	# a 36x64 target rendered as 858x1003, covering most of the grid).
 	_build_composition_card()
+	_build_wheel.looked_at.connect(_on_wheel_looked_at)
+	_build_wheel.closed.connect(_on_wheel_looked_at.bind(&""))
+	_build_wheel.picked.connect(_on_wheel_picked)
+	_build_wheel.denied.connect(func(_id: StringName) -> void: _play_cue(UiAudioBinder.CUE_DENIED))
+	add_child(_build_wheel)
+	_build_wheel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_placement_preview_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_placement_preview_icon.stretch_mode = TextureRect.STRETCH_SCALE
 	_tower_stats_panel.visible = false
@@ -1153,8 +1163,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if button.disabled:
 			_show_tower_stats(blueprint_id)
 		else:
-			button.button_pressed = true
-			button.pressed.emit()
+			_press_tile(button)
 		return
 
 
@@ -1207,6 +1216,67 @@ func focus_build_list(preferred: StringName, on_lane: bool) -> void:
 				target = button
 				break
 	target.grab_focus()
+
+
+## Opens the gamepad's ring of towers (`on_lane`: traps) around the world point `at`.
+## `looked_at` gets the id pointed at, "" once the ring is gone; `picked` runs after the
+## chosen tile was pressed, which arms it like a click.
+func open_build_wheel(at: Vector2, preferred: StringName, on_lane: bool, looked_at: Callable, picked: Callable) -> void:
+	_wheel_looked_at = looked_at
+	_wheel_picked = picked
+	var choices: Array[Dictionary] = []
+	var tiles: Dictionary[StringName, Button] = _trap_buttons if on_lane else _build_buttons
+	for id: StringName in tiles:
+		choices.append({id = id, title = _choice_title(id, on_lane), icon = tiles[id].icon,
+				affordable = not tiles[id].disabled, mark = _tile_marks.mark_of(tiles[id])})
+	if _build_wheel.list_wanted.is_connected(_on_wheel_list_wanted):
+		_build_wheel.list_wanted.disconnect(_on_wheel_list_wanted)
+	_build_wheel.list_wanted.connect(_on_wheel_list_wanted.bind(on_lane))
+	_build_wheel.open(choices, preferred, _world_to_screen(at))
+
+
+func get_build_wheel() -> PadBuildWheel:
+	return _build_wheel
+
+
+func _choice_title(id: StringName, is_trap: bool) -> String:
+	if is_trap:
+		return PathTraps.catalog()[id].display_name
+	return (GGameDataRegistry.get_all_tower_blueprints()[id] as TowerBlueprintData).display_name
+
+
+## Shows the stats and the ghost's picture of the choice pointed at, without arming it.
+func _on_wheel_looked_at(id: StringName) -> void:
+	_hover_cost = -1
+	_preview_blueprint_id = id if _build_buttons.has(id) else &""
+	if _build_buttons.has(id):
+		_show_tower_stats(id)
+	elif _trap_buttons.has(id):
+		_show_trap_stats(id)
+	if id != &"":
+		_play_cue(UiAudioBinder.CUE_HOVER)
+	if _wheel_looked_at.is_valid():
+		_wheel_looked_at.call(id)
+
+
+func _on_wheel_picked(id: StringName) -> void:
+	_press_tile(_trap_buttons[id] if _trap_buttons.has(id) else _build_buttons[id])
+	if _wheel_picked.is_valid():
+		_wheel_picked.call()
+
+
+func _on_wheel_list_wanted(on_lane: bool) -> void:
+	focus_build_list(_build_wheel.current(), on_lane)
+
+
+func _press_tile(button: Button) -> void:
+	button.button_pressed = true
+	button.pressed.emit()
+
+
+func _play_cue(cue: StringName) -> void:
+	if GAudioSystem.cue_dispatcher != null:
+		GAudioSystem.cue_dispatcher.dispatch_cue(cue)
 
 
 ## Gives the selected tower's buttons focus, on the harmless one: Target, not Sell.
@@ -1440,6 +1510,7 @@ func _on_tower_placement_preview_updated(cell: Vector2i, footprint: Vector2i, va
 		world_center: Vector2 = Vector2.INF, covered_cells: Array = [], screen_lift: float = 0.0,
 		cost: int = -1) -> void:
 	_cover_lift = screen_lift
+	_build_wheel.show_cost(cost)
 	_show_cover_cells([] if cell == Vector2i(-1, -1) else covered_cells, footprint)
 	if cell == Vector2i(-1, -1):
 		_placement_cursor.visible = false

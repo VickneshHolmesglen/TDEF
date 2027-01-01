@@ -228,6 +228,8 @@ var _reach_overlay: TowerReachOverlay = null
 ## Gamepad building, and the tower or trap last built with it (focused first next time).
 var _pad_cursor: PadBuildCursor = null
 var _pad_last_choice: StringName = &""
+## Whether the tower or trap ghost could be built where it was last shown.
+var _ghost_fits: bool = false
 ## The ring on the tower A would overcharge during a wave, and that tower's id.
 var _pad_target_ring: TowerSelectionRing = null
 var _pad_target_id: int = -1
@@ -2357,7 +2359,27 @@ func _on_pad_confirmed(cell: Vector2i) -> void:
 	elif _lane_switch.is_signpost_at(GGrid.cell_to_world(cell)):
 		_lane_switch.try_switch()
 	else:
-		(_hud as MissionHud).focus_build_list(_pad_last_choice, GGrid.get_cell_type(cell) == Grid.CellType.PATH)
+		(_hud as MissionHud).open_build_wheel(_pad_cursor.global_position, _pad_last_choice,
+				GGrid.get_cell_type(cell) == Grid.CellType.PATH, _on_pad_looked_at, _on_pad_picked)
+
+
+## The build wheel points at `choice`: show its ghost and reach on the cursor's cell. ""
+## once the wheel is gone.
+func _on_pad_looked_at(choice: StringName) -> void:
+	var is_trap: bool = PathTraps.catalog().has(choice)
+	_selected_trap_kind = choice if is_trap else &""
+	_selected_blueprint_id = &"" if is_trap else choice
+	_update_placement_preview()
+
+
+## Picked on the wheel, and armed by its tile: built right here if it fits, else it stays
+## in hand for the player to carry to a better cell.
+func _on_pad_picked() -> void:
+	var cell: Vector2i = _pad_cursor.get_cell()
+	if _selected_trap_kind != &"":
+		_attempt_trap(cell)
+	elif _selected_blueprint_id != &"":
+		_attempt_placement_at(cell)
 
 
 func _on_pad_cancelled() -> void:
@@ -2439,6 +2461,11 @@ func _refresh_pad_prompts() -> void:
 		pass
 	elif not _pad_cursor.is_active():
 		prompts = [["A", "HUD_PAD_BUILD"]]
+	elif (_hud as MissionHud).get_open_build_wheel() != null:
+		prompts = [["A", "HUD_PAD_BUILD" if _ghost_fits else "HUD_PAD_SELECT"], ["B", "HUD_PAD_BACK"],
+				["Y", "HUD_PAD_LIST"]]
+		if (_hud as MissionHud).get_open_build_wheel().page_count() > 1:
+			prompts.append(["LB/RB", "HUD_PAD_PAGE"])
 	elif _pad_cursor.is_in_hud():
 		prompts = [["A", "HUD_PAD_SELECT"], ["B", "HUD_PAD_BACK"]]
 	elif _is_armed():
@@ -2511,6 +2538,7 @@ func _update_placement_preview() -> void:
 	var center: Vector2 = GGrid.footprint_center(_pad_cursor.get_cell(), size) if _pad_cursor.is_active() \
 			else _placement_center(get_global_mouse_position())
 	var preview: PlacementPreview = _tower_system.get_placement_preview_at(_selected_blueprint_id, center)
+	_ghost_fits = preview.valid
 	var lift: float = _terrain_lift(center)
 	GEventBus.tower_placement_preview_updated.emit(GGrid.logical_top_left(center, size), size, preview.valid,
 			center, GGrid.covered_cells(GGrid.square_rect(center, size)), lift, preview.cost)
@@ -2598,8 +2626,8 @@ func _update_trap_preview() -> void:
 		GEventBus.tower_placement_preview_updated.emit(Vector2i(-1, -1), Vector2i.ZERO, false)
 		return
 	var center: Vector2 = GGrid.cell_to_world(cell)
-	GEventBus.tower_placement_preview_updated.emit(cell, Vector2i.ONE,
-			_path_traps.can_place(_selected_trap_kind, cell), center, [cell], _terrain_lift(center), res.cost)
+	_ghost_fits = _path_traps.can_place(_selected_trap_kind, cell)
+	GEventBus.tower_placement_preview_updated.emit(cell, Vector2i.ONE, _ghost_fits, center, [cell], _terrain_lift(center), res.cost)
 
 
 func _on_trap_placed(trap_id: int, trap_kind: StringName, world_position: Vector2) -> void:

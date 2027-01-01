@@ -34,6 +34,18 @@ func _tap(button: JoyButton) -> void:
 		_scene.get_viewport().push_input(event)
 
 
+func _wheel() -> PadBuildWheel:
+	return _hud._planning_cluster.get_build_wheel()
+
+
+func _push_stick(direction: Vector2) -> void:
+	for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		var event := InputEventJoypadMotion.new()
+		event.axis = axis
+		event.axis_value = direction.x if axis == JOY_AXIS_LEFT_X else direction.y
+		_scene.get_viewport().push_input(event)
+
+
 func _focused() -> Control:
 	return _scene.get_viewport().gui_get_focus_owner()
 
@@ -61,16 +73,99 @@ func test_a_whole_build_with_the_gamepad() -> void:
 	assert_object(_focused()).is_null()
 	_go_to(_free_cell())
 	_tap(JOY_BUTTON_A)
-	# The press that opened the list must not also buy the tile it lands on.
+	# The press that opened the wheel must not also buy the tower it points at.
+	assert_object(_focused()).is_same(_wheel())
+	assert_int(_scene._tower_system.placed_towers.size()).is_equal(0)
+	assert_str(String(_scene._selected_blueprint_id)).is_equal(String(_wheel().current()))  # its ghost
+	assert_int(_wheel()._cost_here).is_equal(_scene._tower_system.get_placement_preview_at(
+			_wheel().current(), GGrid.cell_to_world(_cursor.get_cell())).cost)
+	_tap(JOY_BUTTON_A)
+	assert_object(_focused()).is_null()
+	assert_bool(_wheel().visible).is_false()
+	assert_int(_scene._tower_system.placed_towers.size()).is_equal(1)
+	assert_int(_scene._tower_in_cell(_cursor.get_cell())).is_not_equal(-1)
+	assert_str(String(_scene._selected_blueprint_id)).is_empty()
+
+
+func test_a_tower_that_does_not_fit_stays_in_hand() -> void:
+	_tap(JOY_BUTTON_A)
+	var blocked: Vector2i = PadBuildCursor.NO_CELL
+	for x: int in GGrid.get_grid_cols():
+		for y: int in GGrid.get_grid_rows():
+			if GGrid.get_cell_type(Vector2i(x, y)) not in [Grid.CellType.PLACEABLE, Grid.CellType.PATH]:
+				blocked = Vector2i(x, y)
+	assert_vector(blocked).is_not_equal(PadBuildCursor.NO_CELL)
+	_go_to(blocked)
+	_tap(JOY_BUTTON_A)
+	_scene._refresh_pad_prompts()
+	assert_array(_hud._pad_prompts.get_prompts()[0]).is_equal(["A", "HUD_PAD_SELECT"])
+	_tap(JOY_BUTTON_A)
+	assert_bool(_wheel().visible).is_false()
+	assert_int(_scene._tower_system.placed_towers.size()).is_equal(0)
+	assert_str(String(_scene._selected_blueprint_id)).is_not_empty()
+
+
+func test_the_stick_points_and_the_bumpers_turn_the_page() -> void:
+	_tap(JOY_BUTTON_A)
+	_go_to(_free_cell())
+	_tap(JOY_BUTTON_A)
+	var ids: Array = _hud._planning_cluster._build_buttons.keys()
+	_push_stick(Vector2.RIGHT)
+	assert_str(String(_wheel().current())).is_equal(String(ids[3]))  # a quarter of twelve
+	assert_str(String(_scene._selected_blueprint_id)).is_equal(String(ids[3]))
+	_push_stick(Vector2(0.1, 0.0))
+	assert_str(String(_wheel().current())).is_equal(String(ids[3]))  # let go: the choice stays
+	_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	assert_str(String(_wheel().current())).is_equal(String(ids[PadBuildWheel.PAGE_SIZE + 3]))
+	_tap(JOY_BUTTON_LEFT_SHOULDER)
+	_tap(JOY_BUTTON_DPAD_LEFT)
+	assert_str(String(_wheel().current())).is_equal(String(ids[2]))
+	assert_object(_focused()).is_same(_wheel())
+	assert_vector(_cursor.get_cell()).is_equal(_free_cell())
+
+
+func test_a_tower_that_costs_too_much_is_refused_and_the_wheel_stays() -> void:
+	_tap(JOY_BUTTON_A)
+	_go_to(_free_cell())
+	_tap(JOY_BUTTON_A)
+	GEventBus.resources_changed.emit(-GMissionEconomy.get_gold_balance(), &"test")
+	_tap(JOY_BUTTON_B)
+	_tap(JOY_BUTTON_A)
+	_tap(JOY_BUTTON_A)
+	assert_bool(_wheel().visible).is_true()
+	assert_int(_scene._tower_system.placed_towers.size()).is_equal(0)
+
+
+func test_y_swaps_the_wheel_for_the_list() -> void:
+	_tap(JOY_BUTTON_A)
+	_go_to(_free_cell())
+	_tap(JOY_BUTTON_A)
+	_tap(JOY_BUTTON_Y)
+	assert_bool(_wheel().visible).is_false()
 	assert_str(String(_focused().name)).starts_with("Tower_")
 	assert_str(String(_scene._selected_blueprint_id)).is_empty()
 	_tap(JOY_BUTTON_A)
 	assert_str(String(_scene._selected_blueprint_id)).is_not_empty()
-	assert_object(_focused()).is_null()
 	_tap(JOY_BUTTON_A)
 	assert_int(_scene._tower_system.placed_towers.size()).is_equal(1)
-	assert_int(_scene._tower_in_cell(_cursor.get_cell())).is_not_equal(-1)
-	assert_str(String(_scene._selected_blueprint_id)).is_empty()
+
+
+func test_slices_run_clockwise_from_the_top() -> void:
+	assert_int(PadBuildWheel.slice_at(Vector2.UP, 12)).is_equal(0)
+	assert_int(PadBuildWheel.slice_at(Vector2.RIGHT, 12)).is_equal(3)
+	assert_int(PadBuildWheel.slice_at(Vector2.DOWN, 4)).is_equal(2)
+	assert_int(PadBuildWheel.slice_at(Vector2(-0.1, -1.0), 4)).is_equal(0)
+	assert_int(PadBuildWheel.slice_at(Vector2.LEFT, 1)).is_equal(0)
+
+
+func test_the_wheel_stays_on_the_screen() -> void:
+	var view := Vector2(1280, 720)
+	assert_vector(PadBuildWheel.middle_for(Vector2(600, 300), view)).is_equal(Vector2(600, 300))
+	for corner: Vector2 in [Vector2.ZERO, view, Vector2(0, 720), Vector2(1280, 0)]:
+		var middle: Vector2 = PadBuildWheel.middle_for(corner, view)
+		assert_bool(Rect2(Vector2.ZERO, view).encloses(
+				Rect2(middle, Vector2.ZERO).grow(PadBuildWheel.OUTER))).is_true()
+		assert_float(middle.x - PadBuildWheel.OUTER).is_greater(PadBuildWheel.LEFT_PANEL)
 
 
 func test_a_on_a_tower_focuses_target_and_x_takes_the_tower_back() -> void:
@@ -78,7 +173,6 @@ func test_a_on_a_tower_focuses_target_and_x_takes_the_tower_back() -> void:
 	_go_to(_free_cell())
 	for i: int in 3:
 		_tap(JOY_BUTTON_A)
-	_tap(JOY_BUTTON_A)
 	assert_object(_focused()).is_same(_hud._planning_cluster._target_button)
 	_tap(JOY_BUTTON_B)
 	assert_object(_focused()).is_null()
@@ -91,8 +185,7 @@ func test_a_on_the_lane_offers_traps_and_lays_one() -> void:
 	_tap(JOY_BUTTON_A)
 	_go_to(_free_cell(Grid.CellType.PATH))
 	_tap(JOY_BUTTON_A)
-	assert_str(String(_focused().name)).starts_with("Trap_")
-	_tap(JOY_BUTTON_A)
+	assert_bool(PathTraps.catalog().has(_wheel().current())).is_true()
 	_tap(JOY_BUTTON_A)
 	assert_int(_scene._path_traps.trap_count()).is_equal(1)
 
@@ -101,8 +194,8 @@ func test_b_steps_back_one_level_at_a_time() -> void:
 	_tap(JOY_BUTTON_A)
 	_go_to(_free_cell())
 	_tap(JOY_BUTTON_A)
-	_tap(JOY_BUTTON_A)
 	_tap(JOY_BUTTON_B)
+	assert_bool(_wheel().visible).is_false()
 	assert_str(String(_scene._selected_blueprint_id)).is_empty()
 	assert_bool(_cursor.is_active()).is_true()
 	_tap(JOY_BUTTON_B)

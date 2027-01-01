@@ -535,7 +535,7 @@ HUD_GAME_SPEED,Speed %dx
 HUD_GAME_SPEED_TOOLTIP,Change game speed (F)
 HINT_BUILD_TITLE,Build your defense
 HINT_BUILD_BODY,"Pick a tower from the list on the left, with the mouse or {CONTROLS_BUILD_KEYS}. Each one shows its price in gold."
-HINT_BUILD_BODY_PAD,"Press A to open the build cursor, move it to an open tile beside the road and press A again. Then pick a tower from the list."
+HINT_BUILD_BODY_PAD,"Press A to open the build cursor, move it to an open tile beside the road and press A again. Point the stick at a tower in the ring to see it stand there, and press A to build it."
 HINT_PLACE_TITLE,Put it beside the road
 HINT_PLACE_BODY,"Click the marked spot: it sees the most road. Any open ground will do, and {CONTROLS_UNDO} takes a tower back at full price."
 HINT_PLACE_BODY_PAD,"Move to the marked spot, which sees the most road, and press A. Any open ground will do, and {CONTROLS_UNDO} takes a tower back at full price."
@@ -709,6 +709,9 @@ HUD_PAD_BACK,Back
 HUD_PAD_CANCEL,Cancel
 HUD_PAD_DONE,Done
 HUD_PAD_UNDO,Undo
+HUD_PAD_LIST,Full list
+HUD_PAD_PAGE,Page
+HUD_PAD_TOO_DEAR,Not enough gold
 HUD_PAD_START_WAVE,Start wave
 HUD_PAD_OVERCHARGE,Overcharge (%dg)
 HUD_PAD_OVERCHARGE_WAIT,Overcharge in %ds

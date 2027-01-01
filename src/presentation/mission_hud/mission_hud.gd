@@ -2273,9 +2273,17 @@ func _drop_mouse_focus(button: Button) -> void:
 # Gamepad building (PadBuildCursor): MissionScene asks, the HUD moves the focus.
 # ---------------------------------------------------------------------------
 
-func focus_build_list(preferred: StringName, on_lane: bool) -> void:
+## See PlanningCluster.open_build_wheel().
+func open_build_wheel(at: Vector2, preferred: StringName, on_lane: bool, looked_at: Callable, picked: Callable) -> void:
 	if _planning_cluster != null:
-		_planning_cluster.focus_build_list(preferred, on_lane)
+		_planning_cluster.open_build_wheel(at, preferred, on_lane, looked_at, picked)
+
+
+## The gamepad's ring of towers while it is open, else null.
+func get_open_build_wheel() -> PadBuildWheel:
+	if _planning_cluster == null or not _planning_cluster.get_build_wheel().visible:
+		return null
+	return _planning_cluster.get_build_wheel()
 
 
 func focus_tower_actions() -> void:
