@@ -50,7 +50,6 @@ component_id = "power_firestorm_burn_t4"
 effect_type = "burn"
 effect_value = 0.15
 effect_duration = 4.0
-constellation_eligibility_tag = "elemental_fire"
 damaged = false
 
 [resource]

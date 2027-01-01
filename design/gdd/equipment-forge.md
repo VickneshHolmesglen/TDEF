@@ -201,7 +201,10 @@ The Equipment Forge System is the sanctuary's convergence layer — the final cr
     3) — **deliberately decoupled** from whatever internal mechanical effect
     Constellation or Tarot separately apply for that same discovery (see
     Upstream Assumption Fragility for the consequence if this decoupling
-    assumption ever breaks).
+    assumption ever breaks). Runes found in a mission, where no Forge is
+    mounted, are collected from the Encyclopedia when the Sanctuary opens;
+    `received_runes` in the save keeps a used rune from coming back
+    (2027-01-02).
 13. **Rune Ledger (Menagerie-sourced) is handled differently — see Creature
     Sacrifice Resolution (Rules 17–20)**: a Menagerie-sourced rune is never
     added to the `available_runes` ledger as a separate imbuable entry.

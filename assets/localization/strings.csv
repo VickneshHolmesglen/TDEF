@@ -571,6 +571,8 @@ TIP_BOON_TITLE,Choose a boon
 TIP_BOON_BODY,"Pick one of the three cards. It helps you until the mission ends, and the same boon can stack."
 TIP_TRAPS_TITLE,Traps go on the road
 TIP_TRAPS_BODY,"The last tiles in the build list are traps. Put them on the road itself, where they strike whatever walks over them."
+TIP_CONSTELLATION_TITLE,Constellations
+TIP_CONSTELLATION_BODY,"Three towers with the same badge, side by side in a line, form a constellation and get stronger. Lines of four, corners and crosses work too."
 TIP_CLOCK_TITLE,Your own pace
 TIP_CLOCK_BODY,"Calling a wave early pays extra gold. Need longer instead? {CONTROLS_HOLD} stops the countdown, and {CONTROLS_AUTO_WAVES} makes waves call themselves."
 TIP_CLOCK_BODY_PAD,"Calling a wave early pays extra gold: press {CONTROLS_START_WAVE}. The Hold button on the status card stops the countdown if you need longer."
@@ -607,6 +609,16 @@ HUD_DARE_LOST,"Lost: one got through"
 HUD_DARE_WON_TITLE,"Dare won! Choose an extra boon"
 HUD_TOAST_DARE_WON,Dare won: an extra boon is waiting
 HUD_TOAST_DARE_LOST,Dare lost: one got through
+HUD_TOAST_CONSTELLATION_FORMED,%s formed: %s
+HUD_TOAST_CONSTELLATION_BROKEN,A constellation broke
+HUD_TOAST_CONSTELLATION_RUNE,New rune for the Forge: %s
+CONSTELLATION_TRIAD_LINE,The Spear
+CONSTELLATION_QUAD_LINE,The Hunter
+CONSTELLATION_L_CORNER,The Plough
+CONSTELLATION_CROSS_PLUS,The Great Star
+CONSTELLATION_BONUS_DAMAGE_PCT,+%d%% damage
+CONSTELLATION_BONUS_CRIT_PCT,+%d%% crit chance
+CONSTELLATION_BONUS_HASTE_PCT,+%d%% attack speed
 HUD_BOONS_ACTIVE_STACKS,x%d
 BOON_RARITY_COMMON,Common
 BOON_RARITY_RARE,Rare

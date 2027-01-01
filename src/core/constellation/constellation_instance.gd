@@ -7,6 +7,7 @@ extends RefCounted
 ## directly (only Constellation's Discovery Ledger persists), never
 ## boot-loaded, no validate() needed.
 
+var pattern_id: String = ""
 var shape_id: String = ""
 var anchor_cell: Vector2i = Vector2i.ZERO
 var member_cells: Array[Vector2i] = []

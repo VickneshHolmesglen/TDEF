@@ -334,6 +334,9 @@ func _ready() -> void:
 	GEventBus.gate_marked.connect(_on_gate_marked)
 	GEventBus.mission_objective_changed.connect(_on_mission_objective_changed)
 	GEventBus.wave_dare_changed.connect(_on_wave_dare_changed)
+	GEventBus.constellation_activated.connect(_on_constellation_activated)
+	GEventBus.constellation_deactivated.connect(_on_constellation_deactivated)
+	GEventBus.constellation_rune_discovered.connect(_on_constellation_rune_discovered)
 	GEventBus.bounty_completed.connect(_on_bounty_completed)
 	GEventBus.achievement_medal_won.connect(_on_achievement_medal_won)
 	GEventBus.tower_skin_earned.connect(_on_tower_skin_earned)
@@ -460,6 +463,9 @@ func _exit_tree() -> void:
 	GEventBus.gate_marked.disconnect(_on_gate_marked)
 	GEventBus.mission_objective_changed.disconnect(_on_mission_objective_changed)
 	GEventBus.wave_dare_changed.disconnect(_on_wave_dare_changed)
+	GEventBus.constellation_activated.disconnect(_on_constellation_activated)
+	GEventBus.constellation_deactivated.disconnect(_on_constellation_deactivated)
+	GEventBus.constellation_rune_discovered.disconnect(_on_constellation_rune_discovered)
 	GEventBus.bounty_completed.disconnect(_on_bounty_completed)
 	GEventBus.achievement_medal_won.disconnect(_on_achievement_medal_won)
 	GEventBus.tower_skin_earned.disconnect(_on_tower_skin_earned)
@@ -2018,6 +2024,41 @@ func _on_wave_dare_changed(_dare_id: StringName, state: WaveDares.State) -> void
 		_show_toast(tr("HUD_TOAST_DARE_WON"))
 	elif state == WaveDares.State.LOST:
 		_show_toast(tr("HUD_TOAST_DARE_LOST"))
+
+
+## Constellations (2027-01-02): one tower can complete several shapes at once, so the
+## strongest speaks for all of them.
+var _formed_toast: Array = []
+var _constellation_broke: bool = false
+
+
+func _on_constellation_activated(pattern_id: String, _grid_origin: Vector2i, bonus_type: String, bonus_value: float) -> void:
+	if _formed_toast.is_empty():
+		_show_formed_toast.call_deferred()
+	if _formed_toast.is_empty() or bonus_value > _formed_toast[2]:
+		_formed_toast = [pattern_id, bonus_type, bonus_value]
+
+
+func _show_formed_toast() -> void:
+	_show_toast(tr("HUD_TOAST_CONSTELLATION_FORMED") % [Constellation.name_of(Constellation.shape_of(_formed_toast[0])),
+			Constellation.bonus_text(_formed_toast[1], _formed_toast[2])])
+	_formed_toast = []
+
+
+## Selling a tower is the player's own doing and needs no message.
+func _on_constellation_deactivated(_pattern_id: String, reason: String) -> void:
+	if reason == "tower_destroyed" and not _constellation_broke:
+		_constellation_broke = true
+		_show_broken_toast.call_deferred()
+
+
+func _show_broken_toast() -> void:
+	_constellation_broke = false
+	_show_toast(tr("HUD_TOAST_CONSTELLATION_BROKEN"), true)
+
+
+func _on_constellation_rune_discovered(_rune_id: String, pattern_id: String) -> void:
+	_show_toast(tr("HUD_TOAST_CONSTELLATION_RUNE") % Constellation.name_of(Constellation.shape_of(pattern_id)))
 
 
 ## Bounty board: one of the open bounties was finished here.

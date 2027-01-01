@@ -96,7 +96,7 @@ The Tower System is the primary strategic layer of Sanctuary Defenders: it gover
    | `effect_type` | String | any effect id, or "" | On-hit effect; empty = no effect |
    | `effect_value` | float | [0.0, …] | Magnitude; system-dependent |
    | `effect_duration` | float | [0.0, …] | Seconds; 0 = instant |
-   | `constellation_eligibility_tag` | String | any tag id, or "" | Empty = not constellation-eligible |
+   | `constellation_eligibility_tag` | String | element, else archetype; "" for support | Not authored: set at placement by `TowerSystem.star_sign` (2027-01-02) |
    | `damaged` | bool | false / true | Non-equippable until Sanctuary repair |
 
 3. Component slots are configured in the **Sanctuary** between missions. Slots cannot be swapped during a mission. When a tower is placed, its component loadout is locked for the duration of that mission.

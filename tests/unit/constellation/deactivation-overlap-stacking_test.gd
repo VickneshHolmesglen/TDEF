@@ -80,7 +80,7 @@ func test_tower_destroyed_deactivates_active_instance_with_correct_reason() -> v
 # ---------------------------------------------------------------------------
 
 func test_destroying_shared_member_tower_fires_one_deactivation_per_instance() -> void:
-	# Build l_corner@(20,20) and a separate diagonal triad_line@(20,21)
+	# Build l_corner@(20,20) and a separate diagonal triad_line@(20,21)#2
 	# sharing member cell (20,21) — matching detection-trigger-activation-
 	# lifecycle_test.gd's overlap setup exactly (see that file's comments
 	# for the full geometry rationale). The l_corner's own run also
@@ -91,7 +91,7 @@ func test_destroying_shared_member_tower_fires_one_deactivation_per_instance() -
 	_place(3, Vector2i(21, 22), "solar")
 	_place(4, Vector2i(22, 23), "solar")
 	_place(5, Vector2i(20, 20), "solar")  # completes triad_line@(20,20)
-	_place(6, Vector2i(20, 21), "solar")  # shared cell: completes l_corner@(20,20) + triad_line@(20,21)
+	_place(6, Vector2i(20, 21), "solar")  # shared cell: completes l_corner@(20,20) + triad_line@(20,21)#2
 	assert_int(_spy.count("constellation_activated")).is_equal(3)
 
 	_grid.remove(Vector2i(20, 21))
@@ -104,12 +104,12 @@ func test_destroying_shared_member_tower_fires_one_deactivation_per_instance() -
 		pattern_ids.append(emission[0] as String)
 		reasons.append(emission[1] as String)
 	assert_bool(pattern_ids.has("l_corner@(20,20)")).is_true()
-	assert_bool(pattern_ids.has("triad_line@(20,21)")).is_true()
+	assert_bool(pattern_ids.has("triad_line@(20,21)#2")).is_true()
 	for reason: String in reasons:
 		assert_str(reason).is_equal("tower_destroyed")
 
 	assert_bool(_constellation.is_active("l_corner@(20,20)")).is_false()
-	assert_bool(_constellation.is_active("triad_line@(20,21)")).is_false()
+	assert_bool(_constellation.is_active("triad_line@(20,21)#2")).is_false()
 	# The l_corner's own intrinsic triad_line does NOT share the destroyed
 	# tower — must remain active, proving the reverse index scoped the
 	# deactivation correctly rather than tearing down every instance.

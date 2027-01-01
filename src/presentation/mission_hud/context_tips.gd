@@ -15,6 +15,7 @@ const TIPS: Dictionary[StringName, String] = {
 	&"flyer": WAVE, &"stealth": WAVE, &"thief": WAVE, &"captain": WAVE, &"boss": WAVE,
 	&"repair": WAVE, &"gate": WAVE, &"cache": WAVE, &"overcharge": WAVE, &"ultimate": WAVE,
 	&"boon": PLANNING, &"traps": PLANNING, &"clock": PLANNING,
+	&"constellation": PLANNING,
 }
 ## Real seconds a tip may wait for its turn, and the pause between two tips.
 const MAX_WAIT: float = 15.0
@@ -56,6 +57,7 @@ func _ready() -> void:
 	GEventBus.boon_offer_changed.connect(_on_boon_offer_changed)
 	GEventBus.ultimate_skill_changed.connect(_on_ultimate_skill_changed)
 	GEventBus.wave_started.connect(_on_wave_started)
+	GEventBus.tower_placed.connect(_on_tower_placed)
 
 
 func _exit_tree() -> void:
@@ -71,6 +73,7 @@ func _exit_tree() -> void:
 	GEventBus.boon_offer_changed.disconnect(_on_boon_offer_changed)
 	GEventBus.ultimate_skill_changed.disconnect(_on_ultimate_skill_changed)
 	GEventBus.wave_started.disconnect(_on_wave_started)
+	GEventBus.tower_placed.disconnect(_on_tower_placed)
 
 
 func _process(delta: float) -> void:
@@ -135,6 +138,11 @@ func _on_mission_phase_changed(_previous_phase: String, new_phase: String, _time
 				request(&"traps")
 			elif _intermissions == 3:
 				request(&"clock")
+
+
+func _on_tower_placed(_payload: TowerPlacedEvent) -> void:
+	if _phase == PLANNING:
+		request(&"constellation")
 
 
 func _on_wave_started(wave_number: int, _total_waves: int, _difficulty: float) -> void:

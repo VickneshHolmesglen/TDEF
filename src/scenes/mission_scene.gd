@@ -225,6 +225,8 @@ var _trap_visuals: Dictionary[int, PathTrapVisual] = {}
 ## with the armed blueprint's ghost, under the tower visuals.
 var _range_overlay: PlacementRangeOverlay = null
 var _reach_overlay: TowerReachOverlay = null
+var _constellation: Constellation = null
+var _constellation_overlay: ConstellationOverlay = null
 ## Gamepad building, and the tower or trap last built with it (focused first next time).
 var _pad_cursor: PadBuildCursor = null
 var _pad_last_choice: StringName = &""
@@ -254,6 +256,16 @@ func _ready() -> void:
 	_reach_overlay = TowerReachOverlay.new()
 	_reach_overlay.name = "TowerReachOverlay"
 	_dynamic_visuals_root.add_child(_reach_overlay)
+	# Constellations (2027-01-02): towers of one sign in a line, corner or cross.
+	_constellation = Constellation.new()
+	_constellation.name = "Constellation"
+	_gameplay_root.add_child(_constellation)
+	_tower_system.constellation = _constellation
+	_constellation_overlay = ConstellationOverlay.new()
+	_constellation_overlay.name = "ConstellationOverlay"
+	_constellation_overlay.constellation = _constellation
+	_constellation_overlay.foot_source = _tower_foot
+	_dynamic_visuals_root.add_child(_constellation_overlay)
 	_setup_pad_cursor()
 	# Hero-damage spec §4.4: mirrors the_gap.gd's identical injection.
 	($GameplayRoot/DamageStatus as DamageStatus).set_hero_stats(_hero)
@@ -2534,6 +2546,8 @@ func _spawn_placement_reject_flash(center: Vector2, blueprint_id: StringName) ->
 ## own doc comment in event_bus.gd for the full rationale).
 func _update_placement_preview() -> void:
 	_night_overlay.show_ghost_light(Vector2.ZERO, 0.0)
+	if _selected_blueprint_id == &"" or _selected_trap_kind != &"":
+		_constellation_overlay.show_ghost([], Vector2.ZERO)
 	if _selected_trap_kind != &"":
 		_range_overlay.clear_rings()
 		_update_trap_preview()
@@ -2555,8 +2569,18 @@ func _update_placement_preview() -> void:
 	GEventBus.tower_placement_preview_updated.emit(GGrid.logical_top_left(center, size), size, preview.valid,
 			center, GGrid.covered_cells(GGrid.square_rect(center, size)), lift, preview.cost)
 	_update_range_overlay(center, lift, preview.valid)
+	var formed: Array[ConstellationInstance] = []
+	if preview.valid:
+		formed = _constellation.would_form(GGrid.logical_top_left(center, size), TowerSystem.star_sign(data))
+	_constellation_overlay.show_ghost(formed, center - Vector2(0.0, lift))
 	_night_overlay.show_ghost_light(center,
 			WorldRange.radius_px(_night_lights.tower_light_cells(data.weapon, data.focus)))
+
+
+## Where a placed tower stands on the screen, for ConstellationOverlay; INF without a visual.
+func _tower_foot(tower_id: int) -> Vector2:
+	var vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	return vis.position if vis != null and is_instance_valid(vis) else Vector2.INF
 
 
 ## Placement range preview: the ghost's reach at `center` (drawn `lift` px up

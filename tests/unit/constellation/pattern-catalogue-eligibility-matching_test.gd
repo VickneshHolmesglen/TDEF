@@ -80,7 +80,7 @@ func test_triad_line_recognized_at_45_degrees_diagonal() -> void:
 
 	assert_int(_spy.count("constellation_activated")).is_equal(1)
 	var args: Array = (_spy.emissions["constellation_activated"] as Array)[0] as Array
-	assert_str(args[0] as String).is_equal("triad_line@(2,4)")
+	assert_str(args[0] as String).is_equal("triad_line@(2,4)#2")
 
 
 # ---------------------------------------------------------------------------
@@ -96,10 +96,10 @@ func test_l_corner_recognized_in_mirrored_orientation() -> void:
 	# correct, expected activations; this test asserts l_corner's own
 	# activation specifically, not the total count.
 	_place(3, Vector2i(5, 7), "solar")
-	assert_int(_count_activations_for("triad_line@(5,5)")).is_equal(1)
+	assert_int(_count_activations_for("triad_line@(5,5)#1")).is_equal(1)
 
 	_place(4, Vector2i(4, 5), "solar")
-	assert_int(_count_activations_for("l_corner@(4,5)")).is_equal(1)
+	assert_int(_count_activations_for("l_corner@(4,5)#1")).is_equal(1)
 
 
 ## Confirms all 8 l_corner orientations (4 rotations x 2 mirrors) are
@@ -124,7 +124,7 @@ func test_cross_plus_near_miss_does_not_activate_until_all_5_cells_present() -> 
 	# distinct from cross_plus itself which still needs the W arm.
 	_place(4, Vector2i(6, 7), "solar")  # S
 	assert_int(_count_activations_for(_expected_cross_plus_pattern_id())).is_equal(0)
-	assert_int(_count_activations_for("triad_line@(6,5)")).is_equal(1)
+	assert_int(_count_activations_for("triad_line@(6,5)#1")).is_equal(1)
 
 	# 5th tower (W) completes cross_plus.
 	_place(5, Vector2i(5, 6), "solar")
@@ -178,7 +178,7 @@ func test_canonicalization_produces_identical_pattern_id_regardless_of_completin
 	_place(3, Vector2i(4, 6), "solar")
 	assert_int(_spy.count("constellation_activated")).is_equal(1)
 	var first_id: String = (_spy.emissions["constellation_activated"] as Array)[0][0] as String
-	assert_str(first_id).is_equal("triad_line@(4,4)")
+	assert_str(first_id).is_equal("triad_line@(4,4)#1")
 
 	# Second, independent run completing the SAME physical line from the
 	# other endpoint must derive the identical canonical anchor.
@@ -196,7 +196,7 @@ func test_canonicalization_produces_identical_pattern_id_regardless_of_completin
 
 	assert_int(spy2.count("constellation_activated")).is_equal(1)
 	var second_id: String = (spy2.emissions["constellation_activated"] as Array)[0][0] as String
-	assert_str(second_id).is_equal("triad_line@(4,4)")
+	assert_str(second_id).is_equal("triad_line@(4,4)#1")
 	assert_str(second_id).is_equal(first_id)
 
 	spy2.disconnect_all()

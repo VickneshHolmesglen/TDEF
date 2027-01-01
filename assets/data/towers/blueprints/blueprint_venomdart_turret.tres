@@ -50,7 +50,6 @@ component_id = "power_venomdart_poison_t1"
 effect_type = "poison"
 effect_value = 0.08
 effect_duration = 4.0
-constellation_eligibility_tag = "elemental_poison"
 damaged = false
 
 [resource]
