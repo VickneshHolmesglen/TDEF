@@ -87,3 +87,23 @@ dare = Dictionary[StringName, Dictionary]({
 &"monster_regen": 0.03
 }
 })
+great_dare = Dictionary[StringName, Dictionary]({
+&"blood_moon": {
+&"monster_regen": 0.03,
+&"monster_rush": 0.8,
+&"monster_rush_below": 0.5
+},
+&"deathless_host": {
+&"monster_rise_chance": 0.4,
+&"monster_rise_hp": 0.5,
+&"monster_ward_chance": 0.5
+},
+&"iron_tide": {
+&"monster_hp": 0.5,
+&"monster_speed": 0.25
+},
+&"rune_riders": {
+&"monster_speed": 0.25,
+&"monster_ward_chance": 0.6
+}
+})

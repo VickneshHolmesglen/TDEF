@@ -92,6 +92,54 @@ func test_wave_dares_win_pays_a_rare_offer_after_the_usual_one() -> void:
 	assert_bool(_boons.is_prize_offer()).is_false()
 
 
+func test_wave_dares_great_ones_come_at_the_fifth_wave_and_every_sixth_after() -> void:
+	var great: Array[int] = []
+	for wave: int in range(1, 20):
+		if WaveDares.is_great_wave(wave):
+			assert_bool(WaveDares.is_dare_wave(wave, 0)).is_true()
+			great.append(wave)
+	assert_array(great).contains_exactly([5, 11, 17])
+	_offer(&"iron_hides")
+	assert_bool(WaveDares.is_great(_dares.get_dare())).is_false()
+	_start(3)
+	_complete(3)
+	_start(4)
+	_complete(4)
+	assert_bool(WaveDares.is_great(_dares.get_dare())).is_true()
+
+
+func test_wave_dares_great_win_pays_an_epic_offer_and_a_reroll() -> void:
+	_offer(&"iron_tide")
+	_dares._on_toggle_requested()
+	assert_float(_mm._twist_hp_mult).is_equal_approx(1.5, 0.001)
+	assert_float(_mm._twist_speed_mult).is_equal_approx(1.25, 0.001)
+	_start(3)
+	_complete(3)
+	assert_int(_boons.get_rerolls_left()).is_equal(MissionBoons.FREE_REROLLS + 1)
+	assert_bool(_boons.is_prize_offer()).is_false()
+	_boons.pick(0)
+	for _roll: int in 2:
+		assert_bool(_boons.is_prize_offer()).is_true()
+		assert_int(_boons.get_offer_rarities().min()).is_equal(BoonCatalog.EPIC)
+		assert_bool(_boons.reroll()).is_true()
+	assert_bool(_boons.reroll()).is_false()
+
+
+func test_wave_dares_waiting_prizes_keep_their_own_rarity() -> void:
+	for lowest: int in [BoonCatalog.EPIC, BoonCatalog.RARE]:
+		_boons.queue_offer(lowest)
+	assert_int(_boons.get_offer_rarities().min()).is_equal(BoonCatalog.EPIC)
+	_boons.pick(0)
+	assert_int(_boons._offer_lowest).is_equal(BoonCatalog.RARE)
+
+
+func test_wave_dares_ordinary_dare_when_the_launch_leaves_no_great_one() -> void:
+	# Speed, regrowth and wards already run: every great dare repeats one of them.
+	_launch(["stampede", "trollblood", "rune_wards"])
+	assert_array(WaveDares.open_dares(_dares._launch_modifiers, true)).is_empty()
+	assert_bool(_dares._draw_dare(true) in RunTwists.load_default().dare).is_true()
+
+
 func test_wave_dares_leak_or_refusal_pays_nothing() -> void:
 	_offer(&"hard_gallop")
 	_dares._on_toggle_requested()
@@ -179,8 +227,8 @@ func test_wave_dares_portal_burns_in_the_dare_colour_from_acceptance_to_wave_end
 
 func test_wave_dares_every_dare_has_a_colour_of_its_own() -> void:
 	var seen: Array[Color] = []
-	for dare: StringName in WaveDares.open_dares(PackedStringArray()):
-		assert_bool(WaveDares.COLORS.has(dare)).override_failure_message("no colour: %s" % dare).is_true()
+	for dare: StringName in WaveDares.open_dares(PackedStringArray()) + ([&"iron_tide"] as Array[StringName]):
+		assert_object(WaveDares.color_of(dare)).override_failure_message("no colour: %s" % dare).is_not_equal(Color.WHITE)
 		for other: Color in seen:
 			var c: Color = WaveDares.color_of(dare)
 			assert_float(Vector3(c.r, c.g, c.b).distance_to(Vector3(other.r, other.g, other.b))).is_greater(0.25)

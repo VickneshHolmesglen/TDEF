@@ -258,7 +258,7 @@ func _on_wave_started(wave_number: int, total_waves: int, _wave_difficulty: floa
 	_total_waves = total_waves
 	var dares: WaveDares = WaveDares.find(get_tree())
 	if dares != null and WaveDares.is_rule_on(dares.get_state()):
-		show_callout(tr("HUD_CALLOUT_WAVE") % wave_number, tr("HUD_DARE_TITLE") % tr(RunTwists.name_key(dares.get_dare())), ShellChromeStyle.UI_WARNING_ORANGE)
+		show_callout(tr("HUD_CALLOUT_WAVE") % wave_number, WaveDares.title(dares.get_dare()), ShellChromeStyle.UI_WARNING_ORANGE)
 	elif wave_number >= total_waves and total_waves > 1:
 		show_callout(tr("HUD_CALLOUT_FINAL_WAVE"), tr("HUD_CALLOUT_WAVE_OF") % [wave_number, total_waves], ShellChromeStyle.UI_WARNING_ORANGE)
 	elif total_waves <= 0:  # Endless mode
