@@ -200,6 +200,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Constellation follow-ups: how much they ease a mission is unmeasured (the progression sim has no tower layouts), nor is what the runes that now reach the Forge add to the hero; the activation and break sounds are old placeholders nobody has listened to; the bonuses keep the same place on the card even with one line; not seen live on hills, at night, or on a full map (found 2027-01-02).
 - [ ] Wave dares follow-ups: how much harder each dare is, and what the extra boon is worth, is unmeasured (the progression sim has no boons or dares); five loot messages at once cover the top of the card for 2 s; accepting with J makes no sound (the button clicks); winning borrows the supply-cache sound; no tip introduces the first dare; before wave 5 only the great dare is offered, so a player it is too much for gets no ordinary one (found 2027-01-02).
 - [ ] Build wheel follow-ups: not tried with a physical gamepad; the ring covers the coach card in the lower half of the map and the status card at 150 % UI scale; the towers keep the list's price order, so a role or element per page might be quicker to learn; choosing a tower's upgrade branch still walks the HUD buttons (found 2027-01-02).
 - [ ] Colour-blind follow-ups: nobody colour-blind has tried it, and orange over the yellow grass stays faint (the broken outline carries it); elite rings, build list marks, projectiles and prices in red keep their normal colours; the switch is on the main menu only, not the pause menu (found 2027-01-02).
@@ -385,6 +386,11 @@ Controls, comfort and accessibility
   - [x] 2. A dared wave looks dared: the portal and the monsters carry the dare's colour. Done 2027-01-02.
   - [x] 3. Stakes: before wave 5, 11, 17 a great dare (two rules at once) for an Epic boon and a reroll. Done 2027-01-02.
   - [x] 4. Dares won count in the Records, with one achievement. Done 2027-01-02.
+- [ ] Constellations: towers of one sign in a line, corner or cross strengthen each other. Spec and sources: design/quick-specs/constellations-live-2027-01-02.md. Why: the detection was written in Sprint 6 but never mounted in a mission, so where a tower stands beside another meant nothing. Slices:
+  - [x] 1. The mechanic (+10% damage, +13.5 points of crit, +15.5% speed, +20% damage), threads of light, the preview while placing, messages, the tower card line, a tip, and the Forge runes. Done 2027-01-02.
+  - [ ] 2. A star chart to read: the four shapes, which are found, what each gives.
+  - [ ] 3. Constellations of mixed signs (fire beside frost, say) with an effect of their own instead of a number.
+  - [ ] 4. Records and an achievement.
 
 ## Decisions
 

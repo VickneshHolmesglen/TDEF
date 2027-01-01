@@ -1676,3 +1676,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live run used the test folder; the real saves and settings match the backup. Driver deleted.
 - Commit: c29ce6ae
 - Follow-ups: none new. The Roadmap is empty again, so the next run picks from Found or researches a new feature.
+
+## 2027-01-02 07:08 done — Towers form constellations
+- Item: Roadmap, "Constellations", slice 1 of 4 (new item). The only open Queue item, Hero respawn, is `needs-user`, and the Roadmap was empty. Spec and sources: design/quick-specs/constellations-live-2027-01-02.md.
+- Change: the game had code that finds tower patterns, but no mission ever loaded it and no tower used its bonus. Now towers with the same badge on their build tile strengthen each other: three in a line +10 % damage, four +13.5 points of crit chance, a corner +15.5 % attack speed, a cross +20 % damage. Blue-white threads link them, a tower in your hand shows what it would form, and messages, a line on the tower card and a one-time tip explain the rest. Files: constellation.gd, constellation_overlay.gd (new), tower_system.gd, mission_scene.gd, mission_hud.gd, planning_cluster.gd, context_tips.gd, equipment_forge.gd, strings.csv, 27 tower data files (an unused tag removed), four GDDs.
+- Design calls: the badge decides, so the Archer counts too; support towers do not. A tower takes only its strongest bonus of each kind, where the GDD added them all up without a limit. The threads are blue-white because the GDD's amber vanished on the grass.
+- Also fixed: a row and a column from the same tower could not both count. Runes found in missions, from Tarot cards too, never reached the Forge; it now collects them when you come home, so runes you have already found will appear there on your next visit.
+- Proof: import pass run. 11 new test cases, 8 changed. All affected test folders pass: one run of 1,250 cases failed only where tests expected old pattern names or the old rune name, and those folders are green after the fix. Live and muted in a real window on The Gap: a driver built a line of three, a corner and a line of four, and the preview, threads, messages and card were right in the screenshots. In wave 1 it destroyed a tower, and the threads broke and the bonuses ended. No script errors, only known texture-path warnings and the resource note at exit.
+- Not checked: how much easier this makes missions is unmeasured, as the progression sim has no tower layouts. The driver placed the towers and set the preview through code, not with the mouse. The tip, a cross, hills, night and the Forge's list were not seen live, and nobody has listened to the two sounds.
+- Real saves: the live runs used the test folder; the real saves and settings match the backup. Driver deleted.
+- Commit: 627108bb
+- Follow-ups: Roadmap: slices 2 to 4 (a star chart, mixed signs, Records). Found: balance, sounds, hills and night.
