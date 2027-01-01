@@ -100,7 +100,7 @@ func _draw() -> void:
 	var at := Vector2(-SIZE.x * 0.5, -SIZE.y)
 	draw_rect(Rect2(at - Vector2(2.0, 2.0), SIZE + Vector2(4.0, 4.0)), BACK_COLOR)
 	var solid: float = minf(_share, _trailing)
-	draw_rect(Rect2(at, Vector2(SIZE.x * solid, SIZE.y)), LOW_COLOR if _share < LOW_SHARE else FILL_COLOR)
+	draw_rect(Rect2(at, Vector2(SIZE.x * solid, SIZE.y)), ColorblindColors.of(ColorblindColors.MARKS, &"hp_low", LOW_COLOR) if _share < LOW_SHARE else FILL_COLOR)
 	if _trailing != _share:
 		var width: float = absf(_trailing - _share) * SIZE.x
 		draw_rect(Rect2(at + Vector2(SIZE.x * solid, 0.0), Vector2(width, SIZE.y)),

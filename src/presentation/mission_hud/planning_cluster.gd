@@ -435,7 +435,8 @@ func _on_tower_placement_blocked(blocked_cells: Array, primary_blocking_cell: Ve
 	for cell: Vector2i in blocked_cells:
 		var marker := ColorRect.new()
 		var is_primary: bool = primary_blocking_cell != Vector2i(-1, -1) and cell == primary_blocking_cell
-		marker.color = Color(1.0, 0.85, 0.0, 0.9) if is_primary else Color(1.0, 0.2, 0.2, 0.5)
+		marker.color = Color(1.0, 0.85, 0.0, 0.9) if is_primary \
+				else ColorblindColors.of(ColorblindColors.MARKS, &"invalid", Color(1.0, 0.2, 0.2, 0.5))
 		marker.size = _screen_cell_size()
 		var world_pos: Vector2 = GGrid.cell_to_world(cell) - Vector2(CELL_SIZE_PX, CELL_SIZE_PX) * 0.5
 		marker.position = _world_to_screen(world_pos)
@@ -1448,7 +1449,8 @@ func _on_tower_placement_preview_updated(cell: Vector2i, footprint: Vector2i, va
 		_tower_stats_panel.visible = false
 		return
 	_placement_cursor.visible = true
-	_placement_cursor.color = PLACEMENT_VALID_COLOR if valid else PLACEMENT_INVALID_COLOR
+	_placement_cursor.color = ColorblindColors.of(ColorblindColors.MARKS, &"valid" if valid else &"invalid",
+			PLACEMENT_VALID_COLOR if valid else PLACEMENT_INVALID_COLOR)
 	_placement_cursor.size = Vector2(footprint.x, footprint.y) * _screen_cell_size()
 	var world_pos: Vector2 = GGrid.cell_to_world(cell) - Vector2(CELL_SIZE_PX, CELL_SIZE_PX) * 0.5
 	if world_center != Vector2.INF:

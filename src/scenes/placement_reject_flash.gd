@@ -42,7 +42,7 @@ func _draw() -> void:
 	var wave: float = sin(t * PULSE_COUNT * TAU)
 	if wave <= 0.0:
 		return
-	var color: Color = FLASH_COLOR
+	var color: Color = ColorblindColors.of(ColorblindColors.MARKS, &"invalid", FLASH_COLOR)
 	color.a *= wave * (1.0 - t)
 	var half: Vector2 = _footprint_size * 0.5
 	draw_rect(Rect2(-half, _footprint_size), color, true)

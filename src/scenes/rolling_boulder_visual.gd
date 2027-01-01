@@ -252,9 +252,10 @@ func _draw_lane(batch: ShapeBatch, strength: float = 1.0) -> void:
 		var p: Vector2 = start.lerp(stop, float(i) / steps)
 		left.append(_on_screen(p + side))
 		right.append(_on_screen(p - side))
-	batch.strip(left, right, Color(STRIP_COLOR, 0.24 * appear * beat))
-	batch.polyline(left, Color(STRIP_COLOR, 0.85 * appear), 3.0)
-	batch.polyline(right, Color(STRIP_COLOR, 0.85 * appear), 3.0)
+	var warning: Color = ColorblindColors.of(ColorblindColors.MARKS, &"danger", STRIP_COLOR)
+	batch.strip(left, right, Color(warning, 0.24 * appear * beat))
+	batch.polyline(left, Color(warning, 0.85 * appear), 3.0)
+	batch.polyline(right, Color(warning, 0.85 * appear), 3.0)
 	var offset: float = CHEVRON_GAP * 0.5 if _still else fmod(_time * CHEVRON_SPEED, CHEVRON_GAP)
 	while offset < length - 6.0:
 		var tip: Vector2 = start + _direction * offset

@@ -194,6 +194,7 @@ var _graphics_option: OptionButton
 var _ui_scale_slider: HSlider
 var _reduce_motion_check: CheckButton
 var _tips_check: CheckButton
+var _colorblind_check: CheckButton
 var _ambience: MainMenuAmbience
 var _ui_scale_value_label: Label
 
@@ -231,6 +232,7 @@ func _ready() -> void:
 	_ui_scale_value_label = $SettingsPanel/SettingsContent/DisplaySettings/UiScaleRow/ValueLabel
 	_reduce_motion_check = $SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/ReduceMotionCheck
 	_tips_check = $SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/TipsCheck
+	_colorblind_check = $SettingsPanel/SettingsContent/DisplaySettings/GraphicsRow/ColorblindCheck
 	_slot_buttons = [
 		$LoadGamePanel/LoadGameContent/Slots/Slot0Button,
 		$LoadGamePanel/LoadGameContent/Slots/Slot1Button,
@@ -303,6 +305,7 @@ func _ready() -> void:
 	_build_focus_ring(_ui_scale_slider)
 	_build_focus_ring(_reduce_motion_check)
 	_build_focus_ring(_tips_check)
+	_build_focus_ring(_colorblind_check)
 	for slot_button: Button in _slot_buttons:
 		_build_focus_ring(slot_button)
 
@@ -655,6 +658,8 @@ func _setup_display_settings() -> void:
 
 	_reduce_motion_check.button_pressed = config.get_value(DISPLAY_SETTINGS_SECTION, "reduce_motion", false)
 	ReduceMotion.set_enabled(_reduce_motion_check.button_pressed)
+	_colorblind_check.button_pressed = config.get_value(DISPLAY_SETTINGS_SECTION, "colorblind", false)
+	ColorblindColors.set_enabled(_colorblind_check.button_pressed)
 
 	_ui_scale_slider.value = ui_scale
 	_ui_scale_value_label.text = "%d%%" % int(ui_scale)
@@ -667,6 +672,7 @@ func _setup_display_settings() -> void:
 	_reduce_motion_check.toggled.connect(_on_reduce_motion_toggled)
 	_tips_check.button_pressed = CoachCard.are_tips_enabled()
 	_tips_check.toggled.connect(CoachCard.set_tips_enabled)
+	_colorblind_check.toggled.connect(_on_colorblind_toggled)
 
 
 ## Fullscreen always uses the native desktop resolution — `resolution_index`
@@ -706,6 +712,11 @@ func _on_reduce_motion_toggled(pressed: bool) -> void:
 	_save_display_settings()
 
 
+func _on_colorblind_toggled(pressed: bool) -> void:
+	ColorblindColors.set_enabled(pressed)
+	_save_display_settings()
+
+
 func _save_display_settings() -> void:
 	var config: ConfigFile = ConfigFile.new()
 	config.set_value(DISPLAY_SETTINGS_SECTION, "resolution_index", _selected_resolution_index)
@@ -713,6 +724,7 @@ func _save_display_settings() -> void:
 	config.set_value(DISPLAY_SETTINGS_SECTION, "graphics_quality", _graphics_option.selected)
 	config.set_value(DISPLAY_SETTINGS_SECTION, "ui_scale", _ui_scale_slider.value)
 	config.set_value(DISPLAY_SETTINGS_SECTION, "reduce_motion", _reduce_motion_check.button_pressed)
+	config.set_value(DISPLAY_SETTINGS_SECTION, "colorblind", _colorblind_check.button_pressed)
 	config.save(DISPLAY_SETTINGS_PATH)
 
 

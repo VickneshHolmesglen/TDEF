@@ -170,6 +170,8 @@ MAIN_MENU_GRAPHICS_MEDIUM,Medium
 MAIN_MENU_GRAPHICS_HIGH,High
 MAIN_MENU_REDUCE_MOTION,Reduce Motion
 MAIN_MENU_REDUCE_MOTION_HINT,"Turns off screen shake, flashes and decorative movement"
+MAIN_MENU_COLORBLIND,Colour-blind Mode
+MAIN_MENU_COLORBLIND_HINT,"Status icons, damage numbers, tower ranges, health bars and attack warnings use colours that stay apart with any kind of colour blindness"
 MAIN_MENU_TIPS,Tips
 MAIN_MENU_TIPS_HINT,"Short tips during missions, each shown once. Turn off and on again to start them over."
 MAIN_MENU_BACK,Back

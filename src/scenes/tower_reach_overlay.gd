@@ -51,9 +51,10 @@ func _draw() -> void:
 		var kind: StringName = ring["kind"]
 		var center: Vector2 = ring["center"]
 		var radius: float = ring["radius"]
-		batch.ellipse(center, Vector2.ONE * radius, BLIND_FILL if kind == &"blind" else Color(COLORS[kind], FILL_ALPHA[kind]), ARC_POINTS)
+		var color: Color = ColorblindColors.of(ColorblindColors.REACH, kind, COLORS[kind])
+		batch.ellipse(center, Vector2.ONE * radius, BLIND_FILL if kind == &"blind" else Color(color, FILL_ALPHA[kind]), ARC_POINTS)
 		var dashes: int = maxi(8, roundi(TAU * radius / DASH_PX)) if DASHED.has(kind) else 1
-		var line := Color(COLORS[kind], LINE_ALPHA)
+		var line := Color(color, LINE_ALPHA)
 		for i: int in dashes:
 			var from: float = TAU * i / dashes
 			var to: float = from + TAU / dashes * (0.58 if dashes > 1 else 1.0)

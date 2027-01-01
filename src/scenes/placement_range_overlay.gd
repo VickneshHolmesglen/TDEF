@@ -8,7 +8,8 @@ extends Node2D
 ##     cream, a Support tower's aura in pale blue). Fills are translucent, so
 ##     ground two towers both cover reads darker.
 ##   - The ghost: a brighter fill and a thick outline, green where it can be
-##     placed and red where it can't.
+##     placed and red where it can't (blue, and orange with a broken outline, in the
+##     colour-blind mode).
 ##   - Linked towers get a bright gold outline: with an attacking ghost, the
 ##     towers whose range circles overlap its own; with a Support ghost, the
 ##     towers standing inside its aura (they will get the buff); and any
@@ -110,27 +111,33 @@ func _draw() -> void:
 	if _ghost_radius <= 0.0:
 		return
 	var batch := ShapeBatch.new()
+	var aura_color: Color = ColorblindColors.of(ColorblindColors.MARKS, &"aura", AURA_COLOR)
+	var link_color: Color = ColorblindColors.of(ColorblindColors.MARKS, &"link", LINK_COLOR)
 	for i: int in _others.size():
 		var other: Dictionary = _others[i]
 		var radius: float = other.get("radius", 0.0)
 		if radius <= 0.0:
 			continue
 		var center: Vector2 = other.get("center", Vector2.ZERO)
-		var base: Color = AURA_COLOR if other.get("aura", false) else ATTACK_COLOR
+		var base: Color = aura_color if other.get("aura", false) else ATTACK_COLOR
 		if _linked.has(i):
-			batch.ellipse(center, Vector2.ONE * radius, Color(LINK_COLOR, LINK_FILL_ALPHA), ARC_POINTS)
+			batch.ellipse(center, Vector2.ONE * radius, Color(link_color, LINK_FILL_ALPHA), ARC_POINTS)
 			batch.arc(center, Vector2.ONE * radius, 0.0, TAU, ARC_POINTS, OUTLINE_COLOR, LINK_LINE_WIDTH + 2.0)
-			batch.arc(center, Vector2.ONE * radius, 0.0, TAU, ARC_POINTS, LINK_COLOR, LINK_LINE_WIDTH)
+			batch.arc(center, Vector2.ONE * radius, 0.0, TAU, ARC_POINTS, link_color, LINK_LINE_WIDTH)
 		else:
 			batch.ellipse(center, Vector2.ONE * radius, Color(base, OTHER_FILL_ALPHA), ARC_POINTS)
 			batch.arc(center, Vector2.ONE * radius, 0.0, TAU, ARC_POINTS, Color(base, OTHER_LINE_ALPHA), OTHER_LINE_WIDTH)
 		_draw_blind_zone(batch, center, other.get("min_radius", 0.0) as float, 2.0)
-	var ghost: Color = GHOST_VALID_COLOR if _ghost_valid else GHOST_INVALID_COLOR
+	var ghost: Color = ColorblindColors.of(ColorblindColors.MARKS, &"valid" if _ghost_valid else &"invalid",
+			GHOST_VALID_COLOR if _ghost_valid else GHOST_INVALID_COLOR)
 	if _ghost_aura and _ghost_valid:
-		ghost = AURA_COLOR
+		ghost = aura_color
 	batch.ellipse(_ghost_center, Vector2.ONE * _ghost_radius, Color(ghost, GHOST_FILL_ALPHA), ARC_POINTS)
-	batch.arc(_ghost_center, Vector2.ONE * _ghost_radius, 0.0, TAU, ARC_POINTS, OUTLINE_COLOR, GHOST_LINE_WIDTH + 2.5)
-	batch.arc(_ghost_center, Vector2.ONE * _ghost_radius, 0.0, TAU, ARC_POINTS, ghost, GHOST_LINE_WIDTH)
+	if not _ghost_valid and ColorblindColors.enabled():
+		_draw_dashes(batch, _ghost_center, _ghost_radius, ghost, GHOST_LINE_WIDTH)
+	else:
+		batch.arc(_ghost_center, Vector2.ONE * _ghost_radius, 0.0, TAU, ARC_POINTS, OUTLINE_COLOR, GHOST_LINE_WIDTH + 2.5)
+		batch.arc(_ghost_center, Vector2.ONE * _ghost_radius, 0.0, TAU, ARC_POINTS, ghost, GHOST_LINE_WIDTH)
 	_draw_blind_zone(batch, _ghost_center, _ghost_min_radius, 3.0)
 	batch.flush(self)
 
@@ -140,8 +147,12 @@ func _draw_blind_zone(batch: ShapeBatch, center: Vector2, radius: float, width: 
 	if radius <= 0.0:
 		return
 	batch.ellipse(center, Vector2.ONE * radius, BLIND_FILL, ARC_POINTS)
+	_draw_dashes(batch, center, radius, ColorblindColors.of(ColorblindColors.REACH, &"blind", BLIND_EDGE), width)
+
+
+func _draw_dashes(batch: ShapeBatch, center: Vector2, radius: float, color: Color, width: float) -> void:
 	var step: float = TAU / BLIND_DASHES
 	for i: int in BLIND_DASHES:
 		var a: float = i * step
 		batch.arc(center, Vector2.ONE * radius, a, a + step * 0.55, 6, OUTLINE_COLOR, width + 2.0)
-		batch.arc(center, Vector2.ONE * radius, a, a + step * 0.55, 6, BLIND_EDGE, width)
+		batch.arc(center, Vector2.ONE * radius, a, a + step * 0.55, 6, color, width)

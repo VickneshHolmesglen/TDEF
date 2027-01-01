@@ -747,7 +747,7 @@ func _draw_sky_drop_shadow() -> void:
 	fill.a *= _sky_shadow_t
 	_ink.circle(Vector2.ZERO, r * lerpf(0.25, 1.0, _sky_shadow_t), fill)
 	if _sky_overhead:
-		var ring: Color = SKY_DROP_RING_COLOR
+		var ring: Color = _danger(SKY_DROP_RING_COLOR)
 		ring.a *= 0.5 + 0.5 * sin(_sky_shadow_t * TAU * 3.0)
 		_ink.arc(Vector2.ZERO, Vector2.ONE * r, 0.0, TAU, 32, ring, 2.0)
 	_ink.pose = Transform2D.IDENTITY
@@ -1549,7 +1549,7 @@ func set_windup_telegraph(progress: float, range_cells: int, center_offset: Vect
 	_telegraph_range_cells = range_cells
 	_telegraph_center_offset = center_offset
 	_telegraph_time += delta
-	_sprite.modulate = Color.WHITE.lerp(TELEGRAPH_COLOR, pulse_amount(_telegraph_time) * TELEGRAPH_TINT_STRENGTH)
+	_sprite.modulate = Color.WHITE.lerp(_danger(TELEGRAPH_COLOR), pulse_amount(_telegraph_time) * TELEGRAPH_TINT_STRENGTH)
 	queue_redraw()
 
 
@@ -1773,7 +1773,7 @@ func get_guard_link() -> Vector2:
 ## and pulsing while it guards someone, faint with no one behind it, dim and
 ## split in the middle while stunned.
 func _draw_guard_wall() -> void:
-	var color: Color = STATUS_COLORS[&"guard"]
+	var color: Color = status_color(&"guard")
 	var facing: Vector2 = _heading if _heading != Vector2.ZERO else Vector2.RIGHT
 	var mid: float = facing.angle()
 	var center: Vector2 = _sprite.position
@@ -1810,7 +1810,7 @@ func _draw_guard_wall() -> void:
 ## the pulse uses, a solid arc that fills clockwise from the top as the next
 ## pulse charges, and the pulse wave.
 func _draw_heal_aura() -> void:
-	var color: Color = HEAL_AURA_COLOR
+	var color: Color = _heal_color()
 	var dim: float = 0.45 if _heal_down else 1.0
 	var r: float = WorldRange.radius_px(_heal_radius_cells)
 	if _heal_radius_cells > 0:
@@ -1842,7 +1842,7 @@ func _draw_heal_marker() -> void:
 	_ink.polygon(PackedVector2Array([c + Vector2(-rad * 0.55, rad * 0.7), c + Vector2(rad * 0.55, rad * 0.7),
 			c + Vector2(0.0, rad * 1.55)]), Color(0.04, 0.12, 0.05, 0.85 * alpha))
 	_ink.circle(c, rad + 2.0, Color(0.04, 0.12, 0.05, 0.85 * alpha))
-	_ink.circle(c, rad, Color(HEAL_AURA_COLOR, alpha))
+	_ink.circle(c, rad, Color(_heal_color(), alpha))
 	var arm: float = rad * 0.62
 	var thick: float = rad * 0.42
 	_ink.polygon(ShapeBatch.corners(Rect2(c + Vector2(-arm, -thick * 0.5), Vector2(arm * 2.0, thick))), Color(1, 1, 1, alpha))
@@ -1853,7 +1853,7 @@ func _draw_heal_marker() -> void:
 ## monster to the edge of the bearer shielding it, with a small shield glyph
 ## at the bearer end, so "kill the bearer first" reads at a glance.
 func _draw_guard_link() -> void:
-	var color: Color = STATUS_COLORS[&"guard"]
+	var color: Color = status_color(&"guard")
 	var from: Vector2 = _sprite.position
 	var to: Vector2 = _sprite.position + _guard_link
 	var length: float = from.distance_to(to)
@@ -1972,7 +1972,7 @@ func _draw_charge_arrow() -> void:
 		var back: Vector2 = tip - facing * CHARGE_CHEVRON_DEPTH
 		var pts := PackedVector2Array([back + side * half_w, tip, back - side * half_w])
 		_ink.polyline(pts, Color(0.1, 0.03, 0.02, 0.55 + 0.3 * lit), CHARGE_CHEVRON_WIDTH + 4.0)
-		var col: Color = CHARGE_IDLE_COLOR.lerp(CHARGE_HOT_COLOR, lit)
+		var col: Color = CHARGE_IDLE_COLOR.lerp(_danger(CHARGE_HOT_COLOR), lit)
 		if lit >= 1.0 and not ReduceMotion.enabled():
 			col = col.lightened(0.25 * (0.5 + 0.5 * sin(_charge_time * 18.0)))
 		_ink.polyline(pts, Color(col, 0.45 + 0.55 * lit), CHARGE_CHEVRON_WIDTH)
@@ -2034,9 +2034,24 @@ func _draw_status_pips() -> void:
 		_draw_status_glyph(_statuses[i], origin + Vector2(step * i, 0.0))
 
 
+## Colour of a status icon; the colour-blind mode has its own set.
+## Example: MonsterInstance.status_color(&"burn")
+static func status_color(status: StringName) -> Color:
+	return ColorblindColors.of(ColorblindColors.STATUS, status, STATUS_COLORS.get(status, Color.WHITE))
+
+
+## `normal` (one of this file's reds), or the colour-blind mode's warning colour.
+static func _danger(normal: Color) -> Color:
+	return ColorblindColors.of(ColorblindColors.MARKS, &"danger", normal)
+
+
+static func _heal_color() -> Color:
+	return ColorblindColors.of(ColorblindColors.MARKS, &"heal", HEAL_AURA_COLOR)
+
+
 func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 	var r: float = STATUS_PIP_SIZE * 0.5
-	var color: Color = STATUS_COLORS.get(status, Color.WHITE)
+	var color: Color = status_color(status)
 	_ink.circle(c, r + 1.5, Color(0, 0, 0, 0.6))  # dark backing for contrast on any sprite
 	match status:
 		&"burn":
@@ -2152,11 +2167,11 @@ func _draw() -> void:
 			var half: float = BOSS_BADGE_SIZE * 0.5
 			_draw_crown(Vector2(_sprite_half_size.x - half, -_sprite_half_size.y + half), BOSS_BADGE_COLOR)
 	if _telegraph_active:
-		_draw_reach_outline(TELEGRAPH_COLOR, 1.0, true)
+		_draw_reach_outline(_danger(TELEGRAPH_COLOR), 1.0, true)
 		_draw_progress_bar()
 	elif _resolve_alpha > 0.0:
 		if _resolve_hit:
-			_draw_reach_outline(TELEGRAPH_COLOR, _resolve_alpha, false)
+			_draw_reach_outline(_danger(TELEGRAPH_COLOR), _resolve_alpha, false)
 		else:
 			_draw_reach_outline(RESOLVE_WHIFF_COLOR, _resolve_alpha, true)
 	_ink.pose = Transform2D.IDENTITY
@@ -2184,8 +2199,8 @@ func _draw_reach_outline(color: Color, alpha: float, dashed: bool) -> void:
 func _draw_progress_bar() -> void:
 	var top_left := Vector2(-TELEGRAPH_BAR_SIZE.x * 0.5, _sprite_half_size.y + TELEGRAPH_BAR_GAP)
 	_ink.polygon(ShapeBatch.corners(Rect2(top_left, TELEGRAPH_BAR_SIZE)), Color(0.14, 0.12, 0.09))
-	_ink.polygon(ShapeBatch.corners(Rect2(top_left, Vector2(TELEGRAPH_BAR_SIZE.x * _telegraph_progress, TELEGRAPH_BAR_SIZE.y))), TELEGRAPH_COLOR)
-	_ink.polyline(ShapeBatch.corners(Rect2(top_left, TELEGRAPH_BAR_SIZE)), TELEGRAPH_COLOR, 1.0, true)
+	_ink.polygon(ShapeBatch.corners(Rect2(top_left, Vector2(TELEGRAPH_BAR_SIZE.x * _telegraph_progress, TELEGRAPH_BAR_SIZE.y))), _danger(TELEGRAPH_COLOR))
+	_ink.polyline(ShapeBatch.corners(Rect2(top_left, TELEGRAPH_BAR_SIZE)), _danger(TELEGRAPH_COLOR), 1.0, true)
 
 
 ## Blinker: the closing tear at the start point, the streak to here and the

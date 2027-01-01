@@ -29,13 +29,21 @@ const WRATH_CRACKS: int = 9
 const WRATH_CRACK_START: float = 0.32
 
 
+static func _mark() -> Color:
+	return ColorblindColors.of(ColorblindColors.MARKS, &"danger", MARK_COLOR)
+
+
+static func _hot() -> Color:
+	return ColorblindColors.of(ColorblindColors.MARKS, &"danger_hot", HOT_COLOR)
+
+
 ## The reach circle of a boss's blow at the Hero, filling from its centre.
 static func draw_slam_zone(canvas: CanvasItem, center: Vector2, radius: float, progress: float) -> void:
-	canvas.draw_circle(center, radius, Color(MARK_COLOR, 0.14), true, -1.0, true)
+	canvas.draw_circle(center, radius, Color(_mark(), 0.14), true, -1.0, true)
 	var grown: float = radius * clampf(progress, 0.0, 1.0)
 	if grown > 1.0:
-		canvas.draw_circle(center, grown, Color(MARK_COLOR, 0.2), true, -1.0, true)
-		canvas.draw_arc(center, grown, 0.0, TAU, 64, Color(HOT_COLOR, 0.8), 3.0, true)
+		canvas.draw_circle(center, grown, Color(_mark(), 0.2), true, -1.0, true)
+		canvas.draw_arc(center, grown, 0.0, TAU, 64, Color(_hot(), 0.8), 3.0, true)
 
 
 ## Boss Wrath: a tinted circle with glowing cracks racing out from the boss to a
@@ -44,18 +52,18 @@ static func draw_slam_zone(canvas: CanvasItem, center: Vector2, radius: float, p
 static func draw_wrath_zone(canvas: CanvasItem, radius: float, progress: float, pulse: float) -> void:
 	var t: float = clampf(progress, 0.0, 1.0)
 	var reach: float = radius * lerpf(WRATH_CRACK_START + 0.08, 1.0, t)
-	canvas.draw_circle(Vector2.ZERO, radius, Color(MARK_COLOR, 0.13), true, -1.0, true)
-	canvas.draw_arc(Vector2.ZERO, reach, 0.0, TAU, 96, Color(HOT_COLOR, 0.8), 3.0, true)
+	canvas.draw_circle(Vector2.ZERO, radius, Color(_mark(), 0.13), true, -1.0, true)
+	canvas.draw_arc(Vector2.ZERO, reach, 0.0, TAU, 96, Color(_hot(), 0.8), 3.0, true)
 	_draw_wrath_cracks(canvas, radius, reach, 1.0, 0.7 + 0.3 * pulse)
 	canvas.draw_arc(Vector2.ZERO, radius, 0.0, TAU, 96, Color(DARK_COLOR, 0.75), 11.0, true)
-	canvas.draw_arc(Vector2.ZERO, radius, 0.0, TAU, 96, MARK_COLOR.lerp(HOT_COLOR, pulse), 5.0, true)
+	canvas.draw_arc(Vector2.ZERO, radius, 0.0, TAU, 96, _mark().lerp(_hot(), pulse), 5.0, true)
 
 
 ## How the Wrath ended; `fade` runs 1 -> 0. Landed: the cracks stay lit while a
 ## shock ring leaves the circle. Broken: the edge falls apart in grey pieces.
 static func draw_wrath_outcome(canvas: CanvasItem, radius: float, landed: bool, fade: float) -> void:
 	if landed:
-		canvas.draw_circle(Vector2.ZERO, radius, Color(HOT_COLOR, 0.4 * fade * fade), true, -1.0, true)
+		canvas.draw_circle(Vector2.ZERO, radius, Color(_hot(), 0.4 * fade * fade), true, -1.0, true)
 		_draw_wrath_cracks(canvas, radius, radius, fade, 1.0)
 		canvas.draw_arc(Vector2.ZERO, radius * (0.55 + 0.7 * (1.0 - fade)), 0.0, TAU, 96,
 				Color(1.0, 0.8, 0.5, fade), 18.0 * fade + 2.0, true)
@@ -85,18 +93,18 @@ static func draw_tower_mark(canvas: CanvasItem, foot: Vector2, progress: float, 
 	var t: float = clampf(progress, 0.0, 1.0)
 	var r: float = TOWER_MARK_RADIUS
 	canvas.draw_set_transform(foot, 0.0, Vector2(1.0, TOWER_MARK_SQUASH))
-	canvas.draw_circle(Vector2.ZERO, r, Color(MARK_COLOR, 0.22 + 0.1 * pulse), true, -1.0, true)
+	canvas.draw_circle(Vector2.ZERO, r, Color(_mark(), 0.22 + 0.1 * pulse), true, -1.0, true)
 	if t > 0.02:
-		canvas.draw_circle(Vector2.ZERO, r * t, Color(MARK_COLOR, 0.35), true, -1.0, true)
+		canvas.draw_circle(Vector2.ZERO, r * t, Color(_mark(), 0.35), true, -1.0, true)
 	canvas.draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(DARK_COLOR, 0.7), 8.0, true)
-	canvas.draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, MARK_COLOR.lerp(HOT_COLOR, pulse), 4.0, true)
+	canvas.draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, _mark().lerp(_hot(), pulse), 4.0, true)
 	# Four arrows close in on the tower as the blow nears.
 	var tip: float = lerpf(r * 1.45, r * 0.95, t)
 	for i: int in 4:
 		var dir: Vector2 = Vector2.from_angle(TAU * (float(i) + 0.5) / 4.0)
 		var side: Vector2 = dir.orthogonal() * 13.0
 		var arrow := PackedVector2Array([dir * tip, dir * (tip + 20.0) + side, dir * (tip + 20.0) - side])
-		canvas.draw_colored_polygon(arrow, HOT_COLOR)
+		canvas.draw_colored_polygon(arrow, _hot())
 		arrow.append(arrow[0])
 		canvas.draw_polyline(arrow, Color(DARK_COLOR, 0.8), 2.0, true)
 	canvas.draw_set_transform(Vector2.ZERO)
@@ -107,8 +115,8 @@ static func draw_tower_mark_outcome(canvas: CanvasItem, foot: Vector2, landed: b
 	canvas.draw_set_transform(foot, 0.0, Vector2(1.0, TOWER_MARK_SQUASH))
 	if landed:
 		var r: float = TOWER_MARK_RADIUS * (1.0 + 0.35 * (1.0 - fade))
-		canvas.draw_circle(Vector2.ZERO, r, Color(HOT_COLOR, 0.45 * fade), true, -1.0, true)
-		canvas.draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(HOT_COLOR, fade), 6.0 * fade + 1.0, true)
+		canvas.draw_circle(Vector2.ZERO, r, Color(_hot(), 0.45 * fade), true, -1.0, true)
+		canvas.draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(_hot(), fade), 6.0 * fade + 1.0, true)
 	else:
 		# Four ring pieces drift apart: the slam was broken.
 		for i: int in 4:
@@ -156,10 +164,10 @@ static func _draw_strip(canvas: CanvasItem, points: PackedVector2Array, fill: Co
 static func draw_charge_lane(canvas: CanvasItem, points: PackedVector2Array, progress: float) -> void:
 	if points.size() < 2:
 		return
-	_draw_strip(canvas, points, Color(MARK_COLOR, 0.28), Color(HOT_COLOR, 0.9))
-	_draw_strip(canvas, partial_line(points, progress), Color(MARK_COLOR, 0.4), Color.TRANSPARENT)
+	_draw_strip(canvas, points, Color(_mark(), 0.28), Color(_hot(), 0.9))
+	_draw_strip(canvas, partial_line(points, progress), Color(_mark(), 0.4), Color.TRANSPARENT)
 	var end: Vector2 = points[points.size() - 1]
 	var dir: Vector2 = points[points.size() - 2].direction_to(end)
 	var side: Vector2 = dir.orthogonal() * LANE_WIDTH * 0.75
 	canvas.draw_colored_polygon(PackedVector2Array([end + side, end + dir * LANE_WIDTH * 0.7, end - side]),
-			Color(HOT_COLOR, 0.45 + 0.45 * clampf(progress, 0.0, 1.0)))
+			Color(_hot(), 0.45 + 0.45 * clampf(progress, 0.0, 1.0)))

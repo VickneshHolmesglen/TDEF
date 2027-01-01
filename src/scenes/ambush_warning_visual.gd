@@ -14,6 +14,8 @@ const BURST_SECONDS: float = 0.7
 const DISMISS_SECONDS: float = 0.3
 const CHEVRON_SPACING: float = 30.0
 const RED: Color = Color(0.92, 0.2, 0.16)
+## RED, or the colour-blind mode's warning colour.
+var _red: Color = ColorblindColors.of(ColorblindColors.MARKS, &"danger", RED)
 const EMBER: Color = Color(1.0, 0.55, 0.2)
 const OUTLINE: Color = Color(0.12, 0.05, 0.04)
 
@@ -86,8 +88,8 @@ func _draw() -> void:
 func _draw_warning(batch: ShapeBatch, alpha: float) -> void:
 	_draw_chevrons(batch, alpha)
 	var pulse: float = 0.0 if _still else fmod(_time, 0.8) / 0.8
-	batch.ellipse(Vector2.ZERO, Vector2(22.0, 22.0), Color(RED, 0.22 * alpha), 40)
-	batch.arc(Vector2.ZERO, Vector2.ONE * (22.0 + 18.0 * pulse), 0.0, TAU, 40, Color(RED, 0.7 * (1.0 - pulse) * alpha), 3.0)
+	batch.ellipse(Vector2.ZERO, Vector2(22.0, 22.0), Color(_red, 0.22 * alpha), 40)
+	batch.arc(Vector2.ZERO, Vector2.ONE * (22.0 + 18.0 * pulse), 0.0, TAU, 40, Color(_red, 0.7 * (1.0 - pulse) * alpha), 3.0)
 	batch.arc(Vector2.ZERO, Vector2(28.0, 28.0), -PI / 2.0, -PI / 2.0 + TAU * get_time_fraction(), 40, Color(EMBER, 0.95 * alpha), 4.0)
 	var bob: float = 0.0 if _still else 3.0 * sin(_time * 6.0)
 	_draw_badge(batch, Vector2(0.0, -52.0 + bob), alpha)
@@ -109,21 +111,21 @@ func _draw_chevrons(batch: ShapeBatch, alpha: float) -> void:
 			var tip: Vector2 = a + dir * d
 			var pts := PackedVector2Array([tip - dir * 9.0 + side * 9.0, tip, tip - dir * 9.0 - side * 9.0])
 			batch.polyline(pts, Color(OUTLINE, 0.6 * alpha), 6.0)
-			batch.polyline(pts, Color(RED, 0.9 * alpha), 3.5)
+			batch.polyline(pts, Color(_red, 0.9 * alpha), 3.5)
 			d += CHEVRON_SPACING
 
 
 ## A round red badge with a white "!".
 func _draw_badge(batch: ShapeBatch, center: Vector2, alpha: float) -> void:
 	batch.ellipse(center, Vector2(15.0, 15.0), Color(OUTLINE, alpha), 32)
-	batch.ellipse(center, Vector2(13.0, 13.0), Color(RED, alpha), 32)
+	batch.ellipse(center, Vector2(13.0, 13.0), Color(_red, alpha), 32)
 	batch.line(center + Vector2(0.0, -8.0), center + Vector2(0.0, 2.0), Color(1, 1, 1, alpha), 4.0)
 	batch.circle(center + Vector2(0.0, 7.0), 2.4, Color(1, 1, 1, alpha))
 
 
 func _draw_burst(batch: ShapeBatch, k: float) -> void:
 	var fade: float = 1.0 - k
-	batch.arc(Vector2.ZERO, Vector2.ONE * (20.0 + 60.0 * k), 0.0, TAU, 48, Color(RED, 0.9 * fade), 5.0 * fade + 1.0)
+	batch.arc(Vector2.ZERO, Vector2.ONE * (20.0 + 60.0 * k), 0.0, TAU, 48, Color(_red, 0.9 * fade), 5.0 * fade + 1.0)
 	batch.arc(Vector2.ZERO, Vector2.ONE * (12.0 + 36.0 * k), 0.0, TAU, 40, Color(0.85, 0.78, 0.62, 0.7 * fade), 3.0)
 	for i: int in range(8):
 		var dir: Vector2 = Vector2.from_angle(TAU * float(i) / 8.0)

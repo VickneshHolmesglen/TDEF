@@ -60,7 +60,7 @@ static func peak_scale(is_crit: bool) -> float:
 ## Colour of a number for a damage type; white for physical, untyped and unknown.
 ## Example: `DamageNumberPop.color_for(&"fire")`
 static func color_for(damage_type: StringName) -> Color:
-	return TYPE_COLORS.get(damage_type, NORMAL_COLOR)
+	return ColorblindColors.of(ColorblindColors.NUMBERS, damage_type, TYPE_COLORS.get(damage_type, NORMAL_COLOR))
 
 
 ## Text shown for a hit ("42", or "99!" for a crit).
