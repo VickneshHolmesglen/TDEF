@@ -434,6 +434,8 @@ var _prev_cell: Vector2i = Vector2i(-1, -1)
 ## _physics_process(). Not normalized here — normalization happens at the point
 ## of use (_handle_movement()) per the story's documented formula.
 var _input_direction: Vector2 = Vector2.ZERO
+## False while the gamepad drives the build cursor: the hero ignores the stick and held keys.
+var input_enabled: bool = true
 
 ## Dodge roll (2026-12-23): seconds left in the current roll, of its
 ## invulnerability and until the next roll, and the roll's unit direction.
@@ -1151,8 +1153,9 @@ static func _fold_stat_entry(stat: StringName, value: float, new_flat: Dictionar
 ## Rule 26: input polling happens in _process() per the control manifest (Core Layer
 ## Rules, ADR-0002) — not inside _physics_process(), which owns movement only.
 func _process(delta: float) -> void:
-	_input_direction = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
-	_sprint_held = Input.is_action_pressed(&"sprint")
+	_input_direction = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down") \
+			if input_enabled else Vector2.ZERO
+	_sprint_held = input_enabled and Input.is_action_pressed(&"sprint")
 	_wind_up_swing()
 	_advance_model(delta)
 	_tick_wards(delta)

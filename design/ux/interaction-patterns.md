@@ -64,7 +64,7 @@ This library catalogues the reusable interaction patterns used across Sanctuary 
 **Input binding**:
 | Action | K/M | Gamepad |
 |--------|-----|---------|
-| Move cursor | Mouse move (cell snap) | Left stick (cell-by-cell stepping; tap snaps one cell) |
+| Move cursor | Mouse move (cell snap) | D-pad or left stick (cell-by-cell stepping; tap snaps one cell, hold repeats) |
 | Confirm placement | Left click | A / South face button |
 | Cancel placement | Right click or Esc | B / East face button |
 | Show tower range overlay | Hold Shift (toggle alternative: press once to lock; press again to release — Standard-tier hold-input alternative) | Hold LB (same toggle alternative) |

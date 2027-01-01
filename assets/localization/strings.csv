@@ -198,9 +198,12 @@ CONTROLS_REPAIR,Repair a tower
 CONTROLS_LANE,Open the other lane
 CONTROLS_EMOTE,Emote
 CONTROLS_SPEED,Game speed
-CONTROLS_UNDO,Undo last tower
+CONTROLS_BUILD,Build or pick a tower
+CONTROLS_START_WAVE,Start the wave (building)
+CONTROLS_UNDO,Undo last tower (building)
 CONTROLS_PAUSE,Pause
 CONTROLS_RIGHT_CLICK,Right-click
+CONTROLS_LEFT_CLICK,Left-click
 CONTROLS_LEFT_STICK,Left stick
 CONTROLS_DPAD_UP,D-pad up
 CONTROLS_DPAD_DOWN,D-pad down
@@ -649,6 +652,16 @@ HUD_TAUNT,Taunt: T
 HUD_TAUNTING,Taunting!
 HUD_TAUNT_WAIT,Taunt: ready in %d s
 HUD_CONTROLS_HINT,Controls: Esc
+HUD_PAD_BUILD,Build
+HUD_PAD_BUILD_HERE,Build here
+HUD_PAD_TOWER,Tower options
+HUD_PAD_PLACE,Place
+HUD_PAD_SELECT,Select
+HUD_PAD_BACK,Back
+HUD_PAD_CANCEL,Cancel
+HUD_PAD_DONE,Done
+HUD_PAD_UNDO,Undo
+HUD_PAD_START_WAVE,Start wave
 HERO_EMOTE_WAVE,Hello there!
 HERO_EMOTE_SALUTE,For the Sanctuary!
 HERO_EMOTE_DANCE,La la la!

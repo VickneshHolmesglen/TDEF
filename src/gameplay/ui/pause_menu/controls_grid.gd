@@ -17,6 +17,8 @@ const ROWS: Dictionary[String, Array] = {
 	"CONTROLS_LANE": [&"switch_lane"],
 	"CONTROLS_EMOTE": [&"emote"],
 	"CONTROLS_SPEED": [&"game_speed_cycle"],
+	"CONTROLS_BUILD": [&"build"],
+	"CONTROLS_START_WAVE": [&"start_wave"],
 	"CONTROLS_UNDO": [&"undo_placement"],
 	"CONTROLS_PAUSE": [&"pause"],
 }
@@ -55,6 +57,8 @@ func keys_text(actions: Array) -> String:
 					break
 			elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
 				names.append(tr("CONTROLS_RIGHT_CLICK"))
+			elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				names.append(tr("CONTROLS_LEFT_CLICK"))
 	return " / ".join(names) if not names.is_empty() else NONE
 
 

@@ -61,6 +61,7 @@ autowrap_mode = 3
 position = Vector2(8, 8)
 size = Vector2(148, 312)
 horizontal_scroll_mode = 0
+follow_focus = true
 clip_contents = true
 
 [node name="BuildList" type="GridContainer" parent="NonReadyControls/BuildListScroll"]

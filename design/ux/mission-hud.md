@@ -270,6 +270,8 @@ Interactions mapped for: **Keyboard/Mouse (primary), Gamepad (partial)**. All in
 | Any cell (SCOUT/INTERMISSION) | Deselect / cancel placement | Right click or Esc | B / East face button | Cursor returns to free mode; Info Panel clears | Placement cancelled; no state change |
 | Pause | Pause game | Esc or P (remappable) | Start / Menu button | Pause menu overlays; HUD dims to ~40% opacity | Game paused; all timers frozen |
 
+**Gamepad building (built 2027-01-01, `PadBuildCursor`):** in SCOUT and INTERMISSION, A opens a cell cursor and the hero stands still. D-pad or left stick steps it (one cell per tap, repeats while held). A on free ground focuses the build list (the lane: the trap tiles), on a tower its buttons (Target first, so a double press never sells), on a signpost it switches the lane. Picking a tile returns to the map with the ghost; A places. B steps back one level, X undoes, Y starts the wave. An open boon offer is focused first. Mouse or keyboard input, or a wave starting, closes the cursor. Button hints (`PadPrompts`) show at the bottom centre while the gamepad is in use. Not covered: overcharging a tower during a wave.
+
 **Gamepad note:** Skill and Ultimate bindings are explicitly deferred to the first gamepad playtest session. The constraint: D-pad is needed for cursor navigation during SCOUT/INTERMISSION, so skills cannot default to D-pad. A modifier pattern (e.g. hold shoulder button + face buttons) is the likely solution — document here after playtest.
 
 ---

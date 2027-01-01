@@ -92,6 +92,19 @@ func _build() -> void:
 	body.add_child(_reroll)
 
 
+## Gives the first card focus (gamepad). Returns false when no offer is open.
+func focus_first_card() -> bool:
+	if not visible or _cards.get_child_count() == 0:
+		return false
+	(_cards.get_child(0) as Button).grab_focus()
+	return true
+
+
+## Screen y of the cards' top edge.
+func get_top() -> float:
+	return _panel.position.y
+
+
 ## Number of cards currently shown (tests).
 func get_card_count() -> int:
 	return _cards.get_child_count()
@@ -116,6 +129,8 @@ func press_card(index: int) -> void:
 
 func _on_boon_offer_changed(offer: Array[StringName], pending: int) -> void:
 	_offer = offer.duplicate()
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	var had_focus: bool = focused != null and is_ancestor_of(focused)
 	for child: Node in _cards.get_children():
 		_cards.remove_child(child)
 		child.queue_free()
@@ -134,6 +149,8 @@ func _on_boon_offer_changed(offer: Array[StringName], pending: int) -> void:
 	var was_visible: bool = visible
 	visible = true
 	_layout()
+	if had_focus:
+		focus_first_card()  # the next offer, or the rerolled one
 	if not was_visible:
 		_play_open()
 

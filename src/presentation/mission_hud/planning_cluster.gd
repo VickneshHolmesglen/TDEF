@@ -1082,6 +1082,7 @@ func _build_tower_list() -> void:
 		# feedback off it so the two tweens never fight over the same property.
 		button.set_meta(ButtonFeedbackBinder.META_KEY, ButtonFeedbackBinder.KIND_NONE)
 		button.pressed.connect(_on_tower_button_pressed.bind(blueprint_id))
+		button.focus_entered.connect(_on_tile_focused.bind(_show_tower_stats.bind(blueprint_id)))
 		if is_new.call(blueprint_id):
 			button.add_child(_new_tag())
 		var badge: BuildTileBadge = BuildTileBadge.make(BuildTileBadge.role_of(data))
@@ -1159,6 +1160,7 @@ func _build_trap_tiles() -> void:
 		button.add_child(face)
 		button.add_child(_price_tag(res.cost))
 		button.pressed.connect(_on_trap_button_pressed.bind(kind))
+		button.focus_entered.connect(_on_tile_focused.bind(_show_trap_stats.bind(kind)))
 		_build_list.add_child(button)
 		_trap_buttons[kind] = button
 	_refresh_affordability()
@@ -1222,6 +1224,37 @@ func _draw_trap_face(face: Control, effect: String = "spikes") -> void:
 		face.draw_polyline(PackedVector2Array([base + Vector2(-3.5, 0), tip, base + Vector2(3.5, 0)]), PathTrapVisual.COLOR_OUTLINE, 1.0)
 
 
+## Gives a build tile focus (gamepad): `preferred` (a blueprint id or trap kind) when it
+## fits the spot and can be bought, else the first tile that does. Traps go on the
+## lane, towers beside it.
+## Example: cluster.focus_build_list(&"archer", false)
+func focus_build_list(preferred: StringName, on_lane: bool) -> void:
+	var tiles: Dictionary[StringName, Button] = _trap_buttons if on_lane else _build_buttons
+	if tiles.is_empty():
+		return
+	var target: Button = tiles.get(preferred) as Button
+	if target == null or target.disabled:
+		target = tiles.values()[0]
+		for button: Button in tiles.values():
+			if not button.disabled:
+				target = button
+				break
+	target.grab_focus()
+
+
+## Gives the selected tower's buttons focus, on the harmless one: Target, not Sell.
+func focus_tower_actions() -> void:
+	if _target_button.visible:
+		_target_button.grab_focus()
+
+
+## A focused tile shows its stats, as the tooltip does for the mouse.
+func _on_tile_focused(show_stats: Callable) -> void:
+	if _input_mode_tracker != null and _input_mode_tracker.is_focus_ring_visible():
+		_hover_cost = -1
+		show_stats.call()
+
+
 ## The trap build tile for `kind` (tests), or null.
 func get_trap_button(kind: StringName) -> Button:
 	return _trap_buttons.get(kind)
@@ -1231,6 +1264,10 @@ func _on_trap_button_pressed(kind: StringName) -> void:
 	_preview_blueprint_id = &""
 	_hover_cost = -1
 	GEventBus.trap_selected.emit(kind)
+	_show_trap_stats(kind)
+
+
+func _show_trap_stats(kind: StringName) -> void:
 	var res: TrapResource = PathTraps.catalog().get(kind) as TrapResource
 	if res == null:
 		return

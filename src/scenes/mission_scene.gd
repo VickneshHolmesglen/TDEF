@@ -218,6 +218,9 @@ var _trap_visuals: Dictionary[int, PathTrapVisual] = {}
 ## with the armed blueprint's ghost, under the tower visuals.
 var _range_overlay: PlacementRangeOverlay = null
 var _reach_overlay: TowerReachOverlay = null
+## Gamepad building, and the tower or trap last built with it (focused first next time).
+var _pad_cursor: PadBuildCursor = null
+var _pad_last_choice: StringName = &""
 
 
 ## Half the width of a tower's body for picking it with the mouse, px.
@@ -239,6 +242,7 @@ func _ready() -> void:
 	_reach_overlay = TowerReachOverlay.new()
 	_reach_overlay.name = "TowerReachOverlay"
 	_dynamic_visuals_root.add_child(_reach_overlay)
+	_setup_pad_cursor()
 	# Hero-damage spec §4.4: mirrors the_gap.gd's identical injection.
 	($GameplayRoot/DamageStatus as DamageStatus).set_hero_stats(_hero)
 	# Wind-up presentation spec §3: Hero-side combat feedback (flash, vignette, death sequence).
@@ -716,6 +720,7 @@ func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, dif
 		_mission_select_screen.disconnect_own_subscriptions()
 	_mission_select_screen.visible = false
 	_mission_select_screen.set_process_unhandled_input(false)
+	_pad_cursor.reset()
 
 	_gameplay_root.visible = true
 	_hud.visible = true
@@ -1934,6 +1939,7 @@ func _on_tower_blueprint_selected(blueprint_id: StringName) -> void:
 	_selected_blueprint_id = blueprint_id
 	if blueprint_id != &"":
 		_selected_trap_kind = &""
+		_on_pad_choice(blueprint_id)
 	# UX spec (design/ux/mission-hud.md line 267): "placement cursor
 	# activates" the instant an entry is selected — not deferred until the
 	# next mouse-motion event.
@@ -1943,6 +1949,7 @@ func _on_tower_blueprint_selected(blueprint_id: StringName) -> void:
 ## ADR-0044: the hero sprite rides the terrain under them, so they visibly walk
 ## up slopes (gameplay position and collision stay on the flat map).
 func _process(_delta: float) -> void:
+	_refresh_pad_prompts()
 	_update_tower_reach(_hovered_tower_id())
 	if not is_instance_valid(_hero):
 		return
@@ -1966,6 +1973,9 @@ func _terrain_showing() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _gameplay_root.visible:
 		return
+	if _pad_cursor.is_active() and not event.is_action(&"game_speed_cycle") \
+			and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		return  # the build cursor has the gamepad; the hero does not
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if _selected_trap_kind != &"":
 			attempt_trap_at(get_global_mouse_position())
@@ -1984,7 +1994,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_attempt_placement_at_world(center)
 	elif event is InputEventMouseMotion:
 		_update_placement_preview()
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
+	elif event is InputEventKey and event.is_action_pressed(&"start_wave"):
 		GEventBus.player_ready.emit()
 	elif event.is_action_pressed(&"dodge"):
 		if _hero.try_roll():
@@ -2064,6 +2074,11 @@ func _attempt_placement_at_world(center: Vector2) -> bool:
 ## Example: inspect_tower_at(get_global_mouse_position())
 func inspect_tower_at(pointer: Vector2) -> int:
 	var tower_id: int = _tower_id_at(pointer)
+	_inspect_tower(tower_id)
+	return tower_id
+
+
+func _inspect_tower(tower_id: int) -> void:
 	GEventBus.tower_inspected.emit(tower_id, _tower_system.get_targeting_mode(tower_id))
 	GEventBus.tower_specialization_offered.emit(tower_id,
 			_tower_system.specialization_paths_for(tower_id), _tower_system.specialization_cost(tower_id),
@@ -2071,7 +2086,6 @@ func inspect_tower_at(pointer: Vector2) -> int:
 	GEventBus.tower_veterancy_shown.emit(tower_id, _tower_system.get_rank(tower_id),
 			_tower_system.get_kills(tower_id))
 	GEventBus.tower_sell_value_shown.emit(tower_id, _tower_system.sell_refund(tower_id))
-	return tower_id
 
 
 ## The placed tower under `pointer` (world units, height-aware on terrain), or -1.
@@ -2100,6 +2114,8 @@ func _tower_body_at(pointer: Vector2) -> int:
 ## The tower under the mouse. -1 for none, while a tower or trap is being placed (the
 ## placement preview shows ranges then) and when the pointer is on the HUD.
 func _hovered_tower_id() -> int:
+	if _pad_cursor.is_active():
+		return _tower_in_cell(_pad_cursor.get_cell())
 	if not _gameplay_root.visible or _selected_blueprint_id != &"" or _selected_trap_kind != &"" \
 			or get_viewport().gui_get_hovered_control() != null:
 		return -1
@@ -2195,6 +2211,111 @@ func _on_tower_inspected(tower_id: int, _targeting_mode: String) -> void:
 			vis.set_selected(id == tower_id)
 
 
+# ---------------------------------------------------------------------------
+# Gamepad building (2027-01-01)
+# ---------------------------------------------------------------------------
+
+func _setup_pad_cursor() -> void:
+	_pad_cursor = PadBuildCursor.new()
+	_pad_cursor.name = "PadBuildCursor"
+	_pad_cursor.can_open = func() -> bool: return _gameplay_root.visible
+	_pad_cursor.lift_source = _terrain_lift
+	_dynamic_visuals_root.add_child(_pad_cursor)
+	_pad_cursor.opened.connect(_on_pad_opened)
+	_pad_cursor.closed.connect(_on_pad_closed)
+	_pad_cursor.moved.connect(func(_cell: Vector2i) -> void: _update_placement_preview())
+	_pad_cursor.confirmed.connect(_on_pad_confirmed)
+	_pad_cursor.cancelled.connect(_on_pad_cancelled)
+	_pad_cursor.hud_left.connect(_on_pad_hud_left)
+	_pad_cursor.undo_pressed.connect(func() -> void: GEventBus.tower_undo_requested.emit())
+	_pad_cursor.ready_pressed.connect(func() -> void: GEventBus.player_ready.emit())
+
+
+func _is_armed() -> bool:
+	return _selected_blueprint_id != &"" or _selected_trap_kind != &""
+
+
+## The placed tower standing in `cell`, or -1.
+func _tower_in_cell(cell: Vector2i) -> int:
+	var tower_id: int = GGrid.get_occupant(cell)
+	return tower_id if _tower_system.placed_towers.has(tower_id) else -1
+
+
+## An open boon offer comes first; B leaves it for the map.
+func _on_pad_opened() -> void:
+	_hero.input_enabled = false
+	(_hud as MissionHud).focus_boon_offer()
+
+
+func _on_pad_closed() -> void:
+	_hero.input_enabled = true
+	_disarm()
+
+
+## A on the map: place what is armed, else open the tower's options, the lane switch or
+## the build list for this cell.
+func _on_pad_confirmed(cell: Vector2i) -> void:
+	if _selected_blueprint_id != &"":
+		_attempt_placement_at(cell)
+		return
+	if _selected_trap_kind != &"":
+		_attempt_trap(cell)
+		return
+	var tower_id: int = _tower_in_cell(cell)
+	_inspect_tower(tower_id)
+	if tower_id != -1:
+		(_hud as MissionHud).focus_tower_actions()
+	elif _lane_switch.is_signpost_at(GGrid.cell_to_world(cell)):
+		_lane_switch.try_switch()
+	else:
+		(_hud as MissionHud).focus_build_list(_pad_last_choice, GGrid.get_cell_type(cell) == Grid.CellType.PATH)
+
+
+func _on_pad_cancelled() -> void:
+	if _is_armed():
+		_disarm()
+	else:
+		_pad_cursor.close()
+
+
+func _on_pad_hud_left() -> void:
+	_inspect_tower(-1)
+	_disarm()
+
+
+## A tile was pressed: the map takes the gamepad back, with the ghost on the cursor's cell.
+func _on_pad_choice(choice: StringName) -> void:
+	if _pad_cursor.is_active():
+		_pad_last_choice = choice
+		_pad_cursor.release_hud()
+
+
+## Back to the free cursor; also hides the stats of a tile that was only looked at.
+func _disarm() -> void:
+	if _selected_trap_kind != &"":
+		GEventBus.trap_selected.emit(&"")
+	_selected_blueprint_id = &""
+	_update_placement_preview()
+
+
+func _refresh_pad_prompts() -> void:
+	_pad_cursor.show_marker = not _is_armed()
+	var prompts: Array = []
+	if not _pad_cursor.wants_prompts():
+		pass
+	elif not _pad_cursor.is_active():
+		prompts = [["A", "HUD_PAD_BUILD"]]
+	elif _pad_cursor.is_in_hud():
+		prompts = [["A", "HUD_PAD_SELECT"], ["B", "HUD_PAD_BACK"]]
+	elif _is_armed():
+		prompts = [["A", "HUD_PAD_PLACE"], ["B", "HUD_PAD_CANCEL"]]
+	else:
+		var on_tower: bool = _tower_in_cell(_pad_cursor.get_cell()) != -1
+		prompts = [["A", "HUD_PAD_TOWER" if on_tower else "HUD_PAD_BUILD_HERE"], ["B", "HUD_PAD_DONE"],
+				["X", "HUD_PAD_UNDO"], ["Y", "HUD_PAD_START_WAVE"]]
+	(_hud as MissionHud).show_pad_prompts(prompts)
+
+
 ## The Hero's live world position for gridless range checks (Vector2.INF if gone).
 func _hero_world_position() -> Vector2:
 	if _hero == null or not is_instance_valid(_hero):
@@ -2253,7 +2374,8 @@ func _update_placement_preview() -> void:
 	if data == null:
 		return
 	var size: Vector2i = data.foundation.footprint
-	var center: Vector2 = _placement_center(get_global_mouse_position())
+	var center: Vector2 = GGrid.footprint_center(_pad_cursor.get_cell(), size) if _pad_cursor.is_active() \
+			else _placement_center(get_global_mouse_position())
 	var preview: PlacementPreview = _tower_system.get_placement_preview_at(_selected_blueprint_id, center)
 	var lift: float = _terrain_lift(center)
 	GEventBus.tower_placement_preview_updated.emit(GGrid.logical_top_left(center, size), size, preview.valid,
@@ -2301,6 +2423,7 @@ func _on_trap_selected(trap_kind: StringName) -> void:
 	_selected_trap_kind = trap_kind
 	if trap_kind != &"":
 		_selected_blueprint_id = &""
+		_on_pad_choice(trap_kind)
 	_update_placement_preview()
 
 
@@ -2316,7 +2439,10 @@ func _trap_cell_at(pointer: Vector2) -> Vector2i:
 ## Returns the new trap id or -1.
 ## Example: attempt_trap_at(get_global_mouse_position())
 func attempt_trap_at(pointer: Vector2) -> int:
-	var cell: Vector2i = _trap_cell_at(pointer)
+	return _attempt_trap(_trap_cell_at(pointer))
+
+
+func _attempt_trap(cell: Vector2i) -> int:
 	var trap_id: int = _path_traps.place_trap(_selected_trap_kind, cell)
 	if trap_id == -1:
 		var center: Vector2 = GGrid.cell_to_world(cell)
@@ -2331,7 +2457,8 @@ func attempt_trap_at(pointer: Vector2) -> int:
 
 
 func _update_trap_preview() -> void:
-	var cell: Vector2i = _trap_cell_at(get_global_mouse_position())
+	var cell: Vector2i = _pad_cursor.get_cell() if _pad_cursor.is_active() \
+			else _trap_cell_at(get_global_mouse_position())
 	var res: TrapResource = PathTraps.catalog().get(_selected_trap_kind) as TrapResource
 	if res == null or not GGrid.is_in_bounds(cell):
 		GEventBus.tower_placement_preview_updated.emit(Vector2i(-1, -1), Vector2i.ZERO, false)

@@ -203,6 +203,8 @@ var _current_phase: String = ""
 ## Story 002 (Rules 5-8): current live Planning Cluster instance, or null
 ## during WAVE_ACTIVE (torn down) and before the first SCOUT mount.
 var _planning_cluster: PlanningCluster = null
+var _boon_panel: BoonPickPanel = null
+var _pad_prompts: PadPrompts = null
 
 var _enemies_alive_display: int = 0
 var _breach_count: int = 0
@@ -373,7 +375,11 @@ func _ready() -> void:
 	wave_report.right_column = _combat_cluster.get_node_or_null(^"RightColumn") as Control
 	add_child(wave_report)
 	# Between-wave boon choice (wave-boons spec 2026-12-07); self-subscribing.
-	add_child(BoonPickPanel.new())
+	_boon_panel = BoonPickPanel.new()
+	add_child(_boon_panel)
+	_pad_prompts = PadPrompts.new()
+	_pad_prompts.boon_panel = _boon_panel
+	add_child(_pad_prompts)
 	# Boons taken so far, as chips in the same spot while no offer is open.
 	add_child(ActiveBoonsStrip.new())
 	# First-mission coaching card; self-subscribing, shows once per install.
@@ -2068,3 +2074,27 @@ func _on_speed_button_pressed() -> void:
 func _update_speed_button(multiplier: float) -> void:
 	if _speed_button != null:
 		_speed_button.text = tr("HUD_GAME_SPEED") % int(multiplier)
+
+
+# ---------------------------------------------------------------------------
+# Gamepad building (PadBuildCursor): MissionScene asks, the HUD moves the focus.
+# ---------------------------------------------------------------------------
+
+func focus_build_list(preferred: StringName, on_lane: bool) -> void:
+	if _planning_cluster != null:
+		_planning_cluster.focus_build_list(preferred, on_lane)
+
+
+func focus_tower_actions() -> void:
+	if _planning_cluster != null:
+		_planning_cluster.focus_tower_actions()
+
+
+## Focuses the open boon offer's first card; false when there is none.
+func focus_boon_offer() -> bool:
+	return _boon_panel.focus_first_card()
+
+
+## Gamepad button hints, see PadPrompts.show_prompts().
+func show_pad_prompts(prompts: Array) -> void:
+	_pad_prompts.show_prompts(prompts)

@@ -52,7 +52,7 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	tick(delta, Input.is_action_pressed(&"repair"))
+	tick(delta, hero.input_enabled and Input.is_action_pressed(&"repair"))
 
 
 ## The damaged tower the hero could repair right now, or -1.
