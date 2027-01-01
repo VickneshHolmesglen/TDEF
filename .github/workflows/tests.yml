@@ -25,6 +25,10 @@ jobs:
             tests/unit
             tests/integration
           report-name: test-results
+          # Publishing needs a token that may write checks; ours is read-only, which
+          # failed every run. The step below uploads the same reports.
+          publish-report: false
+          upload-report: false
 
       - name: Upload Test Results
         if: always()
