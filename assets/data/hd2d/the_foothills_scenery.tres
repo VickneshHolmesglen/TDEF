@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="Hd2dSceneryProfile" load_steps=51 format=3]
+[gd_resource type="Resource" script_class="Hd2dSceneryProfile" load_steps=53 format=3]
 
 [ext_resource type="Script" path="res://src/presentation/hd2d/hd2d_scenery_profile.gd" id="1_profile"]
 [ext_resource type="Texture2D" path="res://assets/art/hd2d/foothills_ground.png" id="2_foothills_ground"]
@@ -50,6 +50,8 @@
 [ext_resource type="PackedScene" path="res://assets/art/hd2d/kit/rock_smallFlatC.glb" id="a48_rock_smallFlatC"]
 [ext_resource type="PackedScene" path="res://assets/art/hd2d/kit/campfire_stones.glb" id="a49_campfire_stones"]
 [ext_resource type="PackedScene" path="res://assets/art/hd2d/kit/campfire_logs.glb" id="a50_campfire_logs"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambient/map_foothills.ogg" id="amb_day"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambient/map_night.ogg" id="amb_night"]
 
 [resource]
 script = ExtResource("1_profile")
@@ -133,3 +135,5 @@ painted_tuft_top = Color(0.62, 0.58, 0.27, 1)
 painted_tuft_bottom = Color(0.38, 0.34, 0.15, 1)
 painted_water = Color(0.2667, 0.5373, 0.6706, 0.9)
 painted_trunk = Color(0.55, 0.38, 0.24, 1)
+ambience = ExtResource("amb_day")
+ambience_night = ExtResource("amb_night")

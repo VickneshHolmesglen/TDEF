@@ -1,6 +1,8 @@
-[gd_resource type="Resource" script_class="SanctuaryBuildingResource" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="SanctuaryBuildingResource" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://src/core/sanctuary/sanctuary_building_resource.gd" id="1"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/town_work_armoury_v1.wav" id="work_1"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/town_work_armoury_v2.wav" id="work_2"]
 
 
 [resource]
@@ -14,3 +16,4 @@ footprint = Vector2(121, 150)
 placeholder_color = Color(0.42, 0.5, 0.6, 1)
 tier_texture_paths = Array[String](["res://assets/art/sanctuary/town/armoury_tier_1.png", "res://assets/art/sanctuary/town/armoury_tier_2.png", "res://assets/art/sanctuary/town/armoury_tier_3.png", "res://assets/art/sanctuary/town/armoury_tier_4.png", "res://assets/art/sanctuary/town/armoury_tier_5.png"])
 tier_model_paths = Array[String](["res://assets/art/sanctuary/town3d/armoury_tier_1.glb", "res://assets/art/sanctuary/town3d/armoury_tier_2.glb", "res://assets/art/sanctuary/town3d/armoury_tier_3.glb", "res://assets/art/sanctuary/town3d/armoury_tier_4.glb", "res://assets/art/sanctuary/town3d/armoury_tier_5.glb"])
+work_sounds = Array[AudioStream]([ExtResource("work_1"), ExtResource("work_2")])

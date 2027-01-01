@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3 uid="uid://missionscene0real"]
+[gd_scene load_steps=18 format=3 uid="uid://missionscene0real"]
 
 [ext_resource type="Script" path="res://src/scenes/mission_scene.gd" id="1_ctrl"]
 [ext_resource type="PackedScene" uid="uid://missionselectscreen0" path="res://src/gameplay/ui/mission_select_screen/MissionSelectScreen.tscn" id="2_msscreen"]
@@ -12,6 +12,23 @@
 [ext_resource type="Script" path="res://src/ui/input_mode_tracker.gd" id="10_imt"]
 [ext_resource type="Texture2D" path="res://assets/art/ui/gold_coin.png" id="11_gold_icon"]
 [ext_resource type="Script" path="res://src/core/resource_economy/resource_economy.gd" id="12_re"]
+[ext_resource type="Shader" path="res://src/shaders/edge_glow.gdshader" id="13_glow"]
+
+[sub_resource type="ShaderMaterial" id="glow_top"]
+shader = ExtResource("13_glow")
+shader_parameter/side = 0
+
+[sub_resource type="ShaderMaterial" id="glow_bottom"]
+shader = ExtResource("13_glow")
+shader_parameter/side = 1
+
+[sub_resource type="ShaderMaterial" id="glow_left"]
+shader = ExtResource("13_glow")
+shader_parameter/side = 2
+
+[sub_resource type="ShaderMaterial" id="glow_right"]
+shader = ExtResource("13_glow")
+shader_parameter/side = 3
 
 [node name="MissionScene" type="Node2D"]
 script = ExtResource("1_ctrl")
@@ -183,34 +200,38 @@ anchor_bottom = 1.0
 mouse_filter = 2
 
 [node name="TopEdge" type="ColorRect" parent="GameplayRoot/HUD/BreachFlashOverlay"]
+material = SubResource("glow_top")
 layout_mode = 3
 anchor_right = 1.0
-offset_bottom = 24.0
+offset_bottom = 130.0
 mouse_filter = 2
 color = Color(1, 0, 0, 0)
 
 [node name="BottomEdge" type="ColorRect" parent="GameplayRoot/HUD/BreachFlashOverlay"]
+material = SubResource("glow_bottom")
 layout_mode = 3
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -24.0
+offset_top = -130.0
 mouse_filter = 2
 color = Color(1, 0, 0, 0)
 
 [node name="LeftEdge" type="ColorRect" parent="GameplayRoot/HUD/BreachFlashOverlay"]
+material = SubResource("glow_left")
 layout_mode = 3
 anchor_bottom = 1.0
-offset_right = 24.0
+offset_right = 130.0
 mouse_filter = 2
 color = Color(1, 0, 0, 0)
 
 [node name="RightEdge" type="ColorRect" parent="GameplayRoot/HUD/BreachFlashOverlay"]
+material = SubResource("glow_right")
 layout_mode = 3
 anchor_left = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -24.0
+offset_left = -130.0
 mouse_filter = 2
 color = Color(1, 0, 0, 0)
 

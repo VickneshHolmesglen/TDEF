@@ -53,7 +53,8 @@ const DEFAULT_CUE_MAP_PATH: String = "res://assets/data/audio/audio_cue_map.tres
 ## mirroring `VoiceLimiter`'s own oldest-voice-steal policy (Core Rule 5) so
 ## a saturated pool degrades the same way a saturated family already does,
 ## rather than silently dropping the newest sound.
-const PLAYER_POOL_SIZE: int = 12
+## Four more (2026-12-30) for the `tower_shot` family, so firing towers don't take the hits' players.
+const PLAYER_POOL_SIZE: int = 16
 
 ## A pack of elites can wind up in the same frame; one warning per window keeps it from becoming a
 ## wall of sound (wind-up presentation spec §7).
@@ -113,6 +114,13 @@ var _hero_cell: Vector2i = UNKNOWN_CELL
 ## tower_id -> grid_position, populated from tower_placed and erased on tower_removed — the same
 ## "cache from one event, read from another" pattern MonsterManager's own _entity_lookup uses.
 var _tower_cells: Dictionary[int, Vector2i] = {}
+
+## Firing sounds (2026-12-30): each placed tower's cue (see tower_shot_cue), played as its shot
+## leaves; tower_attacked is the hit. One cue per family per window, so a battery of archers
+## reads as a volley and a tripled game speed doesn't machine-gun.
+const TOWER_SHOT_MIN_GAP_MSEC: int = 90
+var _tower_shot_cues: Dictionary[int, StringName] = {}
+var _last_tower_shot_msec: Dictionary[StringName, int] = {}
 
 ## Path traps (2026-12-13, slice 3): each laid trap's cell and its TrapResource.effect, so a
 ## trigger plays its own spatial cue (trap_triggered_spikes / _tar / _snare).
@@ -251,15 +259,18 @@ func _dispatch_windup_warning() -> void:
 
 ## A hero skill hit that applies a status: `hero_status_<effect>` when authored,
 ## else the generic `hero_status_applied`; one per HERO_STATUS_MIN_GAP_MSEC.
-func _dispatch_hero_status(skill_id: StringName) -> void:
-	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(skill_id)
-	if skill == null or skill.effect_data == null or not HERO_STATUS_EFFECTS.has(skill.effect_data.secondary_effect):
+func _dispatch_hero_status(payload: HeroSkillAttackEvent) -> void:
+	var data: HeroSkillEffectResource = payload.effect
+	if data == null:
+		var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(payload.skill_id)
+		data = skill.effect_data if skill != null else null
+	if data == null or not HERO_STATUS_EFFECTS.has(data.secondary_effect):
 		return
 	var now: int = Time.get_ticks_msec()
 	if now - _last_hero_status_msec < HERO_STATUS_MIN_GAP_MSEC:
 		return
 	_last_hero_status_msec = now
-	_dispatch_with_variant(StringName("hero_status_%s" % skill.effect_data.secondary_effect), &"hero_status_applied")
+	_dispatch_with_variant(StringName("hero_status_%s" % data.secondary_effect), &"hero_status_applied")
 
 
 ## The death-sound family of a monster (monster sounds, 2026-12-20): flyers are
@@ -388,6 +399,7 @@ func flush_pending_hurt(force: bool = false) -> void:
 func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
 	_hero_cell = UNKNOWN_CELL
 	_tower_cells.clear()
+	_tower_shot_cues.clear()
 	_trap_cells.clear()
 	_trap_effects.clear()
 	_monster_ids.clear()
@@ -395,6 +407,27 @@ func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _d
 	_monster_hp_max.clear()
 	_stomper_ids.clear()
 	_pending_hurt.clear()
+
+
+## The firing cue of a placed tower, `tower_fired_<family>`: its AttackStyle look, so it sounds
+## like the shot you see, with magic split by element (arcane when it has none).
+## Example: a Frostbolt Turret -> &"tower_fired_frost", a Trebuchet -> &"tower_fired_siege"
+static func tower_shot_cue(tower: TowerPlacedEvent) -> StringName:
+	var family: String = AttackStyle.resolve(tower.archetype, tower.tier, tower.weapon_component_id)
+	if family == AttackStyle.MAGIC:
+		family = tower.element if tower.element != "" else "arcane"
+	return StringName("tower_fired_%s" % family)
+
+
+## Plays a tower's firing cue from where it stands. Boss towers whose weapon never looses a shot
+## (maul, boulder, tongue...) have cues of their own and no entry here.
+func _dispatch_tower_shot(tower_id: int) -> void:
+	var cue: StringName = _tower_shot_cues.get(tower_id, &"")
+	var now: int = Time.get_ticks_msec()
+	if cue == &"" or now - _last_tower_shot_msec.get(cue, -TOWER_SHOT_MIN_GAP_MSEC) < TOWER_SHOT_MIN_GAP_MSEC:
+		return
+	_last_tower_shot_msec[cue] = now
+	_dispatch_spatial(cue, _tower_cells[tower_id])
 
 
 ## Remembers a laid trap's cell and effect for its trigger cue.
@@ -483,11 +516,16 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.hero_position_changed, func(cell: Vector2i) -> void: _hero_cell = cell)
 	_wire(GEventBus.tower_placed, func(payload: TowerPlacedEvent) -> void:
 			_tower_cells[payload.tower_id] = payload.grid_position
+			_tower_shot_cues[payload.tower_id] = tower_shot_cue(payload)
 			_dispatch_spatial(&"tower_placed", payload.grid_position))
-	_wire(GEventBus.tower_removed, func(tower_id: int, _b: Vector2i, _c: String, _d: String) -> void: _tower_cells.erase(tower_id))
+	_wire(GEventBus.tower_removed, func(tower_id: int, _b: Vector2i, _c: String, _d: String) -> void:
+			_tower_cells.erase(tower_id)
+			_tower_shot_cues.erase(tower_id))
 	_wire(GEventBus.tower_destroyed, func(tower_id: int, grid_position: Vector2i, _c: String, _d: Array, _e: String) -> void:
 			_tower_cells.erase(tower_id)
+			_tower_shot_cues.erase(tower_id)
 			_dispatch_spatial(&"tower_destroyed", grid_position))
+	_wire(GEventBus.tower_projectile_fired, func(tower_id: int, _b: int, _c: bool) -> void: _dispatch_tower_shot(tower_id))
 	_wire(GEventBus.tower_attacked, func(tower_id: int, _b: int, _c: float, _d: bool, _e: bool, effect_type: String, _g: float, _h: float, _i: float, _j: bool) -> void:
 			var distance: float = _hero_distance_to(_tower_cells.get(tower_id, _hero_cell))
 			var variant: StringName = StringName("tower_attacked_%s" % effect_type) if not effect_type.is_empty() else &""
@@ -628,12 +666,12 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.monster_spawned, _on_monster_spawned)
 	_wire(GEventBus.monster_cell_entered, func(entity_id: int, grid_cell: Vector2i, _step: int) -> void:
 			_on_monster_cell_entered(entity_id, grid_cell))
-	_wire(GEventBus.monster_damage_number_requested, func(entity_id: int, pos: Vector2, amount: int, _crit: bool) -> void:
-			_on_monster_hit(entity_id, pos, amount))
+	_wire(GEventBus.monster_damage_number_requested, func(hit: DamageNumberEvent) -> void:
+			_on_monster_hit(hit.entity_id, hit.world_position, hit.amount))
 	_wire(GEventBus.tower_placement_blocked, func(_cells: Array, _cell: Vector2i) -> void: _dispatch_denied_event())
 	_wire(GEventBus.item_pickup_rejected, func(_a: String, _b: String, _c: int, _d: String) -> void: _dispatch_denied_event())
 	_wire(GEventBus.hero_died, func() -> void: dispatch_cue(&"hero_died"))
-	_wire(GEventBus.hero_skill_attacked, func(payload: HeroSkillAttackEvent) -> void: _dispatch_hero_status(payload.skill_id))
+	_wire(GEventBus.hero_skill_attacked, _dispatch_hero_status)
 	_wire(GEventBus.constellation_activated, func(_a: String, _b: Vector2i, _c: String, _d: float) -> void: dispatch_cue(&"constellation_activated"))
 	_wire(GEventBus.component_crafted, func(_a: String, _b: String, _c: int) -> void: dispatch_cue(&"component_crafted"))
 	_wire(GEventBus.component_repaired, func(_a: String, _b: String) -> void: dispatch_cue(&"component_repaired"))
@@ -741,7 +779,8 @@ func dispatch_cue(event_name: StringName, distance: float = 0.0) -> void:
 	var audible: bool = player != null or entry.stream == null or _players.is_empty()
 	if audible and entry.bus == &"SFX":
 		voice_limiter.trigger_sidechain(VoiceLimiter.SFX_TO_AMBIENT)
-	elif audible and entry.bus == &"UI" and not get_tree().paused:
+	elif audible and entry.bus == &"UI" and event_name != UiAudioBinder.CUE_HOVER and not get_tree().paused:
+		# A hover tick must not dip the music each time the pointer crosses a button.
 		set_process(true)
 		# While paused the duck envelope cannot advance (_process is frozen) and Music/SFX are already
 		# ducked by the pause controller, so arming it would only dip the mix after resume.
@@ -768,16 +807,18 @@ func _release_player(player: AudioStreamPlayer) -> void:
 	_priorities.erase(player)
 
 
-## Warnings the player has to hear, on top of every UI cue.
+## Warnings the player has to hear, on top of every UI cue but the hover tick.
 const URGENT_CUES: Array[StringName] = [&"hero_died", &"monster_windup_warning", &"wave_countdown_warning",
 		&"boss_phase_changed", &"boss_wrath_started", &"monster_breached", &"gate_struck", &"gate_lost",
 		&"lava_vents_warned", &"flood_warned"]
 ## Crowd noise: many a second in a big wave, so any of them may be dropped.
-const CROWD_PREFIXES: Array[String] = ["tower_attacked", "monster_died", "monster_hurt", "monster_grunt", "monster_footstep"]
+const CROWD_PREFIXES: Array[String] = ["tower_attacked", "tower_fired", "monster_died", "monster_hurt", "monster_grunt", "monster_footstep"]
 
 
 ## 2 = always heard, 1 = normal, 0 = first to give up its player in a crowd.
 static func _priority(entry: AudioCueEntry) -> int:
+	if entry.event_name == UiAudioBinder.CUE_HOVER:
+		return 0
 	if entry.bus == &"UI" or entry.event_name in URGENT_CUES:
 		return 2
 	for prefix: String in CROWD_PREFIXES:

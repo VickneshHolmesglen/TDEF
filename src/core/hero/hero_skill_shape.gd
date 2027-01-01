@@ -22,6 +22,12 @@ static func strikes(data: HeroSkillEffectResource) -> bool:
 	return data.damage_type != ""
 
 
+## True when a cast is one shot at one monster, so more shots can go to others.
+## The rest already strike everything in their reach.
+static func is_aimed(data: HeroSkillEffectResource) -> bool:
+	return strikes(data) and (data.zone_at_target or data.delivery in ["projectile_pierce", "beam"])
+
+
 ## How far from the hero a monster may stand to be aimed at, in cells.
 static func aim_range_cells(data: HeroSkillEffectResource) -> float:
 	return ZONE_CAST_RANGE_CELLS if data.zone_at_target else data.reach_cells
@@ -29,7 +35,7 @@ static func aim_range_cells(data: HeroSkillEffectResource) -> float:
 
 ## A test `func(world_pos: Vector2) -> bool` for the area one cast strikes, from
 ## `origin` towards `aim`; `cell` is the size of a grid cell in world units.
-## Example: _strike_monsters(skill, id, HeroSkillShape.area(data, hero_pos, target_pos, 64.0))
+## Example: _strike_monsters(data, id, HeroSkillShape.area(data, hero_pos, target_pos, 64.0))
 static func area(data: HeroSkillEffectResource, origin: Vector2, aim: Vector2, cell: float) -> Callable:
 	var reach: float = data.reach_cells * cell
 	match data.delivery:

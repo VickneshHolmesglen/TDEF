@@ -218,16 +218,24 @@ func test_stray_boss_hp_changed_with_empty_state_is_discarded() -> void:
 # ---------------------------------------------------------------------------
 
 func test_monster_damage_taken_spawns_a_floating_number() -> void:
-	GEventBus.monster_damage_number_requested.emit(1, Vector2(100.0, 200.0), 42, false)
+	GEventBus.monster_damage_number_requested.emit(DamageNumberEvent.create(1, Vector2(100.0, 200.0), 42, false))
 
 	assert_int(_hud._damage_number_host.get_child_count()).is_equal(1)
 	assert_str((_hud._damage_number_host.get_child(0) as Label).text).is_equal("42")
 
 
 func test_crit_damage_number_gets_the_crit_marker() -> void:
-	GEventBus.monster_damage_number_requested.emit(1, Vector2(100.0, 200.0), 99, true)
+	GEventBus.monster_damage_number_requested.emit(DamageNumberEvent.create(1, Vector2(100.0, 200.0), 99, true))
 
 	assert_str((_hud._damage_number_host.get_child(0) as Label).text).is_equal("99!")
+
+
+func test_damage_number_takes_the_colour_of_its_damage_type() -> void:
+	GEventBus.monster_damage_number_requested.emit(
+			DamageNumberEvent.create(1, Vector2(100.0, 200.0), 42, false, &"fire"))
+
+	assert_that((_hud._damage_number_host.get_child(0) as Label).modulate) \
+			.is_equal(DamageNumberPop.color_for(&"fire"))
 
 
 ## Player-reported 2026-08-16: numbers were rendering near the boss bar
@@ -236,14 +244,14 @@ func test_crit_damage_number_gets_the_crit_marker() -> void:
 ## to screen space via the viewport's canvas transform).
 func test_damage_number_spawns_at_the_monster_world_position() -> void:
 	var world_position := Vector2(320.0, 150.0)
-	GEventBus.monster_damage_number_requested.emit(1, world_position, 42, false)
+	GEventBus.monster_damage_number_requested.emit(DamageNumberEvent.create(1, world_position, 42, false))
 
 	var expected_screen_pos: Vector2 = _hud.get_viewport().get_canvas_transform() * world_position
 	var number := _hud._damage_number_host.get_child(0) as Label
 	# x carries randf_range(-8.0, 8.0) jitter (see _on_monster_damage_number_
 	# requested()'s own comment) -- assert it lands within that jitter band
 	# rather than an exact value.
-	assert_float(absf(number.position.x - expected_screen_pos.x)).is_less_equal(8.0)
+	assert_float(absf(number.position.x + number.size.x * 0.5 - expected_screen_pos.x)).is_less_equal(8.0)
 	assert_float(number.position.y).is_equal_approx(expected_screen_pos.y - 16.0, 0.01)
 
 
@@ -291,6 +299,7 @@ func test_phase_timer_tick_updates_timer_label() -> void:
 ## either raw payload.
 func test_resources_changed_shows_the_real_accumulated_balance_not_the_raw_delta() -> void:
 	GEventBus.resources_changed.emit(50, &"mission_start_grant")
+	_hud._gold_counter.progress = 1.0  # income rolls up; spending shows at once
 	assert_str(_hud._gold_label.text).is_equal("50")
 
 	GEventBus.resources_changed.emit(-10, &"tower_placed")

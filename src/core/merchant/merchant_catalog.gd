@@ -17,6 +17,8 @@ extends Resource
 @export var gear_markup: float = 1.25
 ## What a piece of any material of a rarity counts for in a gear price.
 @export var rarity_worth: Dictionary[StringName, float] = {}
+## Gold for a skill modifier; he brings one per visit.
+@export var modifier_price: int = 400
 ## Share of the price taken off the visit's bargain.
 @export_range(0.0, 0.9) var bargain_cut: float = 0.4
 ## A trade asks for materials worth this share of what he gives.

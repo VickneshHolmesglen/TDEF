@@ -142,12 +142,17 @@ func test_hero_sprint_dust_follows_the_feet_then_frees_itself() -> void:
 	var dust := HeroSprintDust.new()
 	add_child(dust)
 	dust.set_process(false)
-	dust.setup(func() -> Vector2: return feet[0])
+	var wet: Array[bool] = [false]
+	dust.setup(func() -> Vector2: return feet[0], func() -> bool: return wet[0])
 	dust._process(STEP)
 	assert_int(dust.get_puff_count()).is_equal(0)  # nothing while standing
 	for i: int in 3:
 		feet[0] = Vector2((i + 1) * HeroSprintDust.PUFF_SPACING_PX, 0.0)
 		dust._process(STEP)
+	assert_int(dust.get_puff_count()).is_equal(3)
+	wet[0] = true  # no dust from water
+	feet[0].x += HeroSprintDust.PUFF_SPACING_PX
+	dust._process(STEP)
 	assert_int(dust.get_puff_count()).is_equal(3)
 	dust.stop()
 	dust._process(HeroSprintDust.PUFF_LIFE_SECONDS)

@@ -89,3 +89,9 @@ Live (only when asked): kill the Hero → death sequence → after ~1.5 s the De
 - Live-found and fixed: `HeroFeedback` death state persisted through Scout (330ee11); `MissionSelectScreen.disconnect_own_subscriptions` errored when Retry re-emitted `mission_launched` (8b93b88).
 - Final fix wave: Retry/Return unpause the tree first and `SceneManager._do_transition` forces `paused = false`; `ui_cancel` is Return only in VICTORY (Escape is also `pause`); `pause` is consumed while the panel shows; Retry is shown only when MissionSelect is `DORMANT_RETRY_ARMED` (`_retry_available` seam), so the_gap, which self-launches, shows Return only.
 - Live-verified 2026-09-27 (Godot MCP): Defeat panel with stats; Return to the Sanctuary with the opt-out restored; Retry on the real MissionSelect-armed path relaunching into SCOUT; Victory panel. Still unverified: gamepad focus, the pause interaction after the final fix wave, reduced motion, translation reimport on a fresh machine, review items I3/I4.
+
+## Staged reveal and loot (2026-12-29)
+
+- Order: banner (0.45 s), stars, loot tiles one at a time (0.2 s apart, 1.8 s at most), then the news line by line (2.4 s at most). The buttons work from the first moment. Reduce Motion shows everything at once and leaves out confetti and ash.
+- `OutcomeBanner`: gold cloth for a win or a new endless best, torn red cloth for other losses. `OutcomeBackdrop`: rays and confetti, or red edges and ash.
+- `LootTray`: what went into the bag this attempt (`item_added`), gold first, best piece last, 12 tiles at most; the commonest kinds past that are counted on one tile. The banked gold is a tile now, not a line.

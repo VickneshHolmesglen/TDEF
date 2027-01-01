@@ -102,3 +102,82 @@ func test_boss_entrance_grid_reinit_cancels_without_restoring() -> void:
 	_run(1.0)
 	assert_bool(_entrance.is_playing()).is_false()
 	assert_vector(_camera.position).is_equal(Vector2(10.0, 20.0))
+
+
+func _died(tier: int, source: String) -> MonsterDiedEvent:
+	var ev := MonsterDiedEvent.new()
+	ev.tier = tier
+	ev.kill_source = source
+	ev.world_position = Vector2(900.0, 100.0)
+	return ev
+
+
+## Where a world point sits relative to the middle of the screen.
+func _on_screen(world: Vector2) -> Vector2:
+	return (world - _camera.position) * _camera.zoom
+
+
+func test_boss_kill_punches_zoom_and_keeps_boss_in_place_on_screen() -> void:
+	var died: MonsterDiedEvent = _died(BossEntranceCamera.BOSS_TIER, "tower")
+	var before: Vector2 = _on_screen(died.world_position)
+	_entrance._on_monster_died(died)
+	_run(BossEntranceCamera.PUNCH_IN_SECONDS + 0.05)
+	assert_vector(_camera.zoom).is_equal_approx(Vector2(0.9, 0.9) * BossEntranceCamera.PUNCH_ZOOM, Vector2(0.001, 0.001))
+	assert_vector(_on_screen(died.world_position)).is_equal_approx(before, Vector2(0.01, 0.01))
+	_run(1.0)
+	assert_bool(_entrance.is_punching()).is_false()
+	assert_vector(_camera.position).is_equal(HOME)
+	assert_vector(_camera.zoom).is_equal(Vector2(0.9, 0.9))
+
+
+func test_boss_kill_in_a_batch_punches() -> void:
+	_entrance._on_monsters_died_batch([_died(0, "tower"), _died(BossEntranceCamera.BOSS_TIER, "tower"), _died(0, "tower")])
+	assert_bool(_entrance.is_punching()).is_true()
+
+
+func test_elite_kills_and_swept_bosses_do_not_punch() -> void:
+	_entrance._on_monster_died(_died(1, "tower"))
+	_entrance._on_monster_died(_died(BossEntranceCamera.BOSS_TIER, "wave_end"))
+	assert_bool(_entrance.is_punching()).is_false()
+
+
+func test_boss_kill_punch_skipped_under_reduce_motion() -> void:
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, true)
+	assert_bool(_entrance.punch(Vector2(600.0, 400.0))).is_false()
+	_run(0.1)
+	assert_vector(_camera.zoom).is_equal(Vector2(0.9, 0.9))
+
+
+func test_second_punch_midway_still_returns_to_fitted_view() -> void:
+	_entrance.punch(Vector2(900.0, 100.0))
+	_run(0.3)
+	_entrance.punch(Vector2(100.0, 700.0))
+	_run(1.0)
+	assert_vector(_camera.position).is_equal(HOME)
+	assert_vector(_camera.zoom).is_equal(Vector2(0.9, 0.9))
+
+
+func test_winning_boss_kill_punches_on_top_of_the_close_up() -> void:
+	# The two listeners may run in either order
+	for punch_first: bool in [true, false]:
+		if punch_first:
+			_entrance.punch(Vector2(600.0, 400.0))
+			_run(0.1)
+		assert_bool(_entrance.play(Vector2(600.0, 400.0), MAP)).is_true()
+		if not punch_first:
+			_entrance.punch(Vector2(600.0, 400.0))
+		_run(1.0)
+		assert_bool(_entrance.is_punching()).is_false()
+		assert_vector(_camera.zoom).is_equal_approx(Vector2(0.9, 0.9) * BossEntranceCamera.ZOOM_FACTOR, Vector2(0.001, 0.001))
+		_run(2.0)
+		assert_vector(_camera.position).is_equal(HOME)
+		assert_vector(_camera.zoom).is_equal(Vector2(0.9, 0.9))
+
+
+func test_grid_reinit_drops_a_punch_without_restoring() -> void:
+	_entrance.punch(Vector2(600.0, 400.0))
+	_run(0.1)
+	_camera.position = Vector2(10.0, 20.0)
+	_entrance._on_grid_initialized(16, 12, 64.0)
+	_run(1.0)
+	assert_vector(_camera.position).is_equal(Vector2(10.0, 20.0))

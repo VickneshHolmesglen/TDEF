@@ -247,3 +247,18 @@ func is_captain() -> bool:
 ## Example: `entity.has_affix(&"regenerating")`
 func has_affix(id: StringName) -> bool:
 	return affix == id or second_affix == id
+
+
+## True while its feet touch the ground or the river bed in plain sight: not
+## flying, burrowed, hidden, dropping in or held in a tower's maw.
+## Example: `if entity.has_feet_on_ground(): raise_dust()`
+func has_feet_on_ground() -> bool:
+	if resource.is_flying() or burrowed or stealth_hidden:
+		return false
+	return monster_instance == null or not (monster_instance.get_drop_lift() > 0.0 or monster_instance.is_in_maw())
+
+
+## Width of its 3D body in px, 0 without one.
+func get_body_width() -> float:
+	var model: UnitModel3D = monster_instance.get_model_3d() if monster_instance != null else null
+	return model.bounds().size.x if model != null else 0.0

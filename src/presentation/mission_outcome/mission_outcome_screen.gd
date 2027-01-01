@@ -5,6 +5,10 @@ extends CanvasLayer
 ## signals, shows after a short delay on the first terminal event of an attempt, and
 ## offers Retry (defeat only) and Return to Sanctuary. ADR-0001 Rule 6: every EventBus
 ## connection is removed in _exit_tree.
+##
+## The panel tells its story in order: banner, stars, the loot tile by tile, then
+## the news line by line. The buttons work from the first moment, so nobody has to
+## wait for it. Reduce Motion shows everything at once.
 
 enum Mode { NONE, DEFEAT, VICTORY }
 
@@ -12,7 +16,15 @@ const OUTCOME_LAYER: int = 20
 const DEFEAT_SHOW_DELAY_SECONDS: float = 1.5
 const VICTORY_SHOW_DELAY_SECONDS: float = 0.5
 const FADE_SECONDS: float = 0.25
-const STAR_SIZE_PX: float = 56.0
+const STAR_SIZE_PX: float = 50.0
+## After the banner, the stars take this long before the loot starts.
+const STARS_SECONDS: float = 0.75
+const LINE_SECONDS: float = 0.3
+## Long news comes faster, so all of it is there after this long.
+const LONGEST_NEWS_SECONDS: float = 2.4
+## More news than this is set smaller, so the buttons stay on a 720 px screen.
+const ROOMY_LINES: int = 9
+const SMALL_NEWS_FONT_PX: int = 14
 const GROUP_NAME: StringName = &"mission_outcome_screen"
 const PHASE_DEFEAT: String = "DEFEAT"
 const PHASE_MISSION_COMPLETE: String = "MISSION_COMPLETE"
@@ -39,6 +51,16 @@ var _retry_requested: bool = false
 var _show_timer: SceneTreeTimer = null
 var _show_callback: Callable
 var _fade_tween: Tween = null
+## Runs _pose_reveal() from 0 to the end of the story.
+var _reveal_tween: Tween = null
+var _loot_from: float = 0.0
+var _lines_from: float = 0.0
+var _line_seconds: float = LINE_SECONDS
+var _banner: OutcomeBanner
+var _backdrop: OutcomeBackdrop
+var _loot_tray: LootTray
+## Items that went into the bag this attempt: item id -> quantity.
+var _loot: Dictionary[StringName, int] = {}
 
 @onready var _root: Control = $Root
 @onready var _title_label: Label = %TitleLabel
@@ -143,6 +165,7 @@ func _ready() -> void:
 	GEventBus.mission_completion_recorded.connect(_on_mission_completion_recorded)
 	GEventBus.ascension_shards_awarded.connect(_on_ascension_shards_awarded)
 	GEventBus.sanctuary_gold_changed.connect(_on_sanctuary_gold_changed)
+	GEventBus.item_added.connect(_on_item_added)
 	GEventBus.caravan_lost.connect(_on_caravan_lost)
 	GEventBus.gate_lost.connect(_on_gate_lost)
 	GEventBus.mission_objective_paid.connect(_on_mission_objective_paid)
@@ -155,6 +178,15 @@ func _ready() -> void:
 	_build_unlock_label()
 	_star_row = StarRow.create(STAR_SIZE_PX)
 	_title_label.add_sibling(_star_row)
+	_banner = OutcomeBanner.attach_to(_title_label)
+	_loot_tray = LootTray.new()
+	_loot_tray.tile_landed.connect(GEventBus.loot_picked_up.emit)
+	_unlock_label.get_parent().add_child(_loot_tray)
+	_loot_tray.get_parent().move_child(_loot_tray, _unlock_label.get_index())
+	_backdrop = OutcomeBackdrop.new()
+	_root.add_child(_backdrop)
+	_root.move_child(_backdrop, 1)  # over the dimmed scene, under the panel
+	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _build_unlock_label() -> void:
@@ -163,6 +195,8 @@ func _build_unlock_label() -> void:
 	_unlock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_unlock_label.add_theme_color_override("font_color", ShellChromeStyle.UI_ACCENT)
 	_unlock_label.visible = false
+	# Hidden lines keep their room, so the panel does not grow as they appear.
+	_unlock_label.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	var buttons: Node = _sanctuary_button.get_parent()
 	buttons.get_parent().add_child(_unlock_label)
 	buttons.get_parent().move_child(_unlock_label, buttons.get_index())
@@ -222,6 +256,11 @@ func _on_sanctuary_gold_changed(_balance: int, delta: int, source: StringName) -
 		_gold_banked += delta
 
 
+## item_added, not materials_earned: only what found room in the bag is loot.
+func _on_item_added(item_id: String, _item_type: String, quantity: int) -> void:
+	_loot[StringName(item_id)] = _loot.get(StringName(item_id), 0) + quantity
+
+
 func _on_mission_objective_paid(gold: int) -> void:
 	_objective_gold = gold
 
@@ -251,7 +290,7 @@ func _on_encyclopedia_entry_added(category: String, entry_id: String) -> void:
 		_lore_found.append(MapLore.title(entry_id))
 
 
-## Lines under the title: victory unlocks/shards, then banked gold (any outcome).
+## The news under the loot: victory unlocks and shards, then the rest.
 func outcome_lines(mode: Mode) -> PackedStringArray:
 	var lines: PackedStringArray = _unlock_lines.duplicate() if mode == Mode.VICTORY else PackedStringArray()
 	if _endless and mode == Mode.DEFEAT:
@@ -276,8 +315,6 @@ func outcome_lines(mode: Mode) -> PackedStringArray:
 		lines.append(tr("OUTCOME_ACHIEVEMENT") % ", ".join(_medals_won))
 	if _merchant_arrived:
 		lines.append(tr("OUTCOME_MERCHANT"))
-	if _gold_banked > 0:
-		lines.append(tr("OUTCOME_GOLD_BANKED") % _gold_banked)
 	return lines
 
 
@@ -329,9 +366,17 @@ static func tarot_unlock_lines_since(rank_before: int) -> PackedStringArray:
 	return lines
 
 
-## Test/live-check accessor.
+## Test/live-check accessors.
 func get_star_row() -> StarRow:
 	return _star_row
+
+
+func get_loot_tray() -> LootTray:
+	return _loot_tray
+
+
+func get_banner() -> OutcomeBanner:
+	return _banner
 
 
 func get_unlock_lines() -> PackedStringArray:
@@ -345,6 +390,8 @@ func _exit_tree() -> void:
 		GEventBus.ascension_shards_awarded.disconnect(_on_ascension_shards_awarded)
 	if GEventBus.sanctuary_gold_changed.is_connected(_on_sanctuary_gold_changed):
 		GEventBus.sanctuary_gold_changed.disconnect(_on_sanctuary_gold_changed)
+	if GEventBus.item_added.is_connected(_on_item_added):
+		GEventBus.item_added.disconnect(_on_item_added)
 	if GEventBus.caravan_lost.is_connected(_on_caravan_lost):
 		GEventBus.caravan_lost.disconnect(_on_caravan_lost)
 	if GEventBus.mission_objective_paid.is_connected(_on_mission_objective_paid):
@@ -367,6 +414,7 @@ func _exit_tree() -> void:
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
 	_fade_tween = null
+	_stop_reveal()
 	if GEventBus.wave_started.is_connected(_on_wave_started):
 		GEventBus.wave_started.disconnect(_on_wave_started)
 	if GEventBus.wave_completed.is_connected(_stats.on_wave_completed):
@@ -441,16 +489,17 @@ func _schedule_show(mode: Mode, delay: float) -> void:
 	_show_timer.timeout.connect(_show_callback)
 
 
-## A victory waits for a boss chest that is still opening and for the blueprint
-## that came out of it. Checked when the
+## A victory waits for the slow motion of the winning kill, for a boss chest that
+## is still opening and for the blueprint that came out of it. Checked when the
 ## delay ends, not when it starts: the final kill may finish the mission
 ## before its chest appears.
 func _show_when_ready(mode: Mode) -> void:
-	var chest_seconds: float = 0.0
+	var wait_seconds: float = 0.0
 	if mode == Mode.VICTORY:
-		chest_seconds = maxf(BossLootChest.seconds_left(get_tree()), BlueprintReveal.seconds_left(get_tree()))
-	if chest_seconds > 0.0:
-		_schedule_show(mode, chest_seconds)
+		wait_seconds = maxf(BossLootChest.seconds_left(get_tree()), BlueprintReveal.seconds_left(get_tree()))
+		wait_seconds = maxf(wait_seconds, FinalKillMoment.seconds_left(get_tree()))
+	if wait_seconds > 0.0:
+		_schedule_show(mode, wait_seconds)
 	else:
 		_show(mode)
 
@@ -482,6 +531,7 @@ func _on_mission_launched(id: String, modifiers: PackedStringArray, tier: int) -
 	_shards_first_clear = false
 	_unlock_lines = PackedStringArray()
 	_gold_banked = 0
+	_loot.clear()
 	_objective_gold = 0
 	_bounties_done.clear()
 	_merchant_arrived = false
@@ -546,6 +596,8 @@ func _hide() -> void:
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
 	_fade_tween = null
+	_stop_reveal()
+	_backdrop.stop()
 	_mode = Mode.NONE
 	visible = false
 	if _focus_before_show != null and is_instance_valid(_focus_before_show) and _focus_before_show.is_visible_in_tree():
@@ -571,14 +623,20 @@ func _show(mode: Mode) -> void:
 	_time_value.text = MissionOutcomeStats.format_time(_stats.elapsed_seconds)
 	_star_row.stars = _stars_earned
 	_star_row.visible = mode == Mode.VICTORY and _stars_earned > 0
-	_unlock_label.text = "\n".join(outcome_lines(mode))
+	var lines: PackedStringArray = outcome_lines(mode)
+	_unlock_label.text = "\n".join(lines)
+	if lines.size() > ROOMY_LINES:
+		_unlock_label.add_theme_font_size_override("font_size", SMALL_NEWS_FONT_PX)
+		_unlock_label.add_theme_constant_override("line_spacing", 0)
+	else:
+		_unlock_label.remove_theme_font_size_override("font_size")
+		_unlock_label.remove_theme_constant_override("line_spacing")
 	_unlock_label.visible = not _unlock_label.text.is_empty()
 	var buttons: Array[StringName] = buttons_for(mode)
 	_retry_button.visible = buttons.has(&"retry") and (not _retry_available.is_valid() or _retry_available.call())
 	_sanctuary_button.visible = buttons.has(&"sanctuary")
 	visible = true
-	if _star_row.visible:
-		_star_row.pop_in()
+	_start_reveal(mode)
 	if _retry_button.visible:
 		_retry_button.grab_focus()
 	else:
@@ -589,3 +647,59 @@ func _show(mode: Mode) -> void:
 		_root.modulate.a = 0.0
 		_fade_tween = create_tween()
 		_fade_tween.tween_property(_root, "modulate:a", 1.0, FADE_SECONDS)
+
+
+## A win, or an endless run that beat the best: gold cloth and confetti.
+func _is_celebrated(mode: Mode) -> bool:
+	return mode == Mode.VICTORY or (_endless and _stats.waves_cleared > _endless_best_before)
+
+
+func _start_reveal(mode: Mode) -> void:
+	_stop_reveal()
+	var bright: bool = _is_celebrated(mode)
+	_banner.bright = bright
+	_title_label.add_theme_color_override("font_color", _banner.ink())
+	_title_label.add_theme_color_override("font_shadow_color",
+			Color(1.0, 0.95, 0.7, 0.6) if bright else Color(0, 0, 0, 0.7))
+	_backdrop.play(bright)
+	_loot_tray.fill(_loot, _gold_banked)
+	_star_row.pop_in(OutcomeBanner.UNROLL_SECONDS)
+	_loot_from = OutcomeBanner.UNROLL_SECONDS + (STARS_SECONDS if _star_row.visible else 0.0)
+	_lines_from = _loot_from + _loot_tray.length()
+	var line_count: int = _unlock_label.text.count("\n") + 1
+	_line_seconds = minf(LINE_SECONDS, LONGEST_NEWS_SECONDS / line_count)
+	var length: float = maxf(_lines_from + _line_seconds * line_count,
+			OutcomeBanner.UNROLL_SECONDS + OutcomeBanner.GLINT_SECONDS)
+	if ReduceMotion.enabled():
+		_pose_reveal(length)
+		return
+	_pose_reveal(0.0)
+	_reveal_tween = create_tween().set_ignore_time_scale(true)
+	_reveal_tween.tween_method(_pose_reveal, 0.0, length, length)
+
+
+func _stop_reveal() -> void:
+	if _reveal_tween != null and _reveal_tween.is_valid():
+		_reveal_tween.kill()
+	_reveal_tween = null
+
+
+## The panel `seconds` into its story.
+func _pose_reveal(seconds: float) -> void:
+	_banner.time = seconds
+	_title_label.self_modulate.a = clampf(seconds / OutcomeBanner.UNROLL_SECONDS * 2.0 - 1.0, 0.0, 1.0)
+	_loot_tray.time = seconds - _loot_from
+	_unlock_label.visible_characters = characters_in_lines(_unlock_label.text,
+			floori((seconds - _lines_from) / _line_seconds + 0.001))
+
+
+## Characters in the first `count` lines of `text`; -1 (all of it) once every line is in.
+## Example: characters_in_lines("ab\ncd", 1) == 3
+static func characters_in_lines(text: String, count: int) -> int:
+	var lines: PackedStringArray = text.split("\n")
+	if count >= lines.size():
+		return -1
+	var total: int = 0
+	for i: int in maxi(count, 0):
+		total += lines[i].length() + 1
+	return total

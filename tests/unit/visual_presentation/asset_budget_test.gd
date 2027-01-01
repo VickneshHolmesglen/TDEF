@@ -4,6 +4,8 @@ extends GdUnitTestSuite
 ## Raise a budget only together with the ADR.
 
 const ART: String = "res://assets/art/"
+## Models with a flag: a simplified level of detail would make the cloth a stiff board.
+const CLOTH_MODELS: Array[String] = ["towers3d/rank_1.gltf", "towers3d/top_stump.gltf"]
 ## Folder -> [most triangles in one model, most surfaces (each is a draw call), needs LODs].
 ## The town is seen from one fixed distance, so its buildings carry no LODs (ADR-0047).
 const MODEL_BUDGETS: Dictionary[String, Array] = {
@@ -65,7 +67,7 @@ func test_models_stay_inside_their_folder_budget() -> void:
 				problems.append("%s: %d triangles, budget %d" % [file, triangles, budget[0]])
 			if surfaces > budget[1]:
 				problems.append("%s: %d surfaces, budget %d" % [file, surfaces, budget[1]])
-			if budget[2] and _import_setting(ART + file, "meshes/generate_lods") != true:
+			if budget[2] and not CLOTH_MODELS.has(file) and _import_setting(ART + file, "meshes/generate_lods") != true:
 				problems.append("%s: LODs are off" % file)
 	assert_array(problems).is_empty()
 

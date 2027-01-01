@@ -68,6 +68,7 @@ var _ultimate_flash_tween: Tween = null
 @onready var _hero_hp_label: Label = $CombatCluster/Chrome/HeroHpLabel
 @onready var _breach_counter_label: Label = $CombatCluster/Chrome/BreachCounterLabel
 @onready var _gold_label: Label = $CombatCluster/Chrome/GoldRow/GoldLabel
+var _gold_counter: GoldCounter
 ## Player-reported 2026-08-16: replaced the "wood: 5 | stone: 3" text tally
 ## with "[icon] xN" chips, one per material type, mirroring inventory_
 ## screen.gd's established icon-with-text-fallback pattern (ItemDefinition
@@ -175,7 +176,7 @@ var _retry_focus_ring: Panel = null
 ## edges. "One flash per event, no stacking" — each edge gets its own tween
 ## so a rapid second breach on the same edge restarts the fade rather than
 ## layering.
-const BREACH_FLASH_COLOR: Color = Color(1.0, 0.0, 0.0, 0.55)
+const BREACH_FLASH_COLOR: Color = Color(0.95, 0.06, 0.04, 0.85)  ## at the very edge; edge_glow.gdshader fades it inward
 const BREACH_FLASH_IN_DURATION: float = 0.25  ## within the GDD's 0.2-0.3s window
 const BREACH_FLASH_FADE_DURATION: float = 0.5
 ## Reduce Motion: a fainter edge that fades slowly, so the warning stays without the flash.
@@ -1233,7 +1234,7 @@ func _build_skill_slots() -> void:
 func _on_active_skill_equipped(slot: int, skill_id: String) -> void:
 	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(StringName(skill_id)) if skill_id != "" else null
 	_skill_slot_art[slot].texture = skill.icon if skill != null else null
-	_skill_slot_tiles[slot].tooltip_text = SkillEffectText.describe_skill(skill) if skill != null else tr("HUD_SKILL_EMPTY_HINT")
+	_skill_slot_tiles[slot].tooltip_text = SkillEffectText.describe_skill(skill, GHeroSkillBuild.get_effect(skill.skill_id)) if skill != null else tr("HUD_SKILL_EMPTY_HINT")
 	var number: Label = _skill_slot_tiles[slot].get_node(^"SlotLabel") as Label
 	number.modulate.a = 1.0 if skill != null else 0.4
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if skill != null else HORIZONTAL_ALIGNMENT_CENTER
@@ -1415,12 +1416,11 @@ func _breach_flash_rect_for(edge: StringName) -> ColorRect:
 ## screen space via the same canvas-transform pattern PlanningCluster's
 ## _world_to_screen() already established for this HUD's other world-anchored
 ## overlays (route lines, blocked-cell markers, boss telegraph).
-func _on_monster_damage_number_requested(_entity_id: int, world_position: Vector2, amount: int, is_crit: bool) -> void:
+func _on_monster_damage_number_requested(hit: DamageNumberEvent) -> void:
 	if _terminal:
 		return
-	var screen_pos: Vector2 = get_viewport().get_canvas_transform() * world_position
-	# Impact pass slice 2 (2026-12-06): pops in with a bounce, crits bigger.
-	DamageNumberPop.spawn(_damage_number_host, screen_pos, amount, is_crit)
+	var screen_pos: Vector2 = get_viewport().get_canvas_transform() * hit.world_position
+	DamageNumberPop.spawn(_damage_number_host, screen_pos, hit.amount, hit.is_crit, hit.damage_type)
 
 
 ## Warded (Runeling): the rune ward swallowed a hit, so an amber "Warded!"
@@ -1575,6 +1575,9 @@ func _build_right_column() -> void:
 	var gold_icon: TextureRect = _gold_label.get_parent().get_node_or_null(^"GoldIcon") as TextureRect
 	if gold_icon != null:
 		gold_icon.custom_minimum_size = Vector2(24, 24)
+	_gold_counter = GoldCounter.new()
+	_gold_counter.bind(_gold_label, gold_icon)
+	_gold_label.add_child(_gold_counter)
 
 	var gate_line := EndlessGateLine.new()  # self-subscribing, Endless and escort missions only
 	chrome.add_child(gate_line)
@@ -1805,7 +1808,7 @@ func _build_material_chip(mat_type: String, quantity: int, compact: bool = false
 func _on_resources_changed(_gold: int, _source: StringName) -> void:
 	if _terminal:
 		return
-	_gold_label.text = "%d" % GMissionEconomy.get_gold_balance()
+	_gold_counter.show_balance(GMissionEconomy.get_gold_balance())
 
 
 ## AC-65: toast-only (this story's own scope note calls out "live

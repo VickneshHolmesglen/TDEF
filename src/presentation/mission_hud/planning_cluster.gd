@@ -93,6 +93,8 @@ const TILE_ICON_MARGIN: float = 4.0
 ## of what's rendered behind it.
 const TILE_BG_HOVER: Color = Color(0.20, 0.22, 0.27, 0.98)
 const TILE_BG_PRESSED: Color = Color(0.09, 0.10, 0.12, 0.98)
+## Frame round the tile whose tower or trap is being placed.
+const TILE_SELECTED_BORDER := Color(0.95, 0.78, 0.36)
 const TILE_PRICE_COLOR: Color = Color(1.0, 0.86, 0.5)
 const TILE_PRICE_SHORT_COLOR: Color = Color(1.0, 0.5, 0.42)  ## the purse can't cover it
 ## Grid Placement Cursor (design/ux/interaction-patterns.md's own pattern) --
@@ -161,7 +163,6 @@ var _build_button_group := ButtonGroup.new()
 ## deduction currently confirm a successful placement).
 const PLACEMENT_PULSE_SCALE: float = 1.2
 const PLACEMENT_PULSE_DURATION: float = 0.2
-var _placement_pulse_tween: Tween = null
 
 ## MonsterResource.tier index -> display bucket name (matches MissionHud's
 ## BOSS_TIER=2 comment: 0=STANDARD 1=ELITE 2=BOSS). Fixed engine-side vocabulary,
@@ -186,6 +187,25 @@ func _world_to_screen(world_pos: Vector2) -> Vector2:
 ## by the canvas transform rather than assuming 64 screen pixels per cell.
 func _screen_cell_size() -> Vector2:
 	return Vector2(CELL_SIZE_PX, CELL_SIZE_PX) * get_viewport().get_canvas_transform().get_scale()
+
+
+## The canvas transform each map overlay (route, blocked cells, boss lane) was
+## last laid out with.
+var _overlay_canvas: Dictionary[Node2D, Transform2D] = {}
+
+
+## Keeps the map overlays on their cells while the camera moves under them (a
+## boss kill's zoom punch, the winning close-up, screen shake).
+func _process(_delta: float) -> void:
+	var canvas: Transform2D = get_viewport().get_canvas_transform()
+	for host: Node2D in _overlay_canvas:
+		host.transform = canvas * _overlay_canvas[host].affine_inverse()
+
+
+## Notes the view `host` is being laid out with; call before filling it.
+func _lay_out_on_map(host: Node2D) -> void:
+	_overlay_canvas[host] = get_viewport().get_canvas_transform()
+	host.transform = Transform2D.IDENTITY
 
 ## Test hook (AC-9/AC-12): true once _exit_tree() has actually run, proving
 ## the synchronous remove_child()-then-queue_free() teardown sequence
@@ -408,6 +428,7 @@ func _on_tower_placement_blocked(blocked_cells: Array, primary_blocking_cell: Ve
 	for child: Node in _blocked_cell_host.get_children():
 		_blocked_cell_host.remove_child(child)
 		child.queue_free()
+	_lay_out_on_map(_blocked_cell_host)
 	for cell: Vector2i in blocked_cells:
 		var marker := ColorRect.new()
 		var is_primary: bool = primary_blocking_cell != Vector2i(-1, -1) and cell == primary_blocking_cell
@@ -428,6 +449,7 @@ func set_boss_telegraph_cell(cell: Vector2i) -> void:
 	for child: Node in _boss_telegraph_host.get_children():
 		_boss_telegraph_host.remove_child(child)
 		child.queue_free()
+	_lay_out_on_map(_boss_telegraph_host)
 	if cell == Vector2i(-1, -1):
 		return
 	var marker := ColorRect.new()
@@ -466,6 +488,7 @@ func render_route(routes: Array) -> void:
 	for child: Node in _route_overlay_host.get_children():
 		_route_overlay_host.remove_child(child)
 		child.queue_free()
+	_lay_out_on_map(_route_overlay_host)
 	var cell_px: float = _screen_cell_size().x
 	for route: Array in routes:
 		var line := Line2D.new()
@@ -1083,9 +1106,6 @@ func _build_tower_list() -> void:
 		button.focus_mode = Control.FOCUS_ALL
 		button.toggle_mode = true
 		button.button_group = _build_button_group
-		# Runs its own placement pulse on scale (_on_tower_placed) -- keep the global hover/press
-		# feedback off it so the two tweens never fight over the same property.
-		button.set_meta(ButtonFeedbackBinder.META_KEY, ButtonFeedbackBinder.KIND_NONE)
 		button.pressed.connect(_on_tower_button_pressed.bind(blueprint_id))
 		button.focus_entered.connect(_on_tile_focused.bind(_show_tower_stats.bind(blueprint_id)))
 		_tile_marks.set_tile(button, {role = BuildTileBadge.role_of(data), price = "%dg" % data.placement_cost,
@@ -1115,7 +1135,6 @@ func _build_trap_tiles() -> void:
 		button.focus_mode = Control.FOCUS_ALL
 		button.toggle_mode = true
 		button.button_group = _build_button_group
-		button.set_meta(ButtonFeedbackBinder.META_KEY, ButtonFeedbackBinder.KIND_NONE)
 		_tile_marks.set_tile(button, {trap = res.effect, price = "%dg" % res.cost})
 		button.pressed.connect(_on_trap_button_pressed.bind(kind))
 		button.focus_entered.connect(_on_tile_focused.bind(_show_trap_stats.bind(kind)))
@@ -1194,13 +1213,18 @@ func _on_trap_selected(kind: StringName) -> void:
 func _apply_tile_style(button: Button) -> void:
 	for state: StringName in [&"normal", &"disabled"]:  # BuildTileMarks draws these faces
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	for state: StringName in [&"hover", &"pressed"]:
+	# hover_pressed too: without it a chosen tile under the cursor takes the theme's padded button
+	# skin, which shrinks the tower picture to a speck.
+	for state: StringName in [&"hover", &"pressed", &"hover_pressed"]:
 		var style := StyleBoxFlat.new()
 		match state:
 			&"hover":
 				style.bg_color = TILE_BG_HOVER
-			&"pressed":
+			&"pressed", &"hover_pressed":
 				style.bg_color = TILE_BG_PRESSED
+				style.border_color = TILE_SELECTED_BORDER
+				style.set_border_width_all(2)
+				style.set_content_margin_all(0.0)
 		style.corner_radius_top_left = 4
 		style.corner_radius_top_right = 4
 		style.corner_radius_bottom_left = 4
@@ -1331,16 +1355,7 @@ func _on_tower_placed(_payload: TowerPlacedEvent) -> void:
 	var button: Button = _build_buttons.get(_preview_blueprint_id)
 	if button == null:
 		return
-	if _placement_pulse_tween != null and _placement_pulse_tween.is_valid():
-		_placement_pulse_tween.kill()
-	button.pivot_offset = button.size * 0.5
-	button.scale = Vector2.ONE
-	_placement_pulse_tween = create_tween()
-	var pulse: Callable = func(amount: float) -> void:
-		button.scale = Vector2.ONE * amount
-		_tile_marks.refresh()
-	_placement_pulse_tween.tween_method(pulse, 1.0, PLACEMENT_PULSE_SCALE, PLACEMENT_PULSE_DURATION * 0.5)
-	_placement_pulse_tween.tween_method(pulse, PLACEMENT_PULSE_SCALE, 1.0, PLACEMENT_PULSE_DURATION * 0.5)
+	ButtonFeedbackBinder.pop(button, PLACEMENT_PULSE_SCALE, PLACEMENT_PULSE_DURATION)
 
 
 ## Re-checks every row's affordability whenever gold changes (SCOUT/

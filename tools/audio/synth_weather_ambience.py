@@ -1,4 +1,4 @@
-"""Synthesizes the three weather ambience loops (weather slice 4, 2026-12-12).
+"""Synthesizes the weather ambience loops (weather slice 4, 2026-12-12).
 
 Built by the auto-improve agent. Pure numpy/scipy synthesis, no samples. Each
 loop plays on the Ambient bus over the shared wind bed while its map's weather
@@ -14,6 +14,9 @@ particles drift (Hd2dScenery.WEATHER_AMBIENCE):
 - weather_leaves.ogg (Duskwood): a dusk wood. Leaf rustle (band-passed noise
   1.5-7 kHz) in slow gusts, a soft low breeze, a few distant two-note bird
   whistles and an owl's double hoot.
+- weather_rain.ogg (Coilmarsh, 2026-12-29): steady marsh rain. A soft wash
+  (band-passed noise 500-7000 Hz) that thickens and thins a little, a low
+  murmur under it, ~45 drops/s pattering, and fat drops plopping into water.
 
 Every event is mixed into a circular buffer (anything running past the end
 wraps to the start) and the noise beds are filtered over 1.5x the loop length,
@@ -21,7 +24,7 @@ then the tail is cross-faded into the head, so each loop is seamless.
 Gain-matched to -40 LUFS (the wind bed sits at -43, so weather reads over it
 but stays under the music). 44.1 kHz stereo, Ogg Vorbis q4.
 
-Usage (repo root): python tools/audio/synth_weather_ambience.py [out_dir]
+Usage (repo root): python tools/audio/synth_weather_ambience.py [out_dir [loop names]]
 """
 import os
 import re
@@ -154,6 +157,28 @@ def leaves(rng: np.random.Generator) -> np.ndarray:
     return buf
 
 
+def rain(rng: np.random.Generator) -> np.ndarray:
+    wash = filtered_noise(rng, butter(2, [500, 7000], btype="bandpass", fs=SR, output="sos"))
+    murmur = filtered_noise(rng, butter(2, 320, btype="lowpass", fs=SR, output="sos"))
+    buf = wash * slow_swell(rng, 0.3, (2, 3, 5))[:, None] * 0.3 + murmur * 0.16
+    patter = butter(2, [1400, 5500], btype="bandpass", fs=SR, output="sos")
+    t = 0.0
+    while t < LOOP_S:
+        n = int(rng.uniform(0.006, 0.014) * SR)
+        tap = sosfilt(patter, rng.standard_normal(n)) * env_decay(n, rng.uniform(0.0015, 0.004))
+        add_event(buf, t, tap, rng.uniform(-0.9, 0.9), rng.uniform(0.4, 1.3))
+        t += rng.exponential(1.0 / 45.0)
+    t = rng.uniform(0.1, 0.4)
+    while t < LOOP_S:
+        n = int(0.07 * SR)
+        tt = np.arange(n) / SR
+        freq = rng.uniform(450, 950) * (1.0 + 0.7 * (1 - np.exp(-tt / 0.015)))
+        plop = np.sin(2 * np.pi * np.cumsum(freq) / SR) * env_decay(n, 0.016) * np.minimum(1.0, tt / 0.002)
+        add_event(buf, t, plop, rng.uniform(-0.9, 0.9), rng.uniform(0.25, 0.6))
+        t += rng.exponential(0.45)
+    return buf
+
+
 def lufs(x: np.ndarray) -> float:
     with tempfile.NamedTemporaryFile(suffix=".f32", delete=False) as tmp:
         tmp.write(x.astype(np.float32).tobytes())
@@ -185,7 +210,10 @@ def write(name: str, x: np.ndarray) -> None:
 
 
 def main() -> None:
-    for name, build in (("weather_embers", embers), ("weather_fog", fog), ("weather_leaves", leaves)):
+    only = sys.argv[2:]
+    for name, build in (("weather_embers", embers), ("weather_fog", fog), ("weather_leaves", leaves), ("weather_rain", rain)):
+        if only and name not in only:
+            continue
         write(name, build(np.random.default_rng(SEED + len(name))))
 
 

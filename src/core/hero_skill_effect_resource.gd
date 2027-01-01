@@ -46,6 +46,9 @@ extends Resource
 @export var reach_cells: float = 0.0
 ## aoe_zone: drop the disc on the priority target instead of around the hero.
 @export var zone_at_target: bool = false
+## Looks only, for zone_at_target: the zone comes down from the sky (a meteor)
+## instead of out of the hero's hand.
+@export var falls_from_sky: bool = false
 ## ward / totem / channel: seconds it lasts.
 @export var zone_duration: float = 0.0
 ## ward / totem / channel: seconds between its strikes.
@@ -92,6 +95,24 @@ extends Resource
 @export var secondary_value: float = 0.0
 @export var secondary_duration: float = 0.0
 @export var secondary_count: int = 0
+
+## Set only by the skill modifiers fitted to the skill (SkillModifierResource,
+## 2026-12-29), never in a skill's own .tres.
+@export_group("From modifiers")
+@export var cooldown_scale: float = 1.0
+## Further monsters the cast is aimed at, each with a shot of its own.
+@export var extra_shots: int = 0
+## Leaps to monsters the cast did not strike, at this share of its power.
+@export var bonus_chain_jumps: int = 0
+@export var bonus_chain_power: float = 0.0
+## Shield per monster struck, as a share of the hero's max HP.
+@export var fortify_shield: float = 0.0
+## Every nth cast hits this many times as hard. 0 = never.
+@export var nth_cast: int = 0
+@export var nth_cast_scale: float = 1.0
+## Damage every cast adds to the hero's next casts.
+@export var surge: float = 0.0
+@export_group("")
 
 ## Which of secondary_value / secondary_duration / secondary_count each effect requires.
 const SECONDARY_PARAM_RULES: Dictionary = {

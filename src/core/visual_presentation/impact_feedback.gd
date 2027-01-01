@@ -1,7 +1,7 @@
 class_name ImpactFeedback
 extends Node
 
-## Mission impact feel: one owner for screen shake and hit stop.
+## Mission impact feel: one owner for screen shake, hit stop and slow motion.
 ##
 ## Screen shake uses a "trauma" value (0..1): events add trauma, it decays over
 ## time, and the camera offset is MAX_SHAKE_OFFSET * trauma^2 sampled from
@@ -14,11 +14,15 @@ extends Node
 ## game speed, then restores the speed GameSpeed reports (1x when there is
 ## none). Both run on real time, so a stop never freezes its own recovery.
 ##
+## Slow motion is the longer, softer version for the mission's winning kill
+## (FinalKillMoment): SLOW_MOTION_SCALE, then an ease back to full speed. A hit
+## stop inside it wins while it lasts. Pausing ends both, so menus never crawl.
+##
 ## Triggers (subscribed here, presentation only, never changes game state):
 ##   heavy monster hits (a hit worth HEAVY_HIT_FRACTION of the monster's max HP,
 ##   or a crit), elite and boss kills, and the Hero's big hits (HeroFeedback
 ##   calls shake()/hit_stop() through set_impact()).
-## ReduceMotion skips the shake; the hit stop (a pause, not motion) stays.
+## ReduceMotion skips the shake; hit stop and slow motion (pauses, not motion) stay.
 ##
 ## Usage:
 ##   var impact := ImpactFeedback.new()
@@ -37,6 +41,10 @@ const TRAUMA_DECAY: float = 1.6
 ## Noise scroll speed (noise units per real second).
 const NOISE_SPEED: float = 60.0
 const HIT_STOP_SCALE: float = 0.05
+const SLOW_MOTION_SCALE: float = 0.2
+## Real seconds at SLOW_MOTION_SCALE, then easing back to full speed.
+const SLOW_MOTION_HOLD: float = 1.3
+const SLOW_MOTION_EASE: float = 0.7
 ## A hit that removes at least this share of the monster's max HP counts as heavy.
 const HEAVY_HIT_FRACTION: float = 0.25
 const HEAVY_HIT_TRAUMA_MIN: float = 0.25
@@ -66,6 +74,7 @@ var _trauma: float = 0.0
 var _noise_time: float = 0.0
 var _noise: FastNoiseLite = null
 var _stop_left: float = 0.0
+var _slow_left: float = 0.0  ## real seconds of slow motion still to play
 var _since_heavy_stop: float = HEAVY_HIT_STOP_GAP
 var _last_usec: int = 0
 
@@ -133,6 +142,11 @@ func _exit_tree() -> void:
 	reset()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		reset()
+
+
 func _process(_delta: float) -> void:
 	var now: int = Time.get_ticks_usec()
 	step(float(now - _last_usec) / 1000000.0)
@@ -152,19 +166,34 @@ func hit_stop(seconds: float) -> void:
 	if seconds <= 0.0:
 		return
 	_stop_left = maxf(_stop_left, seconds)
-	_set_impact_factor(HIT_STOP_SCALE)
+	_apply_time_factor()
 
 
-## Advances shake and hit stop by `real_delta` real seconds (capped at MAX_STEP).
+## Plays the slow motion once from the start.
+func slow_motion() -> void:
+	_slow_left = SLOW_MOTION_HOLD + SLOW_MOTION_EASE
+	_apply_time_factor()
+
+
+## Real seconds of slow motion still to play (0 when none).
+func slow_motion_left() -> float:
+	return _slow_left
+
+
+## Game speed factor with `seconds_left` real seconds of slow motion to go.
+static func slow_motion_scale_at(seconds_left: float) -> float:
+	return lerpf(1.0, SLOW_MOTION_SCALE, smoothstep(0.0, SLOW_MOTION_EASE, seconds_left))
+
+
+## Advances shake, hit stop and slow motion by `real_delta` real seconds (capped at MAX_STEP).
 ## Called every frame; tests call it directly for deterministic stepping.
 func step(real_delta: float) -> void:
 	real_delta = minf(real_delta, MAX_STEP)
 	_since_heavy_stop += real_delta
-	if _stop_left > 0.0:
-		_stop_left -= real_delta
-		if _stop_left <= 0.0:
-			_stop_left = 0.0
-			_set_impact_factor(1.0)
+	if _stop_left > 0.0 or _slow_left > 0.0:
+		_stop_left = maxf(_stop_left - real_delta, 0.0)
+		_slow_left = maxf(_slow_left - real_delta, 0.0)
+		_apply_time_factor()
 	if _trauma > 0.0:
 		_trauma = maxf(_trauma - TRAUMA_DECAY * real_delta, 0.0)
 		_noise_time += NOISE_SPEED * real_delta
@@ -181,12 +210,13 @@ func is_hit_stopped() -> bool:
 	return _stop_left > 0.0
 
 
-## Ends any shake and hit stop at once and puts the camera and game speed back.
+## Ends any shake, hit stop and slow motion at once and puts the camera and game speed back.
 func reset() -> void:
 	_trauma = 0.0
-	if _stop_left > 0.0:
+	if _stop_left > 0.0 or _slow_left > 0.0:
 		_stop_left = 0.0
-		_set_impact_factor(1.0)
+		_slow_left = 0.0
+		_apply_time_factor()
 	_apply_offset()
 
 
@@ -200,14 +230,15 @@ func _apply_offset() -> void:
 	_camera.offset = Vector2(_noise.get_noise_2d(_noise_time, 0.0), _noise.get_noise_2d(0.0, _noise_time + 100.0)) * magnitude
 
 
-## The speed to restore after a stop: GameSpeed's setting, or 1x without one.
-func _set_impact_factor(factor: float) -> void:
+## Scales GameSpeed's setting (1x without one) by the hit stop or slow motion in play.
+func _apply_time_factor() -> void:
+	var factor: float = HIT_STOP_SCALE if _stop_left > 0.0 else slow_motion_scale_at(_slow_left)
 	GameSpeed.apply_impact(get_tree() if is_inside_tree() else null, factor)
 
 
-func _on_monster_damage_number_requested(entity_id: int, _world_position: Vector2, amount: int, is_crit: bool) -> void:
-	var max_hp: float = float(_max_hp_provider.call(entity_id)) if _max_hp_provider.is_valid() else 0.0
-	var trauma: float = trauma_for_hit(float(amount), max_hp, is_crit)
+func _on_monster_damage_number_requested(payload: DamageNumberEvent) -> void:
+	var max_hp: float = float(_max_hp_provider.call(payload.entity_id)) if _max_hp_provider.is_valid() else 0.0
+	var trauma: float = trauma_for_hit(float(payload.amount), max_hp, payload.is_crit)
 	if trauma <= 0.0:
 		return
 	shake(trauma)

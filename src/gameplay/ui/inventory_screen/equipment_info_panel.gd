@@ -273,6 +273,12 @@ func show_item(contents: Dictionary, equipped_slot: String = "") -> void:
 	_header.text = definition.display_name if definition != null and definition.display_name != "" else item_id
 
 	var lines: Array[String] = []
+	if definition != null and definition.skill_modifier != null:
+		lines = [_colored(tr("SKILL_MOD_KIND"), COLOR_MUTED), SkillEffectText.describe_modifier(definition),
+				SkillEffectText.describe_fit(definition)]
+		lines.append(_colored(tr("SKILL_MOD_WHERE"), COLOR_MUTED))
+		_body.text = "\n".join(lines)
+		return
 	if definition != null and definition.equipment_category != "":
 		lines.append(_colored(definition.equipment_category.capitalize(), COLOR_MUTED))
 

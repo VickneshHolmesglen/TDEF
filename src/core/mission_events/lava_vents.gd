@@ -234,6 +234,7 @@ func _erupt() -> void:
 			ev.entity_id = entity.entity_id
 			ev.amount = maxi(1, roundi(entity.scaled_hp * vent.burst_share_for_tier(entity.resource.tier)))
 			ev.source_type = DAMAGE_SOURCE_TYPE
+			ev.element = &"fire"
 			GEventBus.monster_damage_taken.emit(ev)
 	if _hero_in_reach():
 		if hero_invulnerable_source.is_valid() and hero_invulnerable_source.call():

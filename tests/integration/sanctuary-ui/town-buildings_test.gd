@@ -349,3 +349,16 @@ func test_lanes_are_paved_stage_by_stage_with_the_castle() -> void:
 		_town_view(&"castle").set_progress(0.2 * tier - 0.1)
 		diorama._refresh_lanes(false)
 		assert_float(diorama._town_backdrop.get_lanes()).is_equal(float(tier))
+
+
+func test_town_sounds_follow_the_time_of_day_and_are_muffled_in_a_room() -> void:
+	_open_shell()
+	await _runner.simulate_frames(3)
+	var diorama: Control = _shell.get_diorama()
+	var sounds: TownSounds = diorama.call("get_sounds")
+	var daylight: TownDaylight = (diorama.get("_town_backdrop") as Hd2dTownBackdrop).get_daylight()
+	assert_object(sounds.get_loop().stream).is_same(daylight.get_target().ambience)
+	assert_bool(sounds.get_loop().playing).is_true()
+	assert_bool(sounds._indoors).is_false()
+	diorama.visible = false
+	assert_bool(sounds._indoors).is_true()

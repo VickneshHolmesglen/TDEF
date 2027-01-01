@@ -34,13 +34,21 @@ extends Resource
 ## Alpha 0 = none; a lamp close by takes most of it away.
 @export var folk_tint: Color = Color(0.0, 0.0, 0.0, 0.0)
 
+@export_group("Sound")
+## Looping background sound of this time (tools/audio/synth_town_ambience.py).
+@export var ambience: AudioStreamOggVorbis
+## False = only the buildings with `works_at_night` are heard at work.
+@export var workshops_open: bool = true
 
-## The light `weight` (0..1) of the way from `from` to `to`; id, name and folk are `to`'s.
+
+## The light `weight` (0..1) of the way from `from` to `to`; id, name, folk and sound are `to`'s.
 static func blend(from: TownTimeResource, to: TownTimeResource, weight: float) -> TownTimeResource:
 	var mix := TownTimeResource.new()
 	mix.id = to.id
 	mix.name_key = to.name_key
 	mix.folk_out = to.folk_out
+	mix.ambience = to.ambience
+	mix.workshops_open = to.workshops_open
 	for property: StringName in [&"sun_color", &"sun_energy", &"sun_rotation_deg", &"ambient_color", &"ambient_energy",
 			&"exposure", &"saturation", &"beams", &"sky_color", &"lamps", &"window_glow", &"mist", &"fireflies", &"folk_tint"]:
 		mix.set(property, lerp(from.get(property), to.get(property), weight))

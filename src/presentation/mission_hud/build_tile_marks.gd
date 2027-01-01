@@ -31,11 +31,21 @@ const FACE_DISABLED_COLOR: Color = Color(0.13, 0.14, 0.17, 0.7)
 var faces := Node2D.new()
 ## Tile -> {role, trap, price, new_tag: String; price_color: Color}. Empty text = not drawn.
 var _tiles: Dictionary[Button, Dictionary] = {}
+var _poses: Dictionary[Button, Transform2D] = {}  # where each tile was last drawn
 
 
 func _init() -> void:
 	faces.name = "TileFaces"
 	faces.draw.connect(_draw_faces)
+
+
+## Follows tiles that grow, bounce or shake (ButtonFeedbackBinder).
+func _process(_delta: float) -> void:
+	for button: Button in _tiles:
+		var pose: Transform2D = button.get_transform()
+		if _poses.get(button) != pose:
+			_poses[button] = pose
+			refresh()
 
 
 ## Redraws after the tiles moved.

@@ -110,7 +110,7 @@ func test_hero_roll_dust_drops_every_puff_then_frees_itself() -> void:
 	var dust := HeroRollDust.new()
 	add_child(dust)
 	dust.set_process(false)
-	dust.setup(Vector2.RIGHT, 0.35, func() -> Vector2: return Vector2(50.0, 50.0))
+	dust.setup(Vector2.RIGHT, 0.35, func() -> Vector2: return Vector2(50.0, 50.0), func() -> bool: return false)
 	dust._process(0.36)
 	assert_int(dust.get_puff_count()).is_equal(HeroRollDust.PUFF_COUNT)
 	dust._process(HeroRollDust.PUFF_LIFE_SECONDS)

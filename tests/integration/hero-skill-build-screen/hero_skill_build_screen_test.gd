@@ -1,8 +1,7 @@
 ## Integration tests for HeroSkillBuildScreen (src/gameplay/ui/
 ## hero_skill_build_screen), Tarot Deck UI Story 001's Room Hosting scope.
 ## Exercises the screen against hero-skill-build.md's UI Requirements:
-## library + 4 active slots + Ultimate readout + simplified passive-cycle
-## assignment (see the screen's own doc comment for the honestly-scoped
+## library + 4 active slots + Ultimate readout + skill modifiers (see the screen's own doc comment for the honestly-scoped
 ## deviations from the GDD's literal pick-up-then-place / nested-socket
 ## wording).
 ##
@@ -143,51 +142,72 @@ func test_ultimate_readout_reflects_a_full_pure_build() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Passive-cycle (simplified 2-way assignment, see class doc comment)
+# Skill modifiers (2026-12-29): sockets, the list in the library's place
 # ---------------------------------------------------------------------------
 
-func test_passive_cycle_disabled_for_an_empty_active_slot() -> void:
+func _own_modifiers(ids: Array[StringName]) -> void:
+	for id: StringName in ids:
+		GInventory.add_unique_item(GGameDataRegistry.get_item_definition(id))
+
+
+func _open_modifiers(skill_id: String) -> void:
+	_unlock(StringName(skill_id))
+	GHeroSkillBuild.set_active_slot(0, skill_id)
+	(_screen.call("get_modifier_button", 0) as Button).pressed.emit()
+
+
+func _row(item_id: String) -> Button:
+	return _screen.call("get_modifier_row", item_id)
+
+
+func test_modifiers_button_is_disabled_for_an_empty_active_slot() -> void:
 	_rebuild_all()
-	var button: Button = _screen.call("get_passive_cycle_button", 0)
-	assert_bool(button.disabled).is_true()
+	assert_bool((_screen.call("get_modifier_button", 0) as Button).disabled).is_true()
 
 
-## Real bug found and fixed 2026-09-02 (closing hero-skill-build.md's
-## flagged skill_modifier item_type gap): _on_passive_cycle_pressed()
-## previously cycled through ANY owned Inventory item, including plain
-## Materials like common_scrap -- a stub predating Rule 13's 2026-09-01
-## typed-slot revision. It now filters to item_type == "skill_modifier"
-## candidates, so these tests use real skill-modifier content
-## (sup_mod_ruthless/sup_mod_increased_aoe, both compatible with
-## phys_cleave's [Melee, Area] tags) added via add_unique_item() --
-## skill-modifier items are is_unique_instance == true, not stackable.
-func test_passive_cycle_assigns_the_next_owned_item_to_the_next_empty_sub_slot() -> void:
-	_unlock(SKILL_PHYS_CLEAVE)
-	GHeroSkillBuild.set_active_slot(0, "phys_cleave")  # passive_slot_count = 1
-	var def: ItemDefinitionResource = GGameDataRegistry.get_item_definition(&"sup_mod_ruthless")
-	GInventory.add_unique_item(def)
-	_rebuild_all()
-
-	@warning_ignore("unsafe_method_access")
-	_screen.call("_on_passive_cycle_pressed", 0)
-
-	var loadout: Array[String] = GHeroSkillBuild.get_passive_loadout("phys_cleave")
-	assert_array(loadout).contains("sup_mod_ruthless")
+func test_modifiers_button_shows_one_socket_per_place() -> void:
+	_unlock(&"elem_absolute_zero")
+	GHeroSkillBuild.set_active_slot(0, "elem_absolute_zero")
+	var button: Button = _screen.call("get_modifier_button", 0)
+	assert_int(button.find_children("Socket*", "", true, false).size()).is_equal(3)
 
 
-func test_passive_cycle_is_a_no_op_when_no_free_sub_slot_remains() -> void:
-	_unlock(SKILL_PHYS_CLEAVE)
-	GHeroSkillBuild.set_active_slot(0, "phys_cleave")  # passive_slot_count = 1
-	GHeroSkillBuild.set_passive_slot("phys_cleave", 0, "sup_mod_ruthless")
-	var def: ItemDefinitionResource = GGameDataRegistry.get_item_definition(&"sup_mod_increased_aoe")
-	GInventory.add_unique_item(def)
-	_rebuild_all()
+func test_pressing_a_modifier_fits_it_and_pressing_it_again_takes_it_out() -> void:
+	_own_modifiers([&"sup_mod_ruthless"])
+	_open_modifiers("phys_cleave")
+	_row("sup_mod_ruthless").pressed.emit()
+	assert_array(GHeroSkillBuild.get_passive_loadout("phys_cleave")).is_equal(["sup_mod_ruthless"])
+	assert_str(_screen.call("get_skill_detail_text")).contains("x1.08").contains("Ruthless")
+	_row("sup_mod_ruthless").pressed.emit()
+	assert_array(GHeroSkillBuild.get_passive_loadout("phys_cleave")).is_equal([""])
 
-	@warning_ignore("unsafe_method_access")
-	_screen.call("_on_passive_cycle_pressed", 0)
 
-	var loadout: Array[String] = GHeroSkillBuild.get_passive_loadout("phys_cleave")
-	assert_array(loadout).is_equal(["sup_mod_ruthless"])  # unchanged -- still full
+func test_with_full_sockets_a_modifier_takes_the_last_ones_place() -> void:
+	_own_modifiers([&"sup_mod_ruthless", &"sup_mod_increased_aoe"])
+	_open_modifiers("phys_cleave")
+	_row("sup_mod_ruthless").pressed.emit()
+	_row("sup_mod_increased_aoe").pressed.emit()
+	assert_array(GHeroSkillBuild.get_passive_loadout("phys_cleave")).is_equal(["sup_mod_increased_aoe"])
+
+
+func test_a_modifier_that_does_not_fit_cannot_be_pressed() -> void:
+	_own_modifiers([&"sup_mod_totem_life"])
+	_open_modifiers("phys_cleave")
+	assert_bool(_row("sup_mod_totem_life").disabled).is_true()
+
+
+func test_the_library_comes_back_from_the_modifiers() -> void:
+	_open_modifiers("phys_cleave")
+	assert_object(_screen.call("get_library_button", "phys_cleave")).is_null()
+	assert_object(_screen.find_child("NoModifiers", true, false)).is_not_null()
+	(_screen.find_child("ModifiersBack", true, false) as Button).pressed.emit()
+	assert_object(_screen.call("get_library_button", "phys_cleave")).is_not_null()
+
+
+func test_taking_the_skill_off_closes_its_modifiers() -> void:
+	_open_modifiers("phys_cleave")
+	GHeroSkillBuild.set_active_slot(0, "")
+	assert_object(_screen.call("get_library_button", "phys_cleave")).is_not_null()
 
 
 # ---------------------------------------------------------------------------

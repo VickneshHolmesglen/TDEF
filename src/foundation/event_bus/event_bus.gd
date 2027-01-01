@@ -88,6 +88,11 @@ signal endless_record_broken(mission_id: String, waves: int)
 ## Key subscribers: Mission HUD, Audio.
 signal wave_countdown_warning(seconds_remaining: int)
 
+## How hard the monsters on the road press right now, 0..1 (crowd, tiers, nearness
+## to the gate). A few times a second while it changes; 0 when the mission closes.
+## Emitted by WavePressure. Key subscribers: Audio (battle music layers).
+signal wave_pressure_changed(pressure: float)
+
 ## Every second during Scout Phase and Intermission.
 ## Key subscribers: Mission HUD.
 signal phase_timer_tick(phase: String, seconds_remaining: float)
@@ -197,7 +202,7 @@ signal hero_skill_out_of_reach(slot_index: int)
 ## A cast (or one chain jump of it) went off from `origin` towards `aim`,
 ## world space. The look follows the skill's delivery and damage type.
 ## Emitted by: Hero System. Key subscribers: MissionScene (HeroSkillEffect).
-signal hero_skill_cast(skill_id: StringName, origin: Vector2, aim: Vector2)
+signal hero_skill_cast(skill_id: StringName, origin: Vector2, aim: Vector2, effect: HeroSkillEffectResource)
 
 ## A hero skill buffs every tower within `radius` world units of `center` for
 ## `duration` s: `haste` fire rate and `damage` damage (0.2 = +20%).
@@ -307,7 +312,8 @@ signal supply_cache_collected(cache_id: int, world_position: Vector2, gold: int,
 ## Key subscribers: MissionScene (loot burst that flies to the hero).
 signal loot_dropped(world_position: Vector2, material_id: StringName, quantity: int)
 
-## A loot gem from a loot_dropped burst reached the hero (cosmetic).
+## A loot gem from a loot_dropped burst reached the hero, or a loot tile landed on
+## the mission outcome screen (cosmetic; &"gold" for its gold tile).
 ## Key subscribers: audio (pickup chime).
 signal loot_picked_up(material_id: StringName)
 
@@ -858,7 +864,7 @@ signal tower_component_equipped(payload: TowerComponentEquippedEvent)
 ## "shot fired" signal regardless of projectile_type, rather than only
 ## emitting it for the two delayed types).
 ## Key subscribers: Mission Scene (tower punch/targeting animation, spawns
-## the cosmetic ProjectileVisual).
+## the cosmetic ProjectileVisual), audio (the firing sound).
 signal tower_projectile_fired(tower_id: int, target_monster_id: int, is_armored: bool)
 
 ## Chain lightning (backlog 2026-12-13): a hit from a weapon with chain_count
@@ -1147,8 +1153,11 @@ signal monster_damage_taken(payload: MonsterDamageTaken)
 ## had no real world position and were rendered as a stacked feed near the
 ## boss bar instead. Skipped entirely for a dead/already-removed entity_id
 ## (same guard _pass1_damage() already applies before this point).
-## Key subscribers: Mission HUD (floating damage number, positioned at the hit monster).
-signal monster_damage_number_requested(entity_id: int, world_position: Vector2, amount: int, is_crit: bool)
+## Also emitted for elemental reactions, bleed ruptures and shadow echoes. The
+## damage type only colours the number (2026-12-29).
+## Key subscribers: Mission HUD (floating damage number, positioned at the hit monster),
+## ImpactFeedback, AudioCueDispatcher.
+signal monster_damage_number_requested(payload: DamageNumberEvent)
 
 ## Lifesteal is emitted synchronously from the individual hit's hp_resolved
 ## signal in the monster damage pass, only for positive healing.

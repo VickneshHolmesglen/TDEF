@@ -139,6 +139,9 @@ var _worn_texture_loaded: bool = false
 ## values — the item is compatible if the socketed skill's
 ## `effect_data.secondary_effect` is IN this array. Empty = this axis unused.
 @export var requires_secondary_effect: Array[String] = []
+## What a skill_modifier item does to the skill it is fitted to; null for every
+## other item_type.
+@export var skill_modifier: SkillModifierResource = null
 
 const VALID_ITEM_TYPES: Array[StringName] = [&"Equipment", &"TowerComponent", &"Material", &"CraftedGood", &"skill_modifier"]
 const VALID_RARITIES: Array[String] = ["", "Common", "Uncommon", "Rare"]

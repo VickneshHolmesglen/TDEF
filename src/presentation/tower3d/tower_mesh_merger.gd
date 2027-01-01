@@ -11,7 +11,8 @@ extends RefCounted
 ## The kit's own meshes stay in the tree, hidden: they are still its bounds and the
 ## source for the next tier. Merging takes up to 0.3 s the first time, so a worker thread
 ## does it: the tower draws its kit meshes until the merged ones are there. It keeps
-## drawing them if merging is impossible (textures not readable, table full).
+## drawing them if merging is impossible (textures not readable, table full). Flags and
+## banners always stay kit meshes: their cloth moves (painted_tower_cloth.gdshader).
 ##
 ## Example: TowerMeshMerger.merge(piece, PIECE_PATH, tier, skin)
 
@@ -21,6 +22,8 @@ const NODE_NAME: String = "MergedPart"
 ## MAX_PARTS in painted_tower_body.gdshaderinc.
 const MAX_PARTS: int = 64
 const SURFACE_KINDS: Array[String] = ["", "metal", "rock", "wood"]
+## Surface number of a turning crystal (painted_tower_body.gdshaderinc).
+const CRYSTAL_KIND: int = 4
 ## Meta on a piece: the [path, tier, look] it wants to be merged as.
 const WISH: StringName = &"merge_wish"
 ## Time per frame for reading kit meshes and textures back, and the mark of a key in
@@ -32,6 +35,7 @@ const TIER_PREFIX: String = "Tier"
 static var _textures: Texture2DArray = null
 static var _layers: Dictionary[String, int] = {}  # texture path ("" = white) -> layer
 static var _parts: Array[BaseMaterial3D] = []  # row -> one kit material that looks like it
+static var _crystals: Dictionary[int, bool] = {}  # rows of turning crystals
 static var _rows: Dictionary[String, int] = {}  # what a material looks like -> row
 static var _meshes: Dictionary[String, ArrayMesh] = {}  # piece path | tier | pivot -> mesh
 static var _materials: Dictionary[String, ShaderMaterial] = {}  # look id | still -> material
@@ -79,7 +83,7 @@ static func merge(piece: Node3D, path: String, tier: int, look: TowerSkinResourc
 	_failed = _failed or _parts.size() > MAX_PARTS
 	var ready: bool = not _failed and _textures != null and built.size() == pivots.size()
 	for mesh_node: MeshInstance3D in _kit_meshes(piece):
-		mesh_node.visible = not ready
+		mesh_node.visible = not ready or _is_cloth(mesh_node)
 	var material: ShaderMaterial = _material_for(look) if ready else null
 	for pivot: Node3D in pivots:
 		var shown: MeshInstance3D = pivot.get_node_or_null(NODE_NAME) as MeshInstance3D
@@ -170,6 +174,11 @@ static func _done(key: String) -> void:
 			merge(piece, wish[0], wish[1], wish[2])
 
 
+## True for a flag or banner, which is never merged.
+static func _is_cloth(mesh_node: MeshInstance3D) -> bool:
+	return TowerModel3D.flutters(mesh_node.mesh, 0)
+
+
 static func _kit_meshes(root: Node) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
@@ -222,20 +231,24 @@ static func _collect(node: Node, to_pivot: Transform3D, tier: int, into: Array[D
 		var at: Transform3D = to_pivot * (child as Node3D).transform
 		if child is MeshInstance3D:
 			var mesh: Mesh = (child as MeshInstance3D).mesh
-			for s: int in mesh.get_surface_count():
-				into.append({"mesh": mesh, "surface": s, "at": at, "row": _row_for(mesh.surface_get_material(s) as BaseMaterial3D)})
+			var crystal: bool = TowerModel3D.is_turning_crystal(child as MeshInstance3D)
+			for s: int in 0 if _is_cloth(child as MeshInstance3D) else mesh.get_surface_count():
+				into.append({"mesh": mesh, "surface": s, "at": at, "row": _row_for(mesh.surface_get_material(s) as BaseMaterial3D, crystal)})
 			_collect(child, at, tier, into)
 		elif String(child.name).begins_with(TIER_PREFIX) and String(child.name).trim_prefix(TIER_PREFIX).to_int() <= tier:
 			_collect(child, at, tier, into)
 
 
 ## The table row of a kit material; equal materials of different files share one.
-static func _row_for(material: BaseMaterial3D) -> int:
-	var key: String = "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [material.resource_name, _path_of(material.albedo_texture),
+static func _row_for(material: BaseMaterial3D, crystal: bool) -> int:
+	var facets: bool = crystal and material.emission_enabled
+	var key: String = "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [material.resource_name, _path_of(material.albedo_texture),
 			material.albedo_color, material.metallic, material.roughness, material.emission_enabled,
-			material.emission, material.emission_energy_multiplier, _path_of(material.emission_texture)]
+			material.emission, material.emission_energy_multiplier, _path_of(material.emission_texture), facets]
 	if not _rows.has(key):
 		_rows[key] = _parts.size()
+		if facets:
+			_crystals[_parts.size()] = true
 		_parts.append(material)
 		for look_key: String in _materials:
 			_fill(_materials[look_key], _looks[look_key], look_key.ends_with("|still"))
@@ -283,7 +296,8 @@ static func _fill(material: ShaderMaterial, look: TowerSkinResource, still: bool
 		elif look != null:
 			tints[row] = look.tint_for("cloth" if source.resource_name.contains("pennant") else surface)
 			glint = look.glint if surface == "metal" and not still else 0.0
-		surfaces[row] = Vector4(source.metallic, source.roughness, 1.0 if surface != "" else 0.0, SURFACE_KINDS.find(surface))
+		surfaces[row] = Vector4(source.metallic, source.roughness, 1.0 if surface != "" else 0.0,
+				CRYSTAL_KIND if _crystals.has(row) else SURFACE_KINDS.find(surface))
 		layers[row] = Vector4(_layers.get(_path_of(source.albedo_texture), 0), _layers.get(_path_of(source.emission_texture), 0),
 				source.emission_energy_multiplier if source.emission_enabled else 0.0, glint)
 	material.set_shader_parameter(&"part_color", colors)

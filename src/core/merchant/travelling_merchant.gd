@@ -4,7 +4,8 @@ extends Node
 ## The merchant whose wagon calls at the Sanctuary (travelling-merchant spec
 ## 2026-12-28). He rolls in after a mission, stays for a few and moves on; every visit
 ## brings a new stall: four bundles of materials, two pieces of gear the hero doesn't
-## own, one of the six at a bargain price, and one trade, material for material.
+## own, a modifier for one of the hero's skills, one of them all at a bargain price,
+## and one trade, material for material.
 ##
 ## Autoload GMerchant: the visits run across missions and saves (key
 ## "travelling_merchant"). A save from before him gets his first visit after the next
@@ -30,6 +31,7 @@ enum Deal { OK, SOLD, NO_GOLD, NO_ROOM, NO_GOODS }
 ## Default to the autoloads; tests inject their own.
 var mission_select: MissionSelect = null
 var inventory: Inventory = null
+var hero_skill_build: HeroSkillBuild = null
 
 var _catalog: MerchantCatalog = preload(CATALOG_PATH)
 var _here: bool = false
@@ -54,6 +56,8 @@ func _ready() -> void:
 		mission_select = GMissionSelect
 	if inventory == null:
 		inventory = GInventory
+	if hero_skill_build == null:
+		hero_skill_build = GHeroSkillBuild
 	for ware: MerchantWareResource in _catalog.wares:
 		for error: String in ware.validate():
 			push_error("[TravellingMerchant] %s" % error)
@@ -119,6 +123,8 @@ func get_quality(item_id: StringName) -> int:
 ## Gold for the ware in `slot` without a bargain.
 func full_price(slot: int) -> int:
 	var ware: MerchantWareResource = _catalog.find(_stock[slot])
+	if get_item(slot).skill_modifier != null:
+		return _catalog.modifier_price
 	return ware.price if ware != null else gear_price(_recipe_for(_stock[slot]))
 
 
@@ -221,6 +227,23 @@ func gear_candidates() -> Array[EquipmentRecipeResource]:
 	return out
 
 
+## Skill modifiers he could bring now: none the player owns, only ones that fit a
+## skill the hero has learned. Sorted by item id.
+func modifier_candidates() -> Array[StringName]:
+	var learned: Array[String] = hero_skill_build.get_assignable_skills()
+	var fitted: Array[String] = hero_skill_build.get_fitted_modifiers()
+	var out: Array[StringName] = []
+	for item_id: StringName in GGameDataRegistry.get_all_item_definitions():
+		if GGameDataRegistry.get_item_definition(item_id).skill_modifier == null \
+				or inventory.has_specific_item(item_id) or fitted.has(String(item_id)):
+			continue
+		if learned.any(func(skill_id: String) -> bool: return hero_skill_build.is_modifier_compatible(
+				String(item_id), GGameDataRegistry.get_skill_definition(StringName(skill_id)))):
+			out.append(item_id)
+	out.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	return out
+
+
 ## Sets up a new stall, not with the same bundles as last time where there is a choice.
 func _restock() -> void:
 	var last: Array[StringName] = _stock
@@ -237,6 +260,12 @@ func _restock() -> void:
 		var found: EquipmentRecipeResource = gear[_rng.randi_range(0, (gear.size() - 1) / 2)]
 		_stock.append(found.output_item_id)
 		gear = gear.filter(func(other: EquipmentRecipeResource) -> bool: return other.output_slot != found.output_slot)
+	var modifiers: Array[StringName] = modifier_candidates()
+	if not modifiers.is_empty():
+		var fresh: Array[StringName] = modifiers.filter(func(id: StringName) -> bool: return not last.has(id))
+		if not fresh.is_empty():
+			modifiers = fresh
+		_stock.append(modifiers[_rng.randi_range(0, modifiers.size() - 1)])
 	_sold.resize(_stock.size())
 	_sold.fill(false)
 	_bargain = _rng.randi_range(0, _stock.size() - 1)
@@ -335,8 +364,8 @@ func restore_save_data(data: Dictionary) -> bool:
 
 
 func _is_sellable(item_id: StringName) -> bool:
-	return GGameDataRegistry.get_item_definition(item_id) != null \
-			and (_catalog.find(item_id) != null or _recipe_for(item_id) != null)
+	var item: ItemDefinitionResource = GGameDataRegistry.get_item_definition(item_id)
+	return item != null and (item.skill_modifier != null or _catalog.find(item_id) != null or _recipe_for(item_id) != null)
 
 
 ## Away, and here after the next mission.

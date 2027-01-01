@@ -39,6 +39,10 @@ extends Resource
 ## The blueprint it was built from (TowerBlueprintData.tower_id), for lifetime
 ## records. Empty when a caller builds the payload without one.
 @export var blueprint_id: StringName = &""
+## Foundation tier and weapon element, for the firing sound (2026-12-30). Element is
+## "" on a weapon without one.
+@export var tier: int = 1
+@export var element: String = ""
 ## Hill level the tower stands on (spec 2026-11-07-3d-terrain §4.2).
 @export var terrain_level: int = 0
 

@@ -1,4 +1,5 @@
-// The painted tower look, shared by painted_tower.gdshader (one kit material) and
+// The painted tower look (ADR-0045), shared by painted_tower.gdshader (one kit material),
+// painted_tower_cloth.gdshader (CLOTH: flags that flutter) and
 // painted_tower_merged.gdshader (MERGED: a whole tower part in one draw).
 #include "res://src/shaders/painted_surface.gdshaderinc"
 
@@ -16,7 +17,7 @@ uniform sampler2DArray kit_tex : source_color, filter_linear_mipmap, repeat_enab
 uniform vec4 part_color[MAX_PARTS] : source_color;
 uniform vec4 part_glow[MAX_PARTS] : source_color;
 uniform vec4 part_tint[MAX_PARTS] : source_color; // alpha: how much of the old colour goes
-uniform vec4 part_surface[MAX_PARTS]; // metal, roughness, relief, surface (0 none, 1 metal, 2 rock, 3 wood)
+uniform vec4 part_surface[MAX_PARTS]; // metal, roughness, relief, surface (0 none, 1 metal, 2 rock, 3 wood, 4 crystal facets)
 uniform vec4 part_layers[MAX_PARTS]; // albedo layer, emission layer, emission energy, glint
 varying flat int part;
 #else
@@ -41,10 +42,26 @@ uniform float emission_energy = 0.0;
 uniform sampler2D emission_tex : source_color, filter_linear_mipmap, hint_default_white;
 uniform vec4 skin_tint : source_color = vec4(0.0); // alpha: how much of the old colour goes
 uniform float skin_glint = 0.0;
+// Crystals that turn, see FACET_GLOW.
+uniform bool facets = false;
+// Battered stone and wood (GateVisual): 0 whole, 1 cracked all over.
+uniform float cracks = 0.0;
+const float CRACK_PX = 24.0; // size of the pieces between the cracks
 #endif
+// Turning crystals: their faces keep a side in the light and a deeper one, or
+// the glow would wash the whole stone out and nobody could see it turn.
+const float FACET_GLOW = 0.3;
 const float SKIN_MID = 0.42; // brightness of the kit's textures that gets exactly skin_tint
 const float GLINT_PX = 260.0; // height between two glints
 const float GLINT_SPEED = 60.0;
+
+#ifdef CLOTH
+// Flags and banners in the wind. The model says in its second UV map how far
+// each corner swings (kit units, 0 where the cloth is held) and where along the
+// ripple it hangs (tower_kit.py, flutter()).
+const float FLUTTER_SPEED = 5.5;
+varying float swings;
+#endif
 
 varying vec3 part_pos;
 varying vec3 part_n;
@@ -59,6 +76,30 @@ float blotch(vec3 p) {
 	return clamp(0.5 + 0.2 * wide + 0.07 * fine, 0.0, 1.0);
 }
 
+#ifndef MERGED
+vec3 crack_seed(vec3 cell) {
+	vec3 p = fract(cell * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.xxy + p.yxx) * p.zyx);
+}
+
+// Distance (px, roughly) from `p` to the nearest edge between two pieces.
+float crack_distance(vec3 p) {
+	p += 3.0 * sin(p.yzx * 0.31) + 1.2 * sin(p.zxy * 0.9); // jagged, not straight
+	p /= CRACK_PX;
+	vec3 home = floor(p);
+	float nearest = 9.0;
+	float second = 9.0;
+	for (int i = 0; i < 27; i++) {
+		vec3 cell = home + vec3(float(i % 3), float((i / 3) % 3), float(i / 9)) - 1.0;
+		float d = distance(p, cell + crack_seed(cell));
+		second = min(second, max(d, nearest));
+		nearest = min(nearest, d);
+	}
+	return (second - nearest) * CRACK_PX;
+}
+#endif
+
 void vertex() {
 #ifdef MERGED
 	part = int(UV2.x + 0.5);
@@ -66,14 +107,28 @@ void vertex() {
 	part_pos = VERTEX * length(MODEL_MATRIX[0].xyz);
 	part_n = NORMAL;
 	world_height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+#ifdef CLOTH
+	swings = UV2.x;
+	float place = dot(MODEL_MATRIX[3].xz, vec2(0.021, 0.034)); // no two flags in step
+	float gust = 0.72 + 0.28 * sin(TIME * 0.9 + place * 1.7);
+	float ripple = TIME * FLUTTER_SPEED + place - UV2.y * TAU;
+	VERTEX.z += swings * gust * (sin(ripple) + 0.3 * sin(ripple * 1.7 + 1.0));
+#endif
 }
 
 void fragment() {
+#ifdef CLOTH
+	if (swings > 0.0) { // light the folds as they are now
+		vec3 folded = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		NORMAL = dot(folded, VIEW) < 0.0 ? -folded : folded;
+	}
+#endif
 #ifdef MERGED
 	float metal = part_surface[part].x;
 	float roughness = part_surface[part].y;
 	float relief = part_surface[part].z;
 	int kind = int(part_surface[part].w + 0.5);
+	bool facets = kind == 4;
 	vec4 skin_tint = part_tint[part];
 	float skin_glint = part_layers[part].w;
 	vec3 c = texture(kit_tex, vec3(UV, part_layers[part].x)).rgb * part_color[part].rgb;
@@ -105,6 +160,16 @@ void fragment() {
 		surface_rough = clamp(roughness * (0.55 + 0.75 * rough_cavity.x), 0.08, 1.0);
 		c *= mix(1.0, rough_cavity.y, 0.5);
 	}
+#ifndef MERGED
+	if (cracks > 0.0) {
+		// They start in a few patches and spread and widen from there.
+		float reach = smoothstep(-0.12, 0.1, cracks - blotch(part_pos * 0.7 + 40.0));
+		float gap = crack_distance(part_pos);
+		float width = mix(2.2, 4.4, cracks) * reach;
+		c *= 1.0 + 0.35 * reach * (1.0 - smoothstep(width, width + 2.5, gap)); // chipped, lighter rim
+		c = mix(c, vec3(0.07, 0.05, 0.05), 0.9 * reach * (1.0 - smoothstep(width * 0.6, width, gap)));
+	}
+#endif
 	float shine = metal;
 	if (skin_cover.a > 0.0) {
 		float facing_up = dot(normalize(NORMAL), (VIEW_MATRIX * vec4(world_up, 0.0)).xyz);
@@ -123,6 +188,11 @@ void fragment() {
 	c = mix(c, c * 0.62 + sheen * 0.5, shine);
 	float glint = skin_glint * pow(max(0.0, cos((world_height - TIME * GLINT_SPEED) * TAU / GLINT_PX)), 24.0);
 	c += c * glint;
+	if (facets) {
+		float lit = dot(NORMAL, normalize((VIEW_MATRIX * vec4(-0.75, 0.45, 0.5, 0.0)).xyz));
+		c = mix(c * c * c * 0.6, c * 0.72, smoothstep(0.1, 0.85, lit));
+		glow = c * FACET_GLOW;
+	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	EMISSION = glow;

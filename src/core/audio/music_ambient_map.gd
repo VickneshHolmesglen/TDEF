@@ -10,6 +10,10 @@ extends Resource
 @export var contemplative: AudioStream = null
 @export var measured: AudioStream = null
 @export var urgent: AudioStream = null
+## Layers that join `urgent` as wave pressure rises. Each must have exactly as
+## many samples as `urgent` (tools/audio/synth_battle_layers.py).
+@export var urgent_drums: AudioStream = null
+@export var urgent_fury: AudioStream = null
 @export var measured_urgent: AudioStream = null
 @export var ambient_base_bed: AudioStream = null
 @export var ambient_combat_layer: AudioStream = null

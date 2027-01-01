@@ -95,6 +95,13 @@ func test_tower_blueprint_selected_signal_updates_pending_selection() -> void:
 	assert_str(String(_scene.get("_selected_blueprint_id"))).is_equal("frostbolt_turret")
 
 
+func test_a_starting_wave_puts_the_armed_tower_away() -> void:
+	GEventBus.tower_blueprint_selected.emit(&"frostbolt_turret")
+	GEventBus.wave_started.emit(1, 6, 1.0)
+
+	assert_str(String(_scene.get("_selected_blueprint_id"))).is_equal("")
+
+
 func test_later_selection_replaces_earlier_one() -> void:
 	GEventBus.tower_blueprint_selected.emit(&"archer")
 	GEventBus.tower_blueprint_selected.emit(&"longshot_sniper")
@@ -174,3 +181,101 @@ func _place_selected_on_first_free_cell() -> bool:
 			if _scene.call("_attempt_placement_at", Vector2i(col, row)):
 				return true
 	return false
+
+
+func test_every_mission_has_a_gatehouse_that_shows_its_leaks() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect.confirm_launch()
+
+	var gate: Vector2i = GGrid.get_goal_cells()[0]
+	var visual: GateVisual = _scene._gate_visuals[gate]
+	assert_int(_scene._gate_visuals.size()).is_equal(1)
+	GEventBus.gate_reached.emit(gate, 0)
+	assert_float(visual.get_damage()).is_equal_approx(0.04, 0.001)
+	# A thief that got home leaves by its entrance.
+	GEventBus.gate_reached.emit(GGrid.get_spawn_cells()[0], 0)
+	assert_float(visual.get_damage()).is_equal_approx(0.04, 0.001)
+
+
+func test_an_endless_gate_shows_its_strength_and_falls_at_zero() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect._endless = true
+	GMissionSelect.confirm_launch()
+
+	var gate: Vector2i = GGrid.get_goal_cells()[0]
+	var visual: GateVisual = _scene._gate_visuals[gate]
+	GEventBus.gate_reached.emit(gate, 1)
+	GEventBus.endless_gate_changed.emit(5, 25)
+	assert_float(visual.get_damage()).is_equal_approx(0.8, 0.001)
+	assert_bool(visual._fallen).is_false()
+	GEventBus.endless_gate_changed.emit(0, 25)
+	assert_bool(visual._fallen).is_true()
+
+
+func test_a_running_monster_raises_dust_and_the_next_map_starts_without() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect.confirm_launch()
+	var manager: MonsterManager = _scene._monster_manager
+	var dust: MonsterDustTrails = _scene._monster_dust
+	manager._is_wave_active = true
+	manager.spawn_monster(&"spore_skitterling", GGrid.get_spawn_cells()[0], 1, 1)
+	for i: int in 60:
+		manager._physics_process(1.0 / 60.0)
+		dust._process(1.0 / 60.0)
+	assert_int(dust.get_puff_count()).is_greater(0)
+
+	_scene._build_scenery(GGrid.get_grid_cols(), GGrid.get_grid_rows(), 64.0)
+	assert_object(_scene._monster_dust).is_same(dust)
+	assert_int(dust.get_puff_count()).is_equal(0)
+
+
+func test_a_tower_shot_has_a_shadow_and_marks_the_road() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect.confirm_launch()
+	GEventBus.resources_changed.emit(9999, &"test")
+	var towers: TowerSystem = _scene._tower_system
+	var built: bool = false
+	for row: int in GGrid.get_grid_rows():
+		for col: int in GGrid.get_grid_cols():
+			built = built or towers.place_tower_at(&"bulwark", GGrid.cell_to_world(Vector2i(col, row)))
+	assert_bool(built).is_true()
+	var tower_id: int = towers.placed_towers.keys()[0]
+	var target: MonsterEntity = _scene._monster_manager.spawn_monster(&"spore_skitterling", GGrid.get_spawn_cells()[0], 1, 1)
+	_scene._on_tower_projectile_fired(tower_id, target.entity_id, false)
+	var marks: ShotMarks = _scene._shot_marks
+	assert_int(marks.get_shadow_count()).is_equal(1)
+	var shot: ProjectileVisual = marks._shots[0]
+	assert_vector(shot.ground_from).is_equal((towers.placed_towers[tower_id] as TowerMissionState).world_position)
+	target.monster_instance._drop_lift = 0.0  # it has landed
+	shot._process(10.0)
+	assert_int(marks.get_mark_count()).is_equal(1)
+	_scene._build_scenery(GGrid.get_grid_cols(), GGrid.get_grid_rows(), 64.0)
+	assert_int(marks.get_mark_count()).is_equal(0)
+
+
+func test_a_hero_fireball_scorches_the_spot_it_lands_on() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect.confirm_launch()
+	var at: Vector2 = GGrid.cell_to_world(GGrid.get_spawn_cells()[0])
+	_scene._on_hero_skill_cast(&"elem_firestorm", at + Vector2(100.0, 0.0), at,
+			GGameDataRegistry.get_skill_definition(&"elem_firestorm").effect_data)
+	var marks: ShotMarks = _scene._shot_marks
+	assert_int(marks.get_mark_count()).is_equal(0)  # still in the air
+	(_scene._dynamic_visuals_root.get_node("HeroSkillEffect") as HeroSkillEffect)._process(HeroSkillEffect.THROW_SECONDS)
+	assert_int(marks.get_mark_count()).is_equal(1)
+	assert_vector(marks._marks[0]["at"]).is_equal(at)
+
+
+func test_the_wading_hero_makes_rings_and_no_dust() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect.confirm_launch()
+	var ripples: WadingRipples = _scene._wading_ripples
+	ripples._process(0.1)
+	assert_int(ripples.get_ring_count()).is_equal(0)
+	var flood: Array[Vector2i] = [GGrid.world_to_cell(_scene._hero.global_position)]
+	GGrid.set_flooded_cells(flood)
+	ripples._process(0.1)
+	assert_int(ripples.get_ring_count()).is_equal(1)
+	assert_bool(_scene._is_hero_wading()).is_true()
+	flood.clear()
+	GGrid.set_flooded_cells(flood)

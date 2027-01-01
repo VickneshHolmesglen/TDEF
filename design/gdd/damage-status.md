@@ -578,7 +578,7 @@ D&S does not own any UI widgets directly. It is the source system for floating d
 **Floating damage number requirements (owned by Mission HUD GDD):**
 
 - Every `monster_damage_taken` event must produce a floating damage number at the target's world position.
-- `is_crit=true`: number is larger, distinct color (not defined here — owned by Art Direction).
+- `is_crit=true`: number is larger, with "!" and a burst of rays behind it. *(2026-12-29: no separate crit color; the color shows the damage type, see `DamageNumberPop.TYPE_COLORS`. Physical and untyped hits are white.)*
 - `hero_bonus_tier = 1` (ELITE): number must carry a visually distinct indicator at MVP (e.g., ELITE-colored border, icon, or distinct color). **Required at MVP** — see Visual/Audio Requirements section for rationale. Not optional.
 - `hero_bonus_tier = 2` (BOSS): number must carry a stronger visual variant than ELITE. **Required at MVP.** The boss encounter is the design's climactic scenario — the feedback must distinguish it.
 - `source_type=0` (tower) vs `source_type=1` (hero): numbers may use different base colors to distinguish damage sources at a glance. Optional at MVP.

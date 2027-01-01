@@ -86,8 +86,8 @@ const RUBBLE_CLEARED_TRAUMA: float = 0.25
 const LANE_SWITCH_TRAUMA: float = 0.15
 ## A blow on the caravan of an escort mission (2026-12-25).
 const CARAVAN_HIT_TRAUMA: float = 0.12
-## A monster getting through a gate of a two-gate mission (2026-12-26).
-const GATE_HIT_TRAUMA: float = 0.2
+## A monster getting through a gate, by tier (standard, elite, boss).
+const GATE_HIT_TRAUMA: Array[float] = [0.2, 0.32, 0.7]
 ## Lava vents erupting (2026-12-25).
 const LAVA_ERUPT_TRAUMA: float = 0.35
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
@@ -153,8 +153,11 @@ var _night_overlay: NightOverlay = null
 ## Escort missions (2026-12-25): the caravan's rules and its wagon.
 var _escort_caravan: EscortCaravan = null
 var _caravan_visual: EscortCaravanVisual = null
-## Two-gate missions (2026-12-26): the gatehouse on each gate cell.
+## The gatehouse on each gate cell.
 var _gate_visuals: Dictionary[Vector2i, GateVisual] = {}
+## Two-gate and Endless missions, whose gates can fall. In all others the
+## gatehouse only shows how much got through.
+var _gates_have_strength: bool = false
 var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
@@ -208,6 +211,10 @@ var _ambush_visual: AmbushWarningVisual = null
 var _scenery_birds: SceneryBirds = null
 ## Living scenery (2026-12-11): rabbits and frogs near the map edges.
 var _scenery_critters: SceneryCritters = null
+## Running monsters (2026-12-29): the dust behind them; lives in the scenery.
+var _monster_dust: MonsterDustTrails = null
+var _wading_ripples: WadingRipples = null
+var _shot_marks: ShotMarks = null
 ## Path traps (2026-12-13): the mission's trap owner, the trap kind armed in
 ## the build list (&"" = none; arming one disarms the blueprint and back),
 ## and trap_id -> its PathTrapVisual.
@@ -262,6 +269,15 @@ func _ready() -> void:
 	boss_entrance.name = "BossEntranceCamera"
 	boss_entrance.setup(_camera)
 	_gameplay_root.add_child(boss_entrance)
+	# The kill that wins the mission: slow motion and a close-up.
+	var final_kill := FinalKillMoment.new()
+	final_kill.name = "FinalKillMoment"
+	final_kill.setup(impact, boss_entrance)
+	_gameplay_root.add_child(final_kill)
+	var wave_pressure := WavePressure.new()
+	wave_pressure.name = "WavePressure"
+	wave_pressure.monster_manager = _monster_manager
+	_gameplay_root.add_child(wave_pressure)
 	hero_feedback.set_impact(impact)
 	_gameplay_root.add_child(hero_feedback)
 	# Gridless ranges (option C, ADR-0005 amendment 2026-11-04): range, splash,
@@ -457,6 +473,7 @@ func _ready() -> void:
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
 	GEventBus.hero_dashed.connect(_on_hero_dashed)
 	GEventBus.hero_skill_cast.connect(_on_hero_skill_cast)
+	GEventBus.wave_started.connect(_on_wave_started)
 	GEventBus.hero_combo_struck.connect(_on_hero_combo_struck)
 	GEventBus.hero_bolt_shot.connect(_on_hero_bolt_shot)
 	GEventBus.hero_stance_changed.connect(_on_hero_stance_changed)
@@ -498,6 +515,8 @@ func _ready() -> void:
 	GEventBus.gate_marked.connect(_on_gate_marked)
 	GEventBus.gate_strength_changed.connect(_on_gate_strength_changed)
 	GEventBus.gate_lost.connect(_on_gate_lost)
+	GEventBus.gate_reached.connect(_on_gate_reached)
+	GEventBus.endless_gate_changed.connect(_on_endless_gate_changed)
 	GEventBus.caravan_set_out.connect(_on_caravan_set_out)
 	GEventBus.caravan_strength_changed.connect(_on_caravan_strength_changed)
 	GEventBus.caravan_lost.connect(_on_caravan_lost)
@@ -562,6 +581,7 @@ func _exit_tree() -> void:
 	GEventBus.tower_inspected.disconnect(_on_tower_inspected)
 	GEventBus.hero_dashed.disconnect(_on_hero_dashed)
 	GEventBus.hero_skill_cast.disconnect(_on_hero_skill_cast)
+	GEventBus.wave_started.disconnect(_on_wave_started)
 	GEventBus.hero_combo_struck.disconnect(_on_hero_combo_struck)
 	GEventBus.hero_bolt_shot.disconnect(_on_hero_bolt_shot)
 	GEventBus.hero_stance_changed.disconnect(_on_hero_stance_changed)
@@ -603,6 +623,8 @@ func _exit_tree() -> void:
 	GEventBus.gate_marked.disconnect(_on_gate_marked)
 	GEventBus.gate_strength_changed.disconnect(_on_gate_strength_changed)
 	GEventBus.gate_lost.disconnect(_on_gate_lost)
+	GEventBus.gate_reached.disconnect(_on_gate_reached)
+	GEventBus.endless_gate_changed.disconnect(_on_endless_gate_changed)
 	GEventBus.caravan_set_out.disconnect(_on_caravan_set_out)
 	GEventBus.caravan_strength_changed.disconnect(_on_caravan_strength_changed)
 	GEventBus.caravan_lost.disconnect(_on_caravan_lost)
@@ -685,6 +707,7 @@ func _build_scenery(cols: int, rows: int, cell_size: float) -> void:
 	if _scenery == null:
 		_scenery = Hd2dScenery.new()
 		_scenery.name = "Hd2dScenery"
+		_scenery.has_gatehouses = true
 		$PresentationRoot3D.add_child(_scenery)
 	_scenery.profile = profile
 	var cells: Dictionary = {}
@@ -711,6 +734,21 @@ func _build_scenery(cols: int, rows: int, cell_size: float) -> void:
 	_monster_manager.scenery = _scenery  # 3D creatures (ADR-0045)
 	_hero.set_scenery(_scenery)
 	_companion_view.set_scenery(_scenery)
+	if _monster_dust == null:
+		_monster_dust = MonsterDustTrails.new()
+		_monster_dust.name = "MonsterDustTrails"
+		_monster_dust.setup(_scenery, func() -> Array[MonsterEntity]: return _monster_manager.active_monsters)
+		_wading_ripples = WadingRipples.new()
+		_wading_ripples.name = "WadingRipples"
+		_wading_ripples.setup(_scenery, func() -> Array[MonsterEntity]: return _monster_manager.active_monsters,
+				func() -> Array[Vector2]: return [_hero_world_position(), _companion_view.get_walking_position()])
+		_shot_marks = ShotMarks.new()
+		_shot_marks.name = "ShotMarks"
+		_shot_marks.setup(_scenery)
+	else:
+		_monster_dust.reset()
+		_wading_ripples.reset()
+		_shot_marks.reset()
 	Hd2dScenery.apply_unit_light(_gameplay_root, profile.unit_tint)
 
 
@@ -731,11 +769,14 @@ func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, dif
 	_gameplay_root.set_physics_process(true)
 	if _scenery != null and not _grid_visual.visible:
 		_scenery.set_active(true)
+		if modifiers.has(NightLights.MODIFIER_ID):
+			_scenery.play_night_ambience()
 
 	var spawn_cells: Array[Vector2i] = GGrid.get_spawn_cells()
 	_hero.global_position = GGrid.cell_to_world(spawn_cells[0]) if not spawn_cells.is_empty() else Vector2.ZERO
 	if not modifiers.has(EscortCaravan.MODIFIER_ID) and is_instance_valid(_caravan_visual):
 		_caravan_visual.queue_free()
+	_gates_have_strength = modifiers.has(TwoGates.MODIFIER_ID) or modifiers.has(EndlessWaves.MODIFIER_ID)
 	_set_hero_placeholder_stats()
 	var reward_multiplier: float = DifficultyRewards.multiplier_for_tier(difficulty_tier) \
 			* NightLights.reward_mult_for(modifiers) * EscortCaravan.reward_mult_for(modifiers) \
@@ -939,6 +980,8 @@ func _on_tower_projectile_fired(tower_id: int, target_monster_id: int, is_armore
 		var aim: Vector2 = _monster_manager.predict_monster_world_position(target_monster_id, flight)
 		if aim != Vector2.INF:
 			projectile.set_ballistic_aim(aim, flight)
+	if _shot_marks != null:
+		_shot_marks.follow(projectile, state.world_position)
 	var flash := AttackBurstVfx.new()
 	flash.name = "MuzzleFlash"
 	_dynamic_visuals_root.add_child(flash)
@@ -1039,6 +1082,8 @@ func _on_tower_spirits_loosed(tower_id: int, target_ids: PackedInt32Array) -> vo
 		_dynamic_visuals_root.add_child(wisp)
 		wisp.configure("elemental", "HOMING", spirits.wisp_position(i), target, 0.0, "", false, AttackStyle.SPIRIT)
 		wisp.scale = Vector2.ONE * 0.75
+		if _shot_marks != null:
+			_shot_marks.follow(wisp, (_tower_system.placed_towers[tower_id] as TowerMissionState).world_position)
 
 
 ## Boss towers (2026-12-27): the moth of the crown comes to life.
@@ -1316,22 +1361,26 @@ func _on_tower_besieged(tower_id: int, _damage: float, source_position: Vector2)
 		impact.shake(SIEGE_SLAM_TRAUMA)
 
 
-## Hero skills (2026-12-23): the cast's swing, shot, burst or ring. Heavy blows
-## shake the ground a little.
-func _on_hero_skill_cast(skill_id: StringName, origin: Vector2, aim: Vector2) -> void:
-	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(skill_id)
-	if skill == null or skill.effect_data == null:
-		return
+## Hero skills (2026-12-23): the cast's swing, shot, burst or ring. Where it lands,
+## heavy blows shake the ground a little and zones and lightning leave a mark.
+func _on_hero_skill_cast(skill_id: StringName, origin: Vector2, aim: Vector2, effect: HeroSkillEffectResource) -> void:
 	var fx := HeroSkillEffect.new()
 	fx.name = "HeroSkillEffect"
 	_dynamic_visuals_root.add_child(fx)
 	fx.global_position = origin - Vector2(0.0, _terrain_lift(origin))
 	var aim_on_screen: Vector2 = aim - Vector2(0.0, _terrain_lift(aim))
-	fx.setup(skill.effect_data, aim_on_screen - fx.global_position, GGrid.get_cell_size(), _hero_feet_on_screen,
+	fx.setup(effect, aim_on_screen - fx.global_position, GGrid.get_cell_size(), _hero_feet_on_screen,
 			func() -> bool: return _hero.get_shield(StringName("skill:%s" % skill_id)) > 0)
+	fx.landed.connect(_on_hero_skill_landed.bind(aim if effect.zone_at_target or effect.delivery == "beam" else origin, effect))
+
+
+func _on_hero_skill_landed(at: Vector2, effect: HeroSkillEffectResource) -> void:
 	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
-	if impact != null and skill.effect_data.damage_type != "" and skill.effect_data.skill_power_coefficient >= 1.5:
+	if impact != null and effect.damage_type != "" and effect.skill_power_coefficient >= 1.5:
 		impact.shake(HERO_SLAM_TRAUMA)
+	var kind: ShotMarks.Kind = HeroSkillEffect.mark_kind(effect)
+	if _shot_marks != null and kind != ShotMarks.Kind.NONE:
+		_shot_marks.add_mark(at, kind, HeroSkillEffect.mark_radius(effect, GGrid.get_cell_size()), HeroSkillEffect.color_for(effect))
 
 
 ## Dash Strike (2026-12-08): an afterimage streak back along the dash.
@@ -1406,7 +1455,7 @@ func _on_hero_rolled(direction: Vector2, duration: float, _cooldown: float) -> v
 	var fx := HeroRollDust.new()
 	fx.name = "HeroRollDust"
 	_dynamic_visuals_root.add_child(fx)
-	fx.setup(direction, duration, _hero_feet_on_screen)
+	fx.setup(direction, duration, _hero_feet_on_screen, _is_hero_wading)
 
 
 ## Sprint (2026-12-24): a dust trail for as long as the hero sprints.
@@ -1419,7 +1468,7 @@ func _on_hero_sprint_changed(active: bool) -> void:
 	_sprint_dust = HeroSprintDust.new()
 	_sprint_dust.name = "HeroSprintDust"
 	_dynamic_visuals_root.add_child(_sprint_dust)
-	_sprint_dust.setup(_hero_feet_on_screen)
+	_sprint_dust.setup(_hero_feet_on_screen, _is_hero_wading)
 
 
 ## Dodge roll: a blow passed through the hero.
@@ -1493,6 +1542,11 @@ func _on_hero_ultimate_unleashed(ultimate_id: StringName, world_position: Vector
 ## The hero's feet where the terrain draws them.
 func _hero_feet_on_screen() -> Vector2:
 	return _hero.global_position - Vector2(0.0, _terrain_lift(_hero.global_position))
+
+
+## Whether the hero stands in a river or a flood.
+func _is_hero_wading() -> bool:
+	return GGrid.is_wading(GGrid.world_to_cell(_hero.global_position))
 
 
 ## Warding Stone (2026-12-08): the rune stone and its pulse rings.
@@ -1678,11 +1732,14 @@ func _on_lane_switch_denied(seconds_left: float) -> void:
 			tr("OVERCHARGE_NOTE_COOLING") % ceili(seconds_left) if seconds_left > 0.0 else tr("LANE_SWITCH_CARAVAN"))
 
 
-## Two-gate missions (2026-12-26): a gatehouse on each gate, red on the main lane.
+## A gatehouse on each gate, red on the main lane. `gates` is empty outside
+## two-gate missions; those get one on their only gate, unless the ground is flat 2D.
 func _on_gates_placed(gates: Array[Vector2i], _strength: int) -> void:
 	for visual: GateVisual in _gate_visuals.values():
 		visual.queue_free()
 	_gate_visuals.clear()
+	if gates.is_empty() and _terrain_showing():
+		gates = GGrid.get_goal_cells()
 	for gate: Vector2i in gates:
 		var visual := GateVisual.new()
 		visual.name = "GateVisual%d" % _gate_visuals.size()
@@ -1700,8 +1757,26 @@ func _on_gate_strength_changed(gate: Vector2i, strength: int, max_strength: int,
 	if not _gate_visuals.has(gate):
 		return
 	_gate_visuals[gate].show_strength(strength, max_strength, change)
-	if change < 0:
-		_shake(GATE_HIT_TRAUMA)
+
+
+## Endless missions: the run's one gate wears down and falls with the run.
+func _on_endless_gate_changed(strength: int, max_strength: int) -> void:
+	for visual: GateVisual in _gate_visuals.values():
+		visual.show_strength(strength, max_strength, -1)
+		if strength <= 0:
+			visual.fall()
+
+
+## A monster got through. Where the gate has no strength of its own, the damage
+## it shows follows the count that would break an Endless gate.
+func _on_gate_reached(gate: Vector2i, tier: int) -> void:
+	if not _gate_visuals.has(gate):
+		return  # a thief got home with its loot
+	_shake(GATE_HIT_TRAUMA[clampi(tier, 0, GATE_HIT_TRAUMA.size() - 1)])
+	if _gates_have_strength:
+		return
+	var tuning: EndlessTuning = load(EndlessTuning.PATH)
+	_gate_visuals[gate].take_leak(tuning.leak_cost(tier), tuning.gate_strength)
 
 
 func _on_gate_lost(gate: Vector2i) -> void:
@@ -2303,6 +2378,12 @@ func _disarm() -> void:
 		GEventBus.trap_selected.emit(&"")
 	_selected_blueprint_id = &""
 	_update_placement_preview()
+
+
+## Nothing can be built during a wave, and a tower still armed would keep its range
+## circles up and swallow the clicks that overcharge towers.
+func _on_wave_started(_wave_number: int, _total_waves: int, _difficulty: float) -> void:
+	_disarm()
 
 
 ## During a wave A overcharges the tower nearest the hero, ready ones first.

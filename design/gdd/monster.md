@@ -708,6 +708,8 @@ Instantiated at `entity.global_position` (center-base pivot) when `lifecycle_sta
 
 No `"death"` animation and no `death_vfx_scene` on breach. Entity is freed immediately. Breach feedback is the Mission HUD's responsibility (subscribes to `monster_breached`).
 
+**The gate (2026-12-29):** every mission has a gatehouse on its goal cell (`GateVisual`). On `gate_reached` it shakes (a boss twice as hard), splinters fly, the camera shakes by tier, and cracks spread over its stone. A leak counts 1 / 3 / 10 by tier; at 15 of 25 points one door hangs loose, at 25 the gate looks its worst. That is a look only: outside Two Gates and Endless the gate cannot fall and leaks still cost nothing. In those two modes the damage follows the gate's real strength, with a bar over it, and the gate comes down at 0.
+
 **Required HUD breach feedback (forward spec for Mission HUD GDD):**
 
 | Trigger | Visual | Audio | Notes |

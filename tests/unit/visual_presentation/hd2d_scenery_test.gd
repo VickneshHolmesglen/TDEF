@@ -128,3 +128,33 @@ func test_kit_props_are_batched_into_multimeshes() -> void:
 		var colors: PackedColorArray = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 		assert_int(colors.size()).is_greater(0)
 		assert_bool(colors.has(Color.WHITE)).is_false()
+
+
+func test_gatehouse_replaces_the_ruins_at_the_goal_only() -> void:
+	assert_array(_scenery._gatehouses).is_empty()
+	_scenery.has_gatehouses = true
+	_scenery.build(6, 4, 64.0, _small_grid())
+	assert_array(_scenery._gatehouses).contains_exactly([Vector2i(5, 2)])
+
+
+func test_gate_cracks_on_materials_of_its_own() -> void:
+	var grid: Grid = auto_free(Grid.new())
+	add_child(grid)
+	var config := GridConfig.new()
+	config.cols = 6
+	config.rows = 4
+	config.cell_size = 64.0
+	config.cells.assign(_small_grid())
+	grid.initialize(config)
+	var gates: Array[GateVisual] = []
+	for i: int in 2:
+		var gate: GateVisual = auto_free(GateVisual.new())
+		add_child(gate)
+		gate.setup(Vector2i(5, 2), false, grid, Callable(), _scenery)
+		gates.append(gate)
+	gates[0].take_leak(4, 25)
+	assert_array(gates[0]._cracking).is_not_empty()
+	for material: ShaderMaterial in gates[0]._cracking:
+		assert_float(material.get_shader_parameter(&"cracks")).is_equal_approx(0.4, 0.001)
+	for material: ShaderMaterial in gates[1]._cracking:
+		assert_float(float(material.get_shader_parameter(&"cracks") if material.get_shader_parameter(&"cracks") != null else 0.0)).is_equal(0.0)

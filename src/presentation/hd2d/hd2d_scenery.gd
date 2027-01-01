@@ -80,6 +80,9 @@ const BEAM_SLANT_DEGREES: float = 38.0
 ## Sanctuary town passes its buildings' art rects: the 2D buttons hide
 ## anything behind them, and a prop peeking out reads as clutter.
 var keep_out: Array[Rect2] = []
+## The host stands a gatehouse (GateVisual) on every GOAL cell, so no ruins are
+## built there (set before build()).
+var has_gatehouses: bool = false
 
 var _camera: Camera3D
 var _sun: DirectionalLight3D = null
@@ -95,7 +98,7 @@ var _rows: int = 0
 var _cell: float = 64.0
 var _lane: Dictionary = {}        # Vector2i -> true: path cells plus off-map run-outs
 var _landmarks: Array[Vector2i] = []
-## GOAL cells of a two-gate mission: GateVisual builds gatehouses there, not ruins.
+## GOAL cells left free for the host's gatehouses (has_gatehouses).
 var _gatehouses: Array[Vector2i] = []
 var _blocked: Array[Vector2i] = []
 var _rng := RandomNumberGenerator.new()
@@ -193,6 +196,8 @@ func build(cols: int, rows: int, cell_size: float, cells: Dictionary) -> void:
 		_build_clouds()
 		_build_motes()
 	_build_weather()
+	if profile.ambience != null:
+		_play_ambience("MapAmbience", profile.ambience)
 	# Last, once every material is final: one draw per kit model and skin.
 	_merge_painted_props()
 	_batch_kit_props()
@@ -378,9 +383,9 @@ func _classify(cells: Dictionary) -> void:
 			_landmarks.append(c)
 		elif t == Grid.CellType.BLOCKED:
 			_blocked.append(c)
-	_gatehouses.assign(_landmarks.filter(func(c: Vector2i) -> bool: return cells[c] == Grid.CellType.GOAL))
-	if _gatehouses.size() < 2:
-		_gatehouses.clear()
+	_gatehouses.clear()
+	if has_gatehouses:
+		_gatehouses.assign(_landmarks.filter(func(c: Vector2i) -> bool: return cells[c] == Grid.CellType.GOAL))
 	# Run the road off the map past each landmark that sits on the grid edge,
 	# so monsters visibly arrive from (and leave into) the world beyond.
 	for lm: Vector2i in _landmarks:
@@ -1903,6 +1908,14 @@ const WEATHER_FOG_BANKS := 24
 const WEATHER_FOG_WISPS := 36
 ## Falling leaves per 1.0 of `weather_density` (Duskwood).
 const WEATHER_LEAVES := 55
+## Raindrops in the air per 1.0 of `weather_density` (Coilmarsh).
+const WEATHER_RAIN := 520
+## Spots the rain splashes on, per cell and 1.0 of `weather_density`.
+const RAIN_SPLASHES_PER_CELL := 2.4
+## How fast the rain falls (px/s), from how high, and its sideways drift per px fallen.
+const RAIN_SPEED := 850.0
+const RAIN_HEIGHT := 520.0
+const RAIN_SLANT := 0.16
 ## Ambient sound loop per weather kind (weather slice 4, 2026-12-12), synthesized
 ## by tools/audio/synth_weather_ambience.py. Plays on the Ambient bus over the
 ## shared wind bed for as long as this scenery exists.
@@ -1910,9 +1923,13 @@ const WEATHER_AMBIENCE: Dictionary[String, String] = {
 	"embers": "res://assets/audio/ambient/weather_embers.ogg",
 	"fog": "res://assets/audio/ambient/weather_fog.ogg",
 	"leaves": "res://assets/audio/ambient/weather_leaves.ogg",
+	"rain": "res://assets/audio/ambient/weather_rain.ogg",
 }
-## Mix bus for the weather loop (created by AudioSystem).
+## Mix bus for the map and weather loops (created by AudioSystem).
 const WEATHER_AMBIENCE_BUS: StringName = &"Ambient"
+## The loops are mastered at -40 LUFS and the music at -17, which hides them; this
+## lifts them until they can be heard under it (2026-12-30).
+const AMBIENCE_GAIN_DB: float = 10.0
 
 
 ## Per-map weather (profile.weather), drawn in every art style. Soft round
@@ -1930,6 +1947,8 @@ func _build_weather() -> void:
 			_build_fog_wisps()
 		"leaves":
 			_build_leaves()
+		"rain":
+			_build_rain()
 	_build_weather_ambience()
 
 
@@ -1944,13 +1963,32 @@ func _build_weather_ambience() -> void:
 	if stream == null:
 		push_error("[Hd2dScenery] weather ambience missing: " + path)
 		return
+	_play_ambience("WeatherAmbience", stream)
+
+
+## Adds a player that loops `stream` for as long as this scenery exists. It keeps
+## playing in a paused game, where PauseDuckController turns its bus down.
+func _play_ambience(player_name: String, stream: AudioStreamOggVorbis) -> void:
 	stream.loop = true
 	var player := AudioStreamPlayer.new()
-	player.name = "WeatherAmbience"
+	player.name = player_name
 	player.stream = stream
 	player.bus = WEATHER_AMBIENCE_BUS
+	player.volume_db = AMBIENCE_GAIN_DB
+	player.process_mode = Node.PROCESS_MODE_ALWAYS
 	player.autoplay = true
 	add_child(player)
+
+
+## Night missions: swaps the map's daytime sound for its night one, if it has one.
+## Call after build(), once the launch says it is night.
+func play_night_ambience() -> void:
+	var player := get_node_or_null(^"MapAmbience") as AudioStreamPlayer
+	if player == null or profile.ambience_night == null:
+		return
+	profile.ambience_night.loop = true
+	player.stream = profile.ambience_night
+	player.play()
 
 
 ## Glowing sparks lifting off the whole map on a hot updraft, swirling,
@@ -2102,6 +2140,42 @@ func _build_leaves() -> void:
 	pm.color_ramp = _gradient_texture([0.0, 0.08, 0.85, 1.0], [
 		Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.95), Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.0)])
 	leaves.position = to_world(Vector2(_cols, _rows) * _cell * 0.5, 160.0)
+
+
+## Rain slanting over the whole map: thin streaks, splashes where drops land and
+## rings on the river. Reduce Motion keeps only the rings.
+func _build_rain() -> void:
+	var water := get_node_or_null(^"Water") as MeshInstance3D
+	if water != null:
+		(water.material_override as ShaderMaterial).set_shader_parameter(&"rain", minf(profile.weather_density, 1.0))
+	if ReduceMotion.enabled():
+		return
+	var fall_seconds: float = RAIN_HEIGHT / RAIN_SPEED
+	var rain := _weather_particles("WeatherRain", maxi(1, roundi(WEATHER_RAIN * profile.weather_density)), fall_seconds, 0.0, 1.0)
+	rain.layers = SUN_LAYER  # the river's mirror leaves the streaks out
+	rain.process_mode = Node.PROCESS_MODE_ALWAYS  # the shaders' splashes and rings never pause either
+	(rain.draw_pass_1 as QuadMesh).size = Vector2(1.8, 34.0)
+	var pm := rain.process_material as ParticleProcessMaterial
+	pm.turbulence_enabled = false
+	pm.emission_box_extents.y = 40.0
+	pm.direction = Vector3(RAIN_SLANT, -1.0, 0.0)
+	pm.spread = 0.0
+	pm.initial_velocity_min = RAIN_SPEED * 0.9
+	pm.initial_velocity_max = RAIN_SPEED * 1.1
+	# Streaks lie along their fall as the tilted camera sees it.
+	var lean: float = rad_to_deg(atan(RAIN_SLANT / cos(deg_to_rad(profile.camera_pitch_deg))))
+	pm.angle_min = lean
+	pm.angle_max = lean
+	pm.scale_min = 0.7
+	pm.scale_max = 1.2
+	var drop := Color(0.86, 0.94, 0.98, 0.42)
+	pm.color_ramp = _gradient_texture([0.0, 0.15, 1.0], [Color(drop, 0.0), drop, drop])
+	var map := Vector2(_cols, _rows) * _cell
+	rain.position = to_world(map * 0.5, RAIN_HEIGHT)
+	var splashes := RainSplashes.new()
+	add_child(splashes)
+	splashes.setup(self, Rect2(Vector2.ZERO, map).grow(_cell),
+			maxi(1, roundi(RAIN_SPLASHES_PER_CELL * (_cols + 2) * (_rows + 2) * profile.weather_density)))
 
 
 ## A white leaf shape (pointed oval with a darker midrib and soft edge),

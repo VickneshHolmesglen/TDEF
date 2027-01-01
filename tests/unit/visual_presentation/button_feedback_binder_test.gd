@@ -99,3 +99,114 @@ func test_button_feedback_wide_button_press_shrink_is_capped_in_pixels() -> void
 	var wide: Vector2 = ButtonFeedbackBinder.press_scale(Vector2(1900, 40))
 
 	assert_float(1900.0 - wide.x * 1900.0).is_less_equal(ButtonFeedbackBinder.MAX_PRESS_SHRINK_PX + 0.01)
+
+
+## Runs `seconds` of real time and returns the smallest and largest scale the button showed.
+func _watch_scale(button: Button, seconds: float) -> Vector2:
+	var seen := Vector2(button.scale.x, button.scale.x)
+	var end: int = Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end:
+		await get_tree().process_frame
+		seen = Vector2(minf(seen.x, button.scale.x), maxf(seen.y, button.scale.x))
+	return seen
+
+
+## Counts as pointed at: focused, with the keyboard or gamepad in use.
+func _focused_button() -> Button:
+	var button: Button = _button()
+	button.focus_mode = Control.FOCUS_ALL
+	button.grab_focus()
+	return button
+
+
+func _left_click() -> InputEventMouseButton:
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	return click
+
+
+func test_button_feedback_instant_tap_still_dips_then_bounces_and_settles() -> void:
+	var button: Button = _focused_button()
+
+	button.button_down.emit()
+	button.button_up.emit()
+	var seen: Vector2 = await _watch_scale(button, 0.6)
+
+	assert_float(seen.x).is_less(1.0)
+	assert_float(seen.y).is_greater(ButtonFeedbackBinder.HOVER_SCALE)
+	assert_float(button.scale.x).is_equal_approx(ButtonFeedbackBinder.HOVER_SCALE, 0.001)
+
+
+func test_button_feedback_release_away_from_the_button_does_not_bounce() -> void:
+	var button: Button = _button()
+
+	button.button_down.emit()
+	await await_millis(80)
+	button.button_up.emit()
+	var seen: Vector2 = await _watch_scale(button, 0.4)
+
+	assert_float(seen.y).is_less_equal(1.001)
+	assert_float(button.scale.x).is_equal_approx(1.0, 0.001)
+
+
+func test_button_feedback_finishes_while_paused_and_in_slow_motion() -> void:
+	var button: Button = _focused_button()
+	Engine.time_scale = 0.05
+	get_tree().paused = true
+
+	button.button_down.emit()
+	button.button_up.emit()
+	var end: int = Time.get_ticks_msec() + 600
+	while Time.get_ticks_msec() < end:
+		await get_tree().process_frame
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+
+	assert_float(button.scale.x).is_equal_approx(ButtonFeedbackBinder.HOVER_SCALE, 0.001)
+
+
+func test_button_feedback_blocked_click_shakes_and_comes_to_rest() -> void:
+	var button: Button = _button()
+	button.disabled = true
+
+	button.gui_input.emit(_left_click())
+	await await_millis(30)
+	var turned: float = absf(button.rotation)
+	await await_millis(400)
+
+	assert_float(turned).is_greater(0.0)
+	assert_float(button.rotation).is_equal_approx(0.0, 0.0001)
+	assert_vector(button.scale).is_equal(Vector2.ONE)
+
+
+func test_button_feedback_blocked_click_stays_still_when_opted_out_or_reduced() -> void:
+	var opted_out: Button = _button()
+	opted_out.disabled = true
+	opted_out.set_meta(ButtonFeedbackBinder.META_KEY, ButtonFeedbackBinder.KIND_NONE)
+	opted_out.gui_input.emit(_left_click())
+	var reduced: Button = _button()
+	reduced.disabled = true
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, true)
+	reduced.gui_input.emit(_left_click())
+	await await_millis(30)
+
+	assert_float(opted_out.rotation).is_equal(0.0)
+	assert_float(reduced.rotation).is_equal(0.0)
+
+
+func test_button_feedback_pop_swells_and_returns_to_rest() -> void:
+	var button: Button = _button()
+
+	ButtonFeedbackBinder.pop(button, 1.2, 0.2)
+	var seen: Vector2 = await _watch_scale(button, 0.4)
+
+	assert_float(seen.y).is_greater(1.05)
+	assert_float(button.scale.x).is_equal_approx(1.0, 0.001)
+
+
+func test_button_feedback_wide_button_bounce_and_shake_are_capped_in_pixels() -> void:
+	var size := Vector2(1900, 40)
+
+	assert_float(ButtonFeedbackBinder.bounce_scale(size).x * 1900.0 - 1900.0).is_less_equal(ButtonFeedbackBinder.MAX_BOUNCE_GROWTH_PX + 0.01)
+	assert_float(ButtonFeedbackBinder.shake_angle(size) * 950.0).is_less_equal(ButtonFeedbackBinder.MAX_SHAKE_PX + 0.01)

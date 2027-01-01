@@ -153,9 +153,10 @@ extends Resource
 @export var mote_glow: float = 0.0
 ## Per-map weather drawn over the whole map, in every art style (2026-12-11):
 ## "embers" = glowing sparks rising off the ground plus grey ash drifting
-## down (Ashfields). "fog" and "leaves" are reserved for later slices and
-## draw nothing yet.
-@export_enum("none", "embers", "fog", "leaves") var weather: String = "none"
+## down (Ashfields). "fog" = low drifting banks (Mirefen). "leaves" = falling
+## leaves (Duskwood). "rain" = slanting streaks, splashes and rings on the river
+## (Coilmarsh).
+@export_enum("none", "embers", "fog", "leaves", "rain") var weather: String = "none"
 ## Scales the weather's particle counts (1 = the tuned default).
 @export_range(0.0, 3.0) var weather_density: float = 1.0
 ## Haze toward the top of the screen (depth fog); 0 = off.
@@ -178,6 +179,13 @@ extends Resource
 ## Tilt-shift blur on the top and bottom screen edges (HD-2D's miniature
 ## look); 0 = off. Only the 3D scenery blurs -- units stay sharp.
 @export_range(0.0, 0.3) var tilt_shift: float = 0.0
+
+@export_group("Sound")
+## This map's own looping background sound (tools/audio/synth_map_ambience.py). The
+## weather maps leave it empty: their weather brings a loop (WEATHER_AMBIENCE).
+@export var ambience: AudioStreamOggVorbis
+## Replaces `ambience` on a night mission; null = the same sound day and night.
+@export var ambience_night: AudioStreamOggVorbis
 
 @export_group("Light and camera")
 ## Camera tilt below horizontal. The ground is stretched by 1/sin(pitch) so

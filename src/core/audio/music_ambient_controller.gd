@@ -53,6 +53,14 @@ const AMBIENT_BUS: StringName = &"Ambient"
 ## Floor for level_to_volume_db() so a zero level maps to a very quiet finite dB (about -80 dB), not -inf.
 const MIN_AUDIBLE_LEVEL: float = 0.00000001
 
+## Battle layers (2026-12-30): each joins the URGENT stem over a band of wave
+## pressure (x = first heard, y = full), drums first, then the fury on top.
+const LAYER_PRESSURE: Array[Vector2] = [Vector2(0.08, 0.35), Vector2(0.45, 0.8)]
+## A layer swells in this many seconds and sinks back more slowly, so a lull
+## between two groups does not drop the beat.
+const LAYER_RISE_SECONDS: float = 2.0
+const LAYER_FALL_SECONDS: float = 6.0
+
 enum MusicState { CONTEMPLATIVE, MEASURED, URGENT, MEASURED_URGENT }
 
 var _music_state: MusicState = MusicState.CONTEMPLATIVE
@@ -87,11 +95,16 @@ var _stem_levels: Dictionary[int, float] = {}
 var _ambient_base_player: AudioStreamPlayer = null
 var _ambient_combat_player: AudioStreamPlayer = null
 var _ambient_combat_level: float = 0.0
+## The URGENT stem with its layers, sample-locked. Null when the map has none.
+var _battle_stream: AudioStreamSynchronized = null
+var _layer_levels: Array[float] = [0.0, 0.0]
+var _wave_pressure: float = 0.0
 
 
 func _ready() -> void:
 	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
 	GEventBus.wave_countdown_warning.connect(_on_wave_countdown_warning)
+	GEventBus.wave_pressure_changed.connect(_on_wave_pressure_changed)
 	_ambient_base_bed_start_count += 1
 
 
@@ -100,6 +113,8 @@ func _exit_tree() -> void:
 		GEventBus.mission_phase_changed.disconnect(_on_mission_phase_changed)
 	if GEventBus.wave_countdown_warning.is_connected(_on_wave_countdown_warning):
 		GEventBus.wave_countdown_warning.disconnect(_on_wave_countdown_warning)
+	if GEventBus.wave_pressure_changed.is_connected(_on_wave_pressure_changed):
+		GEventBus.wave_pressure_changed.disconnect(_on_wave_pressure_changed)
 
 
 func _process(delta: float) -> void:
@@ -167,6 +182,10 @@ func _on_wave_countdown_warning(seconds_remaining: int) -> void:
 	if _music_state != MusicState.MEASURED and _music_state != MusicState.MEASURED_URGENT:
 		return
 	_begin_crossfade(MusicState.URGENT, maxf(float(seconds_remaining), 0.01))
+
+
+func _on_wave_pressure_changed(pressure: float) -> void:
+	_wave_pressure = pressure
 
 
 func _begin_crossfade(target_state: MusicState, duration: float) -> void:
@@ -286,13 +305,49 @@ static func level_to_volume_db(level: float) -> float:
 func set_stream_map(map: MusicAmbientMap) -> void:
 	_assign_stem(MusicState.CONTEMPLATIVE, map.contemplative if map != null else null)
 	_assign_stem(MusicState.MEASURED, map.measured if map != null else null)
-	_assign_stem(MusicState.URGENT, map.urgent if map != null else null)
+	_assign_stem(MusicState.URGENT, _build_battle_stream(map))
 	_assign_stem(MusicState.MEASURED_URGENT, map.measured_urgent if map != null else null)
 	_ambient_base_player = _assign_ambient(_ambient_base_player, map.ambient_base_bed if map != null else null)
 	_ambient_combat_player = _assign_ambient(_ambient_combat_player, map.ambient_combat_layer if map != null else null)
 	if _ambient_base_player != null and not _ambient_base_player.playing:
 		_ambient_base_player.play()
 	_apply_combat_player()
+
+
+## The URGENT stem, with its layers on top when the map has both of them.
+func _build_battle_stream(map: MusicAmbientMap) -> AudioStream:
+	_battle_stream = null
+	_layer_levels = [0.0, 0.0]
+	if map == null or map.urgent == null or map.urgent_drums == null or map.urgent_fury == null:
+		return map.urgent if map != null else null
+	var parts: Array[AudioStream] = [map.urgent, map.urgent_drums, map.urgent_fury]
+	_battle_stream = AudioStreamSynchronized.new()
+	_battle_stream.stream_count = parts.size()
+	for i: int in parts.size():
+		_make_loopable(parts[i])
+		_battle_stream.set_sync_stream(i, parts[i])
+	_apply_layers()
+	return _battle_stream
+
+
+func _apply_layers() -> void:
+	for i: int in _layer_levels.size():
+		_battle_stream.set_sync_stream_volume(i + 1, level_to_volume_db(_layer_levels[i]))
+
+
+## Moves each layer toward the wave pressure. Only while the battle stem is the
+## current one: a layer never swells under the calm music.
+func _step_layers(delta: float) -> void:
+	if _battle_stream == null:
+		return
+	for i: int in _layer_levels.size():
+		var pressure: float = _wave_pressure if _music_state == MusicState.URGENT else 0.0
+		var target: float = smoothstep(LAYER_PRESSURE[i].x, LAYER_PRESSURE[i].y, pressure)
+		var seconds: float = LAYER_RISE_SECONDS if target > _layer_levels[i] else LAYER_FALL_SECONDS
+		_layer_levels[i] = move_toward(_layer_levels[i], target, delta / seconds)
+	if not is_stem_playing(MusicState.URGENT):
+		_layer_levels = [0.0, 0.0]  # the next wave builds up from nothing
+	_apply_layers()
 
 
 func _make_player(bus: StringName) -> AudioStreamPlayer:
@@ -382,6 +437,7 @@ func _step_levels(delta: float) -> void:
 		var target: float = 1.0 if state == _music_state else 0.0
 		_stem_levels[state] = move_toward(_stem_levels[state], target, step)
 		_apply_stem_player(state)
+	_step_layers(delta)
 	if _ambient_combat_player != null:
 		var rising: bool = _ambient_combat_layer_active and not _ambient_combat_layer_fading_out
 		if rising:
@@ -400,6 +456,11 @@ func _snap_stem_levels_to_targets() -> void:
 ## Test/inspection accessors (music-ambient-stems spec §3.7).
 func get_stem_level(state: int) -> float:
 	return _stem_levels.get(state, 0.0)
+
+
+## Level 0..1 of a battle layer (0 = drums, 1 = fury).
+func get_layer_level(layer: int) -> float:
+	return _layer_levels[layer]
 
 
 func is_stem_playing(state: int) -> bool:

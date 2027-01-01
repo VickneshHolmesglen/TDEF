@@ -163,13 +163,14 @@ func test_painted_style_repaints_every_surface_keeping_textures() -> void:
 	assert_int(mats.size()).is_greater(0)
 	for m: Material in mats:
 		assert_object(m).is_instanceof(ShaderMaterial)
-		assert_array([TowerModel3D.PAINTED_TOWER_SHADER, TowerMeshMerger.MERGED_SHADER]).contains([(m as ShaderMaterial).shader])
+		assert_array([TowerModel3D.PAINTED_TOWER_SHADER, TowerModel3D.PAINTED_CLOTH_SHADER, TowerMeshMerger.MERGED_SHADER]) \
+				.contains([(m as ShaderMaterial).shader])
 
 
 func test_unpainted_model_keeps_imported_materials() -> void:
 	_model.build(&"octagon", &"siege", 1, 1.0, 7)
 	for m: Material in _surface_materials():
-		assert_bool(m is ShaderMaterial and (m as ShaderMaterial).shader == TowerModel3D.PAINTED_TOWER_SHADER).is_false()
+		assert_bool(m is ShaderMaterial).is_false()
 
 
 func test_painted_style_keeps_glow() -> void:
@@ -382,3 +383,110 @@ func test_every_kit_material_fits_the_merge_table() -> void:
 	TowerMeshMerger.finish_pending()
 	for piece: Node3D in pieces:
 		assert_object(piece.find_child(TowerMeshMerger.NODE_NAME, true, false)).override_failure_message(piece.name).is_not_null()
+
+
+# --- idle details: gems and cloth (2026-12-30) ----------------------------------
+
+func _gem_transforms() -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for gem: Node in _named(_model, "Gem?"):
+		out.append((gem as Node3D).transform)
+	return out
+
+
+func test_gems_turn_and_bob_near_where_they_belong() -> void:
+	for crown: StringName in [&"arcane", &"frost", &"firestorm"]:
+		_model.build(&"octagon", crown, 1, 1.0, 7)
+		var rest: Array[Transform3D] = _gem_transforms()
+		assert_int(rest.size()).is_equal(3 if crown == &"firestorm" else 1)
+		for i: int in 40:
+			_model._process(0.1)
+			var now: Array[Transform3D] = _gem_transforms()
+			for g: int in rest.size():
+				assert_float(now[g].origin.distance_to(rest[g].origin)).is_less_equal(TowerModel3D.GEM_BOB_HEIGHT + 0.001)
+				assert_vector(now[g].basis.y).is_equal_approx(rest[g].basis.y, Vector3.ONE * 0.001)  # keeps its lean
+		assert_bool(_gem_transforms()[0].basis.is_equal_approx(rest[0].basis)).is_false()
+
+
+func test_gems_rest_with_reduce_motion() -> void:
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, true)
+	_model.build(&"octagon", &"arcane", 1, 1.0, 7)
+	var rest: Array[Transform3D] = _gem_transforms()
+	_model._process(0.7)
+	var after: Array[Transform3D] = _gem_transforms()
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, false)
+	assert_array(after).is_equal(rest)
+
+
+## Names of the meshes under `root` that wear the cloth shader.
+func _fluttering(root: Node) -> Array[String]:
+	var out: Array[String] = []
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var m := (node as MeshInstance3D).get_active_material(0) as ShaderMaterial
+		if m != null and m.shader == TowerModel3D.PAINTED_CLOTH_SHADER:
+			out.append(String(node.name))
+	return out
+
+
+func test_only_flags_and_banners_flutter() -> void:
+	_model.build(&"stump", &"top_stump", 1, 1.0, 7)
+	_model.set_painted_style(true)
+	_model.set_rank(3, false)
+	assert_array(_fluttering(_model)).contains_exactly_in_any_order(["Crown_pennant", "Crown_gold", "rank_1_pennant"])
+
+
+func test_flags_hang_still_with_reduce_motion() -> void:
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, true)
+	_model.build(&"stump", &"top_stump", 1, 1.0, 7)
+	_model.set_painted_style(true)
+	_model.set_rank(1, false)
+	var moving: Array[String] = _fluttering(_model)
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, false)
+	assert_array(moving).is_empty()
+
+
+## The import settings must leave the cloth its fine mesh: a simplified level of
+## detail would turn a flag back into a stiff board. The pole's edge stays put.
+func test_flag_is_held_at_the_pole_and_keeps_its_mesh() -> void:
+	_model.build(&"octagon", &"siege", 1, 1.0, 7)
+	_model.set_rank(1, false)
+	var mesh := (_named(_model, "rank_1_pennant")[0] as MeshInstance3D).mesh as ArrayMesh
+	var corners: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var swings: PackedVector2Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+	assert_int(corners.size()).is_greater(100)
+	for i: int in corners.size():
+		if corners[i].x < 0.001:
+			assert_float(swings[i].x).is_equal_approx(0.0, 0.001)
+		elif corners[i].x > 0.45:
+			assert_float(swings[i].x).is_equal_approx(0.09, 0.002)
+	var config := ConfigFile.new()
+	for piece: String in ["rank_1", "top_stump"]:
+		config.load("res://assets/art/towers3d/%s.gltf.import" % piece)
+		assert_bool(config.get_value("params", "meshes/generate_lods")).is_false()
+
+
+func test_turning_crystals_have_facets_and_other_glows_do_not() -> void:
+	_model.build(&"octagon", &"frost", 4, 1.0, 7)
+	_model.set_painted_style(true)
+	var facets: Array[bool] = []
+	for name: String in ["Gem0", "Crown"]:
+		var ice := _named(_model, name)[0].find_child(name + "_ice", true, false) as MeshInstance3D
+		facets.append((ice.get_active_material(0) as ShaderMaterial).get_shader_parameter(&"facets"))
+	assert_array(facets).contains_exactly([true, false])
+
+
+## Merging (ADR-0050) must not stop the cloth or flatten the crystals.
+func test_merged_tower_keeps_its_cloth_and_crystal_facets() -> void:
+	_model.build(&"stump", &"top_stump", 1, 1.0, 7)
+	_model.set_painted_style(true)
+	TowerMeshMerger.finish_pending()
+	var shown: Array[String] = []
+	for mesh: MeshInstance3D in _shown_meshes(_model):
+		shown.append(String(mesh.name))
+	assert_array(shown).contains(["Crown_pennant", "Crown_gold", TowerMeshMerger.NODE_NAME])
+	var twin: TowerModel3D = auto_free(TowerModel3D.new())
+	add_child(twin)
+	twin.build(&"octagon", &"frost", 4, 1.0, 7)
+	twin.set_painted_style(true)
+	TowerMeshMerger.finish_pending()
+	assert_int(TowerMeshMerger._crystals.size()).is_greater(0)

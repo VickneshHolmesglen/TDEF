@@ -24,6 +24,10 @@ extends Resource
 ## Tier 1..5 3D models (ADR-0047), index 0..4; they stand in the town's scenery and
 ## stand in for the art above. Empty = this building shows its flat art.
 @export_file("*.glb") var tier_model_paths: Array[String] = []
+## Takes of this building at work, heard over the town now and then (TownSounds); empty = silent.
+@export var work_sounds: Array[AudioStream] = []
+## Also heard while the workshops are shut (TownTimeResource.workshops_open).
+@export var works_at_night: bool = false
 ## Loaded-texture cache, filled on demand by get_tier_texture(). A texture
 ## assigned here directly (tests) wins over the path.
 var tier_textures: Array[Texture2D] = [null, null, null, null, null]

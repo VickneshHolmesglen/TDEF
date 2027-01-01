@@ -1,6 +1,9 @@
 class_name ProjectileVisual
 extends Node2D
 
+## The shot arrived at `at` on the map (not when its target died on the way).
+signal landed(at: Vector2)
+
 ## Purely cosmetic flight-path visual for `tower_attacked` events (visual-only
 ## first pass per design/gdd/tower.md's "Projectile Types" section). Damage
 ## still resolves the way it always has via damage_status.gd's one-frame
@@ -147,6 +150,9 @@ var _heading: Vector2 = Vector2.RIGHT  ## current travel direction, for the arro
 var _dissipated: bool = false  ## HOMING target died mid-flight: fade out, no impact burst
 var _path: StringName = &""    ## TowerSpecialization path of the firing tower ("" = none)
 var _look: Dictionary = {}     ## PATH_LOOKS entry for _path (empty = the plain style look)
+## Where on the map the shot started from: the foot of its tower. Its shadow runs
+## from here to the target (ShotMarks sets it); the shot itself leaves the crown.
+var ground_from: Vector2 = Vector2.ZERO
 
 @onready var _line: Line2D = $Line2D
 @onready var _trail_particles: CPUParticles2D = $TrailParticles2D
@@ -179,6 +185,7 @@ func configure(archetype: String, projectile_type: String, start_pos: Vector2, t
 	var look: Dictionary = AttackStyle.params(_style)
 	_projectile_type = projectile_type
 	_start_position = start_pos
+	ground_from = start_pos
 	global_position = start_pos
 	_target_entity = target
 	_target_last_known = target.global_position if is_instance_valid(target) else start_pos
@@ -254,6 +261,8 @@ func _process(delta: float) -> void:
 	if _elapsed >= _flight_duration:
 		if not _dissipated:
 			_spawn_impact_burst()
+			landed.emit(_target_entity.global_position if is_beam() and is_instance_valid(_target_entity)
+					else _target_last_known)
 		if _projectile_type == "BALLISTIC" and _aoe_radius > 0.0:
 			_spawn_aoe_ring()
 		if _is_armored:
@@ -308,6 +317,52 @@ func _draw() -> void:
 			batch.circle(Vector2.ZERO, size, SHOT_COLOR)
 			batch.circle(Vector2(-size, -size) * 0.35, size * 0.35, SHOT_SHINE_COLOR)
 	batch.flush(self)
+
+
+## The point on the map right under the shot.
+func ground_point() -> Vector2:
+	var t: float = clampf(_elapsed / _flight_duration, 0.0, 1.0)
+	var under: Vector2 = ground_from.lerp(_target_last_known, t)
+	if _projectile_type == "HOMING":
+		var way: Vector2 = _target_last_known - _start_position
+		under += way.orthogonal().normalized() * sin(t * PI) * HOMING_ARC_HEIGHT
+	return under
+
+
+## Which way the shot moves over the map.
+func ground_direction() -> Vector2:
+	return (_target_last_known - ground_from).normalized()
+
+
+## True for a BEAM: it connects at once and has no head that flies.
+func is_beam() -> bool:
+	return _projectile_type == "BEAM"
+
+
+## True when the shot hits a flyer, too high up to touch the ground.
+func hits_in_the_air() -> bool:
+	return is_instance_valid(_target_entity) and _target_entity is MonsterEntity \
+			and not (_target_entity as MonsterEntity).has_feet_on_ground()
+
+
+## Radius of the burst where the shot lands (world px).
+func impact_size() -> float:
+	return AttackStyle.params(_style)["impact"] as float * (_look.get("burst", 1.0) as float)
+
+
+## AttackStyle look of the shot.
+func get_style() -> StringName:
+	return _style
+
+
+## Element of the shot, "" for none.
+func get_element() -> String:
+	return _element
+
+
+## Colour of the shot's element or archetype.
+func get_color() -> Color:
+	return _color
 
 
 ## On-screen head size: the style's AttackStyle "head" times the path look's

@@ -43,6 +43,11 @@ func get_model_3d() -> UnitModel3D:
 	return _model
 
 
+## Where its feet are, or Vector2.INF while it flies or none is shown.
+func get_walking_position() -> Vector2:
+	return Vector2.INF if _model == null or _companion.get_ability().flies else _companion.get_position()
+
+
 func _rebuild_model() -> void:
 	_free_model()
 	var ability: CompanionAbilityResource = _companion.get_ability() if _companion != null else null

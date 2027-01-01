@@ -1,7 +1,11 @@
-[gd_resource type="Resource" script_class="TownDayResource" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="TownDayResource" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://src/core/sanctuary/town_day_resource.gd" id="1"]
 [ext_resource type="Script" path="res://src/core/sanctuary/town_time_resource.gd" id="2"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambient/town_day.ogg" id="snd_day"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambient/town_evening.ogg" id="snd_evening"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambient/town_night.ogg" id="snd_night"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambient/town_morning.ogg" id="snd_morning"]
 
 [sub_resource type="Resource" id="day"]
 script = ExtResource("2")
@@ -9,6 +13,7 @@ id = &"day"
 name_key = "TOWN_TIME_DAY"
 sun_color = Color(1, 0.9, 0.74, 1)
 sun_energy = 1.1
+ambience = ExtResource("snd_day")
 
 [sub_resource type="Resource" id="evening"]
 script = ExtResource("2")
@@ -25,6 +30,7 @@ sky_color = Color(1, 0.68, 0.5, 1)
 lamps = 0.35
 window_glow = 1.0
 folk_tint = Color(0.4, 0.14, 0.12, 0.38)
+ambience = ExtResource("snd_evening")
 
 [sub_resource type="Resource" id="night"]
 script = ExtResource("2")
@@ -43,6 +49,8 @@ window_glow = 1.35
 fireflies = 1.0
 folk_out = 0.5
 folk_tint = Color(0.03, 0.05, 0.17, 0.86)
+ambience = ExtResource("snd_night")
+workshops_open = false
 
 [sub_resource type="Resource" id="morning"]
 script = ExtResource("2")
@@ -59,6 +67,7 @@ sky_color = Color(0.95, 0.85, 0.85, 1)
 window_glow = 0.8
 mist = 1.0
 folk_out = 0.8
+ambience = ExtResource("snd_morning")
 
 [resource]
 script = ExtResource("1")

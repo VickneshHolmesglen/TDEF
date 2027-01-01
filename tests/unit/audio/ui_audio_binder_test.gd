@@ -103,6 +103,20 @@ func test_disabled_left_press_denies_once() -> void:
 	assert_array(played).is_equal([&"ui_denied"])
 
 
+func test_disabled_accept_key_denies_once_and_ignores_repeats() -> void:
+	_make_binder()
+	var b: Button = auto_free(_button())
+	add_child(b)
+	b.disabled = true
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.pressed = true
+	_binder._on_gui_input(key, b)
+	key.echo = true
+	_binder._on_gui_input(key, b)
+	assert_array(played).is_equal([&"ui_denied"])
+
+
 func test_enabled_no_denial() -> void:
 	_make_binder()
 	var b: Button = auto_free(_button())
@@ -239,3 +253,107 @@ func test_accept_dialog_buttons_existing_before_setup_are_hooked() -> void:
 	dialog.get_ok_button().pressed.emit()
 	dialog.get_cancel_button().pressed.emit()
 	assert_array(played).is_equal([&"ui_cancel"])
+
+
+# -- hover tick ----------------------------------------------------------------------------------
+
+func _pair() -> Array[Button]:
+	var pair: Array[Button] = [auto_free(_button()), auto_free(_button())]
+	for b: Button in pair:
+		add_child(b)
+	return pair
+
+
+## What a real window sends as the pointer moves onto a button: the entry, then the motion.
+func _move_onto(button: Button) -> void:
+	button.mouse_entered.emit()
+	_move_over(button)
+
+
+func _move_over(button: Button, relative: Vector2 = Vector2(5.0, 0.0)) -> void:
+	var e: InputEventMouseMotion = InputEventMouseMotion.new()
+	e.relative = relative
+	button.gui_input.emit(e)
+
+
+func _key(keycode: Key) -> InputEventKey:
+	var e: InputEventKey = InputEventKey.new()
+	e.keycode = keycode
+	e.pressed = true
+	return e
+
+
+func _forget_last_cue() -> void:
+	_binder._last_cue_msec = Time.get_ticks_msec() - UiAudioBinder.HOVER_MIN_GAP_MSEC
+
+
+func test_pointer_moving_onto_a_button_ticks_once() -> void:
+	_make_binder()
+	var pair: Array[Button] = _pair()
+	_move_onto(pair[0])
+	assert_array(played).is_equal([&"ui_hover"])
+	_forget_last_cue()
+	_move_over(pair[0])
+	assert_array(played).is_equal([&"ui_hover"])
+	_move_onto(pair[1])
+	assert_array(played).is_equal([&"ui_hover", &"ui_hover"])
+
+
+func test_fast_sweep_and_click_leave_no_extra_ticks() -> void:
+	_make_binder()
+	var pair: Array[Button] = _pair()
+	_move_onto(pair[0])
+	_move_onto(pair[1])
+	assert_array(played).is_equal([&"ui_hover"])
+	pair[1].pressed.emit()
+	_move_onto(pair[0])
+	assert_array(played).is_equal([&"ui_hover", &"ui_click"])
+
+
+func test_button_arriving_under_a_resting_pointer_is_silent() -> void:
+	_make_binder()
+	var pair: Array[Button] = _pair()
+	pair[0].mouse_entered.emit()
+	# process_frame fires just before the frame counter moves on, so wait for two of them.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_move_over(pair[0])
+	assert_array(played).is_empty()
+	pair[1].mouse_entered.emit()
+	_move_over(pair[1], Vector2.ZERO)
+	assert_array(played).is_empty()
+
+
+func test_disabled_button_has_no_hover_tick() -> void:
+	_make_binder()
+	var pair: Array[Button] = _pair()
+	pair[0].disabled = true
+	_move_onto(pair[0])
+	assert_array(played).is_empty()
+
+
+func test_button_with_its_own_press_sound_still_ticks() -> void:
+	_make_binder()
+	var pair: Array[Button] = _pair()
+	pair[0].set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_NONE)
+	_move_onto(pair[0])
+	assert_array(played).is_equal([&"ui_hover"])
+
+
+func test_focus_ticks_when_moved_by_key_but_not_by_code() -> void:
+	_make_binder()
+	var pair: Array[Button] = _pair()
+	pair[0].grab_focus()
+	assert_array(played).is_empty()
+	pair[0].gui_input.emit(_key(KEY_RIGHT))
+	pair[1].grab_focus()
+	assert_array(played).is_equal([&"ui_hover"])
+
+
+func test_focus_moved_from_a_slider_ticks() -> void:
+	# The slider isn't hooked; the key is seen through the tree-wide input pass.
+	_make_binder()
+	var pair: Array[Button] = _pair()
+	_binder._input(_key(KEY_TAB))
+	pair[0].grab_focus()
+	assert_array(played).is_equal([&"ui_hover"])
