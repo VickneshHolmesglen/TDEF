@@ -1626,3 +1626,13 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves and settings match the backup. Driver deleted.
 - Commit: cc2c6597
 - Follow-ups: Found: elite rings, build list marks, projectiles and red prices keep their normal colours, orange on yellow grass stays faint, and the switch is missing from the pause menu; separately, the settings card is a little taller than a 1280x720 window at 150 % size (it already was).
+
+## 2027-01-02 06:10 done — A ring of towers for building with the gamepad
+- Item: Queue, Controls: "Gamepad radial build menu". The only Queue item still open, Hero respawn, is `needs-user`.
+- Change: with a gamepad, A on a spot used to send you to the build list at the side. Now a ring opens around that spot, twelve towers to a page, or the four traps on the road. The stick or D-pad points, LB/RB turn the page. The tower you point at stands in the open middle as a ghost with its reach, and A builds it at once. Files: pad_build_wheel.gd (new), planning_cluster.gd, mission_hud.gd, pad_prompts.gd, mission_scene.gd, strings.csv, the Mission HUD UX spec.
+- Design calls: the old list is kept, on Y. If a tower does not fit on the spot, it stays in hand so you can carry it to a better one. One you can't afford is greyed out and A refuses it. The plate with the name shows the price on that spot, as hills cost more. At a screen edge the ring moves aside and a gold line points to the spot. The tutorial's gamepad text now explains the ring.
+- Proof: import pass run. 6 new test cases, 4 changed. Four affected test folders (272 cases): 0 failures; after one last layout change I re-ran only the gamepad tests (18 cases): 0 failures. Live and muted in a real window on The Gap, with the driver sending gamepad events: pointing, both pages, building, the traps, a spot that does not fit, the list, and 150 % UI scale. Screenshots showed four faults, now fixed: the ring hid the tower's stats, it half covered a spot low on the map, the name plate ignored the hill price, and the tar trap was black on black. No script errors, only known texture-path warnings and the note at exit.
+- Not checked: no physical gamepad was tried. The too-expensive case is covered by a test only. The hill price on the plate was not seen live after the fix.
+- Real saves: the live runs used the test folder; the real saves and settings match the backup. Driver deleted.
+- Commit: 8d5b9593
+- Follow-ups: Found: the ring covers the tutorial card low on the map and the status card at 150 % UI scale; towers keep the list's price order, and pages by role might be quicker to learn; choosing an upgrade branch still goes through the side buttons.
