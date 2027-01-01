@@ -42,6 +42,9 @@ extends CharacterBody2D
 ## hero never blocks or is blocked by monsters, which are Area2D and do not participate in
 ## move_and_slide() collision response regardless of layer/mask).
 
+## The mission's hero, for presentation code that only needs to find it.
+const GROUP_NAME: StringName = &"hero"
+
 ## Formula 1 additive-bonus clamp bounds (ADR-0010): floor -0.75 -> 0.25x multiplier,
 ## cap +3.00 -> 4.0x multiplier.
 const ADDITIVE_BONUS_FLOOR: float = -0.75
@@ -980,6 +983,7 @@ func _count_qualifying_towers() -> int:
 ## mission scene) — the shape is built in code so move_and_slide() collision response
 ## (Rule 27) is real and testable before that scene exists.
 func _ready() -> void:
+	add_to_group(GROUP_NAME)
 	# ADR-0042 unit pass: contact shadow at the hero sprite's feet.
 	var body_sprite: Sprite2D = get_node_or_null(^"Sprite2D") as Sprite2D
 	if body_sprite != null and body_sprite.texture != null:

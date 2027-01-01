@@ -846,6 +846,15 @@ func _on_tower_removed(tower_id: int, _grid_position: Vector2i, _archetype: Stri
 		set_inspected_tower(-1)
 
 
+## The scrolling list of build tiles (the tutorial frames it).
+func get_build_list_view() -> Control:
+	return _build_list.get_parent() as Control
+
+
+func get_ready_button() -> Button:
+	return _ready_button
+
+
 ## The Undo button, for tests and the live check.
 func get_undo_button() -> Button:
 	return _undo_button

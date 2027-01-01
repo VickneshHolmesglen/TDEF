@@ -170,6 +170,8 @@ MAIN_MENU_GRAPHICS_MEDIUM,Medium
 MAIN_MENU_GRAPHICS_HIGH,High
 MAIN_MENU_REDUCE_MOTION,Reduce Motion
 MAIN_MENU_REDUCE_MOTION_HINT,"Turns off screen shake, flashes and decorative movement"
+MAIN_MENU_TIPS,Tips
+MAIN_MENU_TIPS_HINT,"Short tips during missions, each shown once. Turn off and on again to start them over."
 MAIN_MENU_BACK,Back
 MAIN_MENU_LOAD_GAME,Load Game
 MAIN_MENU_YES,Yes
@@ -530,13 +532,45 @@ HUD_TIMER_HELD,%.0fs (held)
 HUD_GAME_SPEED,Speed %dx
 HUD_GAME_SPEED_TOOLTIP,Change game speed (F)
 HINT_BUILD_TITLE,Build your defense
-HINT_BUILD_BODY,"Pick a tower on the left (or press F1 to F9), then click an open tile beside the path to build it. Towers cost gold."
+HINT_BUILD_BODY,"Pick a tower from the list on the left, with the mouse or {CONTROLS_BUILD_KEYS}. Each one shows its price in gold."
+HINT_BUILD_BODY_PAD,"Press A to open the build cursor, move it to an open tile beside the road and press A again. Then pick a tower from the list."
+HINT_PLACE_TITLE,Put it beside the road
+HINT_PLACE_BODY,"Click the marked spot: it sees the most road. Any open ground will do, and {CONTROLS_UNDO} takes a tower back at full price."
+HINT_PLACE_BODY_PAD,"Move to the marked spot, which sees the most road, and press A. Any open ground will do, and {CONTROLS_UNDO} takes a tower back at full price."
 HINT_READY_TITLE,Call the first wave
-HINT_READY_BODY,"Build more if you can afford it. When you're set, press Space or Ready. Press F any time to speed up."
+HINT_READY_BODY,"Build more while you can afford it. When you're set, press {CONTROLS_START_WAVE} or the Ready button. {CONTROLS_SPEED} changes the speed at any time."
 HINT_HERO_TITLE,Your hero fights too
-HINT_HERO_BODY,Move with WASD or the arrow keys. Press 1-4 to cast your skills. Press C or right-click to roll: blows pass through you. Fighting near your towers teaches your hero new skills.
+HINT_HERO_BODY,"Move with {CONTROLS_MOVE}: your hero strikes whatever comes close. Roll with {CONTROLS_ROLL} and blows pass through you. Fighting near your towers teaches new skills to equip at the Sanctuary."
 HINT_INTERMISSION_TITLE,Wave cleared
-HINT_INTERMISSION_BODY,"Between waves you can build, sell and repair. The Next Wave card on the right shows what's coming."
+HINT_INTERMISSION_BODY,"Between waves you can build, sell and change towers. The Next Wave card on the right shows what's coming."
+TIP_FLYER_TITLE,They fly
+TIP_FLYER_BODY,"Towers that lob their shots can't hit flyers: Archer, Firebolt, Frostbolt. Longshot Sniper, Venom Dart, Storm Turret and Skyhook Ballista can, and so can your hero."
+TIP_STEALTH_TITLE,Something unseen
+TIP_STEALTH_BODY,"Towers can't shoot a hidden monster. Walk your hero up to it and it shows itself, or build a Seer's Lantern near the road."
+TIP_THIEF_TITLE,Thief!
+TIP_THIEF_BODY,It is after your gold. Kill it before it runs back to where it came from and you get everything it took.
+TIP_CAPTAIN_TITLE,A captain
+TIP_CAPTAIN_BODY,"Captains are tougher, bring a power of their own and rally once when they are hurt. They leave a hoard behind."
+TIP_BOSS_TITLE,The boss is here
+TIP_BOSS_BODY,"When its health runs low it plants itself and winds up a blow that wrecks nearby towers. Hit it with everything in those three seconds and the blow never lands."
+TIP_REPAIR_TITLE,Your tower is hurt
+TIP_REPAIR_BODY,"Stand next to it and hold {CONTROLS_REPAIR} to hammer it back into shape. Towers that last the wave are mended for free."
+TIP_GATE_TITLE,One got through
+TIP_GATE_BODY,"Every monster that reaches the gate wears it down, and big ones do far more harm. When the gate falls, the mission is lost."
+TIP_CACHE_TITLE,Supplies
+TIP_CACHE_BODY,"A crate has dropped on the map. Walk your hero over it before it disappears, for gold and some health."
+TIP_OVERCHARGE_TITLE,Push a tower harder
+TIP_OVERCHARGE_BODY,"Overcharge: {CONTROLS_OVERCHARGE} on a tower during a wave. It fires twice as fast for 5 seconds, for a little gold."
+TIP_OVERCHARGE_BODY_PAD,"Overcharge: stand near a tower during a wave and press {CONTROLS_OVERCHARGE}. It fires twice as fast for 5 seconds, for a little gold."
+TIP_ULTIMATE_TITLE,Your Ultimate
+TIP_ULTIMATE_BODY,Four equipped skills give your hero an Ultimate. Press {CONTROLS_ULTIMATE} with monsters close by. It takes a while to charge again.
+TIP_BOON_TITLE,Choose a boon
+TIP_BOON_BODY,"Pick one of the three cards. It helps you until the mission ends, and the same boon can stack."
+TIP_TRAPS_TITLE,Traps go on the road
+TIP_TRAPS_BODY,"The last tiles in the build list are traps. Put them on the road itself, where they strike whatever walks over them."
+TIP_CLOCK_TITLE,Your own pace
+TIP_CLOCK_BODY,"Calling a wave early pays extra gold. Need longer instead? {CONTROLS_HOLD} stops the countdown, and {CONTROLS_AUTO_WAVES} makes waves call themselves."
+TIP_CLOCK_BODY_PAD,"Calling a wave early pays extra gold: press {CONTROLS_START_WAVE}. The Hold button on the status card stops the countdown if you need longer."
 FORGE_NEXT_RECIPES_HEADER,Next recipes
 FORGE_NEXT_RECIPE_NEEDS_TECH,Needs %s (Defense Building)
 FORGE_COST_PROGRESS,%d/%d %s

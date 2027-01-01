@@ -281,6 +281,11 @@ func _process(_delta: float) -> void:
 	layout_panel()
 
 
+## Where the report is on screen; no area while it is closed.
+func get_panel_rect() -> Rect2:
+	return Rect2(_panel.position, _panel.size) if visible else Rect2()
+
+
 ## Places the panel in or beside the right-hand column (see the class doc). Re-run every frame while shown, since the Next Wave card and
 ## the status column can change height.
 func layout_panel() -> void:

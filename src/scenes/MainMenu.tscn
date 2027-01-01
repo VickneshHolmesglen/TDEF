@@ -261,6 +261,15 @@ text = "MAIN_MENU_REDUCE_MOTION"
 layout_mode = 2
 tooltip_text = "MAIN_MENU_REDUCE_MOTION_HINT"
 
+[node name="TipsLabel" type="Label" parent="SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "MAIN_MENU_TIPS"
+
+[node name="TipsCheck" type="CheckButton" parent="SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow"]
+layout_mode = 2
+tooltip_text = "MAIN_MENU_TIPS_HINT"
+
 [node name="GraphicsRow" type="HBoxContainer" parent="SettingsPanel/SettingsContent/DisplaySettings"]
 layout_mode = 2
 theme_override_constants/separation = 16

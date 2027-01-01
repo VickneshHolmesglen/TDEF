@@ -535,6 +535,20 @@ func test_reduce_motion_switch_applies_stills_the_menu_and_persists() -> void:
 	assert_object(backdrop.get_node_or_null("Fireflies")).is_not_null()
 
 
+func test_tips_switch_persists_and_starts_the_tips_over_when_switched_on() -> void:
+	var check: CheckButton = _menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/TipsCheck")
+	assert_bool(check.button_pressed).is_true()
+	FirstMissionHints.mark_completed()
+
+	check.button_pressed = false
+	assert_bool(CoachCard.are_tips_enabled()).is_false()
+	assert_bool(FirstMissionHints.is_completed()).is_true()
+
+	check.button_pressed = true
+	assert_bool(CoachCard.are_tips_enabled()).is_true()
+	assert_bool(FirstMissionHints.is_completed()).is_false()
+
+
 func test_dragging_the_ui_scale_slider_scales_content_groups_and_persists() -> void:
 	_menu.get_node("Buttons/SettingsButton").pressed.emit()
 
@@ -643,6 +657,7 @@ func test_tab_presses_while_settings_open_stay_within_the_panel() -> void:
 		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/GraphicsRow/OptionButton"),
 		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/UiScaleRow/Slider"),
 		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/ReduceMotionCheck"),
+		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/TipsCheck"),
 		_menu.get_node("SettingsPanel/SettingsContent/BackButton"),
 	]
 

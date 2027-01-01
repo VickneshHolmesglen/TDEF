@@ -179,7 +179,7 @@ Controls, comfort and accessibility
 - [x] Game speed 1x / 2x / 3x. Already built (`GameSpeed`, the HUD's speed button, F); confirmed 2027-01-02 in a live mission by clicking the button through 2x, 3x and back to 1x.
 - [x] Build while paused; auto-start next wave toggle. Done 2027-01-02. Design note (GDD wave-manager.md Rules 12b, 12c): building was never open during a wave, so "paused" means the building countdown: H or Hold stops it, everything else goes on, and holding earns no extra call-early gold. N or Auto lets waves call themselves 5 s after the last one, with the usual call-early gold and a 3 s countdown; it waits for an open boon choice or a hold, and wave 1 keeps its full time.
 - [x] Hotkeys for towers and skills, shown on their buttons. Done 2027-01-01: F1 to F9 for the first nine build tiles (1-4 stay the skills).
-- [ ] First-mission tutorial with contextual tips.
+- [x] First-mission tutorial with contextual tips. Done 2027-01-02: the old four-step hint card now has five steps and a gold frame that points at the build list, a suggested spot on the map, Ready, the hero and the Next Wave card; 13 one-time tips come up the first time something happens (`FirstMissionHints`, `ContextTips`, `CoachSpotlight`, GDD mission-hud.md Rules 31 to 33). Tips can be switched off or restarted in the settings.
 - [ ] Colourblind-friendly option for status and range colours.
 - [ ] Gamepad radial build menu.
 
@@ -200,6 +200,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Tutorial follow-ups: players who already finished missions also see each new tip once (Settings, Tips turns them off); seen tips can only be read again by restarting them all; the Tips switch is on the main menu only, not the pause menu; the Sanctuary rooms have no tips; cancelling a picked tower with the gamepad's B leaves the card on "Put it beside the road" (found 2027-01-02).
 - [ ] Wave clock follow-ups: Hold and Auto have no gamepad button of their own (every pad button is taken); Auto is remembered until the game closes, not saved; the pause menu stays a full stop with no building behind it (found 2027-01-02).
 - [ ] Gate alarm follow-ups: nobody has listened to it yet (taste, level, and whether the heartbeat tires when a gate stays weak for several waves; `GateTension.FIRST_TENSION` and `DREAD_BELOW_MUSIC_DB` set that) (found 2027-01-02).
 - [ ] Town sound follow-ups: nobody has listened to them yet (taste, level, whether the hammering tires; `WORK_GAIN_DB` and the waits in `TownSounds` set that); the merchant and the villagers up close are silent; the number of creatures in the Menagerie does not change how often it is heard; the sounds stop at once when a mission is launched instead of fading (found 2026-12-30).
@@ -297,7 +298,7 @@ Controls, comfort and accessibility
 
 - The dashed path-preview arrows draw over trap plates on the lane (all three traps): draw the traps above the path overlay, or fade the arrows under a trap.
 - War Drum and Seer's Lantern use the same 3D model as the Rally Banner (their foundation ids contain "rally", so they resolve to the "stump" family). Give each its own crown (drum, lantern) so the three Support towers are told apart at a glance.
-- Overcharge has no in-game hint: nothing tells the player that clicking a tower mid-wave overcharges it. Add a line to the tower card between waves (e.g. "During a wave: click to Overcharge (4g)") or a first-wave tip.
+- Overcharge has no in-game hint. Done 2027-01-02: a one-time tip in wave 2.
 
 - tests/unit/visual_presentation/damage_number_pop_test.gd `test_number_overshoots_then_settles_then_frees_itself` failed once when run with several folders together (2026-12-10) and passed twice alone: a timing flake under load. Loosen its timing margins.
 

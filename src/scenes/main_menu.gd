@@ -193,6 +193,7 @@ var _selected_resolution_index: int = 0
 var _graphics_option: OptionButton
 var _ui_scale_slider: HSlider
 var _reduce_motion_check: CheckButton
+var _tips_check: CheckButton
 var _ambience: MainMenuAmbience
 var _ui_scale_value_label: Label
 
@@ -229,6 +230,7 @@ func _ready() -> void:
 	_ui_scale_slider = $SettingsPanel/SettingsContent/DisplaySettings/UiScaleRow/Slider
 	_ui_scale_value_label = $SettingsPanel/SettingsContent/DisplaySettings/UiScaleRow/ValueLabel
 	_reduce_motion_check = $SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/ReduceMotionCheck
+	_tips_check = $SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/TipsCheck
 	_slot_buttons = [
 		$LoadGamePanel/LoadGameContent/Slots/Slot0Button,
 		$LoadGamePanel/LoadGameContent/Slots/Slot1Button,
@@ -300,6 +302,7 @@ func _ready() -> void:
 	_build_focus_ring(_graphics_option)
 	_build_focus_ring(_ui_scale_slider)
 	_build_focus_ring(_reduce_motion_check)
+	_build_focus_ring(_tips_check)
 	for slot_button: Button in _slot_buttons:
 		_build_focus_ring(slot_button)
 
@@ -662,6 +665,8 @@ func _setup_display_settings() -> void:
 	_graphics_option.item_selected.connect(_on_graphics_selected)
 	_ui_scale_slider.value_changed.connect(_on_ui_scale_changed)
 	_reduce_motion_check.toggled.connect(_on_reduce_motion_toggled)
+	_tips_check.button_pressed = CoachCard.are_tips_enabled()
+	_tips_check.toggled.connect(CoachCard.set_tips_enabled)
 
 
 ## Fullscreen always uses the native desktop resolution — `resolution_index`

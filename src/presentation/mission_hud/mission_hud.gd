@@ -42,6 +42,8 @@ const BANNER_DURATION_SECONDS: float = 3.0  ## Rule 13's fixed auto-dismiss dura
 ## Multi-entrance warning (2026-11-04): longer than Rule 13's 3 s because it is
 ## the one thing a player must read before placing towers on a two-spawn map.
 const ENTRANCES_BANNER_SECONDS: float = 6.0
+## The hero's figure around its feet, world px (the tutorial frames it).
+const HERO_FRAME: Rect2 = Rect2(-32.0, -72.0, 64.0, 90.0)
 
 @onready var _planning_cluster_host: Node = $PlanningClusterHost
 ## Story 008 (ADR-0011): instanced exactly once at this root, shared by every
@@ -398,8 +400,7 @@ func _ready() -> void:
 	add_child(_pad_prompts)
 	# Boons taken so far, as chips in the same spot while no offer is open.
 	add_child(ActiveBoonsStrip.new())
-	# First-mission coaching card; self-subscribing, shows once per install.
-	add_child(FirstMissionHints.new())
+	_add_coaching(wave_report)
 	# The blueprint a boss gives up when first beaten; self-subscribing.
 	add_child(BlueprintReveal.new())
 	for child: Node in get_children():
@@ -1445,6 +1446,42 @@ func _on_wave_started(wave_number: int, total_waves: int, _wave_difficulty: floa
 
 ## AC-63 (PC-4, timer half). Just the seconds: the phase name sits directly
 ## above it in PhaseLabel (2026-10-11 layout pass).
+
+## First-mission coaching and one-time tips; self-subscribing, see CoachCard.
+func _add_coaching(wave_report: WaveReport) -> void:
+	var hints := FirstMissionHints.new()
+	hints.target_source = _hint_target
+	var tips := ContextTips.new()
+	tips.hints = hints
+	for card: CoachCard in [hints, tips]:
+		card.stay_above = [_boon_panel, _pad_prompts]
+		card.side_source = func() -> Array[Rect2]:
+			var sides: Array[Rect2] = [wave_report.get_panel_rect()]
+			if _planning_cluster != null and _planning_cluster.get_spec_buttons()[0].is_visible_in_tree():
+				sides.append(_planning_cluster.get_spec_buttons()[0].get_global_rect())
+			return sides
+		add_child(card)
+
+
+## The screen rect the first-mission hint for `step` talks about, without area for none.
+func _hint_target(step: FirstMissionHints.Step) -> Rect2:
+	if step == FirstMissionHints.Step.HERO:
+		var hero: Hero = get_tree().get_first_node_in_group(Hero.GROUP_NAME) as Hero
+		if hero == null:
+			return Rect2()
+		return get_viewport().get_canvas_transform() * Rect2(hero.global_position + HERO_FRAME.position, HERO_FRAME.size)
+	var control: Control = null
+	if _planning_cluster != null:
+		match step:
+			FirstMissionHints.Step.BUILD:
+				control = _planning_cluster.get_build_list_view()
+			FirstMissionHints.Step.READY:
+				control = _planning_cluster.get_ready_button()
+			FirstMissionHints.Step.INTERMISSION:
+				control = get_tree().get_first_node_in_group(PlanningCluster.NEXT_WAVE_CARD_GROUP) as Control
+	return control.get_global_rect() if control != null and control.is_visible_in_tree() else Rect2()
+
+
 ## PRE_WAVE keeps the "Wave in" wording that _on_wave_countdown_warning() opens with;
 ## the first tick used to overwrite it after under a second.
 func _on_phase_timer_tick(phase: String, seconds_remaining: float) -> void:
