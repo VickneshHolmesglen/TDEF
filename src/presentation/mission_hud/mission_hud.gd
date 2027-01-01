@@ -333,6 +333,7 @@ func _ready() -> void:
 	GEventBus.gate_reached.connect(_on_gate_reached)
 	GEventBus.gate_marked.connect(_on_gate_marked)
 	GEventBus.mission_objective_changed.connect(_on_mission_objective_changed)
+	GEventBus.wave_dare_changed.connect(_on_wave_dare_changed)
 	GEventBus.bounty_completed.connect(_on_bounty_completed)
 	GEventBus.achievement_medal_won.connect(_on_achievement_medal_won)
 	GEventBus.tower_skin_earned.connect(_on_tower_skin_earned)
@@ -398,6 +399,7 @@ func _ready() -> void:
 	_pad_prompts = PadPrompts.new()
 	_pad_prompts.boon_panel = _boon_panel
 	add_child(_pad_prompts)
+	add_child(DareCard.new())  # self-subscribing
 	# Boons taken so far, as chips in the same spot while no offer is open.
 	add_child(ActiveBoonsStrip.new())
 	_add_coaching(wave_report)
@@ -457,6 +459,7 @@ func _exit_tree() -> void:
 	GEventBus.gate_reached.disconnect(_on_gate_reached)
 	GEventBus.gate_marked.disconnect(_on_gate_marked)
 	GEventBus.mission_objective_changed.disconnect(_on_mission_objective_changed)
+	GEventBus.wave_dare_changed.disconnect(_on_wave_dare_changed)
 	GEventBus.bounty_completed.disconnect(_on_bounty_completed)
 	GEventBus.achievement_medal_won.disconnect(_on_achievement_medal_won)
 	GEventBus.tower_skin_earned.disconnect(_on_tower_skin_earned)
@@ -1635,6 +1638,9 @@ func _build_right_column() -> void:
 	var objective_line := ObjectiveLine.new()  # self-subscribing
 	chrome.add_child(objective_line)
 	chrome.move_child(objective_line, gate_lines.get_index() + 1)
+	var dare_line := DareLine.new()  # self-subscribing
+	chrome.add_child(dare_line)
+	chrome.move_child(dare_line, objective_line.get_index() + 1)
 
 	# A thin divider between the "where are we" block and the hero/economy block.
 	var divider := ColorRect.new()
@@ -2005,6 +2011,13 @@ func _on_mission_objective_changed(_kind: StringName, _progress: int, _target: i
 		_show_toast(tr("HUD_TOAST_OBJECTIVE_MET"))
 	elif status == MissionObjectives.Status.FAILED:
 		_show_toast(tr("HUD_TOAST_OBJECTIVE_FAILED"))
+
+
+func _on_wave_dare_changed(_dare_id: StringName, state: WaveDares.State) -> void:
+	if state == WaveDares.State.WON:
+		_show_toast(tr("HUD_TOAST_DARE_WON"))
+	elif state == WaveDares.State.LOST:
+		_show_toast(tr("HUD_TOAST_DARE_LOST"))
 
 
 ## Bounty board: one of the open bounties was finished here.

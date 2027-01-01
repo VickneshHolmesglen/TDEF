@@ -55,6 +55,10 @@ var _twist_ids: Array[StringName] = []
 var _twist_totals: Dictionary[StringName, float] = {}
 ## Offers waiting, the open one included.
 var _pending: int = 0
+## How many of them are prizes of a won dare (Rare or better); they open last.
+var _prizes: int = 0
+## The open offer is such a prize.
+var _offer_is_prize: bool = false
 var _total_waves: int = 0
 var _rng := RandomNumberGenerator.new()
 
@@ -99,16 +103,21 @@ func reset() -> void:
 	_offer_rarity.clear()
 	_rerolls_left = FREE_REROLLS
 	_pending = 0
+	_prizes = 0
+	_offer_is_prize = false
 	_total_waves = 0
 	_apply_hero_boons()
 	_emit_offer()
 
 
 ## Queues one offer, as after a cleared wave. Opens it if none is open.
-func queue_offer() -> void:
+## A [param prize] (WaveDares) holds only Rare and Epic boons.
+func queue_offer(prize: bool = false) -> void:
 	_pending += 1
+	if prize:
+		_prizes += 1
 	if _offer.is_empty():
-		_roll_offer()
+		_open_next_offer()
 	_emit_offer()
 
 
@@ -120,6 +129,11 @@ func get_offer() -> Array[StringName]:
 ## Rarities of the open offer's cards, matching get_offer() (a copy).
 func get_offer_rarities() -> Array[int]:
 	return _offer_rarity.duplicate()
+
+
+## True while the open offer is the prize of a won dare.
+func is_prize_offer() -> bool:
+	return _offer_is_prize and not _offer.is_empty()
 
 
 ## Free rerolls left this mission.
@@ -181,6 +195,8 @@ func pick(index: int) -> bool:
 	var rarity: int = _offer_rarity[index]
 	grant(boon_id, rarity)
 	_pending -= 1
+	if _offer_is_prize:
+		_prizes -= 1
 	_offer.clear()
 	_offer_rarity.clear()
 	if BoonCatalog.effect(boon_id) == &"gold_now":
@@ -188,7 +204,7 @@ func pick(index: int) -> bool:
 	_apply_hero_boons()
 	GEventBus.boon_picked.emit(boon_id, _stacks[boon_id])
 	if _pending > 0:
-		_roll_offer()
+		_open_next_offer()
 	_emit_offer()
 	return true
 
@@ -244,21 +260,33 @@ func _total(effect_id: StringName) -> float:
 	return sum
 
 
+func _open_next_offer() -> void:
+	_offer_is_prize = _prizes >= _pending
+	_roll_offer()
+
+
 ## Rolls OFFER_SIZE distinct boons that aren't at their cap. Fewer remain
-## near the end of a long mission; with none left the queue is dropped.
+## near the end of a long mission; with none left the queue is dropped. A prize
+## leaves out the boons that only come as Common, unless nothing else remains.
 func _roll_offer() -> void:
 	var pool: Array[StringName] = []
 	for boon_id: StringName in BoonCatalog.ids():
 		if get_stacks(boon_id) < BoonCatalog.max_stacks(boon_id):
 			pool.append(boon_id)
+	if _offer_is_prize:
+		var finer: Array[StringName] = pool.filter(func(id: StringName) -> bool: return not BoonCatalog.effect(id) in BoonCatalog.FIXED_EFFECTS)
+		if not finer.is_empty():
+			pool = finer
 	_offer.clear()
 	_offer_rarity.clear()
 	while _offer.size() < OFFER_SIZE and not pool.is_empty():
 		var boon_id: StringName = pool.pop_at(_rng.randi_range(0, pool.size() - 1))
 		_offer.append(boon_id)
-		_offer_rarity.append(BoonCatalog.roll_rarity(boon_id, _rng))
+		_offer_rarity.append(BoonCatalog.roll_rarity(
+				boon_id, _rng, BoonCatalog.RARE if _offer_is_prize else BoonCatalog.COMMON))
 	if _offer.is_empty():
 		_pending = 0
+		_prizes = 0
 
 
 ## Folds the hero boons into one Hero effect modifier (cleared when none).
@@ -307,6 +335,7 @@ func _on_mission_phase_changed(_previous_phase: String, new_phase: String, _time
 		_offer.clear()
 		_offer_rarity.clear()
 		_pending = 0
+		_prizes = 0
 		_emit_offer()
 
 

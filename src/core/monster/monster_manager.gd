@@ -149,7 +149,8 @@ var _current_wave_index: int = -1
 ## wave; kept so summons and ambushers grow with it too.
 var _wave_hp_mult: float = 1.0
 ## Run rules (RunTwists) of this launch: the daily's twists or the map's Hard
-## and Nightmare rules. All neutral on Normal.
+## and Nightmare rules, plus a dare's rule for its wave. All neutral on Normal.
+var _launch_modifiers: PackedStringArray = []
 var _twist_hp_mult: float = 1.0
 var _twist_speed_mult: float = 1.0
 var _twist_regen: float = 0.0
@@ -288,6 +289,7 @@ func _ready() -> void:
 	GEventBus.monster_spawn_requested.connect(_on_monster_spawn_requested)
 	GEventBus.wave_started.connect(_on_wave_started)
 	GEventBus.wave_completed.connect(_on_wave_completed)
+	GEventBus.wave_dare_changed.connect(_on_wave_dare_changed)
 	GEventBus.mission_modifier_applied.connect(_on_mission_modifier_applied)
 	GEventBus.path_invalidated.connect(_on_path_invalidated)
 	GEventBus.lane_switched.connect(_on_lane_switched)
@@ -304,6 +306,7 @@ func _exit_tree() -> void:
 	GEventBus.monster_spawn_requested.disconnect(_on_monster_spawn_requested)
 	GEventBus.wave_started.disconnect(_on_wave_started)
 	GEventBus.wave_completed.disconnect(_on_wave_completed)
+	GEventBus.wave_dare_changed.disconnect(_on_wave_dare_changed)
 	GEventBus.mission_modifier_applied.disconnect(_on_mission_modifier_applied)
 	GEventBus.path_invalidated.disconnect(_on_path_invalidated)
 	GEventBus.lane_switched.disconnect(_on_lane_switched)
@@ -2684,6 +2687,19 @@ func _release_entity(entity: MonsterEntity) -> void:
 func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, _difficulty_tier: int) -> void:
 	_is_wave_active = false
 	_wave_hp_mult = 1.0
+	_launch_modifiers = modifiers
+	_apply_run_rules(modifiers)
+	_pending_absorbed.clear()
+	_pending_damage.clear()
+	_pending_deaths.clear()
+	_pending_splits.clear()
+	_corpses.clear()
+	clear_all_entities()
+	_close_portals(true)
+
+
+## Reads every monster rule (RunTwists) among `modifiers`.
+func _apply_run_rules(modifiers: PackedStringArray) -> void:
 	var twists: RunTwists = RunTwists.load_default()
 	_twist_hp_mult = 1.0 + twists.total(modifiers, &"monster_hp")
 	_twist_speed_mult = 1.0 + twists.total(modifiers, &"monster_speed")
@@ -2696,13 +2712,14 @@ func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, _di
 	_rule_ward_chance = twists.total(modifiers, &"monster_ward_chance")
 	_rule_bond_heal = twists.total(modifiers, &"monster_bond_heal")
 	_rule_bond_cells = twists.total(modifiers, &"monster_bond_cells")
-	_pending_absorbed.clear()
-	_pending_damage.clear()
-	_pending_deaths.clear()
-	_pending_splits.clear()
-	_corpses.clear()
-	clear_all_entities()
-	_close_portals(true)
+
+
+## An accepted dare (WaveDares) adds its rule to the launch's until its wave is over.
+func _on_wave_dare_changed(dare_id: StringName, state: WaveDares.State) -> void:
+	var modifiers: PackedStringArray = _launch_modifiers.duplicate()
+	if WaveDares.is_rule_on(state):
+		modifiers.append(String(dare_id))
+	_apply_run_rules(modifiers)
 
 
 ## Opens a SpawnPortal on every spawn cell (creating them the first time).

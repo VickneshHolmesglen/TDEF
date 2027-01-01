@@ -1,0 +1,60 @@
+# Wave dares (quick spec, 2027-01-02)
+
+Status: slice 1 built. Backlog Roadmap item "Wave dares".
+
+## What
+
+Before every second wave a card beside the boons offers a dare: a rule that toughens
+that one wave. Accept it, let nothing through, and a second boon offer follows
+with only Rare and Epic boons.
+
+## Why
+
+Boons are always a gain, and the difficulty is fixed when the mission starts. So
+a player whose defence is holding easily had nothing to do about it, and nothing
+between waves carried a risk. A dare asks "is my defence good enough for this?"
+about one named threat.
+Stepping it up is always the player's choice, and refusing costs nothing.
+
+Sources: Kingdom Rush pays for calling waves early, "better reward for the risk"
+(https://www.gamedeveloper.com/design/kingdom-rush---the-wonderful-campaign-level-design);
+Siege of Centauri's developers on calculated decisions over guesswork
+(https://forums.deadmansdrawgame.com/495008/siege-of-centauri-dev-journal-what-makes-a-good-tower-defense-game),
+which is why the card states the rule's numbers and the prize.
+
+## Rules (slice 1)
+
+- Offered before waves 3, 5, 7, ... but never the last one (its clear ends the
+  mission, so there is no boon to win). In Endless, every odd wave from 3 on.
+- Accept or take it back until the wave starts: the button on the card, J, or RB
+  while the gamepad's build cursor is open.
+- Won when the wave ends and nothing reached the gate, a thief getting away with
+  gold included. One leak loses it at once; the rule stays until the wave ends.
+- The prize waits behind the wave's usual boon offer. Eagle Eye and Bounty only
+  exist as Common, so they are left out of it unless nothing else remains.
+- A dare that repeats what the launch's own rules do (Hard, Nightmare, daily
+  twist) is not offered: the effects add up, and two rush or rise rules together
+  would get out of hand. Health may stack.
+- Each dare comes once before any repeats. Nothing is saved.
+
+| Dare | Rule |
+|---|---|
+| Iron Hides | +50% health |
+| Hard Gallop | +30% speed |
+| Wildblood | 3% health back per second (not bosses) |
+| Second Breath | 40% of ordinary monsters stand up again with 50% health |
+| Rune Shells | 60% of ordinary monsters shrug off the first hit |
+| Death Frenzy | below 50% health, 80% faster (not bosses) |
+
+No dare adds elites, as elites pay more. The one gold effect is War Chest, still
+at most 2 a mission, so the prize can raise it from 40 to 60 or 80 gold a pick.
+
+Owner: `WaveDares` (src/core/mission_events/). Numbers: the `dare` group of
+`assets/data/run_twists/run_twists.tres`. `MonsterManager` applies the rule with
+the run rules' own code.
+
+## Later slices
+
+2. A dared wave looks dared: the portal and the monsters carry the dare's colour.
+3. Stakes: now and then a bigger dare (two rules at once) for an Epic boon.
+4. Dares won count in the Records and one achievement.

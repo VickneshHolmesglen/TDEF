@@ -318,6 +318,11 @@ func _ready() -> void:
 	_gameplay_root.add_child(mission_boons)
 	_tower_system.boons = mission_boons
 	mission_boons.hero = _hero
+	# Wave dares (2027-01-02): after the boons, so a prize waits behind the wave's own offer.
+	var wave_dares := WaveDares.new()
+	wave_dares.name = "WaveDares"
+	wave_dares.boons = mission_boons
+	_gameplay_root.add_child(wave_dares)
 	# Mission events slice 1 (2026-12-08): supply caches the hero walks over.
 	var supply_caches := SupplyCaches.new()
 	supply_caches.name = "SupplyCaches"
@@ -2081,6 +2086,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"hold_countdown"):
 		GEventBus.wave_hold_requested.emit()
 		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.is_action_pressed(&"take_dare"):
+		GEventBus.wave_dare_toggle_requested.emit()
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"auto_waves"):
 		GEventBus.auto_waves_requested.emit()
 		get_viewport().set_input_as_handled()
@@ -2320,6 +2328,7 @@ func _setup_pad_cursor() -> void:
 	_pad_cursor.wave_action_pressed.connect(_on_pad_overcharge)
 	_pad_cursor.undo_pressed.connect(func() -> void: GEventBus.tower_undo_requested.emit())
 	_pad_cursor.ready_pressed.connect(func() -> void: GEventBus.player_ready.emit())
+	_pad_cursor.dare_pressed.connect(func() -> void: GEventBus.wave_dare_toggle_requested.emit())
 
 
 func _is_armed() -> bool:
@@ -2474,6 +2483,9 @@ func _refresh_pad_prompts() -> void:
 		var on_tower: bool = _tower_in_cell(_pad_cursor.get_cell()) != -1
 		prompts = [["A", "HUD_PAD_TOWER" if on_tower else "HUD_PAD_BUILD_HERE"], ["B", "HUD_PAD_DONE"],
 				["X", "HUD_PAD_UNDO"], ["Y", "HUD_PAD_START_WAVE"]]
+		var dares: WaveDares = WaveDares.find(get_tree())
+		if dares != null and dares.get_state() != WaveDares.State.NONE:
+			prompts.append(["RB", "HUD_PAD_DARE"])
 	(_hud as MissionHud).show_pad_prompts(prompts)
 
 
