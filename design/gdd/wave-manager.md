@@ -719,7 +719,7 @@ THEN spawn sequencing begins normally at WAVE_ACTIVE entry with no delay beyond 
 
 **AC-39** — **Requires unit test.** GIVEN Wave Manager in each of WAVE_ACTIVE, INTERMISSION, PRE_WAVE, MISSION_COMPLETE, and DEFEAT (five separate test cases), WHEN `run_modifier_selected` is injected via EventBus, THEN no state changes occur and no events are emitted.
 
-**AC-39b** *(added 2026-07-17, closes OQ-2's deferred positive case)* — GIVEN Wave Manager in SCOUT phase, before the first PRE_WAVE begins, WHEN `run_modifier_selected("difficulty_growth_boost", 0.05)` is received from Mission Select, THEN `difficulty_growth_rate` is adjusted per Rule 9's clamp before the first PRE_WAVE begins, and the adjusted value is used by Formula F1 for every subsequent wave in the mission.
+*(As built 2027-01-01: the values are read at `mission_launched`, and the boost is not clamped to 0.25; see `mission-select.md`, "Formulas 1 and 2 as built".)* **AC-39b** *(added 2026-07-17, closes OQ-2's deferred positive case)* — GIVEN Wave Manager in SCOUT phase, before the first PRE_WAVE begins, WHEN `run_modifier_selected("difficulty_growth_boost", 0.05)` is received from Mission Select, THEN `difficulty_growth_rate` is adjusted per Rule 9's clamp before the first PRE_WAVE begins, and the adjusted value is used by Formula F1 for every subsequent wave in the mission.
 
 ---
 

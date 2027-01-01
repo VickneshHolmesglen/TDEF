@@ -146,6 +146,12 @@ var _tarot_wave_config_override_applied: bool = false
 ## not-yet-wired config values (_wave_scripts_count, _wave_composition_by_number).
 @export var difficulty_growth_rate: float = 0.20
 
+## Run modifiers (RunModifiers, mission-select.md Rule 5). The launch names the ones
+## that are on; their values come from run_modifier_source(id) -> float.
+var run_modifier_source: Callable = func(id: StringName) -> float: return GMissionSelect.get_run_modifier_value(id)
+## Added to difficulty_growth_rate (a Tarot card may replace that one, not this).
+var _growth_boost: float = 0.0
+
 ## Story 001 placeholder for the mission's total wave count, feeding
 ## _is_final_wave(). Settable directly by tests, OR set from the real
 ## WaveConfig.wave_scripts.size() in _on_mission_launched() (Story 006).
@@ -349,7 +355,7 @@ func _transition_to(new_phase: Phase) -> void:
 		# is equipped); compute_rune_bonus() is read fresh here rather than
 		# cached at SCOUT entry -- rune discovery only happens at mission end,
 		# so it cannot change mid-mission and a fresh read is always correct.
-		var wave_reward_scalar_natural: float = pow(1.0 + difficulty_growth_rate, float(_wave_index))
+		var wave_reward_scalar_natural: float = pow(1.0 + difficulty_growth_rate + _growth_boost, float(_wave_index))
 		var rune_reward_bonus: float = GTarot.compute_rune_bonus(&"tarot_reward_scalar_mult")
 		_wave_reward_scalar = clamp(
 				wave_reward_scalar_natural * _tarot_reward_multiplier_raw + rune_reward_bonus,
@@ -774,7 +780,8 @@ func _request_spawn(entry: WaveSpawnEntry, spawn_cell: Vector2i) -> void:
 	# The tier the player chose toughens every monster (monster.md, HP formula); an
 	# entry can only ask for more than that.
 	payload.difficulty_tier = maxi(payload.difficulty_tier, _difficulty_tier)
-	payload.hp_mult = _endless_tuning.hp_multiplier(_endless_waves_past(_wave_index))
+	payload.hp_mult = _endless_tuning.hp_multiplier(_endless_waves_past(_wave_index)) \
+			* RunModifiers.hp_multiplier(_growth_boost, _wave_index)
 	GEventBus.monster_spawn_requested.emit(payload)
 
 
@@ -951,8 +958,13 @@ func _on_mission_launched(mission_id: String, modifiers: PackedStringArray, diff
 		push_error("WaveManager: WaveConfig has 0 wave_scripts — mission has no waves. Triggering MISSION_COMPLETE immediately.")
 		_transition_to(Phase.MISSION_COMPLETE)  # AC-19 — bypasses SCOUT entirely
 		return
-	_wave_scripts_count = _wave_config.wave_scripts.size()
 	_validate_wave_time_budgets()  # AC-41 — logs only, never aborts
+	if modifiers.has(RunModifiers.EXTEND_WAVES):
+		_wave_config = RunModifiers.extended(
+				_wave_config, int(run_modifier_source.call(RunModifiers.EXTEND_WAVES)), _endless_tuning)
+	if modifiers.has(RunModifiers.GROWTH_BOOST):
+		_growth_boost = run_modifier_source.call(RunModifiers.GROWTH_BOOST)
+	_wave_scripts_count = _wave_config.wave_scripts.size()
 	# Do NOT duplicate the [0.10, 0.25] bounds check inline here — Story 004
 	# already implemented this exact validation as _validate_difficulty_growth_rate(),
 	# reading the WaveManager-level `difficulty_growth_rate` field (idempotent,
@@ -1007,6 +1019,7 @@ func _reset_all_state() -> void:
 	_tarot_growth_rate_override_applied = false
 	_winning_growth_rate_source_card_id = ""
 	_tarot_wave_config_override_applied = false
+	_growth_boost = 0.0
 	_endless = false
 	_endless_entries.clear()
 

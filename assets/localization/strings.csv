@@ -429,8 +429,9 @@ FORGE_ADD_RUNE_SLOT,"Add rune slot (%d Ascendant Shards, %d gold)"
 FORGE_ADD_RUNE_SLOT_MAXED,Rune slots maxed
 FORGE_ADD_RUNE_SLOT_CONFIRM,Spend %d Ascendant Shards and %d gold to add a rune slot to %s?
 MISSION_SELECT_STEP_OFF,Off
-MISSION_SELECT_STEP_LOW,Low
-MISSION_SELECT_STEP_HIGH,High
+RUN_MODIFIER_EXTEND_WAVES,Extra waves
+RUN_MODIFIER_DIFFICULTY_GROWTH_BOOST,Steeper waves
+RUN_MODIFIER_GROWTH_EFFECT,+%d%% health and rewards per wave
 MISSION_SELECT_MODIFIERS_NONE,no modifiers
 MISSION_SELECT_RECAP,%s  ·  %s  ·  %s
 HUD_PHASE,%s

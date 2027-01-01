@@ -690,7 +690,8 @@ func _refresh_intel(entry: MissionEntry) -> void:
 		_intel_waves_label.text = ""
 		return
 	_intel_waves_label.text = tr("MISSION_SELECT_INTEL_ENDLESS") if mission_select.is_endless_selected() \
-			else tr("MISSION_SELECT_INTEL_WAVES") % entry.base_wave_count
+			else tr("MISSION_SELECT_INTEL_WAVES") % (entry.base_wave_count
+			+ int(mission_select.get_run_modifier_value(RunModifiers.EXTEND_WAVES)))
 	for monster_id: StringName in mission_monster_ids(entry):
 		var resource: MonsterResource = GGameDataRegistry.get_monster_resource(monster_id)
 		if resource == null:
@@ -867,20 +868,22 @@ func _refresh_modifier_button_labels() -> void:
 		var step_index: int = steps.find(current_value)
 		if step_index == -1:
 			step_index = 0
-		button.text = "%s: %s" % [_modifier_display_name(modifier_id), _step_label(step_index)]
+		button.text = "%s: %s" % [_modifier_display_name(modifier_id), _modifier_effect(modifier_id, current_value)]
 
 
-func _step_label(step_index: int) -> String:
-	match step_index:
-		0: return tr("MISSION_SELECT_STEP_OFF")
-		1: return tr("MISSION_SELECT_STEP_LOW")
-		2: return tr("MISSION_SELECT_STEP_HIGH")
-		_: return "?"
+## What a stepper position does, in the player's words.
+func _modifier_effect(modifier_id: StringName, value: float) -> String:
+	if value == 0.0:
+		return tr("MISSION_SELECT_STEP_OFF")
+	if modifier_id == RunModifiers.EXTEND_WAVES:
+		return "+%d" % int(value)
+	return tr("RUN_MODIFIER_GROWTH_EFFECT") % roundi(value * 100.0)
 
 
-## Readable modifier name ("Extend Waves") instead of the raw id.
-static func _modifier_display_name(modifier_id: StringName) -> String:
-	return String(modifier_id).capitalize()
+func _modifier_display_name(modifier_id: StringName) -> String:
+	if modifier_id == RunModifiers.EXTEND_WAVES:
+		return tr("RUN_MODIFIER_EXTEND_WAVES")
+	return tr("RUN_MODIFIER_DIFFICULTY_GROWTH_BOOST")
 
 
 func _on_modifier_pressed(modifier_id: StringName) -> void:
@@ -1052,8 +1055,7 @@ func _build_recap_text() -> String:
 	for modifier_id: StringName in RUN_MODIFIER_STEPS.keys():
 		var value: float = mission_select.get_run_modifier_value(modifier_id)
 		if value != 0.0:
-			var step_index: int = (RUN_MODIFIER_STEPS[modifier_id] as Array).find(value)
-			modifier_parts.append("%s: %s" % [_modifier_display_name(modifier_id), _step_label(step_index) if step_index != -1 else str(value)])
+			modifier_parts.append("%s: %s" % [_modifier_display_name(modifier_id), _modifier_effect(modifier_id, value)])
 	if mission_select.is_endless_selected():
 		modifier_parts.append(tr("MISSION_SELECT_ENDLESS"))
 	if mission_select.is_night_selected():

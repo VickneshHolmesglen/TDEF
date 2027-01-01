@@ -383,3 +383,12 @@ func test_tier_above_normal_says_what_it_adds() -> void:
 	assert_str(rules.text).not_contains("1.35")
 	_screen.call("_on_tier_pressed", 2)
 	assert_str(rules.text).contains(tr("MISSION_SELECT_TIER_EFFECT") % ["1.35", "1.3"])
+
+
+func test_run_modifiers_say_what_they_do() -> void:
+	_screen.call("_on_mission_pressed", MISSION_THE_GAP)
+	_screen.call("_on_modifier_pressed", &"extend_waves")
+	_screen.call("_on_modifier_pressed", &"difficulty_growth_boost")
+	assert_str((_screen.find_child("IntelWaves", true, false) as Label).text).is_equal(tr("MISSION_SELECT_INTEL_WAVES") % 9)
+	assert_str((_screen.find_child("Modifier_difficulty_growth_boost", true, false) as Button).text) \
+			.contains(tr("RUN_MODIFIER_GROWTH_EFFECT") % 3)

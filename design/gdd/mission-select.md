@@ -156,6 +156,16 @@ requested_r = base_r + difficulty_growth_boost_value
 
 ---
 
+### Formulas 1 and 2 as built (2027-01-01)
+
+`RunModifiers` (applied by Wave Manager at launch) differs from the text above in three points, because maps now have 7 to 11 waves and the growth rate alone only raises rewards:
+
+- Extra waves are always honoured in full (no cap at 8). They are inserted before the last wave, built like Endless waves from the map's second half, never with a boss.
+- `difficulty_growth_boost` also toughens monsters: health x `1 + boost * (wave - 1)`, close to what the boost adds to the wave's rewards.
+- The boost is added after the 0.25 limit on `r`, and on top of a Tarot card that replaces `r`. The total reward scalar keeps its 4.768 cap, so late waves gain health but no more reward.
+
+---
+
 ### Formula 3: Best-Time Record Update
 
 ```
