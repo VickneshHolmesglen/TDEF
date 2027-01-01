@@ -209,7 +209,9 @@ func test_slam_effect_draws_cracks_chips_and_dust_then_frees() -> void:
 	fx.setup(Vector2(-40, 0), 7)
 	assert_int(fx.crack_count()).is_equal(SiegeSlamEffect.CRACKS)
 	assert_int(fx.chip_count()).is_equal(SiegeSlamEffect.CHIPS)
-	assert_object(fx.get_node_or_null("SlamDust")).is_not_null()
+	# Drawn dust headless, the painted slam where there is a display (CI).
+	assert_bool(fx.has_node("SlamDust") or fx.get_children().any(
+			func(child: Node) -> bool: return child is EffekseerEmitter2D)).is_true()
 	fx._process(SiegeSlamEffect.LIFETIME + 0.01)
 	assert_bool(fx.is_queued_for_deletion()).is_true()
 

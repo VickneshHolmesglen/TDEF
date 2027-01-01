@@ -363,8 +363,12 @@ func test_the_gap_real_hero_auto_attack_engages_real_spawned_monster_and_reduces
 	assert_int(payload.target_id).is_equal(monster.entity_id)
 
 	# Let the real D&S deferred frame (await get_tree().process_frame) and the
-	# following real MonsterManager._physics_process pass both elapse.
-	await get_tree().create_timer(0.1).timeout
+	# following real MonsterManager._physics_process pass both elapse. Waits for the
+	# result: a slow CI frame can outlast any short timer.
+	for i: int in range(120):
+		if not is_instance_valid(monster) or monster.current_hp < pre_attack_hp:
+			break
+		await get_tree().physics_frame
 
 	if is_instance_valid(monster):
 		assert_float(monster.current_hp).is_less(pre_attack_hp)

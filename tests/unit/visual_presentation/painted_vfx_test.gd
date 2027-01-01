@@ -29,12 +29,15 @@ func test_every_element_and_projectile_style_has_a_painted_impact() -> void:
 		assert_bool(AttackBurstVfx.PAINTED_IMPACTS.has(style)).override_failure_message(str(style)).is_true()
 
 
-func test_play_returns_null_headless_so_callers_draw_their_own_look() -> void:
+## Reduce Motion rather than "headless": CI runs these tests with a display.
+func test_play_returns_null_with_reduce_motion_so_callers_draw_their_own_look() -> void:
 	var host: Node2D = auto_free(Node2D.new())
 	add_child(host)
+	ReduceMotion.set_enabled(true)
 	assert_object(PaintedVfx.play(host, &"Spark", Vector2.ZERO, 20.0)).is_null()
 	assert_object(PaintedVfx.play_element(host, "fire", Vector2.ZERO, 20.0, Color.RED)).is_null()
 	assert_int(host.get_child_count()).is_equal(0)
+	ReduceMotion.set_enabled(false)
 
 
 func test_area_bursts_are_painted_smaller_than_their_reach_and_capped() -> void:

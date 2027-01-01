@@ -41,11 +41,15 @@ func test_spawn_starts_small_centred_and_outlined() -> void:
 func test_number_overshoots_then_settles_then_frees_itself() -> void:
 	var number: Label = DamageNumberPop.spawn(_host, Vector2(200.0, 300.0), 99, true)
 
-	await get_tree().create_timer(DamageNumberPop.POP_IN_DURATION).timeout
-	var peak_seen: float = number.scale.x
+	# The highest scale on the way: one timer could fire just before the peak.
+	var peak_seen: float = 0.0
+	var pop_over: SceneTreeTimer = get_tree().create_timer(DamageNumberPop.POP_IN_DURATION + DamageNumberPop.SETTLE_DURATION)
+	while pop_over.time_left > 0.0:
+		await get_tree().process_frame
+		peak_seen = maxf(peak_seen, number.scale.x)
 	assert_float(peak_seen).is_greater(DamageNumberPop.CRIT_REST_SCALE)
 
-	await get_tree().create_timer(DamageNumberPop.SETTLE_DURATION + 0.1).timeout
+	await get_tree().create_timer(0.1).timeout
 	assert_float(number.scale.x).is_equal_approx(DamageNumberPop.CRIT_REST_SCALE, 0.05)
 	assert_float(number.position.y).is_less(300.0 + DamageNumberPop.SPAWN_OFFSET_Y)
 

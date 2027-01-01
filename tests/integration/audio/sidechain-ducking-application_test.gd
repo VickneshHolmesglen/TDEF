@@ -80,11 +80,9 @@ func test_ui_to_music_and_sfx_trigger_ducks_both_real_buses_relative_to_their_ow
 
 func test_offset_returns_to_baseline_after_full_release() -> void:
 	_audio.cue_dispatcher.voice_limiter.trigger_sidechain(VoiceLimiter.SFX_TO_AMBIENT)
-	# attack(15ms) + release_delay(150ms) + release_time(250ms) ~= 415ms;
-	# 120 frames at 60fps ~= 2000ms, comfortably past full release even
-	# accounting for headless test frame-delta variance.
-	for i in range(120):
-		await get_tree().process_frame
+	# attack(15ms) + release_delay(150ms) + release_time(250ms) ~= 415ms. Waits on time,
+	# not frames: on CI 120 frames pass before the release is over.
+	await get_tree().create_timer(1.0).timeout
 
 	var ambient_index: int = AudioServer.get_bus_index(&"Ambient")
 	assert_float(AudioServer.get_bus_volume_db(ambient_index)).is_equal_approx(0.0, 0.5)
