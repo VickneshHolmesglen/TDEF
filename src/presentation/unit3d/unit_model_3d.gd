@@ -24,6 +24,7 @@ const MODEL_DIR: String = "res://assets/art/units3d/"
 const ATTACHMENT_DIR: String = "res://assets/art/units3d/gear/"
 ## Blender metres -> scenery pixels (a 1.1 m goblin stands ~0.9 cell tall).
 const PX_PER_METRE: float = 52.0
+const EDGE_GLOW_SHADER: Shader = preload("res://src/shaders/dared_body.gdshader")
 ## Per-model size on top of PX_PER_METRE (and the tier scale): small swarm
 ## creatures are modelled at life size, which would draw them at a third of
 ## the 2D sprite they replace; this keeps every monster readable at about the
@@ -342,6 +343,8 @@ var _attachments: Dictionary[StringName, Array] = {}
 ## Attachment id -> the glowing rune marks on it (RuneEngraving) and their count.
 var _rune_shells: Dictionary[StringName, MeshInstance3D] = {}
 var _rune_marks: Dictionary[StringName, int] = {}
+## Painted material -> its glowing twin (set_edge_glow).
+static var _edge_glow_materials: Dictionary[BaseMaterial3D, ShaderMaterial] = {}
 
 
 ## True when a model file exists for this monster id.
@@ -828,6 +831,35 @@ func set_base_tint(color: Color) -> void:
 	_base_overlay.albedo_color = color
 	if _overlay_tween == null or not _overlay_tween.is_valid():
 		_set_overlay(_base_overlay)
+
+
+## Swaps the painted body for one with a burning edge in `color`, for good: the
+## look of a dared wave. No extra pass, and washes and fades still work on top.
+## Example: `model.set_edge_glow(WaveDares.color_of(&"wildblood"))`
+func set_edge_glow(color: Color) -> void:
+	for mesh: GeometryInstance3D in _meshes:
+		var body := mesh as MeshInstance3D
+		if body == null or body.mesh == null:
+			continue
+		for surface: int in body.mesh.get_surface_count():
+			var paint := body.mesh.surface_get_material(surface) as BaseMaterial3D
+			if paint != null and paint.albedo_texture != null:
+				body.set_surface_override_material(surface, _edge_glow_material(paint))
+		body.set_instance_shader_parameter(&"edge_color", color)
+
+
+## One glowing twin per painted material, shared by every monster that wears it.
+static func _edge_glow_material(paint: BaseMaterial3D) -> ShaderMaterial:
+	var glowing: ShaderMaterial = _edge_glow_materials.get(paint)
+	if glowing == null:
+		glowing = ShaderMaterial.new()
+		glowing.shader = EDGE_GLOW_SHADER
+		glowing.set_shader_parameter(&"paint", paint.albedo_texture)
+		glowing.set_shader_parameter(&"paint_tint", paint.albedo_color)
+		glowing.set_shader_parameter(&"vertex_paint", 1.0 if paint.vertex_color_use_as_albedo else 0.0)
+		_edge_glow_materials[paint] = glowing
+	glowing.set_shader_parameter(&"flicker", 0.0 if ReduceMotion.enabled() else 1.0)
+	return glowing
 
 
 func _set_overlay(overlay: Material) -> void:

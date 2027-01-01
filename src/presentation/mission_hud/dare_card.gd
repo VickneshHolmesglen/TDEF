@@ -11,8 +11,6 @@ extends PanelContainer
 const LEFT: float = 160.0
 const BOTTOM: float = 8.0
 const TEXT_WIDTH: float = 142.0
-const COLOR_DARE: Color = Color(1.0, 0.6, 0.42)
-const COLOR_TAKEN: Color = Color(1.0, 0.82, 0.38)
 
 var _body: VBoxContainer
 var _title: Label
@@ -32,7 +30,7 @@ func _ready() -> void:
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_theme_constant_override("separation", 4)
 	add_child(_body)
-	_title = _add_label(MissionHud.BODY_FONT_SIZE, COLOR_DARE)
+	_title = _add_label(MissionHud.BODY_FONT_SIZE, ShellChromeStyle.UI_PARCHMENT)
 	_rule = _add_label(13, ShellChromeStyle.UI_PARCHMENT)
 	_prize = _add_label(13, PlanningCluster.RESIST_WEAK_COLOR)
 	_button = Button.new()
@@ -80,7 +78,7 @@ func _on_wave_dare_changed(dare_id: StringName, state: WaveDares.State) -> void:
 		return
 	var taken: bool = state == WaveDares.State.TAKEN
 	_title.text = tr("HUD_DARE_TITLE") % tr(RunTwists.name_key(dare_id))
-	_title.add_theme_color_override("font_color", COLOR_TAKEN if taken else COLOR_DARE)
+	_title.add_theme_color_override("font_color", WaveDares.color_of(dare_id))
 	_rule.text = tr(RunTwists.desc_key(dare_id))
 	_prize.text = tr("HUD_DARE_PRIZE")
 	var key: String = ControlsGrid.keys_text([&"take_dare"])

@@ -147,3 +147,57 @@ func test_dare_card_button_accepts_and_the_card_goes_with_the_wave() -> void:
 	assert_bool(line.visible).is_true()
 	_complete(3)
 	assert_bool(line.visible).is_false()
+
+
+## One spawn cell and a straight lane, for the portal.
+class _StubGrid extends RefCounted:
+	func cell_to_world(cell: Vector2i) -> Vector2:
+		return Vector2(cell) * 64.0
+
+	func world_to_cell(pos: Vector2) -> Vector2i:
+		return Vector2i(pos / 64.0)
+
+	func get_spawn_cells() -> Array[Vector2i]:
+		return [Vector2i(0, 2)]
+
+
+func test_wave_dares_portal_burns_in_the_dare_colour_from_acceptance_to_wave_end() -> void:
+	_mm._grid = _StubGrid.new()
+	_offer(&"wildblood")
+	_dares._on_toggle_requested()
+	var portal: SpawnPortal = _mm.get_spawn_portal(Vector2i(0, 2))
+	assert_bool(portal.is_open()).is_true()
+	assert_object(portal.get_dare_color()).is_equal(WaveDares.color_of(&"wildblood"))
+	_dares._on_toggle_requested()  # taken back
+	assert_bool(portal.is_open()).is_false()
+	# Refused: MonsterManager opens the wave's portal before WaveDares drops the offer.
+	_mm._on_wave_started(3, 8, 1.0)
+	_start(3)
+	assert_bool(portal.is_open()).is_true()
+	assert_object(portal.get_dare_color()).is_equal(SpawnPortal.NO_DARE)
+
+
+func test_wave_dares_every_dare_has_a_colour_of_its_own() -> void:
+	var seen: Array[Color] = []
+	for dare: StringName in WaveDares.open_dares(PackedStringArray()):
+		assert_bool(WaveDares.COLORS.has(dare)).override_failure_message("no colour: %s" % dare).is_true()
+		for other: Color in seen:
+			var c: Color = WaveDares.color_of(dare)
+			assert_float(Vector3(c.r, c.g, c.b).distance_to(Vector3(other.r, other.g, other.b))).is_greater(0.25)
+		seen.append(WaveDares.color_of(dare))
+
+
+func test_wave_dares_every_monster_model_can_wear_the_glowing_edge() -> void:
+	for id: StringName in MonsterInstance.MONSTER_TEXTURES:
+		if not UnitModel3D.has_model(id):
+			continue
+		var model: UnitModel3D = auto_free(UnitModel3D.new())
+		add_child(model)
+		model.build(id)
+		model.set_edge_glow(Color.RED)
+		var glowing: int = 0
+		for mesh: GeometryInstance3D in model._meshes:
+			for surface: int in (mesh as MeshInstance3D).mesh.get_surface_count():
+				if (mesh as MeshInstance3D).get_active_material(surface) is ShaderMaterial:
+					glowing += 1
+		assert_int(glowing).override_failure_message("no glowing surface: %s" % id).is_greater(0)

@@ -551,6 +551,13 @@ func set_affix(affix: StringName) -> void:
 		_play_body_tint(Color.WHITE, RAISE_FLASH_SECONDS)
 
 
+## A monster of a dared wave: the edge of its 3D body burns in `color`.
+## Example: `instance.set_dared(WaveDares.color_of(&"iron_hides"))`
+func set_dared(color: Color) -> void:
+	if _model != null:
+		_model.set_edge_glow(color)
+
+
 ## Captains (2026-12-23): marks this monster as the named mini-boss
 ## `captain_name`: a gold crown over a tag with its name and its affixes.
 ## Example: `instance.set_captain("Grumble Oldtooth")`

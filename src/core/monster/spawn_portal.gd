@@ -38,6 +38,14 @@ const COLOR_RIFT: Color = Color(0.45, 0.2, 0.78, 0.9)
 const COLOR_RIM: Color = Color(0.86, 0.62, 1.0, 1.0)
 const COLOR_OUTLINE: Color = Color(0.1, 0.04, 0.14, 0.9)
 
+## set_dare_color() value for an ordinary wave: the rift's own violet.
+const NO_DARE: Color = Color(0, 0, 0, 0)
+## A dared wave's rift is wider and throws more sparks, higher.
+const DARE_GROWTH: float = 1.25
+const DARE_MOTE_COUNT: int = 14
+const DARE_MOTE_RISE: float = 70.0
+
+var _dare_color: Color = NO_DARE
 var _openness: float = 0.0
 var _pulse: float = 0.0
 var _swirl: float = 0.0
@@ -58,6 +66,17 @@ func open() -> void:
 	visible = true
 	set_process(true)
 	_tween_openness(1.0, OPEN_SECONDS, Tween.TRANS_BACK)
+
+
+## Burns in a dare's colour from now on; NO_DARE gives the usual violet back.
+## Example: portal.set_dare_color(WaveDares.color_of(&"wildblood"))
+func set_dare_color(color: Color) -> void:
+	_dare_color = color
+	queue_redraw()
+
+
+func get_dare_color() -> Color:
+	return _dare_color
 
 
 ## Closes the rift, then hides it. `instant` skips the animation (Retry/launch).
@@ -131,23 +150,31 @@ func _draw() -> void:
 		return
 	var r: float = RADIUS * _openness * (1.0 + PULSE_GROWTH * _pulse)
 	var fade: float = clampf(_openness, 0.0, 1.0)
+	var dared: bool = _dare_color != NO_DARE
+	var c_core: Color = Color(_dare_color.darkened(0.82), COLOR_CORE.a) if dared else COLOR_CORE
+	var c_rift: Color = Color(_dare_color.darkened(0.45), COLOR_RIFT.a) if dared else COLOR_RIFT
+	var c_rim: Color = _dare_color.lightened(0.25) if dared else COLOR_RIM
+	var motes: int = DARE_MOTE_COUNT if dared else MOTE_COUNT
+	var rise: float = DARE_MOTE_RISE if dared else MOTE_RISE
+	if dared:
+		r *= DARE_GROWTH
 	var batch := ShapeBatch.new()
 	# Rising motes first: in screen space (unsquashed), above the rift.
-	for i: int in MOTE_COUNT:
-		var phase: float = fmod(_time * 0.6 + float(i) / float(MOTE_COUNT), 1.0)
-		var a: float = TAU * float(i) / float(MOTE_COUNT) + float(i) * 1.7
+	for i: int in motes:
+		var phase: float = fmod(_time * 0.6 + float(i) / float(motes), 1.0)
+		var a: float = TAU * float(i) / float(motes) + float(i) * 1.7
 		var base := Vector2(cos(a) * r * 0.7, sin(a) * r * 0.7 * Y_SQUASH)
-		var p := base + Vector2(0.0, -MOTE_RISE * phase)
-		batch.circle(p, 2.5 * (1.0 - phase) + 1.0, Color(COLOR_RIM, fade * (1.0 - phase)))
+		var p := base + Vector2(0.0, -rise * phase)
+		batch.circle(p, 2.5 * (1.0 - phase) + 1.0, Color(c_rim, fade * (1.0 - phase)))
 	var flat := Vector2(1.0, Y_SQUASH)
 	batch.ellipse(Vector2.ZERO, flat * (r + 3.0), Color(COLOR_OUTLINE, COLOR_OUTLINE.a * fade), EDGE_STEPS)
-	batch.ellipse(Vector2.ZERO, flat * r, Color(COLOR_RIFT, COLOR_RIFT.a * fade), EDGE_STEPS)
-	batch.ellipse(Vector2.ZERO, flat * r * 0.62, Color(COLOR_CORE, COLOR_CORE.a * fade), EDGE_STEPS)
+	batch.ellipse(Vector2.ZERO, flat * r, Color(c_rift, c_rift.a * fade), EDGE_STEPS)
+	batch.ellipse(Vector2.ZERO, flat * r * 0.62, Color(c_core, c_core.a * fade), EDGE_STEPS)
 	# Swirl arms spiralling into the core.
 	for arm: int in SWIRL_ARMS:
 		var start: float = _swirl + TAU * float(arm) / float(SWIRL_ARMS)
-		batch.arc(Vector2.ZERO, flat * r * 0.82, start, start + PI * 0.55, 12, Color(COLOR_RIM, 0.8 * fade), 2.2)
-		batch.arc(Vector2.ZERO, flat * r * 0.45, start + PI * 0.3, start + PI * 0.8, 10, Color(COLOR_RIM, 0.55 * fade), 1.5)
-	var rim := COLOR_RIM.lerp(Color.WHITE, _pulse * 0.6)
+		batch.arc(Vector2.ZERO, flat * r * 0.82, start, start + PI * 0.55, 12, Color(c_rim, 0.8 * fade), 2.2)
+		batch.arc(Vector2.ZERO, flat * r * 0.45, start + PI * 0.3, start + PI * 0.8, 10, Color(c_rim, 0.55 * fade), 1.5)
+	var rim := c_rim.lerp(Color.WHITE, _pulse * 0.6)
 	batch.arc(Vector2.ZERO, flat * r, 0.0, TAU, EDGE_STEPS, Color(rim, fade), 2.2 + 2.2 * _pulse)
 	batch.flush(self)

@@ -160,6 +160,8 @@ var _twist_hp_mult: float = 1.0
 var _twist_speed_mult: float = 1.0
 var _twist_regen: float = 0.0
 var _twist_affix_chance: float = 0.0
+## The accepted dare while its rule is on; its colour marks portals and monsters.
+var _dare: StringName = &""
 var _rule_rush: float = 0.0
 var _rule_rush_below: float = 0.0
 var _rule_rise_chance: float = 0.0
@@ -2462,6 +2464,8 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		instance.set_flying(true)
 	if entity.ward_remaining > 0:
 		instance.set_ward(entity.ward_remaining)
+	if _dare != &"":
+		instance.set_dared(WaveDares.color_of(_dare))
 	entity.monster_instance = instance
 	# Wave start: a wave spawn arrives at its lane's open portal: walkers step
 	# out of the rift, critters and burrowers dig up, flyers swoop down.
@@ -2767,9 +2771,15 @@ func _apply_run_rules(modifiers: PackedStringArray) -> void:
 ## An accepted dare (WaveDares) adds its rule to the launch's until its wave is over.
 func _on_wave_dare_changed(dare_id: StringName, state: WaveDares.State) -> void:
 	var modifiers: PackedStringArray = _launch_modifiers.duplicate()
-	if WaveDares.is_rule_on(state):
-		modifiers.append(String(dare_id))
+	_dare = dare_id if WaveDares.is_rule_on(state) else &""
+	if _dare != &"":
+		modifiers.append(String(_dare))
 	_apply_run_rules(modifiers)
+	# An accepted dare already smoulders in the portals while the player builds.
+	if state == WaveDares.State.TAKEN:
+		_open_portals()
+	elif not _is_wave_active:
+		_close_portals(false)
 
 
 ## Opens a SpawnPortal on every spawn cell (creating them the first time).
@@ -2787,6 +2797,7 @@ func _open_portals() -> void:
 		if scenery != null:
 			at.y -= scenery.screen_lift(at)
 		portal.position = at
+		portal.set_dare_color(WaveDares.color_of(_dare) if _dare != &"" else SpawnPortal.NO_DARE)
 		portal.open()
 
 
