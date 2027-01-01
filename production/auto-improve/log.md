@@ -1656,3 +1656,13 @@ One entry per `game-improver` run, newest last.
 - Real saves: my first live run used your real profile by mistake, because the switch to the test folder did not take. Nothing was written: saves and settings are identical to the backup made just before. Later runs used the test folder. Driver deleted.
 - Commit: 2404dbfa
 - Follow-ups: Roadmap: slices 3 and 4 (bigger dares for an Epic boon, dares in the Records).
+
+## 2027-01-02 06:43 done — Great dares: two rules at once for an Epic boon
+- Item: Roadmap, "Wave dares", slice 3 of 4. The only open Queue item, Hero respawn, is `needs-user`.
+- Change: the dare before wave 5, and every sixth wave after it (11, 17, ...), is now a great one that puts two rules on the wave. There are four: Iron Tide (+50 % health, +25 % speed), Blood Moon (regrowth, and a frenzy below 50 % health), Deathless Host (second lives and wards) and Rune Riders (+25 % speed and wards). Let nothing through and you pick from Epic boons only and get one more reroll. Files: wave_dares.gd, mission_boons.gd, run_twists.gd and its data, dare_card.gd, dare_line.gd, wave_callout.gd, strings.csv, the wave dares spec, the wave manager GDD.
+- Design calls: I added the reroll because an Epic card is worth only a third more than a Rare one, which is little for two rules. Wave 5, so the prize still helps for a few waves, boss included, even in a 7-wave mission. All four share one magenta, close to the Epic cards' colour. If the mission's own rules already cover every great dare, you get an ordinary one.
+- Proof: import pass run. 4 new test cases, 2 extended. Seven affected test folders (1,501 cases): 0 failures, and the known leftover-node warning in gate_tension_test. Live and muted in a real window on The Gap: all four cards were shown, one was accepted, and the portal and goblins came out magenta and faster. The prize offer showed three Epic cards and 2 rerolls. No script errors, only known texture-path warnings.
+- Not checked: the driver put the great dare on wave 1 and declared it won, so no real wave 5 was fought. How hard great dares are, and whether the prize is worth it, is unmeasured, as the progression sim has neither dares nor boons. Endless and a gamepad were not tried.
+- Real saves: my first launch started on your real profile, as the switch to the test folder did not take; the driver stopped it at once. The later run used the test folder. The real saves and settings match the backup. Driver deleted.
+- Commit: 9e6f89a9
+- Follow-ups: Roadmap: slice 4 (dares in the Records, one achievement). Found: before wave 5 only the great dare is offered, so a player it is too much for gets no ordinary one.

@@ -200,7 +200,7 @@ Controls, comfort and accessibility
 
 ## Found
 
-- [ ] Wave dares follow-ups: how much harder each dare is, and what the extra boon is worth, is unmeasured (the progression sim has no boons or dares); five loot messages at once cover the top of the card for 2 s; accepting with J makes no sound (the button clicks); winning borrows the supply-cache sound; no tip introduces the first dare (found 2027-01-02).
+- [ ] Wave dares follow-ups: how much harder each dare is, and what the extra boon is worth, is unmeasured (the progression sim has no boons or dares); five loot messages at once cover the top of the card for 2 s; accepting with J makes no sound (the button clicks); winning borrows the supply-cache sound; no tip introduces the first dare; before wave 5 only the great dare is offered, so a player it is too much for gets no ordinary one (found 2027-01-02).
 - [ ] Build wheel follow-ups: not tried with a physical gamepad; the ring covers the coach card in the lower half of the map and the status card at 150 % UI scale; the towers keep the list's price order, so a role or element per page might be quicker to learn; choosing a tower's upgrade branch still walks the HUD buttons (found 2027-01-02).
 - [ ] Colour-blind follow-ups: nobody colour-blind has tried it, and orange over the yellow grass stays faint (the broken outline carries it); elite rings, build list marks, projectiles and prices in red keep their normal colours; the switch is on the main menu only, not the pause menu (found 2027-01-02).
 - [ ] At 150 % UI scale the settings card is taller than a 1280x720 window, so its top and bottom edges are cut off; everything on it is still visible (older than the Colour-blind switch, found 2027-01-02).
@@ -383,7 +383,7 @@ Controls, comfort and accessibility
 - [ ] Wave dares: before every other wave, take a risk on that wave for an extra boon. Spec and sources: design/quick-specs/wave-dares-2027-01-02.md. Why: boons are always a gain and difficulty is fixed at launch, so nothing between waves was a gamble. Slices:
   - [x] 1. The mechanic: six dares (+50% health, +30% speed, regrowth, second life, wards, frenzy), a card with Accept (J, RB), the line on the status card, and a Rare-or-better boon offer for letting nothing through. Done 2027-01-02.
   - [x] 2. A dared wave looks dared: the portal and the monsters carry the dare's colour. Done 2027-01-02.
-  - [ ] 3. Stakes: now and then a bigger dare (two rules at once) for an Epic boon.
+  - [x] 3. Stakes: before wave 5, 11, 17 a great dare (two rules at once) for an Epic boon and a reroll. Done 2027-01-02.
   - [ ] 4. Dares won count in the Records, with one achievement.
 
 ## Decisions
