@@ -117,7 +117,9 @@ The Wave Manager is invisible. What the player feels is that the mission has a s
 
 14. Any active state → `DEFEAT`: On `hero_died`, Wave Manager sets `_phase_locked = true`, stops all timers and spawn sequencing, emits `mission_phase_changed` (current_state → DEFEAT). If `hero_died` and a wave-clear signal arrive in the same frame, DEFEAT takes priority — the wave-clear is discarded.
 
-    **Endless mode (2026-12-24, `design/quick-specs/endless-mode-2026-12-24.md`).** With the `endless` launch modifier there is no final wave (`wave_started` carries `total_waves` 0), and leaks wear down the gate: at 0 strength the Wave Manager enters `DEFEAT` without `wave_completed`. This is the one `DEFEAT` that `hero_died` does not cause, and it exists only in Endless.
+    **Endless mode (2026-12-24, `design/quick-specs/endless-mode-2026-12-24.md`).** With the `endless` launch modifier there is no final wave (`wave_started` carries `total_waves` 0), and leaks wear down the gate: at 0 strength the Wave Manager enters `DEFEAT` without `wave_completed`.
+
+    **The gate (2027-01-01).** Every mission has that gate, not only Endless: 25 strength (`EndlessTuning`), a standard monster through it costs 1, an elite 3, a boss 10, and three swarm members 1. Wave Manager counts on `gate_reached` (a thief back at its entrance costs nothing); at 0 it emits `gate_lost`, which is DEFEAT. Two-gate missions keep their own two gates, and in escort missions only the caravan has to hold.
 
     **Escort missions (2026-12-25, `design/quick-specs/escort-mission-2026-12-25.md`).** `caravan_lost` during WAVE_ACTIVE ends the mission in DEFEAT, like the hero's death.
 
@@ -160,7 +162,7 @@ The Wave Manager is invisible. What the player feels is that the mission has a s
 
     **Invariant — BOSS-alive cannot coexist with INTERMISSION.** The force-clear on `wave_completed` is the enforcement: by the time INTERMISSION starts, both the BOSS (despawned at breach) and all other alive monsters (force-removed by Monster System on `wave_completed`) are gone from the scene.
 
-    BOSS breach is **not** DEFEAT. Only `hero_died` triggers DEFEAT.
+    A BOSS breach is not DEFEAT by itself: it costs the gate 10 strength, and only a gate at 0 (or `hero_died`) is DEFEAT.
 
 ---
 

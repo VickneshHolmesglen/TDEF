@@ -3,11 +3,15 @@ extends GdUnitTestSuite
 ## map's own, the gate that leaks wear down, and the wave numbers sent out.
 
 const GAP_WAVES: String = "res://assets/data/waves/the_gap_waves.tres"
+const GATE: Vector2i = Vector2i(9, 5)
 
 
 class _StubGrid extends RefCounted:
 	func get_spawn_cells() -> Array[Vector2i]:
 		return [Vector2i(0, 0)]
+
+	func get_goal_cells() -> Array[Vector2i]:
+		return [GATE]
 
 
 var _wm: WaveManager
@@ -107,41 +111,57 @@ func test_endless_run_goes_on_after_the_maps_last_wave() -> void:
 	assert_float(payload.hp_mult).is_equal_approx(1.08, 0.0001)
 
 
-func test_normal_run_still_ends_at_the_last_wave_and_ignores_leaks() -> void:
+func test_normal_run_still_ends_at_the_last_wave() -> void:
 	_launch(false)
 	_wm._wave_index = 7
 	_wm._transition_to(WaveManager.Phase.WAVE_ACTIVE)
 	assert_int(_last("wave_started")[1]).is_equal(8)
-	for i: int in 40:
-		_wm._on_monster_breached(i, &"goblin_runner", 0)
-		if _wm._phase != WaveManager.Phase.WAVE_ACTIVE:
-			break
-	assert_bool(_spy.was_emitted("endless_gate_changed")).is_false()
-	assert_int(_wm._phase).is_not_equal(WaveManager.Phase.DEFEAT)
+	_wm._on_monster_breached(1, &"goblin_warlord_boss", 2)
+	assert_int(_wm._phase).is_equal(WaveManager.Phase.MISSION_COMPLETE)
 
 
-func test_endless_leaks_wear_the_gate_down_by_tier_until_it_breaks() -> void:
-	_launch(true)
+func test_leaks_wear_the_gate_down_by_tier_until_it_breaks(endless: bool, test_parameters := [[false], [true]]) -> void:
+	_launch(endless)
 	_wm._transition_to(WaveManager.Phase.WAVE_ACTIVE)
 	_wm._enemies_alive = 100
-	_wm._on_monster_breached(1, &"goblin_runner", 0)
+	_wm._on_gate_reached(GATE, 0, false)
 	assert_int(_last("endless_gate_changed")[0]).is_equal(24)
-	_wm._on_monster_breached(2, &"forest_troll_elite", 1)
+	_wm._on_gate_reached(GATE, 1, false)
 	assert_int(_last("endless_gate_changed")[0]).is_equal(21)
 	for i: int in 7:
-		_wm._on_monster_breached(3 + i, &"forest_troll_elite", 1)
+		_wm._on_gate_reached(GATE, 1, false)
 	assert_int(_last("endless_gate_changed")[0]).is_equal(0)
 	assert_int(_wm._phase).is_equal(WaveManager.Phase.DEFEAT)
 	assert_bool(_spy.was_emitted("wave_completed")).is_false()  # the wave does not count
 
 
-func test_endless_boss_leak_that_breaks_the_gate_is_a_defeat_not_a_cleared_wave() -> void:
-	_launch(true)
+func test_boss_leak_that_breaks_the_gate_in_the_last_wave_is_a_defeat() -> void:
+	_launch(false)
+	_wm._wave_index = 7
 	_wm._transition_to(WaveManager.Phase.WAVE_ACTIVE)
 	_wm._gate_strength = 10
+	_wm._on_gate_reached(GATE, 2, false)
 	_wm._on_monster_breached(1, &"goblin_warlord_boss", 2)
 	assert_int(_wm._phase).is_equal(WaveManager.Phase.DEFEAT)
 	assert_bool(_spy.was_emitted("wave_completed")).is_false()
+
+
+func test_swarm_members_cost_the_gate_a_third_and_a_thief_back_home_nothing() -> void:
+	_launch(false)
+	_wm._transition_to(WaveManager.Phase.WAVE_ACTIVE)
+	for i: int in 30:
+		_wm._on_gate_reached(GATE, 0, true)
+	_wm._on_gate_reached(Vector2i.ZERO, 0, false)
+	assert_int(_wm._gate_strength).is_equal(15)
+
+
+func test_escort_and_two_gate_missions_leave_the_gate_alone() -> void:
+	for modifier: StringName in [EscortCaravan.MODIFIER_ID, TwoGates.MODIFIER_ID]:
+		_wm._on_mission_launched("the_gap", PackedStringArray([modifier]), 1)
+		_wm._templates_ready = true
+		_wm._transition_to(WaveManager.Phase.WAVE_ACTIVE)
+		_wm._on_gate_reached(GATE, 2, false)
+		assert_int(_wm._gate_strength).is_equal(25)
 
 
 func test_endless_retry_restores_the_gate_and_a_normal_launch_leaves_endless() -> void:

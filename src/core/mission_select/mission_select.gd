@@ -261,7 +261,7 @@ func _record_runtime_completion() -> void:
 ## Counts leaks for the star rating. Listens to gate_reached, not
 ## monster_breached: WaveManager can win the mission on the last breach before
 ## this system would hear of it.
-func _on_gate_reached(_gate: Vector2i, tier: int) -> void:
+func _on_gate_reached(_gate: Vector2i, tier: int, _swarmling: bool) -> void:
 	if state != State.LAUNCHED:
 		return
 	_runtime_leaks += 1

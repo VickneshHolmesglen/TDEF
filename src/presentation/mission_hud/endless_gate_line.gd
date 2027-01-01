@@ -1,10 +1,9 @@
 class_name EndlessGateLine
 extends StrengthLine
 
-## Mission panel lines for Endless mode (design/quick-specs/endless-mode-2026-12-24.md):
-## the gate's remaining strength as text and a bar that flashes when a monster
-## gets through. In an escort mission (never both) the same lines show the
-## caravan. Hidden in normal missions. Self-subscribing.
+## Mission panel lines: the gate's remaining strength as text and a bar that flashes
+## when a monster gets through. In an escort mission the same lines show the caravan
+## instead. Hidden in two-gate missions (GateLines shows those). Self-subscribing.
 ##
 ## Example: chrome.add_child(EndlessGateLine.new())
 
@@ -28,7 +27,7 @@ func _exit_tree() -> void:
 
 func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, _difficulty_tier: int) -> void:
 	var escort: bool = modifiers.has(EscortCaravan.MODIFIER_ID)
-	visible = escort or modifiers.has(EndlessWaves.MODIFIER_ID)
+	visible = not modifiers.has(TwoGates.MODIFIER_ID)
 	if visible:
 		_text_key = "HUD_CARAVAN" if escort else "HUD_ENDLESS_GATE"
 		var full: int = (load(EscortCaravan.NUMBERS_PATH) as EscortCaravanResource).strength if escort \

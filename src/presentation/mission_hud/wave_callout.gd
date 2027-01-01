@@ -270,7 +270,7 @@ func _on_wave_completed(wave_number: int, _enemies_remaining: int, _was_boss_bre
 	show_callout(tr("HUD_CALLOUT_WAVE_CLEARED"), tr("HUD_CALLOUT_FORTIFY"))
 
 
-## Endless mode: warns once when the gate is close to breaking.
+## Warns once when the gate is close to breaking.
 func _on_endless_gate_changed(strength: int, max_strength: int) -> void:
 	if _gate_warned or _terminal or not EndlessGateLine.is_weak(strength, max_strength):
 		return

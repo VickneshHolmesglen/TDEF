@@ -6,6 +6,7 @@
 script = ExtResource("1")
 gate_strength = 25
 leak_costs = Array[int]([1, 3, 10])
+swarmlings_per_point = 3
 hp_growth = 1.08
 count_growth = 0.25
 count_max = 2.5

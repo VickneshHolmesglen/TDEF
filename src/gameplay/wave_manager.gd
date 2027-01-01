@@ -189,7 +189,12 @@ var _wave_config: WaveConfig = null
 ## Sent as total_waves 0 in wave_started.
 var _endless: bool = false
 var _endless_tuning: EndlessTuning = preload("res://assets/data/endless/endless_tuning.tres")
+## The map's own gate (2027-01-01: in every mission, not only Endless). Off in
+## two-gate missions (TwoGates keeps theirs) and escort ones (the caravan has to hold).
+var _gate_holds: bool = false
 var _gate_strength: int = 0
+## Swarm members through the gate so far; see EndlessTuning.swarmlings_per_point.
+var _swarm_leaks: int = 0
 ## Endless entries by wave number, so the preview and the spawn share one wave.
 var _endless_entries: Dictionary[int, Array] = {}
 
@@ -280,6 +285,7 @@ func _ready() -> void:
 	GEventBus.monster_died.connect(_on_monster_died)
 	GEventBus.hero_died.connect(_on_hero_died)
 	GEventBus.caravan_lost.connect(_on_caravan_lost)
+	GEventBus.gate_reached.connect(_on_gate_reached)
 	GEventBus.gate_lost.connect(_on_gate_lost)
 	GEventBus.mission_launched.connect(_on_mission_launched)
 	# Story 003 (boss-fastpaths-wave-clear-robustness):
@@ -296,6 +302,7 @@ func _exit_tree() -> void:
 	GEventBus.monster_died.disconnect(_on_monster_died)
 	GEventBus.hero_died.disconnect(_on_hero_died)
 	GEventBus.caravan_lost.disconnect(_on_caravan_lost)
+	GEventBus.gate_reached.disconnect(_on_gate_reached)
 	GEventBus.gate_lost.disconnect(_on_gate_lost)
 	GEventBus.mission_launched.disconnect(_on_mission_launched)
 	GEventBus.boss_died.disconnect(_on_boss_died)
@@ -498,17 +505,29 @@ func _endless_waves_past(wave_number: int) -> int:
 	return maxi(0, wave_number - _wave_scripts_count) if _endless else 0
 
 
-## Endless mode: monsters that got through wear the gate down. Returns true when
-## it breaks, which ends the run (DEFEAT) without counting the current wave.
+## Monsters that got through wear the gate down. Returns true when it breaks,
+## which ends the mission (gate_lost -> DEFEAT) without counting the current wave.
 func _damage_gate(cost: int) -> bool:
-	if not _endless or cost <= 0:
+	if not _gate_holds or cost <= 0:
 		return false
 	_gate_strength = maxi(0, _gate_strength - cost)
 	GEventBus.endless_gate_changed.emit(_gate_strength, _endless_tuning.gate_strength)
 	if _gate_strength > 0:
 		return false
-	_transition_to(Phase.DEFEAT)
+	GEventBus.gate_lost.emit(_grid.get_goal_cells()[0])
 	return true
+
+
+## Arrives before the monster_breached of the same leak, so the last leak of a
+## mission can't win it. A thief that got home "reaches" its entrance, not the gate.
+func _on_gate_reached(gate: Vector2i, tier: int, swarmling: bool) -> void:
+	if _phase_locked or _phase != Phase.WAVE_ACTIVE or not _gate_holds or not _grid.get_goal_cells().has(gate):
+		return
+	if swarmling:
+		_swarm_leaks += 1
+		if _swarm_leaks % _endless_tuning.swarmlings_per_point != 0:
+			return
+	_damage_gate(_endless_tuning.leak_cost(tier))
 
 
 ## Aggregates wave_number's WaveSpawnEntry list into one {monster_id, count}
@@ -936,7 +955,9 @@ func _validate_difficulty_growth_rate() -> void:
 func _on_mission_launched(mission_id: String, modifiers: PackedStringArray, difficulty_tier: int) -> void:
 	_reset_all_state()
 	_endless = modifiers.has(EndlessWaves.MODIFIER_ID)
+	_gate_holds = not modifiers.has(TwoGates.MODIFIER_ID) and not modifiers.has(EscortCaravan.MODIFIER_ID)
 	_gate_strength = _endless_tuning.gate_strength
+	_swarm_leaks = 0
 	_difficulty_tier = difficulty_tier
 	_current_mission_id = mission_id  # ADR-0036: needed by tarot_wave_config_override's content-error log format
 	_wave_config = _load_wave_config(mission_id)
@@ -1077,7 +1098,7 @@ func _on_watchdog_force_timeout() -> void:
 	if _phase_locked: return
 	if _phase != Phase.WAVE_ACTIVE: return
 	# Endless mode: a wave that never finishes is not a free pass.
-	if _damage_gate(_enemies_alive):
+	if _endless and _damage_gate(_enemies_alive):
 		return
 	# Rule 23 (Story 002): force-clear reports the ACTUAL stuck count, not 0.
 	_wave_clear_fired = true
@@ -1288,8 +1309,7 @@ func _on_caravan_lost(_at: Vector2) -> void:
 		_transition_to(Phase.DEFEAT)
 
 
-## Two-gate missions (two-gates spec 2026-12-26): both gates have to hold.
-## Arrives before monster_breached, so the last leak can't win the mission.
+## A gate fell: the map's own one (_damage_gate), or either of two (TwoGates).
 func _on_gate_lost(_gate: Vector2i) -> void:
 	if _phase == Phase.WAVE_ACTIVE:
 		_transition_to(Phase.DEFEAT)
@@ -1365,8 +1385,6 @@ func _on_monster_breached(_entity_id: int, _monster_id: StringName, tier: int) -
 	if _phase_locked: return
 	if _phase != Phase.WAVE_ACTIVE: return
 	if _wave_clear_fired and tier == 2: return
-	if _damage_gate(_endless_tuning.leak_cost(tier)):
-		return
 	if tier == 2:
 		_wave_clear_fired = true
 		GEventBus.wave_completed.emit(_wave_index, 0, true)  # was_boss_breached: true

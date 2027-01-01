@@ -76,7 +76,8 @@ signal wave_completed(wave_number: int, enemies_remaining: int, was_boss_breache
 ## Emitted by WaveManager. Key subscribers: MissionScene (hero XP share).
 signal endless_wave_started(wave_number: int, waves_past: int)
 
-## Endless mode: leaked monsters wore the gate down. 0 ends the run (DEFEAT).
+## Leaked monsters wore the map's gate down; 0 is followed by gate_lost. In every
+## mission but two-gate and escort ones (the name is from when only Endless had it).
 ## Emitted by WaveManager. Key subscribers: Mission HUD (EndlessGateLine).
 signal endless_gate_changed(strength: int, max_strength: int)
 
@@ -445,7 +446,7 @@ signal gate_marked(gate: Vector2i, wave_number: int)
 ## Emitted by: TwoGates. Key subscribers: MissionScene, MissionHud, audio.
 signal gate_strength_changed(gate: Vector2i, strength: int, max_strength: int, change: int)
 
-## The last strength of `gate` is gone. Emitted by: TwoGates. Key subscribers:
+## The last strength of `gate` is gone. Emitted by: WaveManager, TwoGates. Key subscribers:
 ## WaveManager (DEFEAT), MissionScene (collapse), Mission Outcome screen, audio.
 signal gate_lost(gate: Vector2i)
 
@@ -1045,7 +1046,7 @@ signal monster_breached(entity_id: int, monster_id: StringName, tier: int)
 ## Right before monster_breached: a monster of `tier` got through at `cell`, the
 ## end of its route. Emitted by: MonsterManager. Key subscribers: TwoGates (before
 ## WaveManager counts the breach), MissionHud (which screen edge flashes).
-signal gate_reached(cell: Vector2i, tier: int)
+signal gate_reached(cell: Vector2i, tier: int, swarmling: bool)
 
 ## BOSS HP reaches 0, or BOSS breaches, or BOSS force-removed at wave_completed.
 ## cause values: "killed" / "breached" / "force_removed".

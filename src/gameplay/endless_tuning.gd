@@ -10,10 +10,13 @@ extends Resource
 
 const PATH: String = "res://assets/data/endless/endless_tuning.tres"
 
-## Gate strength at the start of a run; the run ends when it reaches 0.
+## The gate's strength at the start of every mission, Endless or not; the mission is
+## lost when it reaches 0.
 @export var gate_strength: int = 25
 ## Gate strength lost per leaked monster, by tier (standard, elite, boss).
 @export var leak_costs: Array[int] = [1, 3, 10]
+## Swarm members count for less: this many through the gate cost one leak.
+@export var swarmlings_per_point: int = 3
 ## Monster HP factor per wave past the map's own waves, compounding, on top of
 ## the normal per-wave growth.
 @export var hp_growth: float = 1.08

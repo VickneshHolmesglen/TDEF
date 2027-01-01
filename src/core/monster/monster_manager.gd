@@ -1797,7 +1797,8 @@ func _advance_entity(entity: MonsterEntity, delta: float) -> void:
 					if entity.fleeing and entity.carried_gold > 0:
 						GEventBus.thief_escaped.emit(entity.entity_id, entity.carried_gold, entity.global_position)
 					entity.lifecycle_state = MonsterEntity.State.BREACHED
-					GEventBus.gate_reached.emit(entity.current_path.back(), entity.resource.tier)
+					GEventBus.gate_reached.emit(entity.current_path.back(), entity.resource.tier,
+							entity.affix == AFFIX_SWARMLING)
 					GEventBus.monster_breached.emit(entity.entity_id,
 							entity.resource.monster_id, entity.resource.tier)
 					if entity.monster_instance != null and is_instance_valid(entity.monster_instance):

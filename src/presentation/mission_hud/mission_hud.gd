@@ -1579,7 +1579,7 @@ func _build_right_column() -> void:
 	_gold_counter.bind(_gold_label, gold_icon)
 	_gold_label.add_child(_gold_counter)
 
-	var gate_line := EndlessGateLine.new()  # self-subscribing, Endless and escort missions only
+	var gate_line := EndlessGateLine.new()  # self-subscribing, all but two-gate missions
 	chrome.add_child(gate_line)
 	chrome.move_child(_breach_counter_label, _wave_label.get_index() + 1)
 	chrome.move_child(gate_line, _breach_counter_label.get_index() + 1)
@@ -1943,7 +1943,7 @@ func _on_lane_fork_placed(fork: Vector2i) -> void:
 
 
 ## Arrives right before monster_breached, whose edge flash it aims.
-func _on_gate_reached(cell: Vector2i, _tier: int) -> void:
+func _on_gate_reached(cell: Vector2i, _tier: int, _swarmling: bool) -> void:
 	if cell != _breached_gate:
 		_breached_gate = cell
 		_goal_side_edge = &""

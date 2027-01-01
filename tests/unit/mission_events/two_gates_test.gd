@@ -76,7 +76,7 @@ func test_two_gates_without_the_modifier_nothing_changes() -> void:
 	assert_bool(_gates.is_active()).is_false()
 	assert_that(_gates.choose_gate(false)).is_equal(TwoGates.NO_GATE)
 	assert_that(_gates.choose_gate(true)).is_equal(TwoGates.NO_GATE)
-	GEventBus.gate_reached.emit(EAST, 2)
+	GEventBus.gate_reached.emit(EAST, 2, false)
 	_gates._on_wave_completed(1, 0, false)
 	assert_int(_spy.count("gate_strength_changed")).is_equal(0)
 	assert_int(_spy.count("gate_marked")).is_equal(0)
@@ -102,10 +102,10 @@ func test_two_gates_every_fourth_strays_and_leaders_never_do() -> void:
 
 func test_two_gates_leaks_cost_the_gate_they_reach_by_tier() -> void:
 	_launch()
-	GEventBus.gate_reached.emit(EAST, 0)
-	GEventBus.gate_reached.emit(EAST, 1)
-	GEventBus.gate_reached.emit(NORTH, 2)
-	GEventBus.gate_reached.emit(Vector2i(0, 5), 2)  # a thief back at its portal
+	GEventBus.gate_reached.emit(EAST, 0, false)
+	GEventBus.gate_reached.emit(EAST, 1, false)
+	GEventBus.gate_reached.emit(NORTH, 2, false)
+	GEventBus.gate_reached.emit(Vector2i(0, 5), 2, false)  # a thief back at its portal
 	assert_int(_gates.get_strength(EAST)).is_equal(11)
 	assert_int(_gates.get_strength(NORTH)).is_equal(5)
 	assert_int(_spy.count("gate_lost")).is_equal(0)
@@ -114,7 +114,7 @@ func test_two_gates_leaks_cost_the_gate_they_reach_by_tier() -> void:
 func test_two_gates_falls_once() -> void:
 	_launch()
 	for i: int in 3:
-		GEventBus.gate_reached.emit(NORTH, 2)
+		GEventBus.gate_reached.emit(NORTH, 2, false)
 	assert_int(_gates.get_strength(NORTH)).is_equal(0)
 	assert_int(_spy.count("gate_lost")).is_equal(1)
 
@@ -122,9 +122,9 @@ func test_two_gates_falls_once() -> void:
 func test_two_gates_mend_between_waves_up_to_full() -> void:
 	_launch()
 	_gates._on_wave_started(1, WAVES, 1.0)
-	GEventBus.gate_reached.emit(EAST, 1)
-	GEventBus.gate_reached.emit(EAST, 1)
-	GEventBus.gate_reached.emit(NORTH, 0)
+	GEventBus.gate_reached.emit(EAST, 1, false)
+	GEventBus.gate_reached.emit(EAST, 1, false)
+	GEventBus.gate_reached.emit(NORTH, 0, false)
 	_gates._on_wave_completed(1, 0, false)
 	assert_int(_gates.get_strength(EAST)).is_equal(11)
 	assert_int(_gates.get_strength(NORTH)).is_equal(15)
@@ -290,7 +290,7 @@ func test_two_gates_hud_lines_show_strength_and_mark() -> void:
 	_launch()
 	assert_bool(lines.visible).is_true()
 	assert_str(lines.get_text(EAST)).starts_with(GateLines.MARK)
-	GEventBus.gate_reached.emit(NORTH, 1)
+	GEventBus.gate_reached.emit(NORTH, 1, false)
 	assert_str(lines.get_text(NORTH)).contains("12/15")
 	_launch([])
 	assert_bool(lines.visible).is_false()

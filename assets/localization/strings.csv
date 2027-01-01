@@ -517,7 +517,7 @@ MISSION_SELECT_INTEL_HEADER,Enemy Forces
 MISSION_SELECT_INTEL_WAVES,%d waves
 FORGE_EMPTY_CTA_DEFENSE,Go to Defense Building
 HUD_CALLOUT_BREACH,Breach!
-HUD_CALLOUT_BREACH_SUBTITLE,An enemy has reached the Sanctuary
+HUD_CALLOUT_BREACH_SUBTITLE,Every monster that gets through damages the gate
 HUD_GAME_SPEED,Speed %dx
 HUD_GAME_SPEED_TOOLTIP,Change game speed (F)
 HINT_BUILD_TITLE,Build your defense

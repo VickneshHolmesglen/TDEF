@@ -155,8 +155,8 @@ var _escort_caravan: EscortCaravan = null
 var _caravan_visual: EscortCaravanVisual = null
 ## The gatehouse on each gate cell.
 var _gate_visuals: Dictionary[Vector2i, GateVisual] = {}
-## Two-gate and Endless missions, whose gates can fall. In all others the
-## gatehouse only shows how much got through.
+## Every mission whose gate can fall: all but escort ones, where the gatehouse only
+## shows how much got through.
 var _gates_have_strength: bool = false
 var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
@@ -776,7 +776,7 @@ func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, dif
 	_hero.global_position = GGrid.cell_to_world(spawn_cells[0]) if not spawn_cells.is_empty() else Vector2.ZERO
 	if not modifiers.has(EscortCaravan.MODIFIER_ID) and is_instance_valid(_caravan_visual):
 		_caravan_visual.queue_free()
-	_gates_have_strength = modifiers.has(TwoGates.MODIFIER_ID) or modifiers.has(EndlessWaves.MODIFIER_ID)
+	_gates_have_strength = not modifiers.has(EscortCaravan.MODIFIER_ID)
 	_set_hero_placeholder_stats()
 	var reward_multiplier: float = DifficultyRewards.multiplier_for_tier(difficulty_tier) \
 			* NightLights.reward_mult_for(modifiers) * EscortCaravan.reward_mult_for(modifiers) \
@@ -1759,17 +1759,15 @@ func _on_gate_strength_changed(gate: Vector2i, strength: int, max_strength: int,
 	_gate_visuals[gate].show_strength(strength, max_strength, change)
 
 
-## Endless missions: the run's one gate wears down and falls with the run.
+## The map's one gate wears down; gate_lost makes it fall.
 func _on_endless_gate_changed(strength: int, max_strength: int) -> void:
 	for visual: GateVisual in _gate_visuals.values():
 		visual.show_strength(strength, max_strength, -1)
-		if strength <= 0:
-			visual.fall()
 
 
 ## A monster got through. Where the gate has no strength of its own, the damage
-## it shows follows the count that would break an Endless gate.
-func _on_gate_reached(gate: Vector2i, tier: int) -> void:
+## it shows follows the count that would break any other gate.
+func _on_gate_reached(gate: Vector2i, tier: int, _swarmling: bool) -> void:
 	if not _gate_visuals.has(gate):
 		return  # a thief got home with its loot
 	_shake(GATE_HIT_TRAUMA[clampi(tier, 0, GATE_HIT_TRAUMA.size() - 1)])

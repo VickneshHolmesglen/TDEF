@@ -10,7 +10,7 @@ Date: 2026-12-24. Status: **built**. Source: backlog Queue, "Endless mode per ma
   - gaps between spawns: x0.9^c, at least x0.5;
   - monster HP: x1.08 per wave past the map's own, compounding, on top of the normal per-wave growth;
   - the boss: the map's own in cycle 1, then the other bosses take turns.
-- **The gate.** Leaks cost nothing in normal missions, so Endless has its own way to lose. The gate has 25 strength; a standard monster that gets through costs 1, an elite 3, a boss 10. A wave the watchdog has to force-clear costs 1 per monster left. At 0 the run ends, and the current wave does not count. The hero's death still ends the run too.
+- **The gate.** Since 2027-01-01 every normal mission has this gate too (wave-manager.md, "The gate"). The gate has 25 strength; a standard monster that gets through costs 1, an elite 3, a boss 10. A wave the watchdog has to force-clear costs 1 per monster left. At 0 the run ends, and the current wave does not count. The hero's death still ends the run too.
 - **Best wave.** Most waves survived, per map and difficulty, saved wave by wave, so leaving early still counts. Beating an earlier best is announced once per run.
 - **Rewards.** Waves past the map's own pay half the gold and drop scalar and 60 % of the hero XP. Every 5th wave past the map's own pays 3 Ascendant Shards, once ever per map and difficulty. An endless run records no clear.
 
@@ -29,5 +29,5 @@ Numbers: `assets/data/endless/endless_tuning.tres`.
 
 ## Not done
 
-- Swarm members count as full leaks (only The Broodwarrens has a swarm in its cycle).
+- Three swarm members count as one leak (only The Broodwarrens has a swarm in its cycle).
 - The Enemy Forces roster on Mission Select lists the map's own monsters, not the visiting bosses.

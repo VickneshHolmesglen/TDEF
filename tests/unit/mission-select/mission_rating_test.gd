@@ -30,7 +30,7 @@ func _launch() -> void:
 func _win_with_leaks(tiers: Array[int]) -> void:
 	_launch()
 	for tier: int in tiers:
-		_mission_select._on_gate_reached(GATE, tier)
+		_mission_select._on_gate_reached(GATE, tier, false)
 	_mission_select._on_mission_phase_changed("WAVE_ACTIVE", "MISSION_COMPLETE", 0.0)
 
 
@@ -58,7 +58,7 @@ func test_rating_best_is_kept_after_a_worse_win() -> void:
 
 func test_rating_ignores_the_gate_outside_a_run() -> void:
 	_mission_select.state = MissionSelect.State.DORMANT_RETRY_ARMED
-	_mission_select._on_gate_reached(GATE, 0)
+	_mission_select._on_gate_reached(GATE, 0, false)
 	assert_int(_mission_select._runtime_leaks).is_equal(0)
 
 
@@ -71,7 +71,7 @@ func test_rating_final_breach_counts_before_the_win_is_recorded() -> void:
 	var win: Callable = func(_id: int, _monster: StringName, _tier: int) -> void:
 		GMissionSelect._on_mission_phase_changed("WAVE_ACTIVE", "MISSION_COMPLETE", 0.0)
 	GEventBus.monster_breached.connect(win)
-	GEventBus.gate_reached.emit(GATE, 2)
+	GEventBus.gate_reached.emit(GATE, 2, false)
 	GEventBus.monster_breached.emit(1, &"goblin", 2)
 	GEventBus.monster_breached.disconnect(win)
 	assert_int(GMissionSelect.get_last_stars()).is_equal(1)

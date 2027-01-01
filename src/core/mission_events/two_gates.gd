@@ -141,7 +141,7 @@ func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, _di
 		_mark(_gates[0], 1)
 
 
-func _on_gate_reached(gate: Vector2i, tier: int) -> void:
+func _on_gate_reached(gate: Vector2i, tier: int, _swarmling: bool) -> void:
 	if get_strength(gate) <= 0:
 		return
 	_change_strength(gate, -numbers.leak_cost(tier))
