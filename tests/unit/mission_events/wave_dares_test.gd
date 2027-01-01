@@ -1,0 +1,149 @@
+extends GdUnitTestSuite
+## Wave dares (design/quick-specs/wave-dares-2027-01-02.md): when one is offered,
+## what accepting it does to the wave, and what winning it pays.
+
+const State := WaveDares.State
+
+var _dares: WaveDares
+var _boons: MissionBoons
+var _mm: MonsterManager
+
+
+func before_test() -> void:
+	_boons = auto_free(MissionBoons.new())
+	_mm = auto_free(MonsterManager.new())
+	_dares = auto_free(WaveDares.new())
+	_dares.boons = _boons
+	for node: Node in [_boons, _mm, _dares]:
+		add_child(node)
+	_mm.set_physics_process(false)
+	_launch([])
+
+
+func after_test() -> void:
+	GMissionEconomy._on_grid_initialized(0, 0, 0.0)
+
+
+## Straight to the nodes under test, so no autoload starts a mission.
+func _launch(modifiers: Array[String]) -> void:
+	for node: Node in [_boons, _mm, _dares]:
+		node.call(&"_on_mission_launched", "the_gap", PackedStringArray(modifiers), 1)
+
+
+func _start(wave: int) -> void:
+	_boons._on_wave_started(wave, 8, 1.0)
+	_dares._on_wave_started(wave, 8, 1.0)
+
+
+func _complete(wave: int) -> void:
+	_boons._on_wave_completed(wave, 0, false)
+	_dares._on_wave_completed(wave, 0, false)
+
+
+## Wave 2 cleared with `dare` on offer for wave 3, and that wave's boon picked.
+func _offer(dare: StringName) -> void:
+	_dares._bag = [dare]
+	_start(2)
+	_complete(2)
+	_boons.pick(0)
+
+
+func test_wave_dares_come_every_other_wave_from_the_third_but_not_the_last() -> void:
+	var dared: Array[int] = []
+	for wave: int in range(1, 10):
+		if WaveDares.is_dare_wave(wave, 9):
+			dared.append(wave)
+	assert_array(dared).contains_exactly([3, 5, 7])
+	assert_bool(WaveDares.is_dare_wave(31, 0)).is_true()  # Endless
+
+
+func test_wave_dares_rule_holds_while_accepted_and_ends_with_the_wave() -> void:
+	_offer(&"iron_hides")
+	assert_float(_mm._twist_hp_mult).is_equal(1.0)
+	_dares._on_toggle_requested()
+	assert_float(_mm._twist_hp_mult).is_equal_approx(1.5, 0.001)
+	_dares._on_toggle_requested()  # taken back
+	assert_float(_mm._twist_hp_mult).is_equal(1.0)
+	_dares._on_toggle_requested()
+	_start(3)
+	assert_int(_dares.get_state()).is_equal(State.RUNNING)
+	_dares._on_toggle_requested()  # too late to take back
+	_dares._on_gate_reached(Vector2i.ZERO, 0, false)
+	assert_float(_mm._twist_hp_mult).is_equal_approx(1.5, 0.001)  # lost, but not over
+	_complete(3)
+	assert_float(_mm._twist_hp_mult).is_equal(1.0)
+
+
+func test_wave_dares_win_pays_a_rare_offer_after_the_usual_one() -> void:
+	_offer(&"wildblood")
+	_dares._on_toggle_requested()
+	_start(3)
+	_complete(3)
+	assert_int(_boons.get_pending()).is_equal(2)
+	assert_bool(_boons.is_prize_offer()).is_false()
+	_boons.pick(0)
+	assert_bool(_boons.is_prize_offer()).is_true()
+	assert_int(_boons.get_offer_rarities().min()).is_greater_equal(BoonCatalog.RARE)
+	assert_bool(_boons.reroll()).is_true()
+	assert_int(_boons.get_offer_rarities().min()).is_greater_equal(BoonCatalog.RARE)
+	_boons.pick(0)
+	assert_int(_boons.get_pending()).is_equal(0)
+	_boons.queue_offer()
+	assert_bool(_boons.is_prize_offer()).is_false()
+
+
+func test_wave_dares_leak_or_refusal_pays_nothing() -> void:
+	_offer(&"hard_gallop")
+	_dares._on_toggle_requested()
+	_start(3)
+	_dares._on_gate_reached(Vector2i.ZERO, 0, true)
+	assert_int(_dares.get_state()).is_equal(State.LOST)
+	_complete(3)
+	assert_int(_boons.get_pending()).is_equal(1)
+	_boons.pick(0)
+	_start(4)
+	_complete(4)
+	_boons.pick(0)
+	assert_int(_dares.get_state()).is_equal(State.OFFERED)
+	_start(5)
+	assert_int(_dares.get_state()).is_equal(State.NONE)
+	_complete(5)
+	assert_int(_boons.get_pending()).is_equal(1)
+
+
+func test_wave_dares_lost_when_the_last_monster_leaks_and_ends_the_wave() -> void:
+	# WaveManager hears monster_breached first and may complete the wave on it.
+	_offer(&"iron_hides")
+	_dares._on_toggle_requested()
+	_start(3)
+	GEventBus.gate_reached.emit(Vector2i.ZERO, 0, false)
+	_complete(3)
+	GEventBus.monster_breached.emit(1, &"goblin_runner", 0)
+	assert_int(_boons.get_pending()).is_equal(1)
+
+
+func test_wave_dares_leave_out_what_the_launch_already_does() -> void:
+	assert_array(WaveDares.open_dares(PackedStringArray())).has_size(6)
+	var hard: Array[StringName] = WaveDares.open_dares(PackedStringArray(["blood_rush"]))
+	assert_array(hard).has_size(5)
+	assert_bool(hard.has(&"death_frenzy")).is_false()
+
+
+func test_dare_card_button_accepts_and_the_card_goes_with_the_wave() -> void:
+	# Arrange: a card mounted after the offer, as the planning HUD is
+	_offer(&"iron_hides")
+	var card: DareCard = auto_free(DareCard.new())
+	var line: DareLine = auto_free(DareLine.new())
+	add_child(card)
+	add_child(line)
+	assert_bool(card.visible).is_true()
+	# Act
+	card.get_button().pressed.emit()
+	# Assert
+	assert_int(_dares.get_state()).is_equal(State.TAKEN)
+	assert_str(card.get_button().text).is_equal(tr("HUD_DARE_TAKEN") % "J")
+	_start(3)
+	assert_bool(card.visible).is_false()
+	assert_bool(line.visible).is_true()
+	_complete(3)
+	assert_bool(line.visible).is_false()

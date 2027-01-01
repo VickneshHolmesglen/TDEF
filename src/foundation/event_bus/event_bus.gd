@@ -722,6 +722,15 @@ signal boon_offer_changed(offer: Array[StringName], pending: int)
 ## Key subscribers: BoonPickPanel (toast/strip).
 signal boon_picked(boon_id: StringName, stacks: int)
 
+## Wave dares (design/quick-specs/wave-dares-2027-01-02.md): the player accepts the
+## open dare, or takes that back (HUD button, key or gamepad). Ignored once the wave runs.
+signal wave_dare_toggle_requested()
+
+## The dare on offer or being fought changed; `dare_id` is empty when there is none,
+## `state` is a WaveDares.State. Emitted by: WaveDares. Key subscribers: MonsterManager
+## (the rule), DareCard, DareLine, Mission HUD (toasts), audio.
+signal wave_dare_changed(dare_id: StringName, state: int)
+
 ## Tower voluntarily removed during SCOUT or INTERMISSION.
 ## Key subscribers: Constellation, Hero (Tower Affinity recalc),
 ##   Pathfinding (dirty-check + deferred rebuild), Mission HUD.

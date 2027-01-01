@@ -87,16 +87,17 @@ static func desc_key(boon_id: StringName) -> String:
 
 
 ## Rolls a rarity for one offered card of [param boon_id] with [param rng].
+## Nothing below [param lowest] comes up (a dare's prize).
 ## Example: BoonCatalog.roll_rarity(&"eagle_eye", rng) == BoonCatalog.COMMON
-static func roll_rarity(boon_id: StringName, rng: RandomNumberGenerator) -> int:
+static func roll_rarity(boon_id: StringName, rng: RandomNumberGenerator, lowest: int = COMMON) -> int:
 	if effect(boon_id) in FIXED_EFFECTS:
 		return COMMON
 	var roll: int = rng.randi_range(0, 99)
 	for rarity: int in RARITY_WEIGHTS.size():
 		roll -= RARITY_WEIGHTS[rarity]
 		if roll < 0:
-			return rarity
-	return COMMON
+			return maxi(rarity, lowest)
+	return lowest
 
 
 ## Value of one pick of [param boon_id] at [param rarity].

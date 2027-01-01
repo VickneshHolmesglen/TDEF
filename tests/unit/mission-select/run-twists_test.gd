@@ -14,7 +14,7 @@ func test_run_twists_totals_sum_the_twists_and_ignore_other_modifiers() -> void:
 
 func test_run_twists_descriptions_state_every_number_in_the_data() -> void:
 	var twists: RunTwists = RunTwists.load_default()
-	for group: Dictionary[StringName, Dictionary] in [twists.monster, twists.defence, twists.difficulty]:
+	for group: Dictionary[StringName, Dictionary] in [twists.monster, twists.defence, twists.difficulty, twists.dare]:
 		for id: StringName in group:
 			var text: String = tr(RunTwists.desc_key(id))
 			assert_str(tr(RunTwists.name_key(id))).is_not_equal(RunTwists.name_key(id))

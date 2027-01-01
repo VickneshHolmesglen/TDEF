@@ -144,6 +144,8 @@ func _on_boon_offer_changed(offer: Array[StringName], pending: int) -> void:
 		return
 	_title.text = tr("HUD_BOON_TITLE") if pending <= 1 else tr("HUD_BOON_TITLE_PENDING") % pending
 	var boons: MissionBoons = MissionBoons.find(get_tree())
+	if boons != null and boons.is_prize_offer():
+		_title.text = tr("HUD_DARE_WON_TITLE")
 	var rarities: Array[int] = boons.get_offer_rarities() if boons != null else []
 	for i: int in _offer.size():
 		var rarity: int = rarities[i] if i < rarities.size() else BoonCatalog.COMMON

@@ -206,6 +206,7 @@ CONTROLS_OVERCHARGE,Overcharge a tower (wave)
 CONTROLS_START_WAVE,Start the wave (building)
 CONTROLS_HOLD,Hold the countdown (building)
 CONTROLS_AUTO_START,Start waves by themselves
+CONTROLS_DARE,Accept a dare (between waves)
 CONTROLS_UNDO,Undo last tower (building)
 CONTROLS_PAUSE,Pause
 CONTROLS_RIGHT_CLICK,Right-click
@@ -564,6 +565,15 @@ HUD_BOON_TITLE_PENDING,Choose a boon for this mission (%d waiting)
 HUD_BOON_STACKS,(%d/%d)
 HUD_BOON_REROLL,Reroll (%d left)
 HUD_BOON_REROLL_NONE,No rerolls left
+HUD_DARE_TITLE,Dare: %s
+HUD_DARE_PRIZE,"Let nothing through to win an extra boon, Rare or better"
+HUD_DARE_TAKE,Accept (%s)
+HUD_DARE_TAKEN,Accepted (%s)
+HUD_DARE_RUNNING,Let nothing through
+HUD_DARE_LOST,"Lost: one got through"
+HUD_DARE_WON_TITLE,"Dare won! Choose an extra boon"
+HUD_TOAST_DARE_WON,Dare won: an extra boon is waiting
+HUD_TOAST_DARE_LOST,Dare lost: one got through
 HUD_BOONS_ACTIVE_STACKS,x%d
 BOON_RARITY_COMMON,Common
 BOON_RARITY_RARE,Rare
@@ -792,6 +802,18 @@ TWIST_RESTLESS_DEAD_NAME,Restless Dead
 TWIST_RESTLESS_DEAD_DESC,25% of ordinary monsters stand up again with 50% of their health. Monster health -10%
 TWIST_RUNE_WARDS_NAME,Rune Wards
 TWIST_RUNE_WARDS_DESC,30% of ordinary monsters shrug off the first hit. Monster health -10%
+TWIST_IRON_HIDES_NAME,Iron Hides
+TWIST_IRON_HIDES_DESC,Monsters have 50% more health
+TWIST_HARD_GALLOP_NAME,Hard Gallop
+TWIST_HARD_GALLOP_DESC,Monsters are 30% faster
+TWIST_WILDBLOOD_NAME,Wildblood
+TWIST_WILDBLOOD_DESC,Monsters regrow 3% of their health each second
+TWIST_SECOND_BREATH_NAME,Second Breath
+TWIST_SECOND_BREATH_DESC,40% of ordinary monsters stand up again with 50% of their health
+TWIST_RUNE_SHELLS_NAME,Rune Shells
+TWIST_RUNE_SHELLS_DESC,60% of ordinary monsters shrug off the first hit
+TWIST_DEATH_FRENZY_NAME,Death Frenzy
+TWIST_DEATH_FRENZY_DESC,Monsters below 50% health run 80% faster
 HAZARD_BOULDERS,Hazard: boulders roll up the lane. They crush monsters and your hero alike.
 HUD_TOAST_BOULDER_ANNOUNCED,Rockslide! Stay clear of the marked lane.
 HAZARD_LAVA_VENTS,Hazard: vents on the lane erupt. Lava burns monsters and your hero alike.

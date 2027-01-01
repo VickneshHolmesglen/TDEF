@@ -30,6 +30,8 @@ const PATH: String = "res://assets/data/run_twists/run_twists.tres"
 @export var defence: Dictionary[StringName, Dictionary] = {}
 ## rule id -> {effect id: value}. Rules of Hard and Nightmare, never rolled by the daily.
 @export var difficulty: Dictionary[StringName, Dictionary] = {}
+## dare id -> {effect id: value}. Monster rules of one wave (WaveDares), never part of a launch.
+@export var dare: Dictionary[StringName, Dictionary] = {}
 
 
 ## The shipped twists.
@@ -58,7 +60,7 @@ func ids_in(modifiers: PackedStringArray) -> Array[StringName]:
 	var out: Array[StringName] = []
 	for modifier: String in modifiers:
 		var id := StringName(modifier)
-		if monster.has(id) or defence.has(id) or difficulty.has(id):
+		if monster.has(id) or defence.has(id) or difficulty.has(id) or dare.has(id):
 			out.append(id)
 	return out
 
@@ -74,7 +76,7 @@ func total(modifiers: PackedStringArray, effect: StringName) -> float:
 func totals(modifiers: PackedStringArray) -> Dictionary[StringName, float]:
 	var out: Dictionary[StringName, float] = {}
 	for id: StringName in ids_in(modifiers):
-		var effects: Dictionary = monster.get(id, defence.get(id, difficulty.get(id, {})))
+		var effects: Dictionary = monster.get(id, defence.get(id, difficulty.get(id, dare.get(id, {}))))
 		for effect: StringName in effects:
 			out[effect] = out.get(effect, 0.0) + (effects[effect] as float)
 	return out

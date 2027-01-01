@@ -635,6 +635,9 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.hero_ultimate_out_of_reach, _dispatch_denied_event)
 	_wire(GEventBus.lane_switch_denied, func(_a: float) -> void: _dispatch_denied_event())
 	_wire(GEventBus.gate_heartbeat, func() -> void: dispatch_cue(&"gate_heartbeat"))
+	_wire(GEventBus.wave_dare_changed, func(_a: StringName, state: int) -> void:
+		if state == WaveDares.State.WON:
+			dispatch_cue(&"supply_cache_opened"))
 	_wire(GEventBus.gate_lost, func(_a: Vector2i) -> void: dispatch_cue(&"gate_lost"))
 	_wire(GEventBus.lane_switched, func(fork: Vector2i, _b: int) -> void: _dispatch_spatial(&"lane_switched", fork))
 	# Ambush burrowers (2026-12-19) burst out with the ambush cue.

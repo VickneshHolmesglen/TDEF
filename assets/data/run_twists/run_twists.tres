@@ -65,3 +65,25 @@ difficulty = Dictionary[StringName, Dictionary]({
 &"monster_ward_chance": 0.3
 }
 })
+dare = Dictionary[StringName, Dictionary]({
+&"death_frenzy": {
+&"monster_rush": 0.8,
+&"monster_rush_below": 0.5
+},
+&"hard_gallop": {
+&"monster_speed": 0.3
+},
+&"iron_hides": {
+&"monster_hp": 0.5
+},
+&"rune_shells": {
+&"monster_ward_chance": 0.6
+},
+&"second_breath": {
+&"monster_rise_chance": 0.4,
+&"monster_rise_hp": 0.5
+},
+&"wildblood": {
+&"monster_regen": 0.03
+}
+})

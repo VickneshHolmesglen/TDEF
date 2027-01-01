@@ -313,6 +313,11 @@ func _ready() -> void:
 	_gameplay_root.add_child(mission_boons)
 	_tower_system.boons = mission_boons
 	mission_boons.hero = _hero
+	# Wave dares (2027-01-02): after the boons, so a prize waits behind the wave's own offer.
+	var wave_dares := WaveDares.new()
+	wave_dares.name = "WaveDares"
+	wave_dares.boons = mission_boons
+	_gameplay_root.add_child(wave_dares)
 	# Mission events slice 1 (2026-12-08): supply caches the hero walks over.
 	var supply_caches := SupplyCaches.new()
 	supply_caches.name = "SupplyCaches"
@@ -2099,6 +2104,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		GEventBus.countdown_hold_toggled.emit()
 	elif event is InputEventKey and event.is_action_pressed(&"auto_start_waves"):
 		(_hud as MissionHud).toggle_auto_start()
+	elif event is InputEventKey and event.is_action_pressed(&"take_dare"):
+		GEventBus.wave_dare_toggle_requested.emit()
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"dodge"):
 		if _hero.try_roll():
 			get_viewport().set_input_as_handled()
