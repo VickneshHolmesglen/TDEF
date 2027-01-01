@@ -27,6 +27,14 @@ Note: CI does **not** use this script — `.github/workflows/tests.yml` runs tes
 `MikeSchulze/gdUnit4-action` GitHub Action directly. This invocation is for local developer
 use and for agent sessions (e.g. `/smoke-check`) that need a headless run without a full CI job.
 
+## Shared State Between Suites
+
+Autoloads live for the whole test run. `tests/helpers/clean_state_hook.gd` (a GdUnit4 session
+hook, registered in `project.godot`) therefore resets the map, the audio buses and every
+autoload with `reset_to_defaults()` before each suite. It does not run between the tests of one
+suite: clean up after those yourself. If a new autoload keeps state some other way, reset it
+there instead of in each suite that trips over it.
+
 ## Known Gotcha: New `class_name` Files Need a Cache Update (TD-workflow-001)
 
 A bare `godot --headless` **game-mode** boot (used by headless test runs and by AI-agent

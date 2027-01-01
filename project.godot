@@ -57,6 +57,12 @@ window/stretch/mode="canvas_items"
 
 enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg", "res://addons/godot_ai/plugin.cfg", "res://addons/effekseer/plugin.cfg")
 
+[gdunit4]
+
+hooks/session_hooks=Dictionary[String, bool]({
+"res://tests/helpers/clean_state_hook.gd": true
+})
+
 [input]
 
 ui_accept={
