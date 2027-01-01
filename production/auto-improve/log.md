@@ -1666,3 +1666,13 @@ One entry per `game-improver` run, newest last.
 - Real saves: my first launch started on your real profile, as the switch to the test folder did not take; the driver stopped it at once. The later run used the test folder. The real saves and settings match the backup. Driver deleted.
 - Commit: 9e6f89a9
 - Follow-ups: Roadmap: slice 4 (dares in the Records, one achievement). Found: before wave 5 only the great dare is offered, so a player it is too much for gets no ordinary one.
+
+## 2027-01-02 06:53 done — Dares won are remembered in the Hall of Deeds
+- Item: Roadmap, "Wave dares", slice 4 of 4, which finishes the item. The only open Queue item, Hero respawn, is `needs-user`.
+- Change: a new achievement on the Battle tab, Daredevil, gives medals for 3, 30 and 100 dares won. The Records tab now also shows dares won, with their share of those fought, and great dares won. Files: achievements.gd, achievement_catalog.tres, hall_of_deeds_panel.gd, achievement_medal.gd, records_page.gd, strings.csv, three specs.
+- Design calls: a dare counts as fought once its wave starts, so taking it back costs nothing. Great dares count towards Daredevil too. The tabs held exactly six achievements, so a tab with more now uses slimmer cards; the panel keeps its size and a tab has room for eight.
+- Proof: import pass run. 1 new test case, 5 changed. Five affected test folders (436 cases): 0 failures, and one leftover-node warning in the mission events folder. Live and muted in a real window: a driver played 9 dares through the real dare code without a battle; 9 fought, 8 won and 3 great ones were counted, and the bronze medal was won and collected. The Battle and Records tabs looked right in the screenshots, and there were no script errors. The progression sim with 3 more gold a mission (the medals pay 155 in all) gave the same gear and purchases at every checkpoint.
+- Not checked: no dare was fought in a real mission, so the medal's toast and its line on the end screen were not seen; they use the same path as every other medal. The marks are guesses. Dares you won before this update were not recorded and start at 0.
+- Real saves: the live run used the test folder; the real saves and settings match the backup. Driver deleted.
+- Commit: c29ce6ae
+- Follow-ups: none new. The Roadmap is empty again, so the next run picks from Found or researches a new feature.

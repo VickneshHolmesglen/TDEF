@@ -380,11 +380,11 @@ Controls, comfort and accessibility
 
 ## Roadmap
 
-- [ ] Wave dares: before every other wave, take a risk on that wave for an extra boon. Spec and sources: design/quick-specs/wave-dares-2027-01-02.md. Why: boons are always a gain and difficulty is fixed at launch, so nothing between waves was a gamble. Slices:
+- [x] Wave dares: before every other wave, take a risk on that wave for an extra boon. Spec and sources: design/quick-specs/wave-dares-2027-01-02.md. Why: boons are always a gain and difficulty is fixed at launch, so nothing between waves was a gamble. Slices:
   - [x] 1. The mechanic: six dares (+50% health, +30% speed, regrowth, second life, wards, frenzy), a card with Accept (J, RB), the line on the status card, and a Rare-or-better boon offer for letting nothing through. Done 2027-01-02.
   - [x] 2. A dared wave looks dared: the portal and the monsters carry the dare's colour. Done 2027-01-02.
   - [x] 3. Stakes: before wave 5, 11, 17 a great dare (two rules at once) for an Epic boon and a reroll. Done 2027-01-02.
-  - [ ] 4. Dares won count in the Records, with one achievement.
+  - [x] 4. Dares won count in the Records, with one achievement. Done 2027-01-02.
 
 ## Decisions
 
