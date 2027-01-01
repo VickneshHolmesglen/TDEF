@@ -151,3 +151,12 @@ func test_endless_retry_restores_the_gate_and_a_normal_launch_leaves_endless() -
 	assert_int(_wm._gate_strength).is_equal(25)
 	_launch(false)
 	assert_bool(_wm._endless).is_false()
+
+
+func test_chosen_tier_reaches_every_monster_and_never_lowers_an_entry() -> void:
+	# Hard, Nightmare and Ascension paid more while every monster kept Normal HP (2027-01-01).
+	_wm._on_mission_launched("the_gap", PackedStringArray(), 3)
+	_wm._request_spawn(WaveSpawnEntry.new(&"goblin_runner"), Vector2i.ZERO)
+	assert_int((_last("monster_spawn_requested")[0] as MonsterSpawnRequest).difficulty_tier).is_equal(3)
+	_wm._request_spawn(WaveSpawnEntry.new(&"goblin_runner", 0.0, 5), Vector2i.ZERO)
+	assert_int((_last("monster_spawn_requested")[0] as MonsterSpawnRequest).difficulty_tier).is_equal(5)

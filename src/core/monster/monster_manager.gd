@@ -2292,15 +2292,21 @@ func _roll_affix(res: MonsterResource, is_split: bool, wave_index: int = 1) -> S
 	return pool[affix_rng.randi_range(0, pool.size() - 1)]
 
 
+## Monster HP factor of a difficulty tier. Tiers above Brutal are Ascension ranks:
+## Brutal's HP times a per-rank growth.
+## Example: tier_hp_multiplier(1) == 1.0; (3) == 1.7; (4) == 1.7 * 1.15
+static func tier_hp_multiplier(tier: int) -> float:
+	return (1.0 + HP_DIFFICULTY_GROWTH_RATE * float(mini(tier, DifficultyRewards.BRUTAL_TIER) - 1)) \
+			* DifficultyRewards.ascension_hp_multiplier(tier)
+
+
 func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 		difficulty_tier: int, wave_reward_scalar: float, split_origin: Dictionary = {},
 		roll_affix: bool = false, swarmling: bool = false, captain_name_key: StringName = &"") -> MonsterEntity:
 	_current_difficulty_tier = difficulty_tier
 	# HP scaling: base_hp × (1 + rate × (wave-1)) × (1 + diff_rate × (diff-1))
 	var hp_mult := 1.0 + HP_WAVE_GROWTH_RATE * float(wave_index - 1)
-	# Tiers above Brutal are Ascension ranks: Brutal's HP times a per-rank growth.
-	var diff_mult := (1.0 + HP_DIFFICULTY_GROWTH_RATE * float(mini(difficulty_tier, DifficultyRewards.BRUTAL_TIER) - 1)) \
-			* DifficultyRewards.ascension_hp_multiplier(difficulty_tier)
+	var diff_mult := tier_hp_multiplier(difficulty_tier)
 	var scaled_hp := maxf(1.0, res.base_hp * hp_mult * diff_mult * _wave_hp_mult * _twist_hp_mult)
 	# Speed scaling: base_speed × (1 + rate × (wave-1)) × tarot_scalar
 	var speed_mult := 1.0 + SPEED_WAVE_GROWTH_RATE * float(wave_index - 1)

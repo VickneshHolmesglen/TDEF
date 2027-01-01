@@ -997,6 +997,7 @@ func play_targeting_orientation(target_world_position: Vector2, glow_color: Colo
 		_aim_active = target != null
 		_aim_hold = glow_duration + AIM_HOLD_EXTRA
 		_model.aim_at(to_target, _aim_hold)
+		return  # a 3D tower turns its crown; the glow dot is for flat art only
 	if to_target.length_squared() > 0.0:
 		if _glow_offset_tween != null and _glow_offset_tween.is_valid():
 			_glow_offset_tween.kill()

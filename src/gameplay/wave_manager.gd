@@ -771,6 +771,9 @@ func _run_spawn_sequence() -> void:
 func _request_spawn(entry: WaveSpawnEntry, spawn_cell: Vector2i) -> void:
 	var payload: MonsterSpawnRequest = entry.to_payload(
 			_wave_index, _wave_reward_scalar, spawn_cell, _is_penultimate_wave())
+	# The tier the player chose toughens every monster (monster.md, HP formula); an
+	# entry can only ask for more than that.
+	payload.difficulty_tier = maxi(payload.difficulty_tier, _difficulty_tier)
 	payload.hp_mult = _endless_tuning.hp_multiplier(_endless_waves_past(_wave_index))
 	GEventBus.monster_spawn_requested.emit(payload)
 

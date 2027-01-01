@@ -302,3 +302,18 @@ func test_weather_no_rings_on_a_dry_river() -> void:
 	_make_rain(0.0)
 	assert_float(_river_rain()).is_equal(0.0)
 	assert_object(_layer("WeatherRain")).is_null()
+
+
+# Night missions (2027-01-01): daylight beams go out.
+
+func test_night_puts_out_the_sunbeams_and_keeps_the_lamp_halos() -> void:
+	# Arrange
+	_make(DUSKWOOD_PROFILE)
+	var mat := (_scenery.find_child("LightShafts", false, false) as MeshInstance3D).material_override as ShaderMaterial
+	var halos: int = mat.get_shader_parameter(&"halo_count")
+	assert_float(mat.get_shader_parameter(&"strength")).is_greater(0.0)
+	# Act
+	_scenery.show_night()
+	# Assert
+	assert_float(mat.get_shader_parameter(&"strength")).is_equal(0.0)
+	assert_int(mat.get_shader_parameter(&"halo_count")).is_equal(halos)

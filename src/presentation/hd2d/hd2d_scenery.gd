@@ -1980,6 +1980,14 @@ func _play_ambience(player_name: String, stream: AudioStreamOggVorbis) -> void:
 	add_child(player)
 
 
+## Night missions: no sunbeams (the lamps keep their halos) and the map's night sound.
+## Call after build(), once the launch says it is night.
+func show_night() -> void:
+	if _shafts != null:
+		_aim_beams(profile.sun_color, 0.0)
+	play_night_ambience()
+
+
 ## Night missions: swaps the map's daytime sound for its night one, if it has one.
 ## Call after build(), once the launch says it is night.
 func play_night_ambience() -> void:

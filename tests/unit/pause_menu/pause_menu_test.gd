@@ -175,3 +175,25 @@ func test_pause_menu_controls_page_lists_the_real_bindings() -> void:
 	assert_str(grid.pad_text([&"ultimate"])).is_equal("Y")
 	_pause_menu._on_controls_back_pressed()
 	assert_bool(grid.is_visible_in_tree()).is_false()
+
+# ---------------------------------------------------------------------------
+# Keyboard / gamepad reach
+# ---------------------------------------------------------------------------
+
+func test_opening_focuses_resume_and_closing_gives_the_focus_back() -> void:
+	# Arrange
+	var before: Button = auto_free(Button.new())
+	add_child(before)
+	before.grab_focus()
+	# Act / Assert
+	_pause_menu._toggle_pause()
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(_pause_menu._resume_button)
+	_pause_menu._toggle_pause()
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(before)
+
+
+func test_closing_leaves_nothing_focused_when_nothing_was() -> void:
+	get_viewport().gui_release_focus()
+	_pause_menu._toggle_pause()
+	_pause_menu._toggle_pause()
+	assert_object(get_viewport().gui_get_focus_owner()).is_null()

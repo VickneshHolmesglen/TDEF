@@ -374,3 +374,12 @@ func test_campaign_map_road_passes_through_every_stop() -> void:
 	assert_int(road.size()).is_equal(2 * CampaignMap.STEPS_PER_LEG + 1)
 	for i: int in points.size():
 		assert_vector(road[i * CampaignMap.STEPS_PER_LEG]).is_equal_approx(points[i], Vector2(0.01, 0.01))
+
+
+func test_tier_above_normal_says_what_it_adds() -> void:
+	_screen.call("_on_mission_pressed", MISSION_THE_GAP)
+	var rules: Label = _screen.call("get_twists_label")
+	_screen.call("_on_tier_pressed", 1)
+	assert_str(rules.text).not_contains("1.35")
+	_screen.call("_on_tier_pressed", 2)
+	assert_str(rules.text).contains(tr("MISSION_SELECT_TIER_EFFECT") % ["1.35", "1.3"])

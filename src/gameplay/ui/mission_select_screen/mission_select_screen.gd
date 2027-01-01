@@ -348,7 +348,7 @@ func _on_daily_pressed() -> void:
 	_refresh_config_panel()
 
 
-## The run's rules under the objective: the daily's twists, or the map's own
+## The run's rules under the objective: what the tier adds, then the daily's twists, or the map's own
 ## rules on Hard and above (design/quick-specs/difficulty-rules-2026-12-26.md).
 func _build_twists_label() -> void:
 	_twists_label = Label.new()
@@ -361,6 +361,11 @@ func _build_twists_label() -> void:
 
 func _refresh_twists_label() -> void:
 	var lines := PackedStringArray()
+	var tier: int = mission_select.difficulty_tier
+	if tier > 1:
+		lines.append(tr("MISSION_SELECT_TIER_EFFECT") % [
+				String.num(MonsterManager.tier_hp_multiplier(tier), 2),
+				String.num(DifficultyRewards.multiplier_for_tier(tier), 2)])
 	for twist: StringName in mission_select.get_run_rules():
 		lines.append(tr("RUN_TWIST_LINE") % [tr(RunTwists.name_key(twist)), tr(RunTwists.desc_key(twist))])
 	_twists_label.text = "\n".join(lines)

@@ -770,7 +770,7 @@ func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, dif
 	if _scenery != null and not _grid_visual.visible:
 		_scenery.set_active(true)
 		if modifiers.has(NightLights.MODIFIER_ID):
-			_scenery.play_night_ambience()
+			_scenery.show_night()
 
 	var spawn_cells: Array[Vector2i] = GGrid.get_spawn_cells()
 	_hero.global_position = GGrid.cell_to_world(spawn_cells[0]) if not spawn_cells.is_empty() else Vector2.ZERO

@@ -86,6 +86,10 @@ var _volume_value_labels: Dictionary[StringName, Label] = {}
 ## private runtime state.
 var _current_mission_id: String = ""
 
+## What had the keyboard/gamepad focus when the game was paused (the gamepad
+## build list, say); it gets it back on resume.
+var _focus_before_pause: Control = null
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -259,9 +263,12 @@ func _style_sub_panels() -> void:
 func _toggle_pause() -> void:
 	var new_paused: bool = not get_tree().paused
 	get_tree().paused = new_paused
+	if new_paused:
+		_focus_before_pause = get_viewport().gui_get_focus_owner()
 	visible = new_paused
 	if new_paused:
 		GEventBus.game_paused.emit()
+		_resume_button.grab_focus()
 	else:
 		GEventBus.game_unpaused.emit()
 		# Closing the whole overlay should never leave a sub-panel open for
@@ -271,6 +278,10 @@ func _toggle_pause() -> void:
 		_controls_panel.visible = false
 		_quit_confirm_panel.visible = false
 		_set_button_stack_focusable(true)
+		if is_instance_valid(_focus_before_pause) and _focus_before_pause.is_visible_in_tree():
+			_focus_before_pause.grab_focus()
+		else:
+			get_viewport().gui_release_focus()
 
 
 func _on_resume_pressed() -> void:
