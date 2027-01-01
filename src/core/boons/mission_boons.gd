@@ -33,7 +33,7 @@ const WAR_CHEST_SOURCE: StringName = &"boon_war_chest"
 const KILL_SOURCE_WAVE_END: String = "wave_end"
 ## Hero effect-modifier key the hero boons are folded under.
 const HERO_MODIFIER_KEY: StringName = &"mission_boons"
-## Free rerolls of the open offer per mission (slice 3).
+## Free rerolls of the open offer per mission (slice 3); each great dare won adds one.
 const FREE_REROLLS: int = 1
 
 ## The mission's Hero (hero boons). Injected by MissionScene; null in tests
@@ -55,10 +55,10 @@ var _twist_ids: Array[StringName] = []
 var _twist_totals: Dictionary[StringName, float] = {}
 ## Offers waiting, the open one included.
 var _pending: int = 0
-## How many of them are prizes of a won dare (Rare or better); they open last.
-var _prizes: int = 0
-## The open offer is such a prize.
-var _offer_is_prize: bool = false
+## The lowest rarity of each prize of a won dare among them; prizes open last.
+var _prizes: Array[int] = []
+## The open offer's lowest rarity; above Common it is such a prize.
+var _offer_lowest: int = BoonCatalog.COMMON
 var _total_waves: int = 0
 var _rng := RandomNumberGenerator.new()
 
@@ -103,19 +103,22 @@ func reset() -> void:
 	_offer_rarity.clear()
 	_rerolls_left = FREE_REROLLS
 	_pending = 0
-	_prizes = 0
-	_offer_is_prize = false
+	_prizes.clear()
+	_offer_lowest = BoonCatalog.COMMON
 	_total_waves = 0
 	_apply_hero_boons()
 	_emit_offer()
 
 
 ## Queues one offer, as after a cleared wave. Opens it if none is open.
-## A [param prize] (WaveDares) holds only Rare and Epic boons.
-func queue_offer(prize: bool = false) -> void:
+## A prize (WaveDares) has nothing below [param lowest] rarity; an Epic one
+## brings a reroll along.
+func queue_offer(lowest: int = BoonCatalog.COMMON) -> void:
 	_pending += 1
-	if prize:
-		_prizes += 1
+	if lowest > BoonCatalog.COMMON:
+		_prizes.append(lowest)
+	if lowest == BoonCatalog.EPIC:
+		_rerolls_left += 1
 	if _offer.is_empty():
 		_open_next_offer()
 	_emit_offer()
@@ -133,7 +136,7 @@ func get_offer_rarities() -> Array[int]:
 
 ## True while the open offer is the prize of a won dare.
 func is_prize_offer() -> bool:
-	return _offer_is_prize and not _offer.is_empty()
+	return _offer_lowest > BoonCatalog.COMMON and not _offer.is_empty()
 
 
 ## Free rerolls left this mission.
@@ -195,8 +198,8 @@ func pick(index: int) -> bool:
 	var rarity: int = _offer_rarity[index]
 	grant(boon_id, rarity)
 	_pending -= 1
-	if _offer_is_prize:
-		_prizes -= 1
+	if _offer_lowest > BoonCatalog.COMMON:
+		_prizes.pop_front()
 	_offer.clear()
 	_offer_rarity.clear()
 	if BoonCatalog.effect(boon_id) == &"gold_now":
@@ -261,7 +264,7 @@ func _total(effect_id: StringName) -> float:
 
 
 func _open_next_offer() -> void:
-	_offer_is_prize = _prizes >= _pending
+	_offer_lowest = _prizes[0] if _prizes.size() >= _pending else BoonCatalog.COMMON
 	_roll_offer()
 
 
@@ -273,7 +276,7 @@ func _roll_offer() -> void:
 	for boon_id: StringName in BoonCatalog.ids():
 		if get_stacks(boon_id) < BoonCatalog.max_stacks(boon_id):
 			pool.append(boon_id)
-	if _offer_is_prize:
+	if _offer_lowest > BoonCatalog.COMMON:
 		var finer: Array[StringName] = pool.filter(func(id: StringName) -> bool: return not BoonCatalog.effect(id) in BoonCatalog.FIXED_EFFECTS)
 		if not finer.is_empty():
 			pool = finer
@@ -282,11 +285,10 @@ func _roll_offer() -> void:
 	while _offer.size() < OFFER_SIZE and not pool.is_empty():
 		var boon_id: StringName = pool.pop_at(_rng.randi_range(0, pool.size() - 1))
 		_offer.append(boon_id)
-		_offer_rarity.append(BoonCatalog.roll_rarity(
-				boon_id, _rng, BoonCatalog.RARE if _offer_is_prize else BoonCatalog.COMMON))
+		_offer_rarity.append(BoonCatalog.roll_rarity(boon_id, _rng, _offer_lowest))
 	if _offer.is_empty():
 		_pending = 0
-		_prizes = 0
+		_prizes.clear()
 
 
 ## Folds the hero boons into one Hero effect modifier (cleared when none).
@@ -335,7 +337,7 @@ func _on_mission_phase_changed(_previous_phase: String, new_phase: String, _time
 		_offer.clear()
 		_offer_rarity.clear()
 		_pending = 0
-		_prizes = 0
+		_prizes.clear()
 		_emit_offer()
 
 

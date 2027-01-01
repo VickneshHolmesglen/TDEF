@@ -25,5 +25,5 @@ func _on_wave_dare_changed(dare_id: StringName, state: WaveDares.State) -> void:
 	if not visible:
 		return
 	var lost: bool = state == WaveDares.State.LOST
-	text = "%s\n%s" % [tr("HUD_DARE_TITLE") % tr(RunTwists.name_key(dare_id)), tr("HUD_DARE_LOST" if lost else "HUD_DARE_RUNNING")]
+	text = "%s\n%s" % [WaveDares.title(dare_id), tr("HUD_DARE_LOST" if lost else "HUD_DARE_RUNNING")]
 	add_theme_color_override("font_color", ObjectiveLine.FAILED_COLOR if lost else WaveDares.color_of(dare_id))

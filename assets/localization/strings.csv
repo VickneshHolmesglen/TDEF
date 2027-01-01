@@ -567,6 +567,8 @@ HUD_BOON_REROLL,Reroll (%d left)
 HUD_BOON_REROLL_NONE,No rerolls left
 HUD_DARE_TITLE,Dare: %s
 HUD_DARE_PRIZE,"Let nothing through to win an extra boon, Rare or better"
+HUD_GREAT_DARE_TITLE,Great dare: %s
+HUD_GREAT_DARE_PRIZE,"Let nothing through to win an Epic boon and one more reroll"
 HUD_DARE_TAKE,Accept (%s)
 HUD_DARE_TAKEN,Accepted (%s)
 HUD_DARE_RUNNING,Let nothing through
@@ -814,6 +816,14 @@ TWIST_RUNE_SHELLS_NAME,Rune Shells
 TWIST_RUNE_SHELLS_DESC,60% of ordinary monsters shrug off the first hit
 TWIST_DEATH_FRENZY_NAME,Death Frenzy
 TWIST_DEATH_FRENZY_DESC,Monsters below 50% health run 80% faster
+TWIST_BLOOD_MOON_NAME,Blood Moon
+TWIST_BLOOD_MOON_DESC,Monsters regrow 3% of their health each second and run 80% faster below 50% health
+TWIST_DEATHLESS_HOST_NAME,Deathless Host
+TWIST_DEATHLESS_HOST_DESC,40% of ordinary monsters stand up again with 50% of their health and 50% shrug off the first hit
+TWIST_IRON_TIDE_NAME,Iron Tide
+TWIST_IRON_TIDE_DESC,Monsters have 50% more health and are 25% faster
+TWIST_RUNE_RIDERS_NAME,Rune Riders
+TWIST_RUNE_RIDERS_DESC,Monsters are 25% faster and 60% of ordinary ones shrug off the first hit
 HAZARD_BOULDERS,Hazard: boulders roll up the lane. They crush monsters and your hero alike.
 HUD_TOAST_BOULDER_ANNOUNCED,Rockslide! Stay clear of the marked lane.
 HAZARD_LAVA_VENTS,Hazard: vents on the lane erupt. Lava burns monsters and your hero alike.

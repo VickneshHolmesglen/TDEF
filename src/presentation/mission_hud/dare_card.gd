@@ -77,10 +77,10 @@ func _on_wave_dare_changed(dare_id: StringName, state: WaveDares.State) -> void:
 	if not visible:
 		return
 	var taken: bool = state == WaveDares.State.TAKEN
-	_title.text = tr("HUD_DARE_TITLE") % tr(RunTwists.name_key(dare_id))
+	_title.text = WaveDares.title(dare_id)
 	_title.add_theme_color_override("font_color", WaveDares.color_of(dare_id))
 	_rule.text = tr(RunTwists.desc_key(dare_id))
-	_prize.text = tr("HUD_DARE_PRIZE")
+	_prize.text = tr("HUD_GREAT_DARE_PRIZE" if WaveDares.is_great(dare_id) else "HUD_DARE_PRIZE")
 	var key: String = ControlsGrid.keys_text([&"take_dare"])
 	_button.text = tr("HUD_DARE_TAKEN" if taken else "HUD_DARE_TAKE") % key
 	_button.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(taken))

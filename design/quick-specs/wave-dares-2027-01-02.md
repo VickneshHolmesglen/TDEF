@@ -1,6 +1,6 @@
 # Wave dares (quick spec, 2027-01-02)
 
-Status: slices 1 and 2 built. Backlog Roadmap item "Wave dares".
+Status: slices 1 to 3 built. Backlog Roadmap item "Wave dares".
 
 ## What
 
@@ -73,7 +73,30 @@ card, the spawn portals and the edge of every monster of that wave use it.
   adding a pass, so it costs no draw calls. It stays until the wave ends, as the rule does.
 - Reduce Motion holds the glow still.
 
+## Great dares (slice 3)
+
+The dare before wave 5, and every sixth wave after it (11, 17, ... in Endless and
+long missions), is a great one: two rules at once.
+
+| Great dare | Rules |
+|---|---|
+| Iron Tide | +50% health, +25% speed |
+| Blood Moon | 3% health back per second, and 80% faster below 50% health (neither for bosses) |
+| Deathless Host | 40% of ordinary monsters stand up again with 50% health, 50% shrug off the first hit |
+| Rune Riders | +25% speed, 60% of ordinary monsters shrug off the first hit |
+
+- Prize: one boon offer with only Epic cards, plus one more reroll for the mission.
+  An Epic card alone is worth just a third more than a Rare one, too little for
+  two rules; the reroll makes up for some of that.
+- Wave 5 and not the last dare of the mission: the prize then still serves a few
+  waves, the boss included, in the shortest missions (7 waves).
+- Winning, losing and taking it back work as for any dare. If the launch's own
+  rules leave no great dare over, an ordinary one is offered instead.
+- All four share one colour, magenta, close to the Epic cards' own, so the stakes
+  are known at a glance.
+
+Numbers: the `great_dare` group of `run_twists.tres`.
+
 ## Later slices
 
-3. Stakes: now and then a bigger dare (two rules at once) for an Epic boon.
 4. Dares won count in the Records and one achievement.
