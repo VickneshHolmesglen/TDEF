@@ -32,6 +32,11 @@ var _obstacle: StaticBody2D
 var _spy: EventBusSpy
 
 
+## The hero is clamped to the map, and other suites leave a one-cell map behind.
+func before_test() -> void:
+	GGrid.initialize(GridConfig.new())
+
+
 func after_test() -> void:
 	if _spy != null:
 		_spy.disconnect_all()
