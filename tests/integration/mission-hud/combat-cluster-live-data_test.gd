@@ -322,6 +322,29 @@ func test_mission_hud_rejected_pickup_is_removed_from_materials_tally() -> void:
 	assert_int(_hud._materials_tally["wood"]).is_equal(3)
 
 
+## The loot card slid under the Next Wave card from about five kinds on (2027-01-01).
+func test_mission_hud_loot_card_stays_above_the_next_wave_card() -> void:
+	var kinds: Array[String] = ["goblin_fang", "goblin_hide", "iron_ore", "iron_plating", "spore_dust", "brute_core",
+			"bog_pearl", "troll_hide", "rift_fang", "rift_shard", "drum_hide", "troll_marrow", "sentinel_core",
+			"warlord_iron", "warlord_emblem", "lurker_ichor", "common_scrap", "refined_essence"]
+	var card := Control.new()
+	card.size = Vector2(144.0, 106.0)
+	card.add_to_group(PlanningCluster.NEXT_WAVE_CARD_GROUP)
+	add_child(card)
+	var status: Control = _hud._loot_card.get_parent().get_node("StatusCard")
+	_hud._combat_cluster.visible = true
+	for kind: String in kinds:
+		GEventBus.materials_earned.emit(kind, 128, "monster_drop")
+		await await_idle_frame()
+		card.position = Vector2(1128.0, status.get_global_rect().end.y + 113.0)
+		await await_idle_frame()
+		await await_idle_frame()
+		assert_float(_hud._loot_card.get_global_rect().end.y).is_less_equal(card.position.y)
+	var more: Label = _hud._materials_row.get_node("More")
+	assert_int(int(more.text) + _hud._materials_row.get_child_count() - 1).is_equal(kinds.size())
+	card.free()
+
+
 func test_mission_hud_fully_rejected_material_drops_its_chip() -> void:
 	GEventBus.materials_earned.emit("wood", 4, "monster_drop")
 	GEventBus.item_pickup_rejected.emit("wood", "material", 4, "inventory_full")

@@ -145,6 +145,9 @@ var _hero_hp_bar: ProgressBar = null
 var _hero_hp_pulse: Tween = null
 var _stance_line: StanceLine = null
 var _loot_card: PanelContainer = null
+var _loot_title: Label = null
+## Height the loot card was last laid out for (see _loot_room()).
+var _loot_fitted_room: float = INF
 
 ## AC-64: materials_earned is a per-event delta — this is the running total
 ## this story accumulates and renders.
@@ -1555,7 +1558,8 @@ func _build_right_column() -> void:
 	loot_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	loot_body.add_theme_constant_override("separation", 6)
 	_loot_card.add_child(loot_body)
-	loot_body.add_child(make_section_title(tr("HUD_SECTION_LOOT")))
+	_loot_title = make_section_title(tr("HUD_SECTION_LOOT"))
+	loot_body.add_child(_loot_title)
 	_materials_row.reparent(loot_body, false)
 	_materials_row.add_theme_constant_override("h_separation", 8)
 	_loot_card.visible = not _materials_tally.is_empty()
@@ -1663,14 +1667,85 @@ static func _style_label(label: Label, font_size: int, color: Color) -> void:
 	label.clip_text = true
 
 
+## Small loot chips: three to a row, without the "x".
+const LOOT_COMPACT_ICON_PX: float = 18.0
+const LOOT_COMPACT_FONT_SIZE: int = 13
+const LOOT_COMPACT_COLUMNS: int = 3
+const LOOT_COMPACT_CHIP_WIDTH: float = 39.0
+
+
+func _process(_delta: float) -> void:
+	# The cards above and below the loot change height on their own.
+	if _loot_card != null and _loot_card.visible and not is_equal_approx(_loot_room(), _loot_fitted_room):
+		_rebuild_materials_row()
+
+
+## Shows the loot tally in the roomiest form that fits between the status card and the
+## Next Wave card: the normal chips, then small ones, then small ones without the "Loot"
+## title. Kinds that still do not fit are counted in a last "+N" chip.
 func _rebuild_materials_row() -> void:
+	_fill_materials_row(false, _materials_tally.size())
+	if _loot_card == null:
+		return
+	_loot_card.visible = not _materials_tally.is_empty()
+	_loot_title.visible = true
+	_loot_fitted_room = _loot_room()
+	if _materials_tally.is_empty() or _loot_height(2) <= _loot_fitted_room:
+		_shrink_right_column()
+		return
+	_fill_materials_row(true, _materials_tally.size())
+	if _loot_height(LOOT_COMPACT_COLUMNS) > _loot_fitted_room:
+		_loot_title.visible = false
+	if _loot_height(LOOT_COMPACT_COLUMNS) > _loot_fitted_room:
+		var shown: int = _materials_tally.size()
+		while shown > LOOT_COMPACT_COLUMNS and _loot_height(LOOT_COMPACT_COLUMNS, shown) > _loot_fitted_room:
+			shown -= 1
+		_fill_materials_row(true, shown - 1)
+	_shrink_right_column()
+
+
+func _fill_materials_row(compact: bool, kinds: int) -> void:
 	for child: Node in _materials_row.get_children():
 		_materials_row.remove_child(child)
 		child.queue_free()
-	for mat_type: String in _materials_tally:
-		_materials_row.add_child(_build_material_chip(mat_type, _materials_tally[mat_type]))
-	if _loot_card != null:
-		_loot_card.visible = not _materials_tally.is_empty()
+	_materials_row.add_theme_constant_override(&"h_separation", 3 if compact else 8)
+	for mat_type: String in _materials_tally.keys().slice(0, kinds):
+		_materials_row.add_child(_build_material_chip(mat_type, _materials_tally[mat_type], compact))
+	if kinds < _materials_tally.size():
+		var more := Label.new()
+		more.name = "More"
+		more.text = "+%d" % (_materials_tally.size() - kinds)
+		more.add_theme_font_size_override(&"font_size", LOOT_COMPACT_FONT_SIZE)
+		more.add_theme_color_override(&"font_color", ShellChromeStyle.UI_ACCENT)
+		_materials_row.add_child(more)
+
+
+## The loot card's height with its current chips in `columns` columns.
+func _loot_height(columns: int, chips: int = _materials_tally.size()) -> float:
+	var rows: int = ceili(float(chips) / columns)
+	var row_height: float = (_materials_row.get_child(0) as Control).get_combined_minimum_size().y
+	var height: float = _loot_card.get_theme_stylebox(&"panel").get_minimum_size().y
+	height += rows * row_height + (rows - 1) * _materials_row.get_theme_constant(&"v_separation")
+	if _loot_title.visible:
+		height += _loot_title.get_combined_minimum_size().y
+		height += (_loot_title.get_parent() as Control).get_theme_constant(&"separation")
+	return height
+
+
+## Height free for the loot card: down to the Next Wave card, or to where that card ends
+## while it is away.
+func _loot_room() -> float:
+	var bottom: float = PlanningCluster.COMPOSITION_CARD_BOTTOM
+	var next_wave := get_tree().get_first_node_in_group(PlanningCluster.NEXT_WAVE_CARD_GROUP) as Control
+	if next_wave != null and next_wave.is_visible_in_tree():
+		bottom = next_wave.get_global_rect().position.y - CARD_GAP
+	var status_card: Control = _loot_card.get_parent().get_node(^"StatusCard") as Control
+	return bottom - status_card.get_global_rect().end.y - CARD_GAP
+
+
+## A container outside any other container grows with its content but never shrinks back.
+func _shrink_right_column() -> void:
+	(_loot_card.get_parent() as Control).size.y = 0.0
 
 
 ## "[icon] xN" per inventory_screen.gd's established icon-with-text-fallback
@@ -1678,10 +1753,10 @@ func _rebuild_materials_row() -> void:
 ## material with no icon authored yet (most of them, until Phase 3 art
 ## lands) falls back to "material_id xN" plain text -- zero regression from
 ## the prior text-only tally, just per-chip instead of one joined string.
-func _build_material_chip(mat_type: String, quantity: int) -> HBoxContainer:
+func _build_material_chip(mat_type: String, quantity: int, compact: bool = false) -> HBoxContainer:
 	var chip := HBoxContainer.new()
 	chip.name = "Chip_%s" % mat_type
-	chip.add_theme_constant_override("separation", 4)
+	chip.add_theme_constant_override("separation", 2 if compact else 4)
 
 	var definition: ItemDefinitionResource = GGameDataRegistry.get_item_definition(StringName(mat_type))
 	var quantity_label := Label.new()
@@ -1689,16 +1764,19 @@ func _build_material_chip(mat_type: String, quantity: int) -> HBoxContainer:
 	if definition != null and definition.icon != null:
 		var icon := TextureRect.new()
 		icon.texture = definition.icon
-		icon.custom_minimum_size = Vector2(22, 22)
+		icon.custom_minimum_size = Vector2.ONE * (LOOT_COMPACT_ICON_PX if compact else 22.0)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		chip.add_child(icon)
-		quantity_label.text = "x%d" % quantity
+		quantity_label.text = ("%d" if compact else "x%d") % quantity
 	else:
 		quantity_label.text = "%s x%d" % [mat_type, quantity]
-	quantity_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	quantity_label.add_theme_font_size_override("font_size", LOOT_COMPACT_FONT_SIZE if compact else BODY_FONT_SIZE)
 	quantity_label.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
-	quantity_label.custom_minimum_size.x = 30.0  # keeps the two chip columns aligned
+	if compact:
+		chip.custom_minimum_size.x = LOOT_COMPACT_CHIP_WIDTH
+	else:
+		quantity_label.custom_minimum_size.x = 30.0  # keeps the two chip columns aligned
 
 	chip.add_child(quantity_label)
 	return chip
