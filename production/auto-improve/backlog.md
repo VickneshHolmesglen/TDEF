@@ -176,8 +176,8 @@ Audio
 - [x] Tension cue when the gate is low. Done 2027-01-02: at 30 % strength timber groans and an alarm bell strikes, and a heartbeat with shivering strings joins the battle music, louder as the gate wears away. Works for one gate, two gates and the caravan; the last two had no banner before (`GateTension`, `urgent_dread.ogg`, `gate_failing.wav`).
 
 Controls, comfort and accessibility
-- [ ] Game speed 1x / 2x / 3x. (Note 2026-12-30: `GameSpeed` and the HUD's speed button already do this and were seen working; confirm and tick.)
-- [ ] Build while paused; auto-start next wave toggle.
+- [x] Game speed 1x / 2x / 3x. Already built (`GameSpeed`, the HUD's speed button, F); confirmed 2027-01-02 in a live mission by clicking the button through 2x, 3x and back to 1x.
+- [x] Build while paused; auto-start next wave toggle. Done 2027-01-02. Design note (GDD wave-manager.md Rules 12b, 12c): building was never open during a wave, so "paused" means the building countdown: H or Hold stops it, everything else goes on, and holding earns no extra call-early gold. N or Auto lets waves call themselves 5 s after the last one, with the usual call-early gold and a 3 s countdown; it waits for an open boon choice or a hold, and wave 1 keeps its full time.
 - [x] Hotkeys for towers and skills, shown on their buttons. Done 2027-01-01: F1 to F9 for the first nine build tiles (1-4 stay the skills).
 - [ ] First-mission tutorial with contextual tips.
 - [ ] Colourblind-friendly option for status and range colours.
@@ -200,6 +200,7 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Wave clock follow-ups: Hold and Auto have no gamepad button of their own (every pad button is taken); Auto is remembered until the game closes, not saved; the pause menu stays a full stop with no building behind it (found 2027-01-02).
 - [ ] Gate alarm follow-ups: nobody has listened to it yet (taste, level, and whether the heartbeat tires when a gate stays weak for several waves; `GateTension.FIRST_TENSION` and `DREAD_BELOW_MUSIC_DB` set that) (found 2027-01-02).
 - [ ] Town sound follow-ups: nobody has listened to them yet (taste, level, whether the hammering tires; `WORK_GAIN_DB` and the waits in `TownSounds` set that); the merchant and the villagers up close are silent; the number of creatures in the Menagerie does not change how often it is heard; the sounds stop at once when a mission is launched instead of fading (found 2026-12-30).
 - [ ] Map ambience follow-ups: nobody has listened to the loops yet (taste, level, whether 48 s is long enough before the whistles and knocks repeat); on a night mission the Duskwood keeps its bird calls and only The Gap and The Foothills have a night loop; the loops sit under the Music slider, so music at 0 silences them too (found 2026-12-30).
