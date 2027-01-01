@@ -1,6 +1,6 @@
 # Wave dares (quick spec, 2027-01-02)
 
-Status: slice 1 built. Backlog Roadmap item "Wave dares".
+Status: slices 1 and 2 built. Backlog Roadmap item "Wave dares".
 
 ## What
 
@@ -53,8 +53,27 @@ Owner: `WaveDares` (src/core/mission_events/). Numbers: the `dare` group of
 `assets/data/run_twists/run_twists.tres`. `MonsterManager` applies the rule with
 the run rules' own code.
 
+## The look of a dared wave (slice 2)
+
+Each dare has a colour (`WaveDares.COLORS`): its name on the card and the status
+card, the spawn portals and the edge of every monster of that wave use it.
+
+| Dare | Colour |
+|---|---|
+| Iron Hides | steel blue |
+| Hard Gallop | yellow |
+| Wildblood | green |
+| Second Breath | turquoise |
+| Rune Shells | orange |
+| Death Frenzy | red |
+
+- The portals open as soon as the dare is accepted and close if it is taken back.
+  Dared portals are 25% wider and throw more and higher sparks.
+- The glow replaces the monster's paint material (`dared_body.gdshader`) instead of
+  adding a pass, so it costs no draw calls. It stays until the wave ends, as the rule does.
+- Reduce Motion holds the glow still.
+
 ## Later slices
 
-2. A dared wave looks dared: the portal and the monsters carry the dare's colour.
 3. Stakes: now and then a bigger dare (two rules at once) for an Epic boon.
 4. Dares won count in the Records and one achievement.

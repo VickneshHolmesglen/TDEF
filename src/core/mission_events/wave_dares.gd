@@ -20,6 +20,15 @@ extends Node
 const GROUP_NAME: StringName = &"wave_dares"
 ## The first dared wave; then every second one, never the last.
 const FIRST_WAVE: int = 3
+## Each dare's colour: its name on the HUD, the portals and the edge of its monsters.
+const COLORS: Dictionary[StringName, Color] = {
+	&"iron_hides": Color(0.66, 0.8, 1.0),
+	&"hard_gallop": Color(1.0, 0.9, 0.3),
+	&"wildblood": Color(0.45, 1.0, 0.3),
+	&"second_breath": Color(0.25, 0.95, 0.95),
+	&"rune_shells": Color(1.0, 0.6, 0.2),
+	&"death_frenzy": Color(1.0, 0.33, 0.27),
+}
 const END_PHASES: Array[String] = ["MISSION_COMPLETE", "DEFEAT", "SANCTUARY"]
 
 ## OFFERED and TAKEN: before the wave. RUNNING and LOST: during it.
@@ -51,6 +60,12 @@ static func is_dare_wave(wave: int, total_waves: int) -> bool:
 ## True while the dare's rule holds for the monsters.
 static func is_rule_on(state: State) -> bool:
 	return state == State.TAKEN or state == State.RUNNING or state == State.LOST
+
+
+## The dare's colour; white for an id without one.
+## Example: color_of(&"wildblood") is green
+static func color_of(dare_id: StringName) -> Color:
+	return COLORS.get(dare_id, Color.WHITE)
 
 
 ## The dares that fit a launch with [param modifiers]: one that only repeats what its
