@@ -46,16 +46,18 @@ func get_rings() -> Array[Dictionary]:
 
 
 func _draw() -> void:
+	var batch := ShapeBatch.new()  # dozens of dashes, one draw call (ADR-0050)
 	for ring: Dictionary in _rings:
 		var kind: StringName = ring["kind"]
 		var center: Vector2 = ring["center"]
 		var radius: float = ring["radius"]
-		draw_circle(center, radius, BLIND_FILL if kind == &"blind" else Color(COLORS[kind], FILL_ALPHA[kind]))
+		batch.ellipse(center, Vector2.ONE * radius, BLIND_FILL if kind == &"blind" else Color(COLORS[kind], FILL_ALPHA[kind]), ARC_POINTS)
 		var dashes: int = maxi(8, roundi(TAU * radius / DASH_PX)) if DASHED.has(kind) else 1
 		var line := Color(COLORS[kind], LINE_ALPHA)
 		for i: int in dashes:
 			var from: float = TAU * i / dashes
 			var to: float = from + TAU / dashes * (0.58 if dashes > 1 else 1.0)
 			var points: int = maxi(4, ARC_POINTS / dashes) if dashes > 1 else ARC_POINTS
-			draw_arc(center, radius, from, to, points, OUTLINE_COLOR, LINE_WIDTH + 2.0, true)
-			draw_arc(center, radius, from, to, points, line, LINE_WIDTH, true)
+			batch.arc(center, Vector2.ONE * radius, from, to, points, OUTLINE_COLOR, LINE_WIDTH + 2.0)
+			batch.arc(center, Vector2.ONE * radius, from, to, points, line, LINE_WIDTH)
+	batch.flush(self)

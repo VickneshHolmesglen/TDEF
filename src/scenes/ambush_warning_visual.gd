@@ -72,27 +72,29 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var batch := ShapeBatch.new()
 	match _state:
 		State.WARNING:
-			_draw_warning(1.0)
+			_draw_warning(batch, 1.0)
 		State.DISMISSED:
-			_draw_warning(1.0 - _end_time / DISMISS_SECONDS)
+			_draw_warning(batch, 1.0 - _end_time / DISMISS_SECONDS)
 		State.BURST:
-			_draw_burst(_end_time / BURST_SECONDS)
+			_draw_burst(batch, _end_time / BURST_SECONDS)
+	batch.flush(self)
 
 
-func _draw_warning(alpha: float) -> void:
-	_draw_chevrons(alpha)
+func _draw_warning(batch: ShapeBatch, alpha: float) -> void:
+	_draw_chevrons(batch, alpha)
 	var pulse: float = 0.0 if _still else fmod(_time, 0.8) / 0.8
-	draw_circle(Vector2.ZERO, 22.0, Color(RED, 0.22 * alpha))
-	draw_arc(Vector2.ZERO, 22.0 + 18.0 * pulse, 0.0, TAU, 40, Color(RED, 0.7 * (1.0 - pulse) * alpha), 3.0, true)
-	draw_arc(Vector2.ZERO, 28.0, -PI / 2.0, -PI / 2.0 + TAU * get_time_fraction(), 40, Color(EMBER, 0.95 * alpha), 4.0, true)
+	batch.ellipse(Vector2.ZERO, Vector2(22.0, 22.0), Color(RED, 0.22 * alpha), 40)
+	batch.arc(Vector2.ZERO, Vector2.ONE * (22.0 + 18.0 * pulse), 0.0, TAU, 40, Color(RED, 0.7 * (1.0 - pulse) * alpha), 3.0)
+	batch.arc(Vector2.ZERO, Vector2(28.0, 28.0), -PI / 2.0, -PI / 2.0 + TAU * get_time_fraction(), 40, Color(EMBER, 0.95 * alpha), 4.0)
 	var bob: float = 0.0 if _still else 3.0 * sin(_time * 6.0)
-	_draw_badge(Vector2(0.0, -52.0 + bob), alpha)
+	_draw_badge(batch, Vector2(0.0, -52.0 + bob), alpha)
 
 
 ## Chevrons along the run, pointing at the lane, marching toward it.
-func _draw_chevrons(alpha: float) -> void:
+func _draw_chevrons(batch: ShapeBatch, alpha: float) -> void:
 	var march: float = 0.0 if _still else fmod(_time * 40.0, CHEVRON_SPACING)
 	for i: int in range(_points.size() - 1):
 		var a: Vector2 = _points[i]
@@ -106,23 +108,23 @@ func _draw_chevrons(alpha: float) -> void:
 		while d < seg:
 			var tip: Vector2 = a + dir * d
 			var pts := PackedVector2Array([tip - dir * 9.0 + side * 9.0, tip, tip - dir * 9.0 - side * 9.0])
-			draw_polyline(pts, Color(OUTLINE, 0.6 * alpha), 6.0, true)
-			draw_polyline(pts, Color(RED, 0.9 * alpha), 3.5, true)
+			batch.polyline(pts, Color(OUTLINE, 0.6 * alpha), 6.0)
+			batch.polyline(pts, Color(RED, 0.9 * alpha), 3.5)
 			d += CHEVRON_SPACING
 
 
 ## A round red badge with a white "!".
-func _draw_badge(center: Vector2, alpha: float) -> void:
-	draw_circle(center, 15.0, Color(OUTLINE, alpha))
-	draw_circle(center, 13.0, Color(RED, alpha))
-	draw_line(center + Vector2(0.0, -8.0), center + Vector2(0.0, 2.0), Color(1, 1, 1, alpha), 4.0, true)
-	draw_circle(center + Vector2(0.0, 7.0), 2.4, Color(1, 1, 1, alpha))
+func _draw_badge(batch: ShapeBatch, center: Vector2, alpha: float) -> void:
+	batch.ellipse(center, Vector2(15.0, 15.0), Color(OUTLINE, alpha), 32)
+	batch.ellipse(center, Vector2(13.0, 13.0), Color(RED, alpha), 32)
+	batch.line(center + Vector2(0.0, -8.0), center + Vector2(0.0, 2.0), Color(1, 1, 1, alpha), 4.0)
+	batch.circle(center + Vector2(0.0, 7.0), 2.4, Color(1, 1, 1, alpha))
 
 
-func _draw_burst(k: float) -> void:
+func _draw_burst(batch: ShapeBatch, k: float) -> void:
 	var fade: float = 1.0 - k
-	draw_arc(Vector2.ZERO, 20.0 + 60.0 * k, 0.0, TAU, 48, Color(RED, 0.9 * fade), 5.0 * fade + 1.0, true)
-	draw_arc(Vector2.ZERO, 12.0 + 36.0 * k, 0.0, TAU, 40, Color(0.85, 0.78, 0.62, 0.7 * fade), 3.0, true)
+	batch.arc(Vector2.ZERO, Vector2.ONE * (20.0 + 60.0 * k), 0.0, TAU, 48, Color(RED, 0.9 * fade), 5.0 * fade + 1.0)
+	batch.arc(Vector2.ZERO, Vector2.ONE * (12.0 + 36.0 * k), 0.0, TAU, 40, Color(0.85, 0.78, 0.62, 0.7 * fade), 3.0)
 	for i: int in range(8):
 		var dir: Vector2 = Vector2.from_angle(TAU * float(i) / 8.0)
-		draw_line(dir * (18.0 + 30.0 * k), dir * (28.0 + 46.0 * k), Color(EMBER, fade), 3.0, true)
+		batch.line(dir * (18.0 + 30.0 * k), dir * (28.0 + 46.0 * k), Color(EMBER, fade), 3.0)

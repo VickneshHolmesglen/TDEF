@@ -219,24 +219,26 @@ func _pebble() -> void:
 
 
 func _draw() -> void:
+	var batch := ShapeBatch.new()
 	if _state != State.ENDED:
-		_draw_lane()
-		_draw_shadow()
+		_draw_lane(batch)
+		_draw_shadow(batch)
 	elif _end_time < 0.25:
-		_draw_lane(1.0 - _end_time / 0.25)
+		_draw_lane(batch, 1.0 - _end_time / 0.25)
 	for puff: Dictionary in _puffs:
 		var age: float = puff["age"] / DUST_SECONDS
-		draw_circle(puff["at"] - Vector2(0.0, 12.0 * age), puff["size"] * (0.6 + 0.9 * age),
+		batch.circle(puff["at"] - Vector2(0.0, 12.0 * age), puff["size"] * (0.6 + 0.9 * age),
 				Color(DUST, 0.5 * (1.0 - age)))
 	if _model == null and _state != State.ENDED and (_state == State.ROLLING or _time >= _warning_seconds - DROP_SECONDS):
-		_draw_flat_rock(_on_screen(_at) - Vector2(0.0, RADIUS_PX * 0.86 + _height), RADIUS_PX, _rolled / RADIUS_PX, 1.0)
+		_draw_flat_rock(batch, _on_screen(_at) - Vector2(0.0, RADIUS_PX * 0.86 + _height), RADIUS_PX, _rolled / RADIUS_PX, 1.0)
 	for bit: Dictionary in _rubble:
 		var fade: float = clampf((RUBBLE_SECONDS - bit["age"]) / 0.25, 0.0, 1.0)
-		_draw_flat_rock(bit["at"], bit["size"], bit["spin"] * bit["age"], fade)
+		_draw_flat_rock(batch, bit["at"], bit["size"], bit["spin"] * bit["age"], fade)
+	batch.flush(self)
 
 
 ## The strip of lane still ahead of the boulder, with chevrons on it.
-func _draw_lane(strength: float = 1.0) -> void:
+func _draw_lane(batch: ShapeBatch, strength: float = 1.0) -> void:
 	var start: Vector2 = _at - _direction * _reach if _state == State.WARNING else _at
 	var stop: Vector2 = _to + _direction * _reach
 	var length: float = start.distance_to(stop)
@@ -250,37 +252,32 @@ func _draw_lane(strength: float = 1.0) -> void:
 		var p: Vector2 = start.lerp(stop, float(i) / steps)
 		left.append(_on_screen(p + side))
 		right.append(_on_screen(p - side))
-	for i: int in steps:
-		draw_colored_polygon(PackedVector2Array([left[i], left[i + 1], right[i + 1], right[i]]),
-				Color(STRIP_COLOR, 0.24 * appear * beat))
-	draw_polyline(left, Color(STRIP_COLOR, 0.85 * appear), 3.0, true)
-	draw_polyline(right, Color(STRIP_COLOR, 0.85 * appear), 3.0, true)
+	batch.strip(left, right, Color(STRIP_COLOR, 0.24 * appear * beat))
+	batch.polyline(left, Color(STRIP_COLOR, 0.85 * appear), 3.0)
+	batch.polyline(right, Color(STRIP_COLOR, 0.85 * appear), 3.0)
 	var offset: float = CHEVRON_GAP * 0.5 if _still else fmod(_time * CHEVRON_SPEED, CHEVRON_GAP)
 	while offset < length - 6.0:
 		var tip: Vector2 = start + _direction * offset
 		var edge: float = clampf(minf(offset, length - offset) / 24.0, 0.0, 1.0)
 		var back: Vector2 = tip - _direction * 13.0
-		draw_polyline(PackedVector2Array([_on_screen(back + side * 0.5), _on_screen(tip), _on_screen(back - side * 0.5)]),
-				Color(CHEVRON_COLOR, 0.9 * appear * edge), 5.0, true)
+		batch.polyline(PackedVector2Array([_on_screen(back + side * 0.5), _on_screen(tip), _on_screen(back - side * 0.5)]),
+				Color(CHEVRON_COLOR, 0.9 * appear * edge), 5.0)
 		offset += CHEVRON_GAP
 
 
 ## Grows under the falling boulder, then follows it.
-func _draw_shadow() -> void:
+func _draw_shadow(batch: ShapeBatch) -> void:
 	var near: float = 1.0 - clampf(_height / DROP_HEIGHT, 0.0, 1.0)
 	if _state == State.WARNING:
 		near *= clampf(_time / _warning_seconds, 0.0, 1.0)
 	if _model != null and _state == State.ROLLING:
 		return  # the sun casts the real shadow
-	draw_set_transform(_on_screen(_at), 0.0, Vector2(1.0, 0.55))
-	draw_circle(Vector2.ZERO, RADIUS_PX * near, Color(0.1, 0.07, 0.05, 0.4 * near))
-	draw_set_transform(Vector2.ZERO)
+	batch.ellipse(_on_screen(_at), Vector2(1.0, 0.55) * RADIUS_PX * near, Color(0.1, 0.07, 0.05, 0.4 * near), 32)
 
 
-func _draw_flat_rock(at: Vector2, size: float, turn: float, alpha: float) -> void:
+func _draw_flat_rock(batch: ShapeBatch, at: Vector2, size: float, turn: float, alpha: float) -> void:
 	var points := PackedVector2Array()
 	for i: int in 7:
 		points.append(at + Vector2.from_angle(turn + TAU * i / 7.0) * size * (1.0 if i % 2 == 0 else 0.82))
-	draw_colored_polygon(points, Color(ROCK, alpha))
-	points.append(points[0])
-	draw_polyline(points, Color(ROCK_DARK, alpha), maxf(1.0, size * 0.12), true)
+	batch.polygon(points, Color(ROCK, alpha))
+	batch.polyline(points, Color(ROCK_DARK, alpha), maxf(1.0, size * 0.12), true)

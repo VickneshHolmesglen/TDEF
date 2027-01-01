@@ -43,6 +43,8 @@ const FALLBACK_BOTTOM: float = PlanningCluster.COMPOSITION_CARD_BOTTOM
 ## World-space offset of a tower's number marker from the tower centre (above
 ## the sprite).
 const MARKER_WORLD_OFFSET: Vector2 = Vector2(0.0, -44.0)
+const MARKER_RADIUS: float = 11.0
+const MARKER_FILL: Color = Color(0.06, 0.06, 0.08, 0.95)
 
 ## tower_id -> {&"name": String, &"archetype": String, &"rank": int, &"pos": Vector2},
 ## from tower_placed / tower_ranked_up; erased on tower_removed / tower_destroyed.
@@ -71,8 +73,11 @@ var _rows: VBoxContainer
 var _best: Label
 ## Holds the in-world number markers (screen space, repositioned each frame).
 var _markers: Control
-## [Label, world position] per marker shown.
+## [Label, world position, ring colour] per marker shown.
 var _marker_items: Array[Array] = []
+## [Control, colour, filled share of its width] per swatch and damage bar. _rows paints
+## them all under its text in one draw (ADR-0050).
+var _paints: Array[Array] = []
 
 
 func _ready() -> void:
@@ -113,6 +118,7 @@ func _build() -> void:
 	_markers.name = &"Markers"
 	_markers.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_markers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_markers.draw.connect(_draw_markers)
 	add_child(_markers)
 	_panel = PanelContainer.new()
 	_panel.name = &"Panel"
@@ -136,6 +142,7 @@ func _build() -> void:
 	_rows = VBoxContainer.new()
 	_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rows.add_theme_constant_override("separation", 3)
+	_rows.draw.connect(_draw_row_shapes)
 	body.add_child(_rows)
 	_best = Label.new()
 	_best.name = &"MissionBest"
@@ -230,6 +237,8 @@ func show_report() -> void:
 	for child: Node in _markers.get_children():
 		child.queue_free()
 	_marker_items.clear()
+	_paints.clear()
+	_rows.queue_redraw()
 	var rows: Array[Dictionary] = build_rows(_summaries, _towers, _kills, _mission_damage, _mission_kills)
 	if rows.is_empty():
 		_set_shown(false)
@@ -239,9 +248,9 @@ func show_report() -> void:
 		_rows.add_child(_make_row(rows[i], i + 1))
 		var pos: Vector2 = rows[i][&"pos"]
 		if pos != Vector2.ZERO:
-			var marker: Label = _make_marker(i + 1, String(rows[i][&"archetype"]))
+			var marker: Label = _make_marker(i + 1)
 			_markers.add_child(marker)
-			_marker_items.append([marker, pos])
+			_marker_items.append([marker, pos, _archetype_color(rows[i])])
 	if rows.size() > MAX_ROWS:
 		var more := Label.new()
 		more.text = tr("HUD_WAVE_REPORT_MORE") % (rows.size() - MAX_ROWS)
@@ -300,21 +309,58 @@ func _place_markers() -> void:
 	for item: Array in _marker_items:
 		var marker: Label = item[0]
 		marker.position = canvas * ((item[1] as Vector2) + MARKER_WORLD_OFFSET) - marker.size * 0.5
+	_markers.queue_redraw()
 
 
-func _make_marker(number: int, archetype: String) -> Label:
+## The dark discs behind the numbers, ringed in the tower's colour.
+func _draw_markers() -> void:
+	var batch := ShapeBatch.new()
+	for item: Array in _marker_items:
+		var marker: Label = item[0]
+		var center: Vector2 = marker.position + marker.size * 0.5
+		batch.ellipse(center, Vector2(MARKER_RADIUS, MARKER_RADIUS), item[2], 32)
+		batch.ellipse(center, Vector2.ONE * (MARKER_RADIUS - 2.0), MARKER_FILL, 32)
+	batch.flush(_markers)
+
+
+func _draw_row_shapes() -> void:
+	var batch := ShapeBatch.new()
+	for paint: Array in _paints:
+		var box: Control = paint[0]
+		if not is_instance_valid(box) or not box.is_inside_tree():
+			continue
+		var at: Vector2 = (box.get_parent() as Control).position + box.position
+		var middle: float = at.y + box.size.y * 0.5
+		if float(paint[2]) < 1.0:
+			batch.line(Vector2(at.x, middle), Vector2(at.x + box.size.x, middle), COLOR_BAR_BG, box.size.y)
+		if float(paint[2]) > 0.0:
+			batch.line(Vector2(at.x, middle), Vector2(at.x + box.size.x * float(paint[2]), middle), paint[1], box.size.y)
+	batch.flush(_rows)
+
+
+static func _archetype_color(row: Dictionary) -> Color:
+	return ProjectileVisual.ARCHETYPE_COLORS.get(String(row[&"archetype"]), COLOR_MUTED)
+
+
+## Room in a row for a shape that _draw_row_shapes() paints.
+func _painted_box(min_size: Vector2, color: Color, share: float) -> Control:
+	var box := Control.new()
+	box.custom_minimum_size = min_size
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.item_rect_changed.connect(_rows.queue_redraw)
+	_paints.append([box, color, share])
+	return box
+
+
+func _make_marker(number: int) -> Label:
 	var marker := Label.new()
 	marker.text = str(number)
 	marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	marker.custom_minimum_size = Vector2(22.0, 22.0)
+	marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	marker.custom_minimum_size = Vector2.ONE * MARKER_RADIUS * 2.0
 	marker.add_theme_font_size_override("font_size", 14)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.06, 0.08, 0.85)
-	style.border_color = ProjectileVisual.ARCHETYPE_COLORS.get(archetype, COLOR_MUTED)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(11)
-	marker.add_theme_stylebox_override("normal", style)
 	marker.size = marker.get_combined_minimum_size()
 	return marker
 
@@ -407,34 +453,21 @@ func _make_row(row: Dictionary, number: int) -> Control:
 	number_label.custom_minimum_size.x = 14.0
 	line.add_child(number_label)
 
-	var swatch := ColorRect.new()
-	swatch.custom_minimum_size = Vector2(6.0, 18.0)
-	swatch.color = ProjectileVisual.ARCHETYPE_COLORS.get(String(row[&"archetype"]), COLOR_MUTED)
-	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(swatch)
+	var color: Color = _archetype_color(row)
+	line.add_child(_painted_box(Vector2(6.0, 18.0), color, 1.0))
 
 	var name_label := Label.new()
 	name_label.text = String(row[&"name"]) + ("  " + "^".repeat(int(row[&"rank"])) if int(row[&"rank"]) > 0 else "")
 	name_label.custom_minimum_size.x = 110.0
 	name_label.clip_text = true
-	name_label.add_theme_font_size_override("font_size", 13)
+	name_label.add_theme_font_size_override("font_size", 12)  # one size for the whole row: shares a draw call
 	line.add_child(name_label)
 
 	if bool(row[&"support"]):
 		line.add_child(_small_label(tr("HUD_WAVE_REPORT_PULSES") % int(row[&"pulses"]), COLOR_MUTED))
 		return line
 
-	var bar_bg := ColorRect.new()
-	bar_bg.color = COLOR_BAR_BG
-	bar_bg.custom_minimum_size = Vector2(BAR_WIDTH, 10.0)
-	bar_bg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bar := ColorRect.new()
-	bar.color = swatch.color
-	bar.size = Vector2(BAR_WIDTH * clampf(float(row[&"share"]), 0.0, 1.0), 10.0)
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar_bg.add_child(bar)
-	line.add_child(bar_bg)
+	line.add_child(_painted_box(Vector2(BAR_WIDTH, 10.0), color, clampf(float(row[&"share"]), 0.0, 1.0)))
 
 	line.add_child(_small_label(tr("HUD_WAVE_REPORT_DAMAGE") % [roundi(float(row[&"damage"])), roundi(float(row[&"share"]) * 100.0)], Color.WHITE))
 	line.add_child(_small_label(kills_text(int(row[&"kills"]), int(row[&"total_kills"])), Color.WHITE))

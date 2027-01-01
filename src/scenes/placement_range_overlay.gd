@@ -109,6 +109,7 @@ static func linked_indices(ghost_center: Vector2, ghost_radius: float, ghost_aur
 func _draw() -> void:
 	if _ghost_radius <= 0.0:
 		return
+	var batch := ShapeBatch.new()
 	for i: int in _others.size():
 		var other: Dictionary = _others[i]
 		var radius: float = other.get("radius", 0.0)
@@ -117,29 +118,30 @@ func _draw() -> void:
 		var center: Vector2 = other.get("center", Vector2.ZERO)
 		var base: Color = AURA_COLOR if other.get("aura", false) else ATTACK_COLOR
 		if _linked.has(i):
-			draw_circle(center, radius, Color(LINK_COLOR, LINK_FILL_ALPHA))
-			draw_arc(center, radius, 0.0, TAU, ARC_POINTS, OUTLINE_COLOR, LINK_LINE_WIDTH + 2.0, true)
-			draw_arc(center, radius, 0.0, TAU, ARC_POINTS, LINK_COLOR, LINK_LINE_WIDTH, true)
+			batch.ellipse(center, Vector2.ONE * radius, Color(LINK_COLOR, LINK_FILL_ALPHA), ARC_POINTS)
+			batch.arc(center, Vector2.ONE * radius, 0.0, TAU, ARC_POINTS, OUTLINE_COLOR, LINK_LINE_WIDTH + 2.0)
+			batch.arc(center, Vector2.ONE * radius, 0.0, TAU, ARC_POINTS, LINK_COLOR, LINK_LINE_WIDTH)
 		else:
-			draw_circle(center, radius, Color(base, OTHER_FILL_ALPHA))
-			draw_arc(center, radius, 0.0, TAU, ARC_POINTS, Color(base, OTHER_LINE_ALPHA), OTHER_LINE_WIDTH, true)
-		_draw_blind_zone(center, other.get("min_radius", 0.0) as float, 2.0)
+			batch.ellipse(center, Vector2.ONE * radius, Color(base, OTHER_FILL_ALPHA), ARC_POINTS)
+			batch.arc(center, Vector2.ONE * radius, 0.0, TAU, ARC_POINTS, Color(base, OTHER_LINE_ALPHA), OTHER_LINE_WIDTH)
+		_draw_blind_zone(batch, center, other.get("min_radius", 0.0) as float, 2.0)
 	var ghost: Color = GHOST_VALID_COLOR if _ghost_valid else GHOST_INVALID_COLOR
 	if _ghost_aura and _ghost_valid:
 		ghost = AURA_COLOR
-	draw_circle(_ghost_center, _ghost_radius, Color(ghost, GHOST_FILL_ALPHA))
-	draw_arc(_ghost_center, _ghost_radius, 0.0, TAU, ARC_POINTS, OUTLINE_COLOR, GHOST_LINE_WIDTH + 2.5, true)
-	draw_arc(_ghost_center, _ghost_radius, 0.0, TAU, ARC_POINTS, ghost, GHOST_LINE_WIDTH, true)
-	_draw_blind_zone(_ghost_center, _ghost_min_radius, 3.0)
+	batch.ellipse(_ghost_center, Vector2.ONE * _ghost_radius, Color(ghost, GHOST_FILL_ALPHA), ARC_POINTS)
+	batch.arc(_ghost_center, Vector2.ONE * _ghost_radius, 0.0, TAU, ARC_POINTS, OUTLINE_COLOR, GHOST_LINE_WIDTH + 2.5)
+	batch.arc(_ghost_center, Vector2.ONE * _ghost_radius, 0.0, TAU, ARC_POINTS, ghost, GHOST_LINE_WIDTH)
+	_draw_blind_zone(batch, _ghost_center, _ghost_min_radius, 3.0)
+	batch.flush(self)
 
 
 ## A blind zone: a dark disc and a dashed red edge. No-op for radius <= 0.
-func _draw_blind_zone(center: Vector2, radius: float, width: float) -> void:
+func _draw_blind_zone(batch: ShapeBatch, center: Vector2, radius: float, width: float) -> void:
 	if radius <= 0.0:
 		return
-	draw_circle(center, radius, BLIND_FILL)
+	batch.ellipse(center, Vector2.ONE * radius, BLIND_FILL, ARC_POINTS)
 	var step: float = TAU / BLIND_DASHES
 	for i: int in BLIND_DASHES:
 		var a: float = i * step
-		draw_arc(center, radius, a, a + step * 0.55, 6, OUTLINE_COLOR, width + 2.0, true)
-		draw_arc(center, radius, a, a + step * 0.55, 6, BLIND_EDGE, width, true)
+		batch.arc(center, Vector2.ONE * radius, a, a + step * 0.55, 6, OUTLINE_COLOR, width + 2.0)
+		batch.arc(center, Vector2.ONE * radius, a, a + step * 0.55, 6, BLIND_EDGE, width)

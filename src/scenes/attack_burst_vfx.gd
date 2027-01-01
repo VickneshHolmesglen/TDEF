@@ -139,42 +139,44 @@ func _draw() -> void:
 	if _painted:
 		return
 	var p: float = clampf(_time / _life, 0.0, 1.0)
+	var batch := ShapeBatch.new()
 	var size: float = _params["impact"] as float if _kind == Kind.IMPACT else _params["muzzle"] as float
-	_draw_smoke(p, size)
-	_draw_flash(p, size)
+	_draw_smoke(batch, p, size)
+	_draw_flash(batch, p, size)
 	if _style == AttackStyle.MAGIC:
-		_draw_rune_ring(p, size)
+		_draw_rune_ring(batch, p, size)
 	elif _style == AttackStyle.SIEGE and _kind == Kind.IMPACT:
 		var ring: float = size * (0.4 + 1.4 * p)
-		draw_arc(Vector2.ZERO, ring, 0.0, TAU, 32, Color(1.0, 0.9, 0.7, 0.8 * (1.0 - p)), 4.0 * (1.0 - p) + 1.0)
-	_draw_debris(p, size)
+		batch.arc(Vector2.ZERO, Vector2.ONE * ring, 0.0, TAU, 32, Color(1.0, 0.9, 0.7, 0.8 * (1.0 - p)), 4.0 * (1.0 - p) + 1.0)
+	_draw_debris(batch, p, size)
+	batch.flush(self)
 
 
 ## Bright core that blooms and dies in the first half of the burst. Cannon and
 ## siege muzzles also throw a spiky blast cone along the shot.
-func _draw_flash(p: float, size: float) -> void:
+func _draw_flash(batch: ShapeBatch, p: float, size: float) -> void:
 	var f: float = clampf(1.0 - p * 2.2, 0.0, 1.0)
 	if f <= 0.0:
 		return
-	draw_circle(Vector2.ZERO, size * (0.55 + 0.45 * (1.0 - f)), Color(_color, 0.45 * f))
-	draw_circle(Vector2.ZERO, size * 0.35 * f + 1.0, Color(1.0, 1.0, 0.95, 0.9 * f))
+	batch.circle(Vector2.ZERO, size * (0.55 + 0.45 * (1.0 - f)), Color(_color, 0.45 * f))
+	batch.circle(Vector2.ZERO, size * 0.35 * f + 1.0, Color(1.0, 1.0, 0.95, 0.9 * f))
 	if _kind == Kind.MUZZLE and (_style == AttackStyle.CANNON or _style == AttackStyle.SIEGE):
 		var side: Vector2 = _direction.orthogonal()
 		for spread: float in [-0.45, 0.0, 0.45]:
 			var tip: Vector2 = (_direction + side * spread).normalized() * size * (1.6 if spread == 0.0 else 1.1) * (0.6 + 0.4 * f)
 			var base: Vector2 = side * size * 0.25
-			draw_colored_polygon(PackedVector2Array([base, tip, -base]), Color(_color, 0.85 * f))
+			batch.polygon(PackedVector2Array([base, tip, -base]), Color(_color, 0.85 * f))
 	elif _kind == Kind.MUZZLE and _style == AttackStyle.ARROW:
-		draw_line(Vector2.ZERO, _direction * size * 1.8 * f, Color(1.0, 1.0, 1.0, 0.8 * f), 2.0)
+		batch.line(Vector2.ZERO, _direction * size * 1.8 * f, Color(1.0, 1.0, 1.0, 0.8 * f), 2.0)
 	elif _kind == Kind.IMPACT and _style == AttackStyle.MAGIC:
 		# four-point star flare
 		for axis: Vector2 in [Vector2.RIGHT, Vector2.UP]:
 			var arm: Vector2 = axis * size * 1.5 * f
-			draw_line(-arm, arm, Color(1.0, 1.0, 1.0, 0.9 * f), 2.0)
+			batch.line(-arm, arm, Color(1.0, 1.0, 1.0, 0.9 * f), 2.0)
 
 
 ## Grey (muzzle) or dusty (impact) puffs that swell, drift and fade.
-func _draw_smoke(p: float, size: float) -> void:
+func _draw_smoke(batch: ShapeBatch, p: float, size: float) -> void:
 	if _smoke_velocity.is_empty():
 		return
 	var base_color: Color = SMOKE_COLOR if _kind == Kind.MUZZLE else DUST_COLOR
@@ -182,25 +184,25 @@ func _draw_smoke(p: float, size: float) -> void:
 	for i: int in _smoke_velocity.size():
 		var centre: Vector2 = _smoke_velocity[i] * t
 		var radius: float = size * (0.35 + 0.5 * p) * (0.8 + 0.2 * float(i % 3))
-		draw_circle(centre, radius, Color(base_color, 0.55 * (1.0 - p)))
+		batch.circle(centre, radius, Color(base_color, 0.55 * (1.0 - p)))
 
 
 ## Magic: a ring of rune ticks that opens outward and turns as it fades.
-func _draw_rune_ring(p: float, size: float) -> void:
+func _draw_rune_ring(batch: ShapeBatch, p: float, size: float) -> void:
 	var radius: float = size * (0.5 + 0.8 * p)
 	var a: float = 1.0 - p
-	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 28, Color(_color, 0.75 * a), 2.0)
+	batch.arc(Vector2.ZERO, Vector2.ONE * radius, 0.0, TAU, 28, Color(_color, 0.75 * a), 2.0)
 	var spin: float = p * PI * 0.6
 	for i: int in RUNE_TICKS:
 		var dir: Vector2 = Vector2.from_angle(spin + TAU * float(i) / float(RUNE_TICKS))
 		var c: Vector2 = dir * radius
 		var tick: float = 3.0 * a + 1.0
-		draw_colored_polygon(PackedVector2Array([c + dir * tick, c + dir.orthogonal() * tick,
+		batch.polygon(PackedVector2Array([c + dir * tick, c + dir.orthogonal() * tick,
 				c - dir * tick, c - dir.orthogonal() * tick]), Color(_color.lightened(0.4), 0.9 * a))
 
 
 ## Debris chunks (cannon/siege), splinters (arrow) or sparks (magic).
-func _draw_debris(p: float, size: float) -> void:
+func _draw_debris(batch: ShapeBatch, p: float, size: float) -> void:
 	if _debris_velocity.is_empty():
 		return
 	var t: float = p * _life
@@ -210,12 +212,12 @@ func _draw_debris(p: float, size: float) -> void:
 		match _style:
 			AttackStyle.ARROW:
 				var pos: Vector2 = v * t
-				draw_line(pos, pos - v.normalized() * 6.0, Color(SPLINTER_COLOR, a), 2.0)
+				batch.line(pos, pos - v.normalized() * 6.0, Color(SPLINTER_COLOR, a), 2.0)
 			AttackStyle.MAGIC:
 				var pos: Vector2 = v * t * 0.8
-				draw_line(pos, pos - v * 0.03, Color(_color.lightened(0.5), a), 2.0)
+				batch.line(pos, pos - v * 0.03, Color(_color.lightened(0.5), a), 2.0)
 			_:
 				var pos: Vector2 = v * t + Vector2(0.0, 0.5 * DEBRIS_GRAVITY * t * t)
 				var chunk: float = size * 0.16 * (0.7 + 0.3 * float(i % 3))
-				draw_rect(Rect2(pos - Vector2(chunk, chunk) * 0.5, Vector2(chunk, chunk)),
-						Color(DUST_COLOR.darkened(0.35), a))
+				batch.line(pos - Vector2(chunk * 0.5, 0.0), pos + Vector2(chunk * 0.5, 0.0),
+						Color(DUST_COLOR.darkened(0.35), a), chunk)

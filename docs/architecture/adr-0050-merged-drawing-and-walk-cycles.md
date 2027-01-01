@@ -32,6 +32,22 @@ animals.
   label and kept neighbours from sharing a draw; on dark cards it did not show.
 - Spawn portals, tower badges and route arrows use `ShapeBatch` (new: `polyline`, `arc`).
 
+### Slice 3 (2027-01-01): late waves on river maps
+
+Measured with wave 8 of 9 on The Mirefen and The Twinpass, 12 towers, 1280x720. Draws per
+frame, water mirror included: the intermission fell from ~380 to 255-280; combat peaks per
+second fell from a typical 260-400 (worst ~500) to 190-330. Still over the budget of 200.
+
+- Ambush marker, boulder lane, loot gems, shots, drawn hit bursts and both range overlays
+  draw through `ShapeBatch`. Hovering a tower cost up to 320 draws, now a handful.
+- `WaveReport` paints its swatches, bars and marker discs in two batches (112 -> ~20).
+- Every Control mounted by `MissionHud` uses `make_theme()` (no text shadow).
+- `ShapeBatch.ellipse` reuses cached unit circles: small circles built one by one in
+  GDScript had cost more CPU than the draw calls they saved. Time a visual before and
+  after when batching it.
+- What is left: towers and scenery ~80 with shadows, water mirror ~35, status card ~40,
+  build list ~30, painted effects ~8 per emitter.
+
 ## Consequences
 - After slice 1 The Gap with 12 towers took about 530 draws while planning and 330-380 in
   the first wave; after slice 2 about 175 and 155. **The river maps are still over the

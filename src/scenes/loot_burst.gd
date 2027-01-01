@@ -233,11 +233,13 @@ func _retire(gem: Dictionary) -> void:
 
 
 func _draw() -> void:
+	var batch := ShapeBatch.new()
 	for gem: Dictionary in _gems:
-		_draw_gem(gem)
+		_draw_gem(batch, gem)
+	batch.flush(self)
 
 
-func _draw_gem(gem: Dictionary) -> void:
+func _draw_gem(batch: ShapeBatch, gem: Dictionary) -> void:
 	var phase: Phase = gem[&"phase"]
 	if phase == Phase.GONE:
 		return
@@ -248,14 +250,14 @@ func _draw_gem(gem: Dictionary) -> void:
 		if phase == Phase.FLASH:
 			var k: float = clampf(float(gem[&"phase_time"]) / FLASH_SECONDS, 0.0, 1.0)
 			var ring := Color(_color.lightened(0.5), 1.0 - k)
-			draw_arc(local, size * (0.8 + 1.6 * k), 0.0, TAU, 20, ring, 2.5)
-			_draw_star(local, size * (1.0 - 0.6 * k), Color(1, 1, 1, 1.0 - k))
+			batch.arc(local, Vector2.ONE * size * (0.8 + 1.6 * k), 0.0, TAU, 20, ring, 2.5)
+			_draw_star(batch, local, size * (1.0 - 0.6 * k), Color(1, 1, 1, 1.0 - k))
 			return
 		var trail: Array[Vector2] = gem[&"trail"]
 		for i: int in trail.size():
 			var a: float = 0.45 * (1.0 - float(i + 1) / (trail.size() + 1))
-			draw_circle(to_local(trail[i]), size * (0.7 - 0.12 * i), Color(_color, a))
-		_draw_diamond(local, size, spin, 1.0)
+			batch.circle(to_local(trail[i]), size * (0.7 - 0.12 * i), Color(_color, a))
+		_draw_diamond(batch, local, size, spin, 1.0)
 		return
 	var ground: Vector2 = gem[&"ground"]
 	var z: float = float(gem[&"z"])
@@ -263,38 +265,28 @@ func _draw_gem(gem: Dictionary) -> void:
 	if phase == Phase.FADE:
 		alpha = 1.0 - clampf(float(gem[&"phase_time"]) / FADE_SECONDS, 0.0, 1.0)
 	var shadow_scale: float = clampf(1.0 - z / 160.0, 0.45, 1.0)
-	_draw_ellipse(ground + Vector2(0.0, 2.0), Vector2(size, size * 0.4) * shadow_scale, Color(0, 0, 0, 0.3 * alpha))
+	batch.ellipse(ground + Vector2(0.0, 2.0), Vector2(size, size * 0.4) * shadow_scale, Color(0, 0, 0, 0.3 * alpha))
 	var pos: Vector2 = ground - Vector2(0.0, z + size * 0.9)
 	if phase == Phase.REST:
 		pos.y -= 2.0 * sin(_time * 5.0 + float(gem[&"spin"]))
-	_draw_diamond(pos, size, spin, alpha)
+	_draw_diamond(batch, pos, size, spin, alpha)
 	if phase == Phase.REST and fmod(_time + float(gem[&"spin"]), 0.9) < 0.18:
-		_draw_star(pos + Vector2(size * 0.4, -size * 0.5), size * 0.6, Color(1, 1, 1, 0.85 * alpha))
+		_draw_star(batch, pos + Vector2(size * 0.4, -size * 0.5), size * 0.6, Color(1, 1, 1, 0.85 * alpha))
 
 
-func _draw_diamond(center: Vector2, size: float, spin: float, alpha: float) -> void:
+func _draw_diamond(batch: ShapeBatch, center: Vector2, size: float, spin: float, alpha: float) -> void:
 	var w: float = size * (0.55 + 0.35 * absf(cos(spin)))
 	var pts := PackedVector2Array([
 		center + Vector2(0.0, -size), center + Vector2(w, 0.0),
 		center + Vector2(0.0, size), center + Vector2(-w, 0.0)])
-	draw_circle(center, size * 1.25, Color(_color.lightened(0.3), 0.22 * alpha))
-	draw_colored_polygon(pts, Color(_color, alpha))
+	batch.circle(center, size * 1.25, Color(_color.lightened(0.3), 0.22 * alpha))
+	batch.polygon(pts, Color(_color, alpha))
 	var lit := PackedVector2Array([pts[0], pts[1], center, pts[3]])
-	draw_colored_polygon(lit, Color(_color.lightened(0.45), alpha))
-	var outline := pts.duplicate()
-	outline.append(pts[0])
-	draw_polyline(outline, Color(OUTLINE, alpha), 1.6)
-	draw_circle(center + Vector2(-w * 0.3, -size * 0.45), size * 0.15, Color(1, 1, 1, 0.9 * alpha))
+	batch.polygon(lit, Color(_color.lightened(0.45), alpha))
+	batch.polyline(pts, Color(OUTLINE, alpha), 1.6, true)
+	batch.circle(center + Vector2(-w * 0.3, -size * 0.45), size * 0.15, Color(1, 1, 1, 0.9 * alpha))
 
 
-func _draw_star(center: Vector2, size: float, color: Color) -> void:
-	draw_line(center - Vector2(size, 0.0), center + Vector2(size, 0.0), color, 1.6)
-	draw_line(center - Vector2(0.0, size), center + Vector2(0.0, size), color, 1.6)
-
-
-func _draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
-	var pts := PackedVector2Array()
-	for i: int in 16:
-		var a: float = TAU * i / 16.0
-		pts.append(center + Vector2(cos(a) * radii.x, sin(a) * radii.y))
-	draw_colored_polygon(pts, color)
+func _draw_star(batch: ShapeBatch, center: Vector2, size: float, color: Color) -> void:
+	batch.line(center - Vector2(size, 0.0), center + Vector2(size, 0.0), color, 1.6)
+	batch.line(center - Vector2(0.0, size), center + Vector2(0.0, size), color, 1.6)

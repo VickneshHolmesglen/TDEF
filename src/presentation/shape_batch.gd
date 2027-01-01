@@ -23,14 +23,29 @@ var _points := PackedVector2Array()
 var _colors := PackedColorArray()
 var _indices := PackedInt32Array()
 
+## Circles are by far the most common shape, so their corners and triangles are worked
+## out once per step count.
+static var _circle_points: Dictionary[int, PackedVector2Array] = {}
+static var _circle_indices: Dictionary[int, PackedInt32Array] = {}
+
 
 ## `steps`: corners around the edge; raise it for shapes wider than about 20 px.
 func ellipse(center: Vector2, radii: Vector2, color: Color, steps: int = ROUND_STEPS) -> void:
-	var points := PackedVector2Array()
-	for i: int in steps:
-		var a: float = TAU * float(i) / steps
-		points.append(center + Vector2(cos(a) * radii.x, sin(a) * radii.y))
-	polygon(points, color)
+	if radii.x <= 0.0 or radii.y <= 0.0:
+		return
+	var soft: Vector2 = Vector2(SOFT_PX, SOFT_PX) / pose.get_scale().abs().max(Vector2(0.001, 0.001))
+	var unit: PackedVector2Array = _unit_circle(steps)
+	var first: int = _points.size()
+	_points.append_array(pose * (Transform2D(0.0, radii, 0.0, center) * unit))
+	_points.append_array(pose * (Transform2D(0.0, radii + soft, 0.0, center) * unit))
+	var ring := PackedColorArray()
+	ring.resize(steps)
+	ring.fill(color)
+	_colors.append_array(ring)
+	ring.fill(Color(color, 0.0))
+	_colors.append_array(ring)
+	for i: int in _circle_indices[steps]:
+		_indices.append(first + i)
 
 
 func circle(center: Vector2, radius: float, color: Color) -> void:
@@ -69,6 +84,18 @@ func polyline(points: PackedVector2Array, color: Color, width: float, closed: bo
 		var b: int = first + ((i + 1) % n) * 4
 		for k: int in 3:
 			_indices.append_array([a + k, b + k, a + k + 1, b + k, b + k + 1, a + k + 1])
+
+
+## The area between two lines of equal length, such as a lane between its borders. Its
+## long sides have no soft edge: draw a polyline() over each.
+func strip(left: PackedVector2Array, right: PackedVector2Array, color: Color) -> void:
+	var first: int = _points.size()
+	for i: int in left.size():
+		_points.append_array([pose * left[i], pose * right[i]])
+		_colors.append_array([color, color])
+	for i: int in left.size() - 1:
+		var a: int = first + i * 2
+		_indices.append_array([a, a + 2, a + 1, a + 2, a + 3, a + 1])
 
 
 ## Part of an ellipse's edge, from angle `from` to `to` (radians).
@@ -117,6 +144,21 @@ func flush(item: CanvasItem) -> void:
 
 func triangle_count() -> int:
 	return _indices.size() / 3
+
+
+static func _unit_circle(steps: int) -> PackedVector2Array:
+	if not _circle_points.has(steps):
+		var points := PackedVector2Array()
+		var indices := PackedInt32Array()
+		for i: int in steps:
+			points.append(Vector2.from_angle(TAU * float(i) / steps))
+			var j: int = (i + 1) % steps
+			if i > 0 and j > 0:
+				indices.append_array([0, i, j])
+			indices.append_array([i, j, steps + i, j, steps + j, steps + i])
+		_circle_points[steps] = points
+		_circle_indices[steps] = indices
+	return _circle_points[steps]
 
 
 ## `points` pushed out by `by` px. Sharp tips move at most three times that.

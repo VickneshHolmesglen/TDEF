@@ -396,6 +396,9 @@ func _ready() -> void:
 	add_child(FirstMissionHints.new())
 	# The blueprint a boss gives up when first beaten; self-subscribing.
 	add_child(BlueprintReveal.new())
+	for child: Node in get_children():
+		if child is Control and (child as Control).theme == null:
+			(child as Control).theme = make_theme()
 
 
 func _exit_tree() -> void:

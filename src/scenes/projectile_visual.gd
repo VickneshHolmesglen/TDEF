@@ -270,42 +270,44 @@ func _draw() -> void:
 	if _projectile_type == "BEAM" or _dissipated:
 		return
 	var size: float = head_size()
+	var batch := ShapeBatch.new()
 	match _style:
 		AttackStyle.ARROW:
-			_draw_arrow(Vector2.ZERO, size)
+			_draw_arrow(batch, Vector2.ZERO, size)
 			var fan: Vector2 = _heading.orthogonal() * VOLLEY_SPREAD
 			for i in range(_look.get("extra_arrows", 0) as int):
 				var row: int = (i >> 1) + 1
 				var offset: Vector2 = fan * float(row) * (1.0 if i % 2 == 0 else -1.0)
-				_draw_arrow(offset - _heading * 4.0 * float(row), size * 0.85)
+				_draw_arrow(batch, offset - _heading * 4.0 * float(row), size * 0.85)
 		AttackStyle.MAGIC:
-			draw_circle(Vector2.ZERO, size * 1.6, Color(_color, 0.3))
-			draw_circle(Vector2.ZERO, size, Color(_color, 0.85))
-			draw_circle(Vector2.ZERO, size * 0.45, Color(1.0, 1.0, 1.0, 0.95))
+			batch.circle(Vector2.ZERO, size * 1.6, Color(_color, 0.3))
+			batch.circle(Vector2.ZERO, size, Color(_color, 0.85))
+			batch.circle(Vector2.ZERO, size * 0.45, Color(1.0, 1.0, 1.0, 0.95))
 			var motes: int = _look.get("motes", 0) as int
 			for i in range(motes):
 				var angle: float = _elapsed * 14.0 + TAU * float(i) / float(motes)
 				var at: Vector2 = Vector2.from_angle(angle) * MOTE_ORBIT
-				draw_circle(at, 2.2, Color(1.0, 1.0, 1.0, 0.9))
-				draw_circle(at, 3.6, Color(_color, 0.45))
+				batch.circle(at, 2.2, Color(1.0, 1.0, 1.0, 0.9))
+				batch.circle(at, 3.6, Color(_color, 0.45))
 		AttackStyle.SPIRIT:
 			TowerSpirits.draw_wisp(self, Vector2.ZERO, size, -_heading, 1.0)
 			for i: int in range(_look.get("motes", 0) as int):
-				draw_circle(Vector2.from_angle(_elapsed * 14.0 + PI * i) * MOTE_ORBIT, 2.2, TowerSpirits.CORE)
+				batch.circle(Vector2.from_angle(_elapsed * 14.0 + PI * i) * MOTE_ORBIT, 2.2, TowerSpirits.CORE)
 		AttackStyle.SPORE:
 			var glow: Color = AttackStyle.params(AttackStyle.SPORE)["flash"]
-			draw_circle(Vector2.ZERO, size * 1.7, Color(glow, 0.28))
-			draw_circle(Vector2.ZERO, size, ToadstoolVisual.SPORE_DARK)
-			draw_circle(Vector2.ZERO, size * 0.72, glow)
+			batch.circle(Vector2.ZERO, size * 1.7, Color(glow, 0.28))
+			batch.circle(Vector2.ZERO, size, ToadstoolVisual.SPORE_DARK)
+			batch.circle(Vector2.ZERO, size * 0.72, glow)
 			for i: int in range(2 + (_look.get("motes", 0) as int)):
-				draw_circle(Vector2.from_angle(_elapsed * 9.0 + i * 2.4) * (MOTE_ORBIT + 2.0 * (i % 2)), 2.2, glow)
+				batch.circle(Vector2.from_angle(_elapsed * 9.0 + i * 2.4) * (MOTE_ORBIT + 2.0 * (i % 2)), 2.2, glow)
 		AttackStyle.AXE:
-			_draw_axe(Vector2.ZERO, size, _elapsed * AXE_SPIN)
+			_draw_axe(batch, Vector2.ZERO, size, _elapsed * AXE_SPIN)
 			for i: int in range(_look.get("extra_axes", 0) as int):
-				_draw_axe(_heading.orthogonal() * size * 1.1 - _heading * size, size, -_elapsed * AXE_SPIN)
+				_draw_axe(batch, _heading.orthogonal() * size * 1.1 - _heading * size, size, -_elapsed * AXE_SPIN)
 		_:
-			draw_circle(Vector2.ZERO, size, SHOT_COLOR)
-			draw_circle(Vector2(-size, -size) * 0.35, size * 0.35, SHOT_SHINE_COLOR)
+			batch.circle(Vector2.ZERO, size, SHOT_COLOR)
+			batch.circle(Vector2(-size, -size) * 0.35, size * 0.35, SHOT_SHINE_COLOR)
+	batch.flush(self)
 
 
 ## On-screen head size: the style's AttackStyle "head" times the path look's
@@ -317,25 +319,25 @@ func head_size() -> float:
 
 ## One arrow: shaft, steel tip and fletching, `size` long, centred so its tip
 ## sits just ahead of `at` along the heading.
-func _draw_arrow(at: Vector2, size: float) -> void:
+func _draw_arrow(batch: ShapeBatch, at: Vector2, size: float) -> void:
 	var tail: Vector2 = at - _heading * size
-	draw_line(tail, at, ARROW_SHAFT_COLOR, 2.0)
+	batch.line(tail, at, ARROW_SHAFT_COLOR, 2.0)
 	var side: Vector2 = _heading.orthogonal() * 2.5
-	draw_colored_polygon(PackedVector2Array([at + _heading * 4.0, at + side, at - side]), ARROW_TIP_COLOR)
-	draw_line(tail, tail - _heading * 3.0 + side, ARROW_TIP_COLOR, 1.5)
-	draw_line(tail, tail - _heading * 3.0 - side, ARROW_TIP_COLOR, 1.5)
+	batch.polygon(PackedVector2Array([at + _heading * 4.0, at + side, at - side]), ARROW_TIP_COLOR)
+	batch.line(tail, tail - _heading * 3.0 + side, ARROW_TIP_COLOR, 1.5)
+	batch.line(tail, tail - _heading * 3.0 - side, ARROW_TIP_COLOR, 1.5)
 
 
 ## A thrown axe `size` from its middle to the end of the haft, turned by `angle`.
-func _draw_axe(at: Vector2, size: float, angle: float) -> void:
-	draw_set_transform(at, angle, Vector2.ONE * size)
-	draw_line(Vector2(0.0, 1.0), Vector2(0.0, -0.85), ARROW_SHAFT_COLOR, 0.2)
+func _draw_axe(batch: ShapeBatch, at: Vector2, size: float, angle: float) -> void:
+	batch.pose = Transform2D(angle, Vector2.ONE * size, 0.0, at)
+	batch.line(Vector2(0.0, 1.0), Vector2(0.0, -0.85), ARROW_SHAFT_COLOR, 0.2)
 	for side: float in [-1.0, 1.0]:
 		var blade := PackedVector2Array([Vector2(0.0, -0.72), Vector2(0.55 * side, -1.0), Vector2(0.72 * side, -0.5),
 				Vector2(0.55 * side, 0.02), Vector2(0.0, -0.32)])
-		draw_colored_polygon(blade, SHOT_COLOR)
-		draw_polyline(blade.slice(1, 4), ARROW_TIP_COLOR, 0.16)
-	draw_set_transform(Vector2.ZERO)
+		batch.polygon(blade, SHOT_COLOR)
+		batch.polyline(blade.slice(1, 4), ARROW_TIP_COLOR, 0.16)
+	batch.pose = Transform2D.IDENTITY
 
 
 ## Attack effects per weapon type: the style's impact burst where the shot
