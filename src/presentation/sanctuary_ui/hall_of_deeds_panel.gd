@@ -2,7 +2,7 @@ class_name HallOfDeedsPanel
 extends TownPanel
 
 ## The achievements, shown in the Castle's hall (achievements spec 2026-12-26):
-## four tabs of six, each with its medal, what the next one asks for and how far
+## four tabs of six to eight, each with its medal, what the next one asks for and how far
 ## along it is. One button pays every medal that waits. A fifth tab holds the
 ## lifetime numbers (RecordsPage, records spec 2026-12-27), a sixth the looks
 ## towers have earned (TowerLooksPage, tower-looks spec 2026-12-28), a seventh
@@ -16,6 +16,12 @@ extends TownPanel
 const STONE: Color = Color(0.2, 0.2, 0.32)
 const STONE_EDGE: Color = Color(0.72, 0.56, 0.28)
 const CARD_SIZE: Vector2 = Vector2(400, 104)
+## A tab with more than ROOMY_CARDS gets these, four rows in the space of three.
+const SLIM_CARD_SIZE: Vector2 = Vector2(400, 80)
+const SLIM_MEDAL_ZOOM: float = 0.84
+const SLIM_ROW_GAP: int = 4
+const ROW_GAP: int = 10
+const ROOMY_CARDS: int = 6
 const FAINT_PAPER: Color = Color(0.76, 0.72, 0.65)
 const METAL_TEXT: Color = Color(1.0, 0.86, 0.5)
 const BAR_FILL: Color = Color(0.93, 0.7, 0.3)
@@ -82,7 +88,6 @@ func _build() -> void:
 	_grid = GridContainer.new()
 	_grid.columns = COLUMNS
 	_grid.add_theme_constant_override("h_separation", 12)
-	_grid.add_theme_constant_override("v_separation", 10)
 	column.add_child(_grid)
 	_records = RecordsPage.new()
 	_records.achievements = achievements
@@ -137,8 +142,11 @@ func _refresh() -> void:
 		_lore.fill()
 		_hint.text = tr("LORE_HINT")
 	else:
-		for achievement: AchievementResource in catalog.in_category(_category as AchievementResource.Category):
-			_grid.add_child(_card(achievement))
+		var shown: Array[AchievementResource] = catalog.in_category(_category as AchievementResource.Category)
+		var slim: bool = shown.size() > ROOMY_CARDS
+		_grid.add_theme_constant_override("v_separation", SLIM_ROW_GAP if slim else ROW_GAP)
+		for achievement: AchievementResource in shown:
+			_grid.add_child(_card(achievement, slim))
 		_hint.text = tr("ACHV_MEDAL_PAY") % Array(catalog.medal_gold)
 	var gold: int = achievements.waiting_gold()
 	_collect_button.visible = gold > 0
@@ -167,21 +175,25 @@ func _clear() -> void:
 	_lore.clear()
 
 
-func _card(achievement: AchievementResource) -> Control:
+func _card(achievement: AchievementResource, slim: bool) -> Control:
 	var medals: int = achievements.get_medals(achievement)
 	var waiting: bool = medals > achievements.get_collected(achievement)
 	var complete: bool = medals == Achievements.MEDAL_COUNT
 	var card := PanelContainer.new()
 	card.name = "Card_%s" % achievement.achievement_id
-	card.custom_minimum_size = CARD_SIZE
-	card.add_theme_stylebox_override("panel", _box(PAPER if medals > 0 else FAINT_PAPER,
-			METAL_TEXT if waiting else PAPER_DARK.darkened(0.25), 4 if waiting else 2, 8))
+	card.custom_minimum_size = SLIM_CARD_SIZE if slim else CARD_SIZE
+	var box: StyleBoxFlat = _box(PAPER if medals > 0 else FAINT_PAPER,
+			METAL_TEXT if waiting else PAPER_DARK.darkened(0.25), 4 if waiting else 2, 8)
+	if slim:
+		box.content_margin_top = 4
+		box.content_margin_bottom = 4
+	card.add_theme_stylebox_override("panel", box)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	card.add_child(row)
 	var medal := AchievementMedal.new()
 	medal.name = "Medal"
-	medal.setup(load(achievement.icon_path) as Texture2D, medals)
+	medal.setup(load(achievement.icon_path) as Texture2D, medals, SLIM_MEDAL_ZOOM if slim else 1.0)
 	row.add_child(medal)
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL

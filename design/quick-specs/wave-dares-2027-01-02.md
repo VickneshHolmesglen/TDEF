@@ -1,6 +1,6 @@
 # Wave dares (quick spec, 2027-01-02)
 
-Status: slices 1 to 3 built. Backlog Roadmap item "Wave dares".
+Status: all four slices built. Backlog Roadmap item "Wave dares".
 
 ## What
 
@@ -97,6 +97,11 @@ long missions), is a great one: two rules at once.
 
 Numbers: the `great_dare` group of `run_twists.tres`.
 
-## Later slices
+## In the Hall of Deeds (slice 4)
 
-4. Dares won count in the Records and one achievement.
+- Achievement Daredevil (Battle): win 3, 30 and 100 dares. A mission offers two to
+  four, so gold is a goal for the whole campaign. Great dares count too.
+- Records: dares won with their share of those fought, and great dares won. A dare
+  counts as fought once its wave starts, so taking it back costs nothing here either.
+- Counted by `Achievements` from `wave_dare_changed`. Dares won before this was
+  built were never recorded.

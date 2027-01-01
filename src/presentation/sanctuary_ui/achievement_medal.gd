@@ -19,17 +19,20 @@ const STRIKE_SECONDS: float = 0.4
 
 var _picture: TextureRect = null
 var _medals: int = 0
+var _zoom: float = 1.0
 
 
-## `medals` is how many are won, 0 to 3; the disc shows the best.
-func setup(picture: Texture2D, medals: int) -> void:
+## `medals` is how many are won, 0 to 3; the disc shows the best. `zoom` scales
+## the whole medal.
+func setup(picture: Texture2D, medals: int, zoom: float = 1.0) -> void:
 	_medals = medals
-	custom_minimum_size = DISC_SIZE
+	_zoom = zoom
+	custom_minimum_size = DISC_SIZE * zoom
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_picture = TownPanel._icon(picture, 40.0)
+	_picture = TownPanel._icon(picture, 40.0 * zoom)
 	add_child(_picture)
-	_picture.size = Vector2.ONE * 40.0
-	_picture.position = _centre() - _picture.size * 0.5
+	_picture.size = Vector2.ONE * 40.0 * zoom
+	_picture.position = _centre() * zoom - _picture.size * 0.5
 	if medals == 0:
 		_picture.modulate = Color(0.25, 0.22, 0.22, 0.55)
 	queue_redraw()
@@ -44,7 +47,7 @@ static func metal(medals: int) -> Color:
 func strike(delay: float) -> void:
 	if ReduceMotion.enabled():
 		return
-	pivot_offset = _centre()
+	pivot_offset = _centre() * _zoom
 	scale = Vector2.ONE * 1.5
 	modulate.a = 0.0
 	var tween: Tween = create_tween().set_parallel()
@@ -57,6 +60,7 @@ func _centre() -> Vector2:
 
 
 func _draw() -> void:
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _zoom)
 	var centre: Vector2 = _centre()
 	var color: Color = metal(_medals)
 	var dark: Color = color.darkened(0.45)

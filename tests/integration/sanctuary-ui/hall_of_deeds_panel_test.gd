@@ -45,7 +45,7 @@ func test_castle_opens_the_hall_after_its_show_and_cancel_goes_back() -> void:
 	assert_bool(_panel().visible).is_false()
 	await get_tree().create_timer(0.6).timeout
 	assert_bool(_panel().visible).is_true()
-	assert_int(_cards().size()).is_equal(6)
+	assert_int(_cards().size()).is_equal(7)
 	assert_bool(_panel().get_collect_button().visible).is_false()
 	_panel().close()
 	assert_int(_cards().size()).is_equal(0)
@@ -65,15 +65,19 @@ func test_hall_opens_at_the_tab_with_medals_and_collects_them() -> void:
 	assert_int(_castle().get_waiting()).is_equal(0)
 
 
-func test_every_tab_shows_its_six_and_fits_beside_the_launch_button() -> void:
+func test_every_tab_shows_its_cards_at_one_size_and_fits_beside_the_launch_button() -> void:
 	_castle().pressed.emit()
 	_castle().pressed.emit()
+	var frame: Control = _panel().find_child("Frame", true, false)
+	var size_before: Vector2 = Vector2.ZERO
 	for category: int in HallOfDeedsPanel.TAB_KEYS.size():
 		_panel().show_category(category)
 		await get_tree().process_frame
 		await get_tree().process_frame
-		assert_int(_cards().size()).is_equal(6)
-		var frame: Control = _panel().find_child("Frame", true, false)
+		assert_int(_cards().size()).is_equal(GAchievements.get_catalog().in_category(category).size())
+		if size_before != Vector2.ZERO:
+			assert_vector(frame.size).is_equal_approx(size_before, Vector2(2, 2))
+		size_before = frame.size
 		assert_bool(_panel().get_global_rect().encloses(frame.get_global_rect())).is_true()
 
 
@@ -95,6 +99,8 @@ func test_records_tab_names_favourites_and_keeps_the_panel_its_size() -> void:
 	GAchievements._count_tally(Achievements.FOE_KILLS, &"goblin_runner")
 	GAchievements._count_tally(Achievements.MAP_MISSIONS, &"the_gap")
 	GAchievements._count(Achievements.GOLD_EARNED, 12345)
+	GAchievements._count(Achievements.DARES_FOUGHT, 4)
+	GAchievements._count(Achievements.DARES_WON, 3)
 	_panel().show_category(HallOfDeedsPanel.RECORDS_TAB)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -103,6 +109,7 @@ func test_records_tab_names_favourites_and_keeps_the_panel_its_size() -> void:
 	assert_str(_text("Plate_FOE", "Detail")).is_equal("Defeated: 1")
 	assert_str(_text("Plate_MAP", "Title")).is_equal(GGameDataRegistry.get_mission_entry("the_gap").display_name)
 	assert_str(_text("Stat_GOLD", "Value")).is_equal("12,345")
+	assert_str(_text("Stat_DARES", "Value")).is_equal("3 (75%)")
 	assert_vector(frame.size).is_equal_approx(before, Vector2(2, 2))
 	_panel().show_category(AchievementResource.Category.HERO)
 	assert_int(_cards().size()).is_equal(6)
