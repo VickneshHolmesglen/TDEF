@@ -168,33 +168,6 @@ func test_breach_after_terminal_does_not_flash() -> void:
 # AC-60/AC-66: boss bar mount/update/dismount, stray discard
 # ---------------------------------------------------------------------------
 
-func test_boss_spawn_mounts_the_boss_bar() -> void:
-	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
-
-	_hud._on_monster_spawned(_boss_spawn(1, 500.0))
-
-	assert_bool(_hud._boss_bar_label.visible).is_true()
-	assert_str(_hud._boss_bar_label.text).is_equal("BOSS Goblin Warlord: 500/500")
-
-
-func test_boss_hp_changed_updates_the_bar() -> void:
-	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
-	_hud._on_monster_spawned(_boss_spawn(1, 500.0))
-
-	GEventBus.boss_hp_changed.emit(1, 300.0, 500.0)
-
-	assert_str(_hud._boss_bar_label.text).is_equal("BOSS Goblin Warlord: 300/500")
-
-
-func test_boss_died_dismounts_the_bar() -> void:
-	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
-	_hud._on_monster_spawned(_boss_spawn(1, 500.0))
-
-	_hud._on_boss_died(1, &"goblin_warlord_boss", 1, "hero_attack")
-
-	assert_bool(_hud._boss_bar_label.visible).is_false()
-
-
 func test_boss_spawn_mounts_the_top_health_bar_with_phase_notch() -> void:
 	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
 
@@ -237,37 +210,7 @@ func test_stray_boss_hp_changed_with_empty_state_is_discarded() -> void:
 
 	GEventBus.boss_hp_changed.emit(99, 10.0, 500.0)  # no boss ever spawned
 
-	assert_bool(_hud._boss_bar_label.visible).is_false()
-
-
-# ---------------------------------------------------------------------------
-# AC-61: tower HP bars, immediate per-tower removal
-# ---------------------------------------------------------------------------
-
-func test_tower_damaged_creates_and_updates_a_bar() -> void:
-	_hud._on_tower_damaged(5, 10.0, 90.0, 100.0)
-
-	assert_int(_hud._tower_hp_bars_host.get_child_count()).is_equal(1)
-	assert_str(_hud._tower_hp_bar_labels[5].text).is_equal("Tower 5: 90/100")
-
-
-func test_tower_destroyed_removes_its_bar_immediately() -> void:
-	_hud._on_tower_damaged(5, 10.0, 90.0, 100.0)
-
-	_hud._on_tower_destroyed(5, Vector2i(1, 1), "cannon", [], "")
-
-	assert_int(_hud._tower_hp_bars_host.get_child_count()).is_equal(0)
-	assert_bool(_hud._active_tower_hp_bars.has(5)).is_false()
-
-
-func test_other_towers_bars_survive_a_different_towers_destruction() -> void:
-	_hud._on_tower_damaged(5, 10.0, 90.0, 100.0)
-	_hud._on_tower_damaged(6, 10.0, 80.0, 100.0)
-
-	_hud._on_tower_destroyed(5, Vector2i(1, 1), "cannon", [], "")
-
-	assert_int(_hud._tower_hp_bars_host.get_child_count()).is_equal(1)
-	assert_bool(_hud._tower_hp_bar_labels.has(6)).is_true()
+	assert_bool(_hud._boss_health_bar.visible).is_false()
 
 
 # ---------------------------------------------------------------------------
@@ -549,7 +492,7 @@ func test_terminal_latch_suppresses_hero_boss_materials_gold_handlers() -> void:
 	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
 	_hud._on_monster_spawned(_boss_spawn(1, 500.0))
 	var hero_hp_before: String = _hud._hero_hp_label.text
-	var boss_bar_before: String = _hud._boss_bar_label.text
+	var boss_bar_before: String = _hud._boss_health_bar.get_hp_text()
 	var gold_before: String = _hud._gold_label.text
 	var materials_before: int = _hud._materials_row.get_child_count()
 
@@ -563,7 +506,7 @@ func test_terminal_latch_suppresses_hero_boss_materials_gold_handlers() -> void:
 	GEventBus.materials_earned.emit("wood", 50, "monster_drop")
 
 	assert_str(_hud._hero_hp_label.text).is_equal(hero_hp_before)
-	assert_str(_hud._boss_bar_label.text).is_equal(boss_bar_before)
+	assert_str(_hud._boss_health_bar.get_hp_text()).is_equal(boss_bar_before)
 	assert_str(_hud._gold_label.text).is_equal(gold_before)
 	assert_int(_hud._materials_row.get_child_count()).is_equal(materials_before)
 
@@ -579,9 +522,8 @@ func test_captain_uses_the_top_bar_until_it_dies_or_breaches() -> void:
 		assert_bool(_hud._boss_health_bar.visible).is_true()
 		# Act
 		GEventBus.boss_hp_changed.emit(7, 300.0, 600.0)
-		# Assert: the top bar follows, the bosses' side-card line stays hidden.
+		# Assert: the top bar follows.
 		assert_float(_hud._boss_health_bar.get_hp_fraction()).is_equal_approx(0.5, 0.001)
-		assert_bool(_hud._boss_bar_label.visible).is_false()
 		# Another monster leaving keeps the bar; the captain leaving hides it.
 		_hud._on_monster_breached(8, &"goblin_runner", 0)
 		assert_bool(_hud._boss_health_bar.visible).is_true()
@@ -593,3 +535,16 @@ func test_captain_uses_the_top_bar_until_it_dies_or_breaches() -> void:
 			_hud._on_monster_breached(7, &"forest_troll_elite", 1)
 		assert_bool(_hud._boss_health_bar.visible).is_false()
 		assert_bool(_hud._boss_state.is_empty()).is_true()
+
+
+# ---------------------------------------------------------------------------
+# Reduce Motion (2027-01-01): a breach stays visible without the flash and pop
+# ---------------------------------------------------------------------------
+
+func test_breach_under_reduce_motion_is_faint_and_does_not_pop() -> void:
+	ReduceMotion.set_enabled(true)
+	_hud._on_monster_breached(8, &"goblin_runner", 2)
+	ReduceMotion.set_enabled(false)
+
+	assert_float(_hud._breach_flash_top.color.a).is_equal_approx(MissionHud.BREACH_CALM_ALPHA, 0.001)
+	assert_object(_hud._breach_counter_pulse_tween).is_null()

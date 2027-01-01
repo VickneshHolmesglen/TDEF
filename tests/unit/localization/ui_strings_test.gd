@@ -8,9 +8,7 @@ const CSV_PATH: String = "res://assets/localization/strings.csv"
 
 ## key -> number of printf placeholders (%d/%s) the call site passes.
 const EXPECTED_PLACEHOLDERS: Dictionary = {
-	"HUD_TOWER_HP": 3,
 	"HUD_HERO_HP": 2,
-	"HUD_BOSS_BAR": 3,
 	"HUD_BREACHES": 1,
 	"HUD_WAVE_PROGRESS": 2,
 	"HUD_WAVE_INCOMING": 1,

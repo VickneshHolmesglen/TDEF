@@ -44,6 +44,7 @@ var _original_current_scene: Node
 var _original_bus_volumes: Dictionary[StringName, float] = {}
 var _original_active_slot: int
 var _original_display_config_existed: bool
+var _original_display_config_text: String = ""
 var _original_resolution_index: int = 0
 var _original_fullscreen: bool = false
 var _original_ui_scale: float = UI_SCALE_DEFAULT
@@ -65,6 +66,7 @@ func before_test() -> void:
 
 	var pre_config := ConfigFile.new()
 	_original_display_config_existed = pre_config.load(DISPLAY_SETTINGS_PATH) == OK
+	_original_display_config_text = pre_config.encode_to_text()
 	_original_resolution_index = pre_config.get_value(DISPLAY_SETTINGS_SECTION, "resolution_index", 0) \
 			if _original_display_config_existed else 0
 	_original_fullscreen = pre_config.get_value(DISPLAY_SETTINGS_SECTION, "fullscreen", false) \
@@ -92,6 +94,7 @@ func after_test() -> void:
 
 	if _original_display_config_existed:
 		var restore_config := ConfigFile.new()
+		restore_config.parse(_original_display_config_text)  # keeps the keys not listed below
 		restore_config.set_value(DISPLAY_SETTINGS_SECTION, "resolution_index", _original_resolution_index)
 		restore_config.set_value(DISPLAY_SETTINGS_SECTION, "fullscreen", _original_fullscreen)
 		restore_config.set_value(DISPLAY_SETTINGS_SECTION, "ui_scale", _original_ui_scale)
@@ -514,6 +517,24 @@ func test_choosing_a_graphics_level_applies_and_persists_it() -> void:
 	GraphicsQuality.apply(GraphicsQuality.DEFAULT, get_tree().root)
 
 
+func test_reduce_motion_switch_applies_stills_the_menu_and_persists() -> void:
+	var check: CheckButton = _menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/ReduceMotionCheck")
+	var backdrop: Control = _menu.get_node("Background")
+	assert_object(backdrop.get_node_or_null("Fireflies")).is_not_null()
+
+	check.button_pressed = true
+	assert_bool(ReduceMotion.enabled()).is_true()
+	assert_object(backdrop.get_node_or_null("Fireflies")).is_null()
+	assert_object(backdrop.material).is_null()
+	var config := ConfigFile.new()
+	config.load(DISPLAY_SETTINGS_PATH)
+	assert_bool(config.get_value(DISPLAY_SETTINGS_SECTION, "reduce_motion", false)).is_true()
+
+	check.button_pressed = false
+	assert_bool(ReduceMotion.enabled()).is_false()
+	assert_object(backdrop.get_node_or_null("Fireflies")).is_not_null()
+
+
 func test_dragging_the_ui_scale_slider_scales_content_groups_and_persists() -> void:
 	_menu.get_node("Buttons/SettingsButton").pressed.emit()
 
@@ -608,8 +629,8 @@ func test_nav_buttons_are_focusable_again_after_closing_settings() -> void:
 
 ## The direct behavioral proof, not just the focus_mode implementation
 ## detail above -- simulates real Tab presses while the panel is open and
-## confirms focus stays within the panel's own 9 Controls (4 sliders +
-## Resolution, Fullscreen, Graphics, UI Scale + Back),
+## confirms focus stays within the panel's own 10 Controls (4 sliders +
+## Resolution, Fullscreen, Graphics, UI Scale, Reduce Motion + Back),
 ## never escaping to a covered button underneath. Updated 2026-08-05/06 for
 ## the 3 new display controls -- was 5 Controls / 5 Tab presses originally.
 func test_tab_presses_while_settings_open_stay_within_the_panel() -> void:
@@ -621,6 +642,7 @@ func test_tab_presses_while_settings_open_stay_within_the_panel() -> void:
 		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/CheckButton"),
 		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/GraphicsRow/OptionButton"),
 		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/UiScaleRow/Slider"),
+		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/ReduceMotionCheck"),
 		_menu.get_node("SettingsPanel/SettingsContent/BackButton"),
 	]
 

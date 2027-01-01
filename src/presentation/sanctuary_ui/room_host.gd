@@ -117,7 +117,7 @@ func get_current_room_tracker() -> InputModeTracker:
 ## synchronously, unaffected by this animation's timing.
 func _play_drawer_slide_in(room: Node) -> void:
 	kill_transition_tween()
-	if not (room is Control):
+	if not (room is Control) or ReduceMotion.enabled():
 		return
 	var control_room: Control = room as Control
 	var target_position: Vector2 = control_room.position

@@ -361,6 +361,8 @@ func _increment_badge(index: int) -> void:
 ## explicit "matching the resource header's existing treatment" instruction.
 func _play_scale_pop(node: Control) -> void:
 	node.scale = Vector2.ONE
+	if ReduceMotion.enabled():
+		return
 	var tween: Tween = create_tween()
 	tween.tween_property(node, "scale", Vector2(1.15, 1.15), 0.1) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

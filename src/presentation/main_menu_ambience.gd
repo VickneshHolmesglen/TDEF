@@ -42,6 +42,19 @@ func setup(backdrop: Control, title: Control, buttons: Container) -> void:
 	_play_entrance(title, buttons)
 
 
+## After the player flips Reduce Motion: stops or starts the backdrop's life.
+func refresh_motion(backdrop: Control) -> void:
+	var flies: Node = backdrop.get_node_or_null(^"Fireflies")
+	if ReduceMotion.enabled():
+		backdrop.material = null
+		if flies != null:
+			backdrop.remove_child(flies)
+			flies.queue_free()
+	elif flies == null:
+		_start_breathing(backdrop)
+		_add_fireflies(backdrop)
+
+
 ## In a shader, not on the node: Controls snap to whole pixels, which made the old
 ## slow drift move in visible steps.
 func _start_breathing(backdrop: Control) -> void:

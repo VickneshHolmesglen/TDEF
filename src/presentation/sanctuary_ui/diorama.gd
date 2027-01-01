@@ -775,6 +775,8 @@ func _build_beacon_glow(sprite: Control) -> Panel:
 	style.corner_radius_bottom_right = int(BEACON_GLOW_RADIUS)
 	glow.add_theme_stylebox_override("panel", style)
 	glow.modulate.a = BEACON_GLOW_MIN_ALPHA
+	if ReduceMotion.enabled():
+		return glow
 	var tween: Tween = glow.create_tween()
 	tween.set_loops()  ## infinite -- "ambient motion should generally be noticeable only when looking for it," never a one-shot
 	tween.tween_property(glow, "modulate:a", BEACON_GLOW_MAX_ALPHA, BEACON_GLOW_PULSE_DURATION)
@@ -845,6 +847,8 @@ func _refresh_habitat_label() -> void:
 ## -- this plays the diorama's own pull-back-and-settle 60% half within the
 ## same total budget.
 func play_departing_pull_back(total_duration: float = 0.5) -> void:
+	if ReduceMotion.enabled():
+		return
 	var pull_back_duration: float = total_duration * 0.6
 	var tween: Tween = create_tween()
 	tween.tween_property(_world, "scale", Vector2(0.85, 0.85), pull_back_duration) \

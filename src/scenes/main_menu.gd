@@ -192,6 +192,8 @@ var _selected_resolution_index: int = 0
 
 var _graphics_option: OptionButton
 var _ui_scale_slider: HSlider
+var _reduce_motion_check: CheckButton
+var _ambience: MainMenuAmbience
 var _ui_scale_value_label: Label
 
 ## Main Menu's own content groups -- title, nav buttons, and each modal
@@ -226,6 +228,7 @@ func _ready() -> void:
 	_graphics_option = $SettingsPanel/SettingsContent/DisplaySettings/GraphicsRow/OptionButton
 	_ui_scale_slider = $SettingsPanel/SettingsContent/DisplaySettings/UiScaleRow/Slider
 	_ui_scale_value_label = $SettingsPanel/SettingsContent/DisplaySettings/UiScaleRow/ValueLabel
+	_reduce_motion_check = $SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/ReduceMotionCheck
 	_slot_buttons = [
 		$LoadGamePanel/LoadGameContent/Slots/Slot0Button,
 		$LoadGamePanel/LoadGameContent/Slots/Slot1Button,
@@ -296,6 +299,7 @@ func _ready() -> void:
 	_build_focus_ring(_fullscreen_check)
 	_build_focus_ring(_graphics_option)
 	_build_focus_ring(_ui_scale_slider)
+	_build_focus_ring(_reduce_motion_check)
 	for slot_button: Button in _slot_buttons:
 		_build_focus_ring(slot_button)
 
@@ -321,10 +325,10 @@ func _ready() -> void:
 
 	# Backdrop drift, fireflies, title/button entrance (after the Continue/Load
 	# visibility decision above, which the entrance reads).
-	var ambience := MainMenuAmbience.new()
-	ambience.name = "Ambience"
-	add_child(ambience)
-	ambience.setup($Background, $TitleLabel, $Buttons)
+	_ambience = MainMenuAmbience.new()
+	_ambience.name = "Ambience"
+	add_child(_ambience)
+	_ambience.setup($Background, $TitleLabel, $Buttons)
 
 
 ## No modal open -> same path as clicking Settings. A modal open -> that
@@ -646,6 +650,9 @@ func _setup_display_settings() -> void:
 		config.get_value(DISPLAY_SETTINGS_SECTION, "graphics_quality", GraphicsQuality.DEFAULT))
 	GraphicsQuality.apply(_graphics_option.selected as GraphicsQuality.Level, get_tree().root)
 
+	_reduce_motion_check.button_pressed = config.get_value(DISPLAY_SETTINGS_SECTION, "reduce_motion", false)
+	ReduceMotion.set_enabled(_reduce_motion_check.button_pressed)
+
 	_ui_scale_slider.value = ui_scale
 	_ui_scale_value_label.text = "%d%%" % int(ui_scale)
 	_apply_ui_scale(ui_scale)
@@ -654,6 +661,7 @@ func _setup_display_settings() -> void:
 	_fullscreen_check.toggled.connect(_on_fullscreen_toggled)
 	_graphics_option.item_selected.connect(_on_graphics_selected)
 	_ui_scale_slider.value_changed.connect(_on_ui_scale_changed)
+	_reduce_motion_check.toggled.connect(_on_reduce_motion_toggled)
 
 
 ## Fullscreen always uses the native desktop resolution — `resolution_index`
@@ -686,12 +694,20 @@ func _on_graphics_selected(index: int) -> void:
 	_save_display_settings()
 
 
+## Read live by everything that moves, so it also counts for the menu behind the panel.
+func _on_reduce_motion_toggled(pressed: bool) -> void:
+	ReduceMotion.set_enabled(pressed)
+	_ambience.refresh_motion($Background)
+	_save_display_settings()
+
+
 func _save_display_settings() -> void:
 	var config: ConfigFile = ConfigFile.new()
 	config.set_value(DISPLAY_SETTINGS_SECTION, "resolution_index", _selected_resolution_index)
 	config.set_value(DISPLAY_SETTINGS_SECTION, "fullscreen", _fullscreen_check.button_pressed)
 	config.set_value(DISPLAY_SETTINGS_SECTION, "graphics_quality", _graphics_option.selected)
 	config.set_value(DISPLAY_SETTINGS_SECTION, "ui_scale", _ui_scale_slider.value)
+	config.set_value(DISPLAY_SETTINGS_SECTION, "reduce_motion", _reduce_motion_check.button_pressed)
 	config.save(DISPLAY_SETTINGS_PATH)
 
 

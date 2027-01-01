@@ -10,7 +10,7 @@ extends RefCounted
 ## PlanningClusterHost/CombatCluster; Story 005 broke Stories 001-003's own
 ## fixtures the same way when it added Banner/BannerTimer) — Story 008 adds
 ## InputModeTracker, Story 009 adds CombatCluster/UltimateButton, Story 011
-## adds the full Chrome/TowerHpBarsHost/DamageNumberHost/ToastHost tree,
+## adds the full Chrome/DamageNumberHost/ToastHost tree,
 ## Story 012 adds RetryButton, here directly rather than risking a further
 ## recurrence — every Mission
 ## HUD test file that instantiates a live MissionHud should build it via this
@@ -31,12 +31,12 @@ static func build_hud() -> MissionHud:
 	ultimate_button.name = "UltimateButton"
 	combat_cluster.add_child(ultimate_button)
 
-	# Story 011: Chrome hosts every static combat-readout Label; TowerHpBarsHost
-	# nests inside it (matching the real the_gap.tscn layout exactly).
+	# Story 011: Chrome hosts every static combat-readout Label
+	# (matching the real the_gap.tscn layout exactly).
 	var chrome := VBoxContainer.new()
 	chrome.name = "Chrome"
 	combat_cluster.add_child(chrome)
-	for label_name: String in ["PhaseLabel", "WaveLabel", "PhaseTimerLabel", "HeroHpLabel", "BreachCounterLabel", "BossBarLabel"]:
+	for label_name: String in ["PhaseLabel", "WaveLabel", "PhaseTimerLabel", "HeroHpLabel", "BreachCounterLabel"]:
 		var chrome_label := Label.new()
 		chrome_label.name = label_name
 		chrome.add_child(chrome_label)
@@ -70,9 +70,6 @@ static func build_hud() -> MissionHud:
 	skill_cooldown_host.name = "SkillCooldownHost"
 	chrome.add_child(skill_cooldown_host)
 
-	var tower_hp_bars_host := VBoxContainer.new()
-	tower_hp_bars_host.name = "TowerHpBarsHost"
-	chrome.add_child(tower_hp_bars_host)
 
 	var damage_number_host := Control.new()
 	damage_number_host.name = "DamageNumberHost"

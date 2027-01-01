@@ -67,7 +67,6 @@ var _ultimate_flash_tween: Tween = null
 @onready var _phase_timer_label: Label = $CombatCluster/Chrome/PhaseTimerLabel
 @onready var _hero_hp_label: Label = $CombatCluster/Chrome/HeroHpLabel
 @onready var _breach_counter_label: Label = $CombatCluster/Chrome/BreachCounterLabel
-@onready var _boss_bar_label: Label = $CombatCluster/Chrome/BossBarLabel
 @onready var _gold_label: Label = $CombatCluster/Chrome/GoldRow/GoldLabel
 ## Player-reported 2026-08-16: replaced the "wood: 5 | stone: 3" text tally
 ## with "[icon] xN" chips, one per material type, mirroring inventory_
@@ -107,7 +106,6 @@ const SKILL_FLASH_SECONDS: float = 0.3
 var _skill_slot_tiles: Array[Panel] = []
 var _skill_slot_art: Array[TextureRect] = []
 var _skill_slot_drains: Array[Tween] = [null, null, null, null]
-@onready var _tower_hp_bars_host: VBoxContainer = $CombatCluster/Chrome/TowerHpBarsHost
 @onready var _damage_number_host: Control = $CombatCluster/DamageNumberHost
 @onready var _toast_host: VBoxContainer = $CombatCluster/ToastHost
 
@@ -148,9 +146,6 @@ var _hero_hp_pulse: Tween = null
 var _stance_line: StanceLine = null
 var _loot_card: PanelContainer = null
 
-## AC-61: mirrors _active_tower_hp_bars 1:1 (tower_id -> its rendered Label) so
-## a single tower's bar can be removed immediately without rebuilding the host.
-var _tower_hp_bar_labels: Dictionary[int, Label] = {}
 ## AC-64: materials_earned is a per-event delta — this is the running total
 ## this story accumulates and renders.
 var _materials_tally: Dictionary[String, int] = {}
@@ -180,6 +175,9 @@ var _retry_focus_ring: Panel = null
 const BREACH_FLASH_COLOR: Color = Color(1.0, 0.0, 0.0, 0.55)
 const BREACH_FLASH_IN_DURATION: float = 0.25  ## within the GDD's 0.2-0.3s window
 const BREACH_FLASH_FADE_DURATION: float = 0.5
+## Reduce Motion: a fainter edge that fades slowly, so the warning stays without the flash.
+const BREACH_CALM_ALPHA: float = 0.25
+const BREACH_CALM_FADE_SECONDS: float = 1.5
 const BREACH_COUNTER_PULSE_SCALE: float = 1.2
 const BREACH_COUNTER_PULSE_DURATION: float = 0.3
 @onready var _breach_flash_top: ColorRect = $BreachFlashOverlay/TopEdge
@@ -208,7 +206,6 @@ var _planning_cluster: PlanningCluster = null
 
 var _enemies_alive_display: int = 0
 var _breach_count: int = 0
-var _active_tower_hp_bars: Dictionary[int, Vector2] = {}
 ## Top-centre boss bar (boss health bar, 2026-12-21); mirrors _boss_state.
 var _boss_health_bar: BossHealthBar = null
 var _boss_state: Dictionary = {}  ## {} = null-equivalent; else {entity_id, display_name, current_hp, max_hp}
@@ -262,8 +259,6 @@ func _ready() -> void:
 	GEventBus.monster_died.connect(_on_monster_died)
 	GEventBus.monsters_died_batch.connect(_on_monsters_died_batch)
 	GEventBus.monster_breached.connect(_on_monster_breached)
-	GEventBus.tower_damaged.connect(_on_tower_damaged)
-	GEventBus.tower_repaired.connect(_on_tower_repaired)
 	GEventBus.boss_died.connect(_on_boss_died)
 	GEventBus.templates_ready.connect(_on_templates_ready)
 	# Boot-race fallback (GDD Edge Cases): if templates_ready already fired
@@ -393,8 +388,6 @@ func _exit_tree() -> void:
 	GEventBus.monster_died.disconnect(_on_monster_died)
 	GEventBus.monsters_died_batch.disconnect(_on_monsters_died_batch)
 	GEventBus.monster_breached.disconnect(_on_monster_breached)
-	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
-	GEventBus.tower_repaired.disconnect(_on_tower_repaired)
 	GEventBus.boss_died.disconnect(_on_boss_died)
 	GEventBus.templates_ready.disconnect(_on_templates_ready)
 	GEventBus.tower_destroyed.disconnect(_on_tower_destroyed)
@@ -560,11 +553,9 @@ func _enter_pre_wave() -> void:
 		_planning_cluster.set_pre_wave_interactivity(true)
 
 
-## AC-6/AC-8/AC-25: tower HP bars cleared wholesale, banner force-dismissed,
+## AC-6/AC-8/AC-25: banner force-dismissed,
 ## Planning Cluster re-instantiated fresh.
 func _enter_intermission() -> void:
-	_active_tower_hp_bars.clear()
-	_clear_tower_hp_bar_labels()
 	_dismiss_banner()
 	_teardown_planning_cluster()  # defensive — should already be null after WAVE_ACTIVE
 	_spawn_planning_cluster()
@@ -605,10 +596,7 @@ func _reset_local_state() -> void:
 	_enemies_alive_display = 0
 	_breach_count = 0
 	_on_breach_count_changed_display()
-	_active_tower_hp_bars.clear()
-	_clear_tower_hp_bar_labels()
 	_boss_state.clear()
-	_boss_bar_label.visible = false
 	_hide_boss_health_bar()
 	_boss_telegraph_cell = Vector2i(-1, -1)
 	_terminal = false
@@ -656,7 +644,6 @@ func _on_monster_spawned(payload: MonsterSpawnedEvent) -> void:
 		"current_hp": payload.hp_max,
 		"max_hp": payload.hp_max,
 	}
-	_render_boss_bar()  # AC-60: mounts on the transition to non-empty
 	if _boss_health_bar != null:
 		var marks: Array[float] = []
 		if resource.phase2_hp_fraction > 0.0:
@@ -665,8 +652,7 @@ func _on_monster_spawned(payload: MonsterSpawnedEvent) -> void:
 
 
 ## Captains (2026-12-23): a named mini-boss borrows the top boss bar, with one
-## notch where its second wind comes. The side card's text line stays the
-## bosses' own. A boss already on the bar keeps it.
+## notch where its second wind comes. A boss already on the bar keeps it.
 func _on_captain_spawned(entity_id: int, name_key: StringName, _affix: StringName, hp_max: float) -> void:
 	if _terminal or not _boss_state.is_empty():
 		return
@@ -726,50 +712,6 @@ func _on_monster_breached(entity_id: int, _monster_id: StringName, tier: int) ->
 		_flash_breach_edge(_get_goal_side_edge())
 
 
-## AC-61: renders/updates this tower_id's bar immediately, creating its Label
-## on first sight. AC-67: an untracked tower_id is impossible to "discard"
-## here specifically — every tower_damaged legitimately creates/updates its
-## own entry — so this handler has nothing to guard against; AC-67's discard
-## applies to a tower_id that's ALREADY been removed receiving a further
-## damage tick, which _tower_hp_bar_labels.get() below already treats safely
-## (creates a fresh bar rather than crashing on a missing key).
-func _on_tower_damaged(tower_id: int, _damage_dealt: float, current_hp: float, max_hp: float) -> void:
-	if _terminal:
-		return
-	_active_tower_hp_bars[tower_id] = Vector2(current_hp, max_hp)
-	var label: Label = _tower_hp_bar_labels.get(tower_id)
-	if label == null:
-		label = Label.new()
-		_style_label(label, 12, ShellChromeStyle.UI_PARCHMENT)
-		_tower_hp_bars_host.add_child(label)
-		_tower_hp_bar_labels[tower_id] = label
-	label.text = tr("HUD_TOWER_HP") % [tower_id, roundi(current_hp), roundi(max_hp)]
-
-
-## Repairs (2026-12-24): the line follows the HP up and goes once the tower is whole.
-func _on_tower_repaired(tower_id: int, amount: float, current_hp: float, max_hp: float) -> void:
-	if current_hp >= max_hp:
-		_remove_tower_hp_bar(tower_id)
-	else:
-		_on_tower_damaged(tower_id, -amount, current_hp, max_hp)
-
-
-func _remove_tower_hp_bar(tower_id: int) -> void:
-	_active_tower_hp_bars.erase(tower_id)
-	var label: Label = _tower_hp_bar_labels.get(tower_id)
-	if label != null:
-		_tower_hp_bars_host.remove_child(label)
-		label.queue_free()
-		_tower_hp_bar_labels.erase(tower_id)
-
-
-func _clear_tower_hp_bar_labels() -> void:
-	for label: Label in _tower_hp_bar_labels.values():
-		_tower_hp_bars_host.remove_child(label)
-		label.queue_free()
-	_tower_hp_bar_labels.clear()
-
-
 ## AC-7: cleared only if the received entity_id matches the currently-tracked
 ## boss — a boss_died for a non-matching (or already-null) entity_id is stray
 ## and discarded, same idempotent spirit as the null-state guard elsewhere.
@@ -779,7 +721,6 @@ func _on_boss_died(entity_id: int, _monster_id: StringName, _wave_index: int, _c
 	if _boss_state.is_empty() or _boss_state["entity_id"] != entity_id:
 		return
 	_boss_state.clear()
-	_boss_bar_label.visible = false  # AC-60: dismounts
 	_hide_boss_health_bar()
 
 
@@ -792,16 +733,7 @@ func _on_boss_died(entity_id: int, _monster_id: StringName, _wave_index: int, _c
 ## AC-23: gated on the CURRENT phase (not the transition that led here) —
 ## _current_phase is updated at the top of _on_mission_phase_changed(),
 ## independently of Story 002's own phase-branch logic.
-##
-## Story 011 (AC-61) fix: prior to this story, _active_tower_hp_bars had no
-## per-tower removal path at all — only the wholesale .clear() on SCOUT mount
-## and INTERMISSION entry (Story 001's own shipped code). AC-61 explicitly
-## requires a destroyed tower's bar to disappear immediately, not linger
-## until the next wholesale clear — this handler (already the one place that
-## reacts to a single tower's destruction) is extended to do that, unguarded
-## by the phase check above since a bar should disappear regardless of phase.
-func _on_tower_destroyed(tower_id: int, _grid_position: Vector2i, _archetype: String, _footprint: Array, _constellation_eligibility_tag: String) -> void:
-	_remove_tower_hp_bar(tower_id)
+func _on_tower_destroyed(_tower_id: int, _grid_position: Vector2i, _archetype: String, _footprint: Array, _constellation_eligibility_tag: String) -> void:
 	if _current_phase != "WAVE_ACTIVE":
 		return
 	_show_transient_banner(tr("HUD_PATH_UPDATE_QUEUED"))
@@ -968,10 +900,7 @@ func _update_ultimate_focus_ring(_arg: Variant = null) -> void:
 # ---------------------------------------------------------------------------
 # Story 011 (Rule 4 visual half, PC-4, Interactions table): Combat Cluster
 # live-data widgets. Every handler here is a pure renderer — mutation logic
-# for _breach_count/_active_tower_hp_bars/_boss_state is Story 001's own
-# (this story only adds the immediate-removal fix for _active_tower_hp_bars
-# documented at _on_tower_destroyed(), since that mutation gap was real and
-# blocked AC-61 as written). Exact typography/layout is a UX Spec concern —
+# for _breach_count/_boss_state is Story 001's own. Exact typography/layout is a UX Spec concern —
 # these are placeholder Label renderers, matching this epic's established
 # convention (ColorRect markers, Label banners) throughout Stories 003-010.
 # ---------------------------------------------------------------------------
@@ -1352,14 +1281,6 @@ func _hide_boss_health_bar() -> void:
 		_boss_health_bar.hide_bar()
 
 
-func _render_boss_bar() -> void:
-	if _boss_state.is_empty() or _boss_state.has("captain"):
-		_boss_bar_label.visible = false
-		return
-	_boss_bar_label.visible = true
-	_boss_bar_label.text = tr("HUD_BOSS_BAR") % [_boss_state["display_name"], roundi(_boss_state["current_hp"] as float), roundi(_boss_state["max_hp"] as float)]
-
-
 ## AC-60 (update half)/AC-66: a boss_hp_changed for a non-matching or already-
 ## cleared _boss_state (entity_id mismatch, or empty) is discarded silently —
 ## same idempotent-guard spirit as _on_boss_died()'s own matching check.
@@ -1372,7 +1293,6 @@ func _on_boss_hp_changed(entity_id: int, current_hp: float, max_hp: float) -> vo
 		return
 	_boss_state["current_hp"] = current_hp
 	_boss_state["max_hp"] = max_hp
-	_render_boss_bar()
 	if _boss_health_bar != null:
 		_boss_health_bar.set_hp(current_hp, max_hp)
 
@@ -1386,7 +1306,10 @@ func _on_breach_count_changed_display() -> void:
 
 ## monster.md "Breach counter pulses (scale pop 1.2x, 0.3s)". Restarts on
 ## every breach rather than stacking — matches the "no stacking" flash rule.
+## Reduce Motion: no pop; the red number says it.
 func _pulse_breach_counter() -> void:
+	if ReduceMotion.enabled():
+		return
 	if _breach_counter_pulse_tween != null and _breach_counter_pulse_tween.is_valid():
 		_breach_counter_pulse_tween.kill()
 	_breach_counter_label.pivot_offset = _breach_counter_label.size * 0.5
@@ -1435,10 +1358,11 @@ func _flash_breach_edge(edge: StringName) -> void:
 		var existing: Tween = _breach_flash_tweens[edge]
 		if existing.is_valid():
 			existing.kill()
-	rect.color = BREACH_FLASH_COLOR
+	var calm: bool = ReduceMotion.enabled()
+	rect.color = Color(BREACH_FLASH_COLOR, BREACH_CALM_ALPHA) if calm else BREACH_FLASH_COLOR
 	var tween: Tween = create_tween()
 	tween.tween_interval(BREACH_FLASH_IN_DURATION)
-	tween.tween_property(rect, "color:a", 0.0, BREACH_FLASH_FADE_DURATION)
+	tween.tween_property(rect, "color:a", 0.0, BREACH_CALM_FADE_SECONDS if calm else BREACH_FLASH_FADE_DURATION)
 	_breach_flash_tweens[edge] = tween
 
 
@@ -1622,8 +1546,6 @@ func _build_right_column() -> void:
 	_style_label(_wave_label, BODY_FONT_SIZE, ShellChromeStyle.UI_PARCHMENT)
 	_style_label(_hero_hp_label, BODY_FONT_SIZE, ShellChromeStyle.UI_PARCHMENT)
 	_style_label(_breach_counter_label, BODY_FONT_SIZE, ShellChromeStyle.UI_PARCHMENT)
-	_style_label(_boss_bar_label, BODY_FONT_SIZE, Color(0.85, 0.6, 1.0))
-	_boss_bar_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_style_label(_gold_label, GOLD_FONT_SIZE, GOLD_TEXT_COLOR)
 	_gold_label.clip_text = false  # a clipping Label has no minimum width, so the HBox collapsed it to nothing
 	var gold_icon: TextureRect = _gold_label.get_parent().get_node_or_null(^"GoldIcon") as TextureRect

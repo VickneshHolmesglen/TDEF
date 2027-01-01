@@ -60,7 +60,6 @@ func _find_non_boss_monster_id() -> StringName:
 func test_mount_resets_all_local_state_and_becomes_visible() -> void:
 	_hud._breach_count = 3
 	_hud._enemies_alive_display = 5
-	_hud._active_tower_hp_bars[1] = Vector2(10, 20)
 	_hud._boss_state = {"entity_id": 1, "display_name": "x", "current_hp": 1.0, "max_hp": 1.0}
 	_hud._boss_telegraph_cell = Vector2i(2, 2)
 	_hud.visible = false
@@ -69,7 +68,6 @@ func test_mount_resets_all_local_state_and_becomes_visible() -> void:
 
 	assert_int(_hud._breach_count).is_equal(0)
 	assert_int(_hud._enemies_alive_display).is_equal(0)
-	assert_bool(_hud._active_tower_hp_bars.is_empty()).is_true()
 	assert_bool(_hud._boss_state.is_empty()).is_true()
 	assert_vector(_hud._boss_telegraph_cell).is_equal(Vector2i(-1, -1))
 	assert_bool(_hud.visible).is_true()
@@ -97,16 +95,6 @@ func test_defeat_hides_combat_cluster_but_keeps_hud_visible_for_retry() -> void:
 
 	assert_bool(_hud.visible).is_true()
 	assert_bool(_hud._combat_cluster.visible).is_false()
-
-
-func test_intermission_entry_clears_tower_hp_bars_only() -> void:
-	_hud._active_tower_hp_bars[1] = Vector2(10, 20)
-	_hud._breach_count = 2  # must survive — Rule 4: never resets mid-mission
-
-	_hud._on_mission_phase_changed("WAVE_ACTIVE", "INTERMISSION", 0.0)
-
-	assert_bool(_hud._active_tower_hp_bars.is_empty()).is_true()
-	assert_int(_hud._breach_count).is_equal(2)
 
 
 # ---------------------------------------------------------------------------
@@ -150,16 +138,6 @@ func test_breach_count_survives_intermission_clear() -> void:
 	_hud._on_monster_breached(1, &"x", 0)
 	_hud._on_mission_phase_changed("WAVE_ACTIVE", "INTERMISSION", 0.0)
 	assert_int(_hud._breach_count).is_equal(1)
-
-
-# ---------------------------------------------------------------------------
-# AC-6: tower HP bars
-# ---------------------------------------------------------------------------
-
-func test_tower_damaged_sets_hp_bar_from_payload_fields() -> void:
-	_hud._on_tower_damaged(7, 5.0, 40.0, 100.0)
-
-	assert_vector(_hud._active_tower_hp_bars[7]).is_equal(Vector2(40.0, 100.0))
 
 
 # ---------------------------------------------------------------------------
@@ -227,8 +205,6 @@ func test_terminal_latch_suppresses_further_mutation_handlers() -> void:
 	var monster_id: StringName = _find_non_boss_monster_id()
 	_hud._on_monster_spawned(_spawn(1, monster_id))
 	_hud._on_monster_breached(1, monster_id, 0)
-	_hud._on_tower_damaged(1, 1.0, 1.0, 10.0)
 
 	assert_int(_hud._enemies_alive_display).is_equal(0)
 	assert_int(_hud._breach_count).is_equal(0)
-	assert_bool(_hud._active_tower_hp_bars.is_empty()).is_true()
