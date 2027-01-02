@@ -244,3 +244,46 @@ func test_the_elder_sees_further_from_a_tower_whose_range_has_an_end() -> void:
 	assert_int(_towers.effective_range_of(tower)).is_equal(before + 1)
 	assert_int(nearest.crew_range_cells).is_equal(0)
 	assert_str(_towers.holds_line(2)).contains("+1")
+
+
+func test_a_villager_is_sent_to_another_tower_and_takes_the_bonus_along() -> void:
+	var near: TowerMissionState = _add_tower(1, Vector2i(5, 4))
+	var far: TowerMissionState = _add_tower(2, Vector2i(12, 4))
+	_add_tower(3, Vector2i(14, 2), "AURA")
+	_man(Captives.TRADE_HAND)
+	assert_array(_captives.get_send_targets(1)).is_equal([2])
+	assert_array(_captives.get_send_targets(2)).is_empty()  # nobody there to send
+	assert_bool(_captives.send_crew(1, 3)).is_false()
+	assert_bool(_captives.send_crew(1, 2)).is_true()
+	assert_float(near.crew_haste).is_equal(0.0)
+	assert_float(far.crew_haste).is_equal(0.0)  # still on the way
+	_captives.tick(20.0)
+	assert_float(far.crew_haste).is_equal(_captives.numbers.crew_haste)
+	assert_float(near.crew_haste).is_equal(0.0)
+
+
+func test_sent_to_a_manned_tower_the_two_change_places() -> void:
+	var first: TowerMissionState = _add_tower(1, Vector2i(5, 4))
+	var second: TowerMissionState = _add_tower(2, Vector2i(12, 4))
+	_kill(_spawn("goblin_runner", 3))
+	_kill(_spawn("goblin_runner", 5))
+	_captives.tick(0.01)
+	_captives.tick(20.0)
+	assert_bool(first.crew_haste > 0.0 and second.crew_damage > 0.0).is_true()
+	assert_bool(_captives.send_crew(1, 2)).is_true()
+	_captives.tick(20.0)
+	assert_bool(first.crew_damage > 0.0 and second.crew_haste > 0.0).is_true()
+	assert_float(first.crew_haste + second.crew_damage).is_equal(0.0)
+
+
+func test_nobody_changes_towers_during_a_wave_nor_an_elder_for_a_tower_that_sees_it_all() -> void:
+	_add_tower(1, Vector2i(5, 4))
+	var all_seeing: TowerMissionState = _add_tower(2, Vector2i(12, 4))
+	all_seeing.focus = FocusComponent.new()
+	all_seeing.focus.whole_map = true
+	_man(Captives.TRADE_ELDER)
+	assert_array(_captives.get_send_targets(1)).is_empty()
+	all_seeing.focus.whole_map = false
+	assert_array(_captives.get_send_targets(1)).is_equal([2])
+	_towers._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	assert_bool(_captives.send_crew(1, 2)).is_false()

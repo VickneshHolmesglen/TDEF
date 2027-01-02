@@ -160,3 +160,27 @@ func test_inspecting_nothing_hides_target_and_sell() -> void:
 
 	assert_bool(_hud._planning_cluster._target_button.visible).is_false()
 	assert_bool(_hud._planning_cluster._sell_button.visible).is_false()
+
+
+# ---------------------------------------------------------------------------
+# Captives, slice 3: the Send button
+# ---------------------------------------------------------------------------
+
+func test_send_button_shows_for_a_selected_tower_with_a_villager_to_send() -> void:
+	_hud._on_mission_phase_changed("IDLE", "SCOUT", 0.0)
+	var button: Button = _hud._planning_cluster.get_crew_button()
+	GEventBus.tower_crew_shown.emit(&"smith", false)
+	assert_bool(button.visible).is_false()
+	_hud._planning_cluster.set_inspected_tower(7)
+	assert_bool(button.visible).is_true()
+	assert_str(button.text).is_equal(tr("HUD_SEND_SMITH"))
+	var asked: Array[int] = []
+	var listen: Callable = func(id: int) -> void: asked.append(id)
+	GEventBus.crew_send_requested.connect(listen)
+	button.pressed.emit()
+	GEventBus.crew_send_requested.disconnect(listen)
+	assert_array(asked).is_equal([7])
+	GEventBus.tower_crew_shown.emit(&"smith", true)
+	assert_str(button.text).is_equal(tr("HUD_SEND_PICK"))
+	GEventBus.tower_crew_shown.emit(&"", false)
+	assert_bool(button.visible).is_false()

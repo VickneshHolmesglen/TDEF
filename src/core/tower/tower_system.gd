@@ -639,21 +639,26 @@ func nearest_tower(center: Vector2, radius: float) -> int:
 	return best_id
 
 
-## Captives (captives spec 2027-01-03): the tower nearest to `center` that a villager can
-## man, or -1. Skips `taken` ids and towers a villager does nothing for: Support towers,
-## those whose moths, hatchlings or wall do the work and, `for_range`, those that already
-## reach the whole map.
+## Captives (captives spec 2027-01-03): whether a villager is of use to the tower. Not to
+## Support towers, those whose moths, hatchlings or wall do the work and, `for_range`, those
+## that already reach the whole map.
+## Example: can_crew(tower_id, captive.trade == Captives.TRADE_ELDER)
+func can_crew(tower_id: int, for_range: bool = false) -> bool:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	if state == null or state.weapon == null or state.weapon.projectile_type in ["AURA", "HUNT", "BROOD", "WALL"]:
+		return false
+	return not (for_range and state.focus != null and state.focus.whole_map)
+
+
+## The tower nearest to `center` that a villager can man (can_crew), or -1. Skips `taken` ids.
 ## Example: nearest_crewable_tower(captive_position, [3])
 func nearest_crewable_tower(center: Vector2, taken: Array[int], for_range: bool = false) -> int:
 	var best_id: int = -1
 	var best_distance: float = INF
 	for id: int in placed_towers:
-		var state: TowerMissionState = placed_towers[id] as TowerMissionState
-		if id in taken or state.weapon == null or state.weapon.projectile_type in ["AURA", "HUNT", "BROOD", "WALL"]:
+		if id in taken or not can_crew(id, for_range):
 			continue
-		if for_range and state.focus != null and state.focus.whole_map:
-			continue
-		var distance: float = center.distance_squared_to(_tower_center(state))
+		var distance: float = center.distance_squared_to(_tower_center(placed_towers[id] as TowerMissionState))
 		if distance < best_distance:
 			best_id = id
 			best_distance = distance
@@ -672,6 +677,15 @@ func crew_tower(tower_id: int, trade: StringName, numbers: CaptiveResource) -> v
 			state.crew_range_cells = numbers.elder_range_cells
 		_:
 			state.crew_haste = numbers.crew_haste
+
+
+## The villager leaves the tower, and what they gave it goes with them.
+## Example: dismiss_crew(tower_id)
+func dismiss_crew(tower_id: int) -> void:
+	var state: TowerMissionState = placed_towers[tower_id] as TowerMissionState
+	state.crew_damage = 0.0
+	state.crew_range_cells = 0
+	state.crew_haste = 0.0
 
 
 ## What the villager manning the tower gives it, in words. "" = nobody.

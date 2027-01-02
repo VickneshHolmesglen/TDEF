@@ -26,6 +26,14 @@ const MARK_RISE: float = 66.0
 ## Villagers man their tower by this much of a warm ring at their feet.
 const CREW_RING_RADIUS: float = 15.0
 
+## Width of the rings round the towers a villager can be sent to.
+const TARGET_RING_WIDTH: float = 3.0
+
+## While the player picks where a villager goes: the tower they man, and the one pointed at.
+## Set by MissionScene, Captives.NO_TOWER otherwise.
+var sending_from: int = Captives.NO_TOWER
+var send_to: int = Captives.NO_TOWER
+
 var _captives: Captives = null
 var _monster_manager: MonsterManager = null
 var _scenery: Hd2dScenery = null
@@ -91,6 +99,7 @@ func _build_model(villager: StringName) -> UnitModel3D:
 
 
 func _draw() -> void:
+	_draw_sending()
 	for captive: Captives.Captive in _captives.get_captives():
 		var foot: Vector2 = _on_screen(captive.position)
 		if not is_instance_valid(_scenery):
@@ -103,6 +112,33 @@ func _draw() -> void:
 				draw_set_transform(foot, 0.0, Vector2(1.0, 0.5))
 				draw_arc(Vector2.ZERO, CREW_RING_RADIUS, 0.0, TAU, 28, Color(TRADE_COLORS[captive.trade], 0.75), 2.5, true)
 				draw_set_transform(Vector2.ZERO)
+
+
+## Picking a tower for a villager: a ring round each one they can go to, a badge over
+## everybody who would change places, and a dashed line to the tower pointed at.
+func _draw_sending() -> void:
+	var targets: Array[int] = _captives.get_send_targets(sending_from)
+	if targets.is_empty():
+		return
+	var sent: Captives.Captive = _captives.crew_at(sending_from)
+	var pulse: float = 0.0 if ReduceMotion.enabled() else 3.0 * sin(_age * 5.0)
+	for id: int in targets:
+		var at: Vector2 = _captives.tower_system.get_tower_position(id)
+		var foundation: FoundationComponent = _captives.tower_system.placed_towers[id].foundation
+		var radius: float = foundation.footprint.x * MonsterManager.CELL_SIZE * 0.55 + pulse
+		draw_set_transform(_on_screen(at), 0.0, Vector2(1.0, 0.6))
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, ROPE_EDGE, TARGET_RING_WIDTH * 2.0, true)
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, FREE_COLOR, TARGET_RING_WIDTH * (1.6 if id == send_to else 1.0), true)
+		draw_set_transform(Vector2.ZERO)
+		var there: Captives.Captive = _captives.crew_at(id)
+		if there != null:
+			_draw_mark(_on_screen(there.position), there.trade)
+	var foot: Vector2 = _on_screen(sent.position)
+	_draw_mark(foot, sent.trade)
+	if send_to in targets:
+		var goal: Vector2 = _on_screen(_captives.tower_system.get_crew_spot(send_to))
+		draw_line(foot, goal, ROPE_EDGE, 6.0, true)
+		draw_dashed_line(foot, goal, FREE_COLOR, 3.0, 12.0)
 
 
 func _draw_rope(captive: Captives.Captive, foot: Vector2) -> void:

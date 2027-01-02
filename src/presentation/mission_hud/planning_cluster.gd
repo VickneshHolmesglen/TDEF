@@ -305,6 +305,8 @@ func _ready() -> void:
 	_veterancy_label = _build_tower_line("VeterancyLabel", VETERANCY_LABEL_POSITION, VETERANCY_LABEL_SIZE)
 	_holds_label = _build_tower_line("HoldsLabel", HOLDS_LABEL_POSITION, HOLDS_LABEL_SIZE)
 	GEventBus.tower_holds_shown.connect(_on_tower_holds_shown)
+	_build_crew_button()
+	GEventBus.tower_crew_shown.connect(_on_tower_crew_shown)
 	_constellation_label = _build_tower_line("ConstellationLabel", CONSTELLATION_LABEL_POSITION, CONSTELLATION_LABEL_SIZE)
 	_constellation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	GEventBus.tower_specialization_offered.connect(_on_tower_specialization_offered)
@@ -357,6 +359,8 @@ func _exit_tree() -> void:
 		GEventBus.tower_targeting_mode_changed.disconnect(_on_tower_targeting_mode_changed)
 	if GEventBus.tower_holds_shown.is_connected(_on_tower_holds_shown):
 		GEventBus.tower_holds_shown.disconnect(_on_tower_holds_shown)
+	if GEventBus.tower_crew_shown.is_connected(_on_tower_crew_shown):
+		GEventBus.tower_crew_shown.disconnect(_on_tower_crew_shown)
 	if GEventBus.tower_specialization_offered.is_connected(_on_tower_specialization_offered):
 		GEventBus.tower_specialization_offered.disconnect(_on_tower_specialization_offered)
 	if GEventBus.tower_specialized.is_connected(_on_tower_specialized):
@@ -888,6 +892,7 @@ func _update_sell_button_existence() -> void:
 	_undo_button.text = tr(&"HUD_UNDO_FOR") % _undo_refund
 	_refresh_spec_buttons()
 	_refresh_veterancy_label()
+	_refresh_crew_button()
 
 
 ## Public setter for the (out-of-scope, assumed-external) Tower Info Panel
@@ -1027,6 +1032,41 @@ func _on_tower_holds_shown(line: String) -> void:
 
 func get_holds_label() -> Label:
 	return _holds_label
+
+
+## Sends the villager who mans the tower to another one: over the line that names them.
+const CREW_BUTTON_POSITION: Vector2 = Vector2(976, 418)
+const CREW_BUTTON_SIZE: Vector2 = Vector2(144, 40)
+var _crew_button: Button = null
+var _crew_trade: StringName = &""
+
+
+func _build_crew_button() -> void:
+	_crew_button = Button.new()
+	_crew_button.name = "CrewButton"
+	_crew_button.position = CREW_BUTTON_POSITION
+	_crew_button.size = CREW_BUTTON_SIZE
+	_crew_button.visible = false
+	_crew_button.tooltip_text = tr(&"HUD_SEND_TOOLTIP")
+	_crew_button.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
+	_crew_button.pressed.connect(func() -> void: GEventBus.crew_send_requested.emit(_inspected_tower_id))
+	add_child(_crew_button)
+
+
+func _on_tower_crew_shown(trade: StringName, sending: bool) -> void:
+	_crew_trade = trade
+	_crew_button.text = tr(&"HUD_SEND_PICK") if sending else tr("HUD_SEND_%s" % trade.to_upper())
+	_refresh_crew_button()
+
+
+func _refresh_crew_button() -> void:
+	if _crew_button != null:
+		_crew_button.visible = _sell_button.visible and _crew_trade != &""
+
+
+## The Send button, for tests and the live check.
+func get_crew_button() -> Button:
+	return _crew_button
 
 
 func _build_tower_line(line_name: String, at: Vector2, line_size: Vector2) -> Label:

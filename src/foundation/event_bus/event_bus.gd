@@ -497,6 +497,15 @@ signal captive_lost(at: Vector2)
 ## what their `trade` does while it stands. Key subscribers: CaptiveView (note), audio.
 signal captive_manned_tower(tower_id: int, at: Vector2, trade: StringName)
 
+## The villager on the selected tower's card who can be sent to another tower, by `trade`
+## (&"" = nobody), and whether the player is picking that tower now (`sending`). Emitted by
+## MissionScene whenever either changes. Subscriber: PlanningCluster (Send button).
+signal tower_crew_shown(trade: StringName, sending: bool)
+
+## The Send button was pressed for the villager manning `tower_id`: the next tower clicked
+## gets them; pressed again, they stay. Emitted by PlanningCluster. Subscriber: MissionScene.
+signal crew_send_requested(tower_id: int)
+
 ## Escort missions (escort-mission spec 2026-12-25): the caravan stands ready on
 ## the lane at `at`. Emitted by: EscortCaravan. Key subscribers: MissionScene.
 signal caravan_set_out(at: Vector2)

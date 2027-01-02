@@ -9,7 +9,8 @@ extends Node
 ## falls decides which tower gains. If the captor reaches the gate, the villager is lost.
 ##
 ## A villager whose tower is sold or destroyed runs to the next one; with no tower
-## free they wait where they stand for one to be built.
+## free they wait where they stand for one to be built. Between waves the player can send
+## one to another tower (send_crew).
 ##
 ## Mission-scoped: MissionScene creates one. Nothing is saved.
 ##
@@ -97,6 +98,50 @@ func get_captives() -> Array[Captive]:
 	return _captives
 
 
+## Who mans the tower now, or null; somebody still running to it does not count.
+## Example: captives.crew_at(tower_id)
+func crew_at(tower_id: int) -> Captive:
+	var captive: Captive = _bound_for(tower_id)
+	return captive if captive != null and captive.state == State.CREW else null
+
+
+## Between waves, the towers the villager manning `from` can be sent to. One with a villager
+## of its own counts when that one is of use at `from`: the two change places.
+## Example: captives.get_send_targets(tower_id)
+func get_send_targets(from: int) -> Array[int]:
+	var targets: Array[int] = []
+	var captive: Captive = crew_at(from)
+	if captive == null or tower_system.is_wave_active():
+		return targets
+	for id: int in tower_system.placed_towers:
+		var other: Captive = _bound_for(id)
+		if id != from and tower_system.can_crew(id, captive.trade == TRADE_ELDER) \
+				and (other == null or tower_system.can_crew(from, other.trade == TRADE_ELDER)):
+			targets.append(id)
+	return targets
+
+
+## Sends the villager manning `from` to the tower `to`; whoever is there comes back in their
+## place. False, changing nothing, when `to` is none of get_send_targets().
+## Example: captives.send_crew(from_id, to_id)
+func send_crew(from: int, to: int) -> bool:
+	if to not in get_send_targets(from):
+		return false
+	var captive: Captive = crew_at(from)
+	var other: Captive = _bound_for(to)
+	_walk_to(captive, to)
+	if other != null:
+		_walk_to(other, from)
+	return true
+
+
+func _walk_to(captive: Captive, tower_id: int) -> void:
+	if captive.state == State.CREW:
+		tower_system.dismiss_crew(captive.tower_id)
+	captive.state = State.RUNNING
+	captive.tower_id = tower_id
+
+
 ## Advances the villagers by `delta` s. Runs from _physics_process; tests call it.
 func tick(delta: float) -> void:
 	for captive: Captive in _captives:
@@ -145,6 +190,14 @@ func _mend(captive: Captive, delta: float) -> void:
 	if captive.mend_time >= numbers.smith_mend_seconds:
 		captive.mend_time = 0.0
 		tower_system.repair_tower(captive.tower_id, numbers.smith_mend_share, numbers.smith_jam_cut)
+
+
+## Who mans the tower or is running to it, or null.
+func _bound_for(tower_id: int) -> Captive:
+	for captive: Captive in _captives:
+		if captive.tower_id == tower_id and tower_id != NO_TOWER:
+			return captive
+	return null
 
 
 ## The towers somebody mans or is running to.

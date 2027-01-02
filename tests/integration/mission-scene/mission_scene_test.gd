@@ -302,3 +302,34 @@ func test_the_gate_sign_stays_over_the_dark_at_night_only() -> void:
 	_scene._night_lights.night = true
 	GEventBus.gate_marked.emit(gate, 2)
 	assert_int(visual.z_index).is_greater(NightOverlay.OVERLAY_Z)
+
+
+# Captives, slice 3: the Send button, then a tower.
+func test_the_send_button_arms_the_pick_and_a_tower_gets_the_villager() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect.confirm_launch()
+	var ids: Array[int] = []
+	for y: int in range(2, 9):
+		for x: int in range(3, 14):
+			if ids.size() < 2 and _scene._tower_system.place_tower_at(&"archer", GGrid.cell_to_world(Vector2i(x, y))):
+				ids.append(_scene._tower_system.placed_towers.keys()[-1])
+	assert_array(ids).has_size(2)
+	var captive := Captives.Captive.new()
+	captive.villager = &"villager_farmer"
+	captive.state = Captives.State.CREW
+	captive.tower_id = ids[0]
+	_scene._captives._captives.append(captive)
+	_scene._inspect_tower(ids[0])
+	_scene._refresh_crew_shown()
+	var button: Button = (_scene._hud as MissionHud)._planning_cluster.get_crew_button()
+	assert_bool(button.visible).is_true()
+	button.pressed.emit()
+	assert_int(_scene._captive_view.sending_from).is_equal(ids[0])
+	button.pressed.emit()  # again: they stay
+	assert_int(_scene._captive_view.sending_from).is_equal(Captives.NO_TOWER)
+	button.pressed.emit()
+	_scene.pick_crew_tower(ids[1])
+	assert_int(captive.tower_id).is_equal(ids[1])
+	assert_int(captive.state).is_equal(Captives.State.RUNNING)
+	assert_int(_scene._captive_view.sending_from).is_equal(Captives.NO_TOWER)
+	assert_int(_scene._inspected_id).is_equal(ids[1])

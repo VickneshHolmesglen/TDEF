@@ -179,6 +179,7 @@ var _gates_have_strength: bool = false
 var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
 var _captive_view: CaptiveView = null
+var _captives: Captives = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
 var _repair_target_id: int = -1
 const FROG_SPLASH_PX: float = 22.0
@@ -395,14 +396,14 @@ func _ready() -> void:
 	war_totems.tower_system = _tower_system
 	_gameplay_root.add_child(war_totems)
 	# Captives (2027-01-03): kill the monster that drags a villager and they man a tower.
-	var captives := Captives.new()
-	captives.name = "Captives"
-	captives.monster_manager = _monster_manager
-	captives.tower_system = _tower_system
-	_gameplay_root.add_child(captives)
+	_captives = Captives.new()
+	_captives.name = "Captives"
+	_captives.monster_manager = _monster_manager
+	_captives.tower_system = _tower_system
+	_gameplay_root.add_child(_captives)
 	_captive_view = CaptiveView.new()
 	_captive_view.name = "CaptiveView"
-	_captive_view.setup(captives, _monster_manager)
+	_captive_view.setup(_captives, _monster_manager)
 	_dynamic_visuals_root.add_child(_captive_view)
 	# Repairing towers (2026-12-24): hold the key beside a damaged tower.
 	var hero_repair := HeroRepair.new()
@@ -528,6 +529,7 @@ func _ready() -> void:
 	GEventBus.gold_stolen.connect(_on_thief_gold_burst)
 	GEventBus.stolen_gold_recovered.connect(_on_thief_gold_burst)
 	GEventBus.tower_inspected.connect(_on_tower_inspected)
+	GEventBus.crew_send_requested.connect(_on_crew_send_requested)
 	GEventBus.hero_dashed.connect(_on_hero_dashed)
 	GEventBus.hero_skill_cast.connect(_on_hero_skill_cast)
 	GEventBus.wave_started.connect(_on_wave_started)
@@ -646,6 +648,7 @@ func _exit_tree() -> void:
 	GEventBus.gold_stolen.disconnect(_on_thief_gold_burst)
 	GEventBus.stolen_gold_recovered.disconnect(_on_thief_gold_burst)
 	GEventBus.tower_inspected.disconnect(_on_tower_inspected)
+	GEventBus.crew_send_requested.disconnect(_on_crew_send_requested)
 	GEventBus.hero_dashed.disconnect(_on_hero_dashed)
 	GEventBus.hero_skill_cast.disconnect(_on_hero_skill_cast)
 	GEventBus.wave_started.disconnect(_on_wave_started)
@@ -2274,6 +2277,7 @@ func _spawn_monster_death_vfx(payload: MonsterDiedEvent) -> void:
 
 func _on_tower_blueprint_selected(blueprint_id: StringName) -> void:
 	_selected_blueprint_id = blueprint_id
+	_captive_view.sending_from = Captives.NO_TOWER
 	if blueprint_id != &"":
 		_selected_trap_kind = &""
 		_on_pad_choice(blueprint_id)
@@ -2289,6 +2293,7 @@ func _process(_delta: float) -> void:
 	_refresh_pad_target()
 	_refresh_pad_prompts()
 	_refresh_holds_line()
+	_refresh_crew_shown()
 	_follow_camera_with_ghost()
 	_update_tower_reach(_hovered_tower_id())
 	if not is_instance_valid(_hero):
@@ -2331,7 +2336,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			attempt_trap_at(get_global_mouse_position())
 			return
 		if _selected_blueprint_id == &"":
-			if _lane_switch.is_signpost_at(_ground_under(get_global_mouse_position())):
+			if _captive_view.sending_from != Captives.NO_TOWER:
+				pick_crew_tower(_tower_id_at(get_global_mouse_position()))
+			elif _lane_switch.is_signpost_at(_ground_under(get_global_mouse_position())):
 				_lane_switch.try_switch()
 			elif _tower_system.is_wave_active():
 				overcharge_tower_at(get_global_mouse_position())
@@ -2446,6 +2453,52 @@ func _refresh_holds_line() -> void:
 	if line != _holds_line:
 		_holds_line = line
 		GEventBus.tower_holds_shown.emit(line)
+
+
+# ---------------------------------------------------------------------------
+# Sending a villager to another tower (captives spec, slice 3)
+# ---------------------------------------------------------------------------
+
+var _crew_shown: Array = [&"", false]
+
+
+## Keeps the card's Send button up to date, and ends the picking once nobody can go.
+func _refresh_crew_shown() -> void:
+	if _captives.get_send_targets(_captive_view.sending_from).is_empty():
+		_captive_view.sending_from = Captives.NO_TOWER
+	var sending: bool = _captive_view.sending_from != Captives.NO_TOWER
+	_captive_view.send_to = _hovered_tower_id() if sending else Captives.NO_TOWER
+	var can_go: bool = not _captives.get_send_targets(_inspected_id).is_empty()
+	var shown: Array = [_captives.crew_at(_inspected_id).trade if can_go else &"", sending]
+	if shown != _crew_shown:
+		_crew_shown = shown
+		GEventBus.tower_crew_shown.emit(shown[0], shown[1])
+
+
+func _on_crew_send_requested(tower_id: int) -> void:
+	var starts: bool = _captive_view.sending_from == Captives.NO_TOWER
+	_disarm()
+	if starts:
+		_captive_view.sending_from = tower_id
+		if _pad_cursor.is_active():
+			_pad_cursor.release_hud()
+
+
+## The tower picked for the villager: they go there and its card opens. A tower they are no
+## use to says so and the picking goes on; their own or none (-1) ends it.
+## Example: pick_crew_tower(tower_id)
+func pick_crew_tower(tower_id: int) -> void:
+	var from: int = _captive_view.sending_from
+	if tower_id == from or tower_id == -1:
+		_captive_view.sending_from = Captives.NO_TOWER
+	elif _captives.send_crew(from, tower_id):
+		_captive_view.sending_from = Captives.NO_TOWER
+		GEventBus.cue_requested.emit(&"hero_emoted_wave")
+		_inspect_tower(tower_id)
+	else:
+		GEventBus.cue_requested.emit(&"ui_denied")
+		var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+		TowerOverchargeGlow.spawn_note(tower_vis, _overcharge_note_spot(tower_vis), tr("CREW_NO_USE"), Color(1.0, 0.62, 0.5))
 
 
 func _inspect_tower(tower_id: int) -> void:
@@ -2608,7 +2661,7 @@ func _setup_pad_cursor() -> void:
 
 
 func _is_armed() -> bool:
-	return _selected_blueprint_id != &"" or _selected_trap_kind != &""
+	return _selected_blueprint_id != &"" or _selected_trap_kind != &"" or _captive_view.sending_from != Captives.NO_TOWER
 
 
 ## The placed tower standing in `cell`, or -1.
@@ -2638,6 +2691,9 @@ func _on_pad_confirmed(cell: Vector2i) -> void:
 		_attempt_trap(cell)
 		return
 	var tower_id: int = _tower_in_cell(cell)
+	if _captive_view.sending_from != Captives.NO_TOWER:
+		pick_crew_tower(tower_id)
+		return
 	_inspect_tower(tower_id)
 	if tower_id != -1:
 		(_hud as MissionHud).focus_tower_actions()
@@ -2670,14 +2726,17 @@ func _on_pad_choice(choice: StringName) -> void:
 func _disarm() -> void:
 	if _selected_trap_kind != &"":
 		GEventBus.trap_selected.emit(&"")
+	_captive_view.sending_from = Captives.NO_TOWER
 	_selected_blueprint_id = &""
 	_update_placement_preview()
 
 
 ## Nothing can be built during a wave, and a tower still armed would keep its range
-## circles up and swallow the clicks that overcharge towers.
+## circles up and swallow the clicks that overcharge towers. The next break starts with no
+## tower selected, as its new card does.
 func _on_wave_started(_wave_number: int, _total_waves: int, _difficulty: float) -> void:
 	_disarm()
+	_inspect_tower(-1)
 
 
 ## During a wave A overcharges the tower nearest the hero, ready ones first.
@@ -2856,6 +2915,7 @@ func _on_trap_selected(trap_kind: StringName) -> void:
 	_selected_trap_kind = trap_kind
 	if trap_kind != &"":
 		_selected_blueprint_id = &""
+		_captive_view.sending_from = Captives.NO_TOWER
 		_on_pad_choice(trap_kind)
 	_update_placement_preview()
 

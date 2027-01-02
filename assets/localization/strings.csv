@@ -1462,8 +1462,14 @@ HUD_TOAST_CAPTIVE_LOST,The captive was dragged away.
 HUD_HOLDS_CREW,Crew: %s
 CAPTIVE_FREED,Free!
 CAPTIVE_MANS_TOWER,Tower manned! %s
+HUD_SEND_HAND,Send farmhand
+HUD_SEND_SMITH,Send smith
+HUD_SEND_ELDER,Send elder
+HUD_SEND_PICK,Pick a tower
+HUD_SEND_TOOLTIP,"Between waves: send this villager to another tower. Press it, then click a ringed tower. If somebody is there already, the two change places."
+CREW_NO_USE,No use here
 CREW_GIVES_HAND,+%d%% speed
 CREW_GIVES_SMITH,"+%d%% damage, mends"
 CREW_GIVES_ELDER,+%d range
 TIP_CAPTIVE_TITLE,A captive on a rope
-TIP_CAPTIVE_BODY,"Kill the monster that drags the villager before it reaches the gate. Once free, they run to the nearest tower and man it for the rest of the mission. A farmhand makes it fire faster, the smith mends it and makes it hit harder, the elder makes it see further. Where you kill the captor decides which tower that is."
+TIP_CAPTIVE_BODY,"Kill the monster that drags the villager before it reaches the gate. Once free, they run to the nearest tower and man it for the rest of the mission. A farmhand makes it fire faster, the smith mends it and makes it hit harder, the elder makes it see further. Where you kill the captor decides which tower that is; between waves you can send them to another."
