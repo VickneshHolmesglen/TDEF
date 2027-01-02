@@ -82,7 +82,8 @@ var _phase: String = ""
 var _has_tower: bool = false
 var _pad: bool = false
 var _showing: bool = false
-var _quiet_until_msec: int = 0
+## The pause between two tips, ended by its timer alone.
+var _quiet: bool = false
 ## Counts the cards shown, so an old card's timer cannot retire a newer one.
 var _serial: int = 0
 var _body_key: StringName = &""
@@ -384,7 +385,7 @@ func _request_tip(tip: StringName) -> void:
 
 ## The most urgent waiting tip that fits the phase, once the card is free.
 func _show_next_tip() -> void:
-	if _showing or Time.get_ticks_msec() < _quiet_until_msec:
+	if _showing or _quiet:
 		return
 	var tip: StringName = &""
 	for waiting: StringName in _waiting:
@@ -500,8 +501,8 @@ func _animate_out() -> void:
 	if not _showing:
 		return
 	if _tip != &"":
-		_quiet_until_msec = Time.get_ticks_msec() + int((FADE_SECONDS + TIP_GAP_SECONDS) * 1000.0)
-		get_tree().create_timer(FADE_SECONDS + TIP_GAP_SECONDS + 0.05, true, false, true).timeout.connect(_show_next_tip)
+		_quiet = true
+		get_tree().create_timer(FADE_SECONDS + TIP_GAP_SECONDS, true, false, true).timeout.connect(_end_quiet)
 	_tip = &""
 	_kill_tween()
 	_tween = create_tween()
@@ -510,6 +511,11 @@ func _animate_out() -> void:
 		visible = false
 		_showing = false
 		_show_next_tip())
+
+
+func _end_quiet() -> void:
+	_quiet = false
+	_show_next_tip()
 
 
 func _kill_tween() -> void:

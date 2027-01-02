@@ -47,6 +47,9 @@ func test_tips_take_turns_and_the_hurt_hero_goes_first() -> void:
 	_hints._on_tower_damaged(1, 5.0, 10.0, 20.0)
 	_hints._on_hero_health_changed(200.0, 500.0)
 	assert_str(_hints.get_tip()).is_equal("OVERCHARGE")
+	# A slow frame shortens a timer started in it; the waiting tip must still come.
+	OS.delay_msec(400)
+	await get_tree().process_frame
 	_hints._animate_out()
 	await get_tree().create_timer(FirstMissionHints.FADE_SECONDS + FirstMissionHints.TIP_GAP_SECONDS + 0.3).timeout
 	assert_str(_hints.get_tip()).is_equal("HERO_LOW")
