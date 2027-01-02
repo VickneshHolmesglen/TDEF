@@ -200,6 +200,9 @@ Controls, comfort and accessibility
 
 ## Found
 
+- [ ] Constellation follow-ups: how much they ease a mission is unmeasured (the progression sim has no tower layouts), nor is what the runes that now reach the Forge add to the hero; the activation and break sounds are old placeholders nobody has listened to; the bonuses keep the same place on the card even with one line; not seen live on hills, at night, or on a full map (found 2027-01-02).
+- [ ] Wave dares follow-ups: how much harder each dare is, and what the extra boon is worth, is unmeasured (the progression sim has no boons or dares); five loot messages at once cover the top of the card for 2 s; accepting with J makes no sound (the button clicks); winning borrows the supply-cache sound; no tip introduces the first dare; before wave 5 only the great dare is offered, so a player it is too much for gets no ordinary one (found 2027-01-02).
+- [ ] At 150 % UI scale the settings card is taller than a 1280x720 window, so its top and bottom edges are cut off; everything on it is still visible (older than the Colour-blind switch, found 2027-01-02).
 - [ ] Town sound follow-ups: nobody has listened to them yet (taste, level, whether the hammering tires; `WORK_GAIN_DB` and the waits in `TownSounds` set that); the merchant and the villagers up close are silent; the number of creatures in the Menagerie does not change how often it is heard; the sounds stop at once when a mission is launched instead of fading (found 2026-12-30).
 - [ ] Map ambience follow-ups: nobody has listened to the loops yet (taste, level, whether 48 s is long enough before the whistles and knocks repeat); on a night mission the Duskwood keeps its bird calls and only The Gap and The Foothills have a night loop; the loops sit under the Music slider, so music at 0 silences them too (found 2026-12-30).
 - [x] Night missions still draw daytime sunbeams over the dark map (seen on The Gap at night). `light_beams` should be off or turned into dim moonlight at night (found 2026-12-30).
@@ -372,6 +375,17 @@ Controls, comfort and accessibility
 - **Hero respawn (Queue, Hero).** `design/gdd/wave-manager.md` Rule 14 calls hero death = DEFEAT "intentional and permanent", "non-negotiable", and forbids a respawn without a full game-concept revision; `hero.md` Rule 24 says the same. The Queue line doesn't say it overrides that, so nothing was built. Options: (a) keep death = defeat and drop the item; (b) one respawn per mission: the first death costs an 8 s countdown at the gate while the towers hold alone, the hero returns with half health, and a second death is DEFEAT; (c) unlimited respawns with a growing countdown, which means only breaches could lose a mission. Recommendation: (b), it keeps death dangerous and gives the towers a moment to carry the fight. Saying yes also means rewriting both rules.
 
 ## Roadmap
+
+- [x] Wave dares: before every other wave, take a risk on that wave for an extra boon. Spec and sources: design/quick-specs/wave-dares-2027-01-02.md. Why: boons are always a gain and difficulty is fixed at launch, so nothing between waves was a gamble. Slices:
+  - [x] 1. The mechanic: six dares (+50% health, +30% speed, regrowth, second life, wards, frenzy), a card with Accept (J, RB), the line on the status card, and a Rare-or-better boon offer for letting nothing through. Done 2027-01-02.
+  - [x] 2. A dared wave looks dared: the portal and the monsters carry the dare's colour. Done 2027-01-02.
+  - [x] 3. Stakes: before wave 5, 11, 17 a great dare (two rules at once) for an Epic boon and a reroll. Done 2027-01-02.
+  - [x] 4. Dares won count in the Records, with one achievement. Done 2027-01-02.
+- [ ] Constellations: towers of one sign in a line, corner or cross strengthen each other. Spec and sources: design/quick-specs/constellations-live-2027-01-02.md. Why: the detection was written in Sprint 6 but never mounted in a mission, so where a tower stands beside another meant nothing. Slices:
+  - [x] 1. The mechanic (+10% damage, +13.5 points of crit, +15.5% speed, +20% damage), threads of light, the preview while placing, messages, the tower card line, a tip, and the Forge runes. Done 2027-01-02.
+  - [ ] 2. A star chart to read: the four shapes, which are found, what each gives.
+  - [ ] 3. Constellations of mixed signs (fire beside frost, say) with an effect of their own instead of a number.
+  - [ ] 4. Records and an achievement.
 
 ## Decisions
 
