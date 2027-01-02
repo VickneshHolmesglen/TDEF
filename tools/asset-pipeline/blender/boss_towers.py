@@ -778,7 +778,7 @@ def export(root):
 for builder in (build_weapon_headsman, build_weapon_maul, build_weapon_rockslide, build_weapon_wraithwood,
                 build_weapon_emberwing, build_ember_moth, build_weapon_miremaw, build_weapon_broodnest,
                 build_weapon_gloamhart, build_weapon_wardenwall, build_road_wall, build_weapon_sporecap, build_toadstool,
-                build_weapon_prismhorn, build_weapon_riftsentinel):
+                build_weapon_prismhorn, build_weapon_riftsentinel) if globals().get("BUILD_BOSSES", True) else ():  # ordinary_towers.py only wants the shapes
     if ARGS[1:] and builder.__name__.rsplit("_", 1)[1] not in ARGS[1:]:
         continue
     clear_scene_objects()

@@ -395,10 +395,10 @@ func _gem_transforms() -> Array[Transform3D]:
 
 
 func test_gems_turn_and_bob_near_where_they_belong() -> void:
-	for crown: StringName in [&"arcane", &"frost", &"firestorm"]:
+	for crown: StringName in [&"arcane", &"frost", &"top_tiered"]:
 		_model.build(&"octagon", crown, 1, 1.0, 7)
 		var rest: Array[Transform3D] = _gem_transforms()
-		assert_int(rest.size()).is_equal(3 if crown == &"firestorm" else 1)
+		assert_int(rest.size()).is_equal(3 if crown == &"arcane" else 1)
 		for i: int in 40:
 			_model._process(0.1)
 			var now: Array[Transform3D] = _gem_transforms()
@@ -432,7 +432,7 @@ func test_only_flags_and_banners_flutter() -> void:
 	_model.build(&"stump", &"top_stump", 1, 1.0, 7)
 	_model.set_painted_style(true)
 	_model.set_rank(3, false)
-	assert_array(_fluttering(_model)).contains_exactly_in_any_order(["Crown_pennant", "Crown_gold", "rank_1_pennant"])
+	assert_array(_fluttering(_model)).contains_exactly_in_any_order(["Crown_pennant", "Crown_pennant_red", "Crown_gold", "rank_1_pennant"])
 
 
 func test_flags_hang_still_with_reduce_motion() -> void:
@@ -460,7 +460,7 @@ func test_flag_is_held_at_the_pole_and_keeps_its_mesh() -> void:
 		elif corners[i].x > 0.45:
 			assert_float(swings[i].x).is_equal_approx(0.09, 0.002)
 	var config := ConfigFile.new()
-	for piece: String in ["rank_1", "top_stump"]:
+	for piece: String in ["rank_1", "top_stump", "weapon_standard", "weapon_grandrally"]:
 		config.load("res://assets/art/towers3d/%s.gltf.import" % piece)
 		assert_bool(config.get_value("params", "meshes/generate_lods")).is_false()
 
@@ -490,3 +490,27 @@ func test_merged_tower_keeps_its_cloth_and_crystal_facets() -> void:
 	twin.set_painted_style(true)
 	TowerMeshMerger.finish_pending()
 	assert_int(TowerMeshMerger._crystals.size()).is_greater(0)
+
+
+# --- a crown of its own for every blueprint (2027-01-02) ------------------------
+
+func test_every_blueprint_has_its_own_crown() -> void:
+	var owners: Dictionary[StringName, StringName] = {}
+	var all: Dictionary = GGameDataRegistry.get_all_tower_blueprints()
+	for id: StringName in all:
+		var data: TowerBlueprintData = all[id]
+		var keys: Array[StringName] = TowerInstance.model_keys(data.foundation.archetype, data.foundation.component_id,
+				data.weapon.component_id)
+		if keys.is_empty():
+			continue
+		assert_bool(TowerModel3D.has_models(keys[0], keys[1])).override_failure_message(String(id)).is_true()
+		assert_bool(owners.has(keys[1])).override_failure_message("%s looks like %s" % [id, owners.get(keys[1], &"")]).is_false()
+		owners[keys[1]] = id
+
+
+## Flags must face the player, so the towers that carry them never turn.
+func test_support_crowns_hold_still() -> void:
+	for crown: StringName in [&"top_stump", &"drum", &"lantern", &"top_tiered", &"standard", &"grandrally"]:
+		var motion: TowerCrownMotion = TowerCrownMotion.for_crown(crown)
+		assert_int(motion.idle_mode).override_failure_message(String(crown)).is_equal(TowerCrownMotion.IdleMode.NONE)
+		assert_bool(motion.aims).is_false()

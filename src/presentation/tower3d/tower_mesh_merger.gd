@@ -28,7 +28,7 @@ const CRYSTAL_KIND: int = 4
 const WISH: StringName = &"merge_wish"
 ## Time per frame for reading kit meshes and textures back, and the mark of a key in
 ## `_tasks` whose reads are still queued.
-const READ_BUDGET_USEC: int = 3000
+const READ_BUDGET_USEC: int = 7000
 const READING: int = -1
 const TIER_PREFIX: String = "Tier"
 

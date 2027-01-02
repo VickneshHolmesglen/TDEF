@@ -157,3 +157,13 @@ See `docs/superpowers/specs/2026-11-07-3d-towers-design.md` and `docs/superpower
 
 - ADR-0042 HD-2D scenery layer
 - `design/art/3d-art-pipeline.md`
+
+## Amendment 2027-01-02: a crown per blueprint
+
+Every blueprint has a crown of its own (`tools/asset-pipeline/blender/ordinary_towers.py`; the twelve boss crowns stay in
+`boss_towers.py`), and the nine bases and shafts got doors, lit windows, ivy, corbels and supplies. Before, five towers
+shared one crossbow and three one banner. `TowerInstance._resolve_weapon_top_key` names the crowns, `SHAPE_CROWNS` in
+the Inventory maps four old generic tops to them. Crowns with flags hold still and face the player; the two keeps turn only
+their gun. Run `crop_icons.py` after a build. New flag pieces need `meshes/generate_lods=false`.
+The Foothills with 12 different towers: 227 to 257 draws. `TowerMeshMerger.READ_BUDGET_USEC` went from 3 to 7 ms a frame, which
+merges those 12 in about 1 s instead of 7.6 s at 56 fps or more (RX 6800 XT; no slow PC measured).

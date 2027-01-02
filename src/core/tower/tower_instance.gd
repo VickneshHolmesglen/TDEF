@@ -782,6 +782,10 @@ static func _resolve_weapon_top_key(weapon_component_id: String) -> StringName:
 		return &"firestorm"
 	if "railgun" in normalized_id:
 		return &"railgun"
+	if "trebuchet" in normalized_id:
+		return &"trebuchet"
+	if "skyhook" in normalized_id:
+		return &"skyhook"
 	if "siege" in normalized_id:
 		return &"siege"
 	if "arcane" in normalized_id:
@@ -790,6 +794,9 @@ static func _resolve_weapon_top_key(weapon_component_id: String) -> StringName:
 		return &"storm"
 	if "frost" in normalized_id:
 		return &"frost"
+	for crown: String in ["ballista", "volley", "firebolt", "venomdart", "warbreaker", "drum", "lantern", "standard", "grandrally"]:
+		if crown in normalized_id:
+			return StringName(crown)
 	for boss_tower: String in ["headsman", "maul", "rockslide", "wraithwood", "emberwing", "miremaw", "broodnest", "gloamhart",
 			"wardenwall", "sporecap", "prismhorn", "riftsentinel"]:
 		if boss_tower in normalized_id:

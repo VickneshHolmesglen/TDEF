@@ -143,8 +143,12 @@ const TOWER_TOP_ART_PATH_FORMAT: String = "res://assets/art/towers/tower_top_%s.
 const TOWER_ICON_PATH_FORMATS: Array[String] = [
 	"res://assets/art/towers3d/icons/base_%s.png",
 	"res://assets/art/towers3d/icons/shaft_%s.png",
-	"res://assets/art/towers3d/icons/top_%s.png",
+	"res://assets/art/towers3d/icons/%s.png",
 ]
+## Shapes whose top is shown by a weapon crown; the others have a "top_<shape>".
+const SHAPE_CROWNS: Dictionary[String, StringName] = {
+	"hexplank": &"siege", "octagon": &"arcane", "scalloped": &"frost", "stonemound": &"venomdart",
+}
 ## 3D assembly preview turntable speed (pitch: TowerViewport3D.PITCH_DEG).
 const PREVIEW_TURN_SPEED_DEG: float = 30.0
 ## 96.0 -> 76.8 (20% smaller, player-requested 2026-08-21) -> 40.0 -> 24.0
@@ -758,13 +762,18 @@ func _refresh_tower_preview_3d() -> void:
 	_preview_model = null
 	var base: String = _preview_shapes[0]
 	var shaft: String = _preview_shapes[1]
-	var crown := StringName("top_" + _preview_shapes[2])
+	var crown := _crown_for(_preview_shapes[2])
 	var ready: bool = base != "" and shaft != "" and _preview_shapes[2] != "" 			and TowerModel3D.has_piece("base", StringName(base)) and TowerModel3D.has_piece("shaft", StringName(shaft)) 			and TowerModel3D.has_piece("crown", crown)
 	_preview_viewport_container.visible = ready
 	set_process(ready)
 	if not ready:
 		return
 	_preview_model = _preview_viewport.show_tower(StringName(base), StringName(shaft), crown, preview_tier(), false)
+
+
+## The crown that stands for a top shape.
+static func _crown_for(shape: String) -> StringName:
+	return SHAPE_CROWNS.get(shape, StringName("top_" + shape))
 
 
 ## The tier the 3D preview shows: the tier of the Foundation picked on the
@@ -892,7 +901,8 @@ func _create_tower_part_entry(shape: String, entry_prefix: String, art_path_form
 	entry.tooltip_text = shape.capitalize()
 
 	var texture: Texture2D = load(art_path_format % shape) as Texture2D
-	var icon_path: String = TOWER_ICON_PATH_FORMATS[preview_layer] % shape
+	var icon_path: String = TOWER_ICON_PATH_FORMATS[preview_layer] % (shape if preview_layer < 2
+			else ("weapon_" + String(SHAPE_CROWNS[shape]) if SHAPE_CROWNS.has(shape) else "top_" + shape))
 	var icon_texture: Texture2D = load(icon_path) as Texture2D if ResourceLoader.exists(icon_path) else texture
 	var icon := TextureRect.new()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE

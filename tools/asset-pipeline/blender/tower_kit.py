@@ -4,7 +4,6 @@ Run inside Blender (via the Blender MCP or Blender's text editor):
 
     exec(open(r"G:/TDef/tools/asset-pipeline/blender/tower_kit.py").read())
     build_family("octagon")          # base + shaft + top for one silhouette family
-    build_weapon("siege")            # one weapon crown
     export_all(r"G:/TDef/assets/source/3d/tower_kit")
 
 Conventions (shared by every piece so any Top seats on any Shaft on any Base):
@@ -386,65 +385,12 @@ def build_octagon_top(x=0.0):
 
 # ------------------------------------------------------------ weapons -------
 
-def build_weapon_siege(x=0.0):
-    root = _root("weapon_siege")
-    crown = empty("Crown", root)
-    n, r = 8, 0.50
-    prism("platform_rim", n, r * 1.03, 0.0, 0.025, "iron", crown)  # iron foot band under the deck
-    prism("platform", n, r, 0.025, 0.07, "wood", crown)
-    prism("turntable", 16, 0.30, 0.095, 0.04, "wood", crown)
-    for s in (-1, 1):
-        box(f"cheek{s}", (0.06, 0.40, 0.18), (s * 0.15, 0.02, 0.225), 0.0, "wood", crown)
-        box(f"cheek_band{s}", (0.065, 0.05, 0.185), (s * 0.15, -0.14, 0.225), 0.0, "iron", crown)
-        cylinder(f"wheel{s}", 0.11, 0.05, (s * 0.22, -0.06, 0.20), (0, math.pi / 2, 0), "wood", crown, verts=12)
-        cylinder(f"hub{s}", 0.035, 0.07, (s * 0.22, -0.06, 0.20), (0, math.pi / 2, 0), "iron", crown, verts=8)
-    # barrel, pitched up, muzzle toward -Y (glTF +Z: the crown's front)
-    pitch = math.radians(14)
-    length = 0.62
-    centre = Vector((0.0, -0.02, 0.34))
-    rot = (math.pi / 2 - pitch, 0, 0)  # cylinder axis Z -> -Y, tilted up by pitch
-    dirv = Vector((0, -math.cos(pitch), math.sin(pitch)))
-    cylinder("barrel", 0.085, length, tuple(centre), rot, "iron", crown, verts=16)
-    for k, tt in enumerate((-0.24, 0.0, 0.22)):
-        cylinder(f"band{k}", 0.097, 0.04, tuple(centre + dirv * tt), rot, "brass", crown, verts=16)
-    muzzle = centre + dirv * (length / 2)
-    cylinder("muzzle", 0.105, 0.06, tuple(muzzle), rot, "iron", crown, verts=16)
-    cylinder("bore", 0.055, 0.065, tuple(muzzle + dirv * 0.004), rot, "stone_dark", crown, verts=12, bevel=0)
-    breech = centre - dirv * (length / 2)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.09, location=tuple(breech))
-    _finish(bpy.context.active_object, "iron", 0, crown).name = "cascabel"
-    t = tier_groups(crown)
-    # T2: iron plates on the cheeks, studs round the platform
-    for s in (-1, 1):
-        box(f"t2_plate{s}", (0.066, 0.12, 0.10), (s * 0.15, 0.12, 0.23), 0.0, "iron", t[2])
-    studs_on_corners("t2_stud", n, r * 0.97, 0.097, "iron", t[2])
-    # T3: extra barrel hoops and iron spikes round the platform edge
-    for k, tt in enumerate((-0.12, 0.11)):
-        cylinder(f"t3_band{k}", 0.093, 0.025, tuple(centre + dirv * tt), rot, "iron", t[3], verts=16)
-    for i, (a, rad) in enumerate(corners(n, r)):
-        bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.025, radius2=0.0, depth=0.09,
-                                        location=(math.cos(a) * rad, math.sin(a) * rad, 0.14))
-        _finish(bpy.context.active_object, "iron", 0, t[3]).name = f"t3_spike{i}"
-    # T4: gold muzzle crown, gold breech ring, glowing runes on the cheeks
-    cylinder("t4_muzzlecrown", 0.116, 0.03, tuple(muzzle - dirv * 0.045), rot, "gold", t[4], verts=16)  # collar behind the muzzle lip
-    cylinder("t4_breechring", 0.1, 0.03, tuple(breech + dirv * 0.06), rot, "gold", t[4], verts=16)
-    for s in (-1, 1):
-        box(f"t4_rune{s}", (0.068, 0.2, 0.025), (s * 0.15, 0.02, 0.29), 0.0, "rune", t[4], bevel=0)
-    root.location.x = x
-    return root
-
-
 FAMILIES = {"octagon": (build_octagon_base, build_octagon_shaft, build_octagon_top)}
-WEAPONS = {"siege": build_weapon_siege}
 
 
 def build_family(name, x=0.0):
     b, s, t = FAMILIES[name]
     return b(x), s(x + 1.4), t(x + 2.8)
-
-
-def build_weapon(name, x=4.2):
-    return WEAPONS[name](x)
 
 
 def stack(base, shaft, top, x=-2.0):
@@ -597,7 +543,7 @@ def _jitter_stones(prefix, sides, radius, z0, h, mat, parent, rows=3, per_row=10
             a = (k + 0.5 * (row % 2)) * math.tau / per_row + rng.uniform(-0.08, 0.08)
             size = (rng.uniform(0.07, 0.11), 0.025, h / rows * rng.uniform(0.6, 0.85))
             box(f"{prefix}{row}_{k}", size, (math.cos(a) * radius, math.sin(a) * radius, z), a + math.pi / 2,
-                mat if (row + k) % 3 else "stone_lite", parent, bevel=0.006)
+                rng.choice(("stone", "stone", "stone_lite", mat)), parent, bevel=0.006)
 
 
 def build_base_family(family, x=0.0):
@@ -821,19 +767,6 @@ def build_top_hexplank(x=0.0):
     return root
 
 
-def build_top_round(x=0.0):
-    root = _root("top_round")
-    crown = empty("Crown", root)
-    n, r = 24, 0.52
-    prism("step0", n, r, 0.0, 0.05, "wood", crown)
-    prism("step1", n, r * 0.86, 0.05, 0.05, "stone", crown)
-    prism("step2", n, r * 0.7, 0.10, 0.05, "stone_lite", crown)
-    _crossbow("bow", crown, 0.15, size=1.8)
-    _top_tiers(crown, n, r, 0.05)
-    root.location.x = x
-    return root
-
-
 def build_top_scalloped(x=0.0):
     root = _root("top_scalloped")
     crown = empty("Crown", root)
@@ -848,23 +781,6 @@ def build_top_scalloped(x=0.0):
         _finish(bpy.context.active_object, "ice", 0, star).name = f"point{i}"
     _crystal("gem", star, (0, 0, -0.07), 0.16, 0.07, "ice")
     _top_tiers(crown, n, r, 0.06)
-    root.location.x = x
-    return root
-
-
-def build_top_square(x=0.0):
-    root = _root("top_square")
-    crown = empty("Crown", root)
-    n, r = 4, 0.62
-    prism("deck", n, r, 0.0, 0.1, "stone", crown)
-    prism("well", n, r * 0.78, 0.1, 0.005, "stone_dark", crown, bevel=0)
-    for i, (a, rad) in enumerate(corners(n, r * 0.9)):
-        box(f"tower{i}", (0.14, 0.14, 0.12), (math.cos(a) * rad, math.sin(a) * rad, 0.16), a, "stone_lite", crown)
-        box(f"cap{i}", (0.16, 0.16, 0.025), (math.cos(a) * rad, math.sin(a) * rad, 0.23), a, "brass", crown)
-    emblem = empty("Emblem", crown, (0, 0, 0.105))
-    prism("shield", 6, 0.14, 0.0, 0.05, "brass", emblem)
-    prism("boss", 6, 0.07, 0.05, 0.03, "gold", emblem, top_radius=0.03)
-    _top_tiers(crown, n, r, 0.1)
     root.location.x = x
     return root
 
@@ -885,65 +801,7 @@ def build_top_stonemound(x=0.0):
     return root
 
 
-def build_top_stump(x=0.0):
-    root = _root("top_stump")
-    crown = empty("Crown", root)
-    n, r = 10, 0.42
-    prism("deck", n, r, 0.0, 0.07, "wood", crown)
-    prism("rim", n, r * 1.04, 0.05, 0.03, "brass", crown)
-    cylinder("pole", 0.03, 0.62, (0, 0.05, 0.38), (0, 0, 0), "wood", crown, verts=8)
-    box("crossbar", (0.36, 0.04, 0.04), (0, 0.05, 0.62), 0.0, "brass", crown)
-    banner("banner", 0.3, 0.4, "pennant", crown, (0, 0.0, 0.61))
-    emblem = cloth("emblem", [(-0.055, 0.03, 0.055, 0.03), (-0.055, -0.03, 0.055, -0.03), (-0.055, -0.09, 0.055, -0.09)],
-                   "gold", crown, (0, -0.012, 0.5))
-    flutter(emblem, (0, 0, 0.11), (0, 0, -1), 0.4, 0.05, 0.8)  # sewn on: it moves with the banner
-    for side in (-1, 1):
-        cylinder(f"wingpole{side}", 0.02, 0.32, (side * 0.3, 0.0, 0.22), (0, 0, 0), "wood", crown, verts=6)
-        banner(f"wing{side}", 0.16, 0.22, "pennant", crown, (side * 0.3, -0.03, 0.35), side * 0.25, swing=0.035)
-    _top_tiers(crown, n, r, 0.07)
-    root.location.x = x
-    return root
-
-
-def build_top_tiered(x=0.0):
-    root = _root("top_tiered")
-    crown = empty("Crown", root)
-    n, r = 24, 0.5
-    for k in range(4):
-        prism(f"step{k}", n, r * (1.0 - k * 0.16), k * 0.045, 0.045, "stone" if k % 2 else "stone_lite", crown)
-    cylinder("candle", 0.08, 0.2, (0, 0, 0.28), (0, 0, 0), "stone_lite", crown, verts=10)
-    flame = empty("Flame", crown, (0, 0, 0.38))
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=8, radius=0.07, location=(0, 0, 0.05))
-    _finish(bpy.context.active_object, "flame", 0, flame).name = "glow"
-    bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.06, radius2=0.0, depth=0.18, location=(0, 0, 0.15))
-    _finish(bpy.context.active_object, "flame", 0, flame).name = "tip"
-    _top_tiers(crown, n, r, 0.045)
-    root.location.x = x
-    return root
-
-
-def build_top_triangle(x=0.0):
-    root = _root("top_triangle")
-    crown = empty("Crown", root)
-    n, r = 4, 0.56
-    bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=r, radius2=r * 0.8, depth=0.09, location=(0, 0, 0.045))
-    deck = bpy.context.active_object  # diamond: corner toward the front
-    deck.name = "deck"
-    _finish(deck, "wood", 0.01, crown)
-    for i in range(4):
-        a = i * math.pi / 2
-        p0 = Vector((math.cos(a) * r, math.sin(a) * r, 0.0))
-        p1 = Vector((math.cos(a + math.pi / 2) * r, math.sin(a + math.pi / 2) * r, 0.0))
-        mid = (p0 + p1) / 2
-        box(f"edge{i}", ((p1 - p0).length, 0.03, 0.03), (mid.x, mid.y, 0.09), a + math.pi * 0.75, "iron", crown)
-    _crossbow("bow", crown, 0.09, size=1.9)
-    _top_tiers(crown, 4, r * 0.75, 0.09)
-    root.location.x = x
-    return root
-
-
-TOP_PIECES = (build_top_hexplank, build_top_round, build_top_scalloped, build_top_square,
-              build_top_stonemound, build_top_stump, build_top_tiered, build_top_triangle)
+TOP_PIECES = (build_octagon_top, build_top_hexplank, build_top_scalloped, build_top_stonemound)  # ordinary_towers.py has the rest
 
 
 # ------------------------------------------------------------ more weapons --
@@ -982,108 +840,6 @@ def _weapon_tiers(crown, n, r, deck_top, barrel_tip=None, barrel_dir=None):
     return t
 
 
-def build_weapon_railgun(x=0.0):
-    root = _root("weapon_railgun")
-    crown = empty("Crown", root)
-    prism("mount", 3, 0.56, 0.0, 0.08, "stone", crown)
-    prism("mount_rim", 3, 0.58, 0.015, 0.05, "brass", crown)  # side band, deck top stays visible
-    cylinder("turret", 0.22, 0.16, (0, 0.08, 0.16), (0, 0, 0), "iron", crown, verts=12)
-    for side in (-1, 1):
-        _barrel(f"rail{side}", crown, (side * 0.08, 0.2, 0.28), 0.82, 0.06, "brass", pitch_deg=6)
-    for k in range(3):
-        box(f"brace{k}", (0.2, 0.05, 0.06), (0, -0.1 - k * 0.2, 0.28 + k * 0.02), 0.0, "iron", crown)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.05, location=(0, -0.58, 0.33))
-    _finish(bpy.context.active_object, "rune", 0, crown).name = "focus"
-    _weapon_tiers(crown, 3, 0.56, 0.105)
-    root.location.x = x
-    return root
-
-
-def build_weapon_arcane(x=0.0):
-    root = _root("weapon_arcane")
-    crown = empty("Crown", root)
-    prism("deck", 8, 0.5, 0.0, 0.07, "stone", crown)
-    prism("rim", 8, 0.52, 0.012, 0.046, "brass", crown)  # side band
-    cylinder("cradle", 0.16, 0.18, (0, 0.08, 0.17), (0, math.pi / 2, 0), "brass", crown, verts=12)
-    tip, dirv = _barrel("lance", crown, (0, 0.2, 0.2), 0.62, 0.09, "brass", pitch_deg=10)
-    for k, tt in enumerate((0.15, 0.3, 0.45)):
-        p = Vector((0, 0.2, 0.2)) + dirv * tt
-        cylinder(f"coil{k}", 0.09, 0.03, tuple(p), (math.pi / 2 - math.radians(10), 0, 0), "gold", crown, verts=16)
-    bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.08, radius2=0.0, depth=0.2,
-                                    location=tuple(tip + dirv * 0.1), rotation=(math.pi / 2 + math.radians(10) - math.pi, 0, 0))
-    _finish(bpy.context.active_object, "gold", 0, crown).name = "spire"
-    _gem(0, crown, (0, 0.12, 0.47), 0.24, 0.065, "rune")
-    _weapon_tiers(crown, 8, 0.5, 0.095, tip, dirv)
-    root.location.x = x
-    return root
-
-
-def build_weapon_storm(x=0.0):
-    root = _root("weapon_storm")
-    crown = empty("Crown", root)
-    prism("deck", 24, 0.52, 0.0, 0.07, "stone", crown)
-    prism("ring", 24, 0.42, 0.07, 0.03, "wood", crown)
-    for i in range(8):
-        a = i * math.tau / 8
-        box(f"spoke{i}", (0.36, 0.035, 0.025), (math.cos(a) * 0.2, math.sin(a) * 0.2, 0.105), a, "iron", crown)
-    cylinder("mast", 0.035, 0.6, (0, 0, 0.4), (0, 0, 0), "wood", crown, verts=8)
-    for side in (-1, 1):
-        mesh = bpy.data.meshes.new(f"fin{side}")
-        mesh.from_pydata([(0, 0, 0.68), (0, 0, 0.2), (side * 0.32, 0.05, 0.25)], [], [(0, 1, 2)])
-        fin = bpy.data.objects.new(f"fin{side}", mesh)
-        bpy.context.collection.objects.link(fin)
-        fin.modifiers.new("thick", "SOLIDIFY").thickness = 0.01
-        _finish(fin, "stone_lite", 0, crown)
-    for i, a in enumerate((0.6, 2.7, 4.8)):
-        cylinder(f"rod{i}", 0.012, 0.22, (math.cos(a) * 0.36, math.sin(a) * 0.36, 0.2), (0, 0, 0), "brass", crown, verts=6)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=0.03, location=(math.cos(a) * 0.36, math.sin(a) * 0.36, 0.32))
-        _finish(bpy.context.active_object, "rune", 0, crown).name = f"spark{i}"
-    tip, dirv = _barrel("emitter", crown, (0, 0.0, 0.2), 0.32, 0.05, "brass", pitch_deg=12)
-    _weapon_tiers(crown, 24, 0.52, 0.07, tip, dirv)
-    root.location.x = x
-    return root
-
-
-def build_weapon_firestorm(x=0.0):
-    root = _root("weapon_firestorm")
-    crown = empty("Crown", root)
-    prism("deck", 24, 0.5, 0.0, 0.08, "stone_dark", crown)
-    prism("rim", 24, 0.52, 0.015, 0.05, "brass", crown)  # side band
-    prism("housing", 8, 0.2, 0.08, 0.12, "iron", crown, top_radius=0.15)
-    _gem(0, crown, (0, 0, 0.49), 0.48, 0.09, "flame")
-    for side in (-1, 1):
-        box(f"arm{side}", (0.26, 0.06, 0.05), (side * 0.17, -0.04, 0.2), side * 0.3, "brass", crown)
-        _gem(1 if side < 0 else 2, crown, (side * 0.33, -0.1, 0.38), 0.26, 0.05, "flame", tilt=(0.0, side * 0.35))
-    tip, dirv = _barrel("nozzle", crown, (0, -0.1, 0.2), 0.3, 0.055, "iron", pitch_deg=10)
-    _weapon_tiers(crown, 24, 0.5, 0.08, tip, dirv)
-    root.location.x = x
-    return root
-
-
-def build_weapon_frost(x=0.0):
-    root = _root("weapon_frost")
-    crown = empty("Crown", root)
-    prism("deck", 8, 0.5, 0.0, 0.07, "stone", crown)
-    prism("rim", 8, 0.52, 0.012, 0.046, "iron", crown)  # side band
-    box("body", (0.36, 0.3, 0.2), (0, 0.06, 0.2), 0.0, "iron", crown)
-    box("cowl", (0.3, 0.24, 0.06), (0, 0.06, 0.33), 0.0, "ice", crown)
-    tips = []
-    for side in (-1, 1):
-        tip, dirv = _barrel(f"nozzle{side}", crown, (side * 0.12, -0.05, 0.2), 0.32, 0.075, "iron", pitch_deg=4)
-        cylinder(f"bell{side}", 0.095, 0.06, tuple(tip), (math.pi / 2 - math.radians(4), 0, 0), "ice", crown, verts=16)
-        tips.append((tip, dirv))
-    shards = empty("Gem0", crown, (0, 0.06, 0.42))  # three shards leaning out, turning as one
-    for i in range(3):
-        a = i * math.tau / 3 + 0.4
-        _crystal(f"ice{i}", shards, (math.cos(a) * 0.1, math.sin(a) * 0.1, 0), 0.25, 0.05, "ice",
-                 tilt=(math.sin(a) * -0.35, math.cos(a) * 0.35))
-    _weapon_tiers(crown, 8, 0.5, 0.095, tips[0][0], tips[0][1])
-    root.location.x = x
-    return root
-
-
-WEAPON_PIECES = (build_weapon_siege, build_weapon_railgun, build_weapon_arcane, build_weapon_storm,
-                 build_weapon_firestorm, build_weapon_frost)
 
 
 # ------------------------------------------------------------ veterancy -----
@@ -1240,7 +996,7 @@ def export_piece(builder):
     return name
 
 
-PILOT_PIECES = (build_octagon_base, build_octagon_shaft, build_octagon_top, build_weapon_siege)
+PILOT_PIECES = (build_octagon_base, build_octagon_shaft, build_octagon_top)
 
 
 def export_pieces(builders=PILOT_PIECES):

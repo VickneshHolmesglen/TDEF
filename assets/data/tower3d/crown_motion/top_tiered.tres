@@ -4,8 +4,5 @@
 
 [resource]
 script = ExtResource("1")
-idle_mode = 0
-idle_speed_deg = 20.0
+idle_mode = 2
 aims = false
-track_speed_deg = 270.0
-spin_node = &""
