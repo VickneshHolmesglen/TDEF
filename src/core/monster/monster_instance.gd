@@ -455,6 +455,8 @@ func play_hit_flash() -> void:
 const FLY_HEIGHT_PX: float = 14.0
 ## flyer_top() of the model, used while _flying; 0 without a 3D model.
 var _flyer_top: float = 0.0
+## head_top() of a boss's model, for its nameplate; 0 otherwise.
+var _boss_top: float = 0.0
 ## Node alpha while a stealthed monster is hidden from towers.
 const STEALTH_HIDDEN_ALPHA: float = 0.35
 const HEAL_GLOW_COLOR: Color = Color(0.55, 1.0, 0.55)
@@ -1391,6 +1393,13 @@ func _configure_model(monster_id: StringName, tier: int) -> void:
 	_model.build(monster_id, TARGET_LONG_EDGE_BY_TIER.get(tier, 64.0) / TARGET_LONG_EDGE_BY_TIER[0])
 	_model.set_flying(_flying)
 	_flyer_top = flyer_top(_model.bounds(), _scenery.get_z_stretch())
+	_boss_top = head_top(_model.bounds(), _scenery.get_z_stretch()) if tier == 2 else 0.0
+
+
+## How far up the screen from its ground point the head of a standing 3D body reaches.
+static func head_top(box: AABB, z_stretch: float) -> float:
+	var sin_pitch: float = 1.0 / maxf(z_stretch, 1.0)
+	return box.end.y * sqrt(1.0 - sin_pitch * sin_pitch)
 
 
 ## How far up the screen from its ground point a 3D flyer reaches: its back, or its
@@ -1418,6 +1427,7 @@ func _free_model() -> void:
 		_model.queue_free()
 	_model = null
 	_flyer_top = 0.0
+	_boss_top = 0.0
 
 
 ## Nameplate above the sprite: the BOSS's name, or an affixed ELITE's or
@@ -1452,7 +1462,7 @@ func _configure_nameplate(display_name: String) -> void:
 		var label_size: Vector2 = _nameplate.get_minimum_size()
 		# Centered horizontally, sitting just above the sprite's top edge.
 		_nameplate.position = Vector2(-label_size.x * 0.5,
-				-_sprite_half_size.y - NAMEPLATE_Y_OFFSET - label_size.y
+				-maxf(_sprite_half_size.y, _boss_top) - NAMEPLATE_Y_OFFSET - label_size.y
 				- (CAPTAIN_TAG_LIFT if _captain_name != "" else 0.0))
 		_tag_y = _nameplate.position.y
 	else:

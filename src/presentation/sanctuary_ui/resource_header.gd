@@ -96,6 +96,8 @@ func _ready() -> void:
 
 ## Gap between the plaque's right edge and the materials readout.
 const MATERIALS_GAP: float = 16.0
+## The number each chip shows right now, also halfway through a roll.
+var _shown: Dictionary[String, int] = {}
 
 
 ## Places the materials readout right of the plaque, spanning the rest of the
@@ -199,16 +201,24 @@ func _refresh_label() -> void:
 		_materials_row.add_child(_build_chip(material_type, int(_materials[material_type])))
 
 
-## The number rolls from the old balance to the new one, up or down.
-func _on_sanctuary_gold_changed(balance: int, delta: int, _source: StringName) -> void:
+func _on_sanctuary_gold_changed(_balance: int, _delta: int, _source: StringName) -> void:
 	_refresh_label()
-	if ReduceMotion.enabled() or not is_inside_tree():
+
+
+## Rolls a chip's number from what it showed last to `amount`, up or down. The first
+## number a chip shows, and every one under Reduce Motion, is there at once.
+func _roll(count: Label, key: String, amount: int, format: String = "%d") -> void:
+	var from: int = _shown.get(key, amount)
+	if from == amount or ReduceMotion.enabled():
+		_shown[key] = amount
+		count.text = format % amount
 		return
-	var count: Label = _materials_row.get_node(^"Chip_SanctuaryGold").find_child("Count", true, false)
 	var show_at: Callable = func(at: float) -> void:
-		count.text = str(GoldCounter.value_at(balance - delta, balance, at))
+		_shown[key] = GoldCounter.value_at(from, amount, at)
+		count.text = format % _shown[key]
 	show_at.call(0.0)
-	count.create_tween().tween_method(show_at, 0.0, 1.0, GoldCounter.ROLL_SECONDS)
+	count.ready.connect(func() -> void:
+		count.create_tween().tween_method(show_at, 0.0, 1.0, GoldCounter.ROLL_SECONDS))
 
 
 ## The Sanctuary gold chip: same frame as a material chip, coin icon.
@@ -240,7 +250,7 @@ func _build_gold_chip(balance: int) -> PanelContainer:
 	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	count.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
-	count.text = str(balance)
+	_roll(count, "gold", balance)
 	row.add_child(count)
 	return chip
 
@@ -281,7 +291,7 @@ func _build_chip(material_type: String, quantity: int) -> PanelContainer:
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		row.add_child(icon)
-		count.text = str(quantity)
+		_roll(count, material_type, quantity)
 	else:
 		count.text = "%s %d" % [_material_label(material_type), quantity]
 	row.add_child(count)

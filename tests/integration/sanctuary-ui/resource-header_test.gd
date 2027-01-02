@@ -104,8 +104,10 @@ func test_real_material_earned_matches_inventory_not_double_counted() -> void:
 
 
 func test_sanctuary_gold_rolls_from_the_old_balance_to_the_new() -> void:
-	_header._on_sanctuary_gold_changed(40, -60, &"test")
+	var balance: int = GSanctuaryGold.get_balance()
+	_header._shown["gold"] = balance + 60
+	_header._refresh_label()
 	var count: Label = _header.find_child("Chip_SanctuaryGold", true, false).find_child("Count", true, false)
-	assert_str(count.text).is_equal("100")
+	assert_str(count.text).is_equal(str(balance + 60))
 	await get_tree().create_timer(GoldCounter.ROLL_SECONDS + 0.3).timeout
-	assert_str(count.text).is_equal("40")
+	assert_str(count.text).is_equal(str(balance))

@@ -75,6 +75,8 @@ const SHADOW: Color = Color(0.0, 0.0, 0.0, 0.24)
 var threat_source: Callable = Callable()
 ## Returns the screen lift (px) of the terrain at a flat-map point.
 var lift_source: Callable = Callable()
+## Called with the flat-map point where a fleeing frog dives into water.
+var on_dive: Callable = Callable()
 
 var _cell_size: float = 64.0
 var _candidates: Array[Vector2i] = []
@@ -82,6 +84,8 @@ var _water_near: Dictionary[Vector2i, bool] = {}
 var _is_free: Callable = Callable()
 ## Whether a cell is under water now (a flood); invalid for grids without one.
 var _is_wet: Callable = Callable()
+## Whether a cell is river.
+var _is_river: Callable = Callable()
 var _to_world: Callable = Callable()
 var _rng := RandomNumberGenerator.new()
 var _critters: Array[Dictionary] = []
@@ -100,6 +104,7 @@ func setup(grid: Object, rng_seed: int = 0) -> void:
 	_cell_size = grid.call(&"get_cell_size")
 	_is_free = Callable(grid, &"is_placeable")
 	_to_world = Callable(grid, &"cell_to_world")
+	_is_river = Callable(grid, &"is_water")
 	_is_wet = Callable(grid, &"is_wading") if grid.has_method(&"is_wading") else Callable()
 	_candidates = home_candidates(grid)
 	_water_near.clear()
@@ -217,7 +222,10 @@ func _step_critter(index: int, delta: float, check: bool, threats: PackedVector2
 					_flee(c, (c["pos"] as Vector2) + Vector2(0.0, 1.0))  # a tower went up on its home
 		CritterState.FLEEING:
 			_step_dart(c, delta)
-			if float(c["timer"]) <= 0.0:
+			var dived: bool = _dives(c)
+			if dived and on_dive.is_valid():
+				on_dive.call(c["pos"])
+			if dived or float(c["timer"]) <= 0.0:
 				c["state"] = CritterState.HIDDEN
 				c["alpha"] = 0.0
 				c["height"] = 0.0
@@ -328,6 +336,12 @@ func _try_return(index: int, threats: PackedVector2Array) -> void:
 	c["timer"] = EMERGE_SECONDS
 	c["alpha"] = 0.0
 	c["pop"] = 0.0
+
+
+## True when a fleeing frog comes down in the river: it is gone at once.
+func _dives(c: Dictionary) -> bool:
+	return c["kind"] == Kind.FROG and float(c["height"]) < 3.0 \
+			and _is_river.call(Vector2i(((c["pos"] as Vector2) / _cell_size).floor()))
 
 
 func _flooded(cell: Vector2i) -> bool:

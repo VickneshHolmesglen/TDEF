@@ -175,6 +175,8 @@ var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
 var _repair_target_id: int = -1
+const FROG_SPLASH_PX: float = 22.0
+const FLOOD_RING_PX: float = 40.0
 const REPAIR_NOTE_OFFSET: Vector2 = Vector2(0.0, -96.0)
 @onready var _camera: Camera2D = $GameplayRoot/Camera2D
 @onready var _monsters_container: Node2D = $GameplayRoot/MonstersContainer
@@ -1721,6 +1723,7 @@ func _spawn_scenery_birds() -> void:
 	_scenery_critters.name = "SceneryCritters"
 	_scenery_critters.threat_source = _scenery_threat_positions
 	_scenery_critters.lift_source = _terrain_lift
+	_scenery_critters.on_dive = func(at: Vector2) -> void: _splash(at, FROG_SPLASH_PX)
 	_dynamic_visuals_root.add_child(_scenery_critters)
 	_scenery_critters.setup(GGrid)
 
@@ -2049,6 +2052,9 @@ func _on_flood_warned(cells: Array[Vector2i], warning_seconds: float) -> void:
 func _on_flood_risen(_flood_seconds: float) -> void:
 	if is_instance_valid(_flood_visual):
 		_flood_visual.rise()
+	if _wading_ripples != null:
+		for i: int in range(0, _flood_points.size(), 2):
+			_wading_ripples.splash(_flood_points[i] + Vector2(randf_range(-20.0, 20.0), randf_range(-20.0, 20.0)), FLOOD_RING_PX)
 
 
 func _on_flood_receded() -> void:

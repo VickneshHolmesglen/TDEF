@@ -207,13 +207,13 @@ The entries below this list were closed on 2027-01-02: what they asked for is bu
 - [ ] `needs-user` Play-test: how hard it all is has only been estimated (gate strength, Hard and Nightmare rules, run modifiers, dares, constellations, runes, modifiers, hero skills, boss towers, hazards, night, escort, two gates, stars, bounties, medals, the merchant).
 - [ ] `needs-user` Listen: nobody has heard the sounds and music added since 2026-12 (level, taste, whether any tires).
 - [ ] Towers and gate: the storm sail, the Headsman cloth and the gatehouse flags hang still; lantern and brazier flames do not flicker; what a tower throws or keeps ignores its look's colours.
-- [ ] Water and weather: frogs and ducks make no rings; rising water has no rings; rain only on The Coilmarsh.
+- [ ] Water and weather: rain only on The Coilmarsh. (Fleeing frogs splash into the river and a flood surges in with rings since 2027-01-02; the maps have no ducks.)
 - [ ] Night: brambles are dim outside the light.
-- [ ] Monsters: the Twinhead Warden's nameplate crosses its chest; monsters walk over glowing vents.
+- [ ] Monsters: monsters walk over glowing vents.
 - [ ] Escort: hazards roll through the wagon.
 - [x] Hero and companion: the companion steps round towers, a salute waits for the wave banner to go, a defeated hero lies down (2027-01-02).
 - [ ] HUD: the boon picker covers a gate on the bottom edge. (Loot messages stand on the dare card and level-up words avoid the wave banner since 2027-01-02.)
-- [ ] Town: materials jump when spent (gold rolls and a growing building plays its show since 2027-01-02); the aurora stag has no idle; a treat's happiness counts from the next mission only.
+- [ ] Town: the aurora stag has no idle; a treat's happiness counts from the next mission only.
 - [ ] Records: an older save is not told that its counts start at 0; the hero has no favourite skill or stance.
 - [ ] Sounds still borrowed: medals and bounties; the prism ray has no hum.
 - [ ] Balance sim: the greedy shopper swings with tiny income changes; the merchant is not in it.

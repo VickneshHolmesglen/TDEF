@@ -168,3 +168,22 @@ func test_scenery_critters_tower_on_home_sends_them_elsewhere() -> void:
 		critters.step(0.1)
 	assert_int(critters.critter_state(0)).is_not_equal(SceneryCritters.CritterState.HIDDEN)
 	assert_that(critters.critter_home(0)).is_not_equal(old_home)
+
+
+func test_scenery_critters_fleeing_frog_dives_into_the_river() -> void:
+	var grid := FakeGrid.new()
+	var critters: SceneryCritters = _make_critters(grid)
+	var dives: Array[Vector2] = []
+	critters.on_dive = func(at: Vector2) -> void: dives.append(at)
+	var frog: Dictionary = critters.critter(0)
+	frog["kind"] = SceneryCritters.Kind.FROG
+	frog["pos"] = Vector2(12.9, 2.3) * 64.0
+	frog["state"] = SceneryCritters.CritterState.FLEEING
+	frog["vel"] = Vector2.UP * SceneryCritters.FROG_GAIT[3]
+	frog["air"] = 0.0
+	frog["timer"] = SceneryCritters.DART_SECONDS
+	for i: int in 50:
+		critters.step(0.02)
+	assert_int(dives.size()).is_equal(1)
+	assert_int(floori(dives[0].y / 64.0)).is_equal(1)
+	assert_int(critters.critter_state(0)).is_equal(SceneryCritters.CritterState.HIDDEN)
