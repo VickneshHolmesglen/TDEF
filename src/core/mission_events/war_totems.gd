@@ -8,6 +8,10 @@ extends Node
 ## away. Towers can't hit it. The hero hammers it down (HeroRepair) for gold, or a
 ## bomb breaks it at once. What still stands when the wave ends crumbles, unpaid.
 ##
+## Bound pairs: from wave `pair_from_wave` two totems of different kinds rise a short
+## walk apart. One that falls alone only lies there and rises again, whole, after
+## `bound_window_s`; fell both within that time and they are gone and pay for two.
+##
 ## Mission-scoped: MissionScene creates one. Nothing is saved.
 ##
 ## Usage:
@@ -15,7 +19,7 @@ extends Node
 ## var totems := WarTotems.new()
 ## totems.monster_manager = monster_manager
 ## add_child(totems)  # wires itself to the EventBus, GGrid and pathfinding
-## totems.strike()    # one hammer blow on the standing totem
+## totems.strike(totems.reachable_from(hero.global_position))  # one hammer blow
 ## [/codeblock]
 
 const NUMBERS_PATH: String = "res://assets/data/mission_events/war_totem.tres"
@@ -46,17 +50,24 @@ var lane_source: Callable
 ## False on maps whose MissionEntry turns mission events off (the_gap).
 var events_enabled: bool = true
 
-## The standing totem's kind, &"" for none.
-var _kind: StringName = &""
+## One totem on the map.
+class Totem:
+	var kind: StringName = &""
+	var cell: Vector2i = NO_CELL
+	var blows_left: int = 0
+	## Seconds until it takes effect, until its next pulse, and until it rises
+	## again when it fell without its twin (0 = it stands).
+	var rise_left: float = 0.0
+	var pulse_left: float = 0.0
+	var down_left: float = 0.0
+
+
+## The totems on the map: none, one, or a bound pair.
+var _totems: Array[Totem] = []
 var _last_kind: StringName = &""
-var _cell: Vector2i = NO_CELL
 var _wave: int = 0
-var _blows_left: int = 0
-## Seconds until the announced totem rises (0 = none due), until a risen one
-## takes effect, and until its next pulse.
+## Seconds until the announced totem rises (0 = none due).
 var _delay_left: float = 0.0
-var _rise_left: float = 0.0
-var _pulse_left: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -89,17 +100,25 @@ func is_totem_wave(wave: int) -> bool:
 	return wave >= numbers.first_wave and (wave - numbers.first_wave) % numbers.wave_step == 0
 
 
-## Gold for breaking a totem in `wave`.
+## True when the totems of `wave` are a bound pair.
+## Example: totems.is_pair_wave(8) == true; totems.is_pair_wave(6) == false
+func is_pair_wave(wave: int) -> bool:
+	return wave >= numbers.pair_from_wave and is_totem_wave(wave)
+
+
+## Gold for each totem broken in `wave`.
 ## Example: totems.gold_for_wave(4) == 16
 func gold_for_wave(wave: int) -> int:
 	return numbers.gold_base + numbers.gold_per_wave * maxi(wave, 0)
 
 
 ## The open cell near the middle of `lane` with the most towers around it, at random
-## among the `choices` best; NO_CELL when the lane is built up on both sides.
+## among the `choices` best; NO_CELL when the lane is built up on both sides. With
+## `twin`, only cells a bound pair's walk away from it (`pair_min_cells` to
+## `pair_max_cells`) count.
 ## Example: WarTotems.pick_cell(GGrid, lane, load(WarTotems.NUMBERS_PATH), rng)
 static func pick_cell(on_grid: Grid, lane: Array[Vector2i], with: WarTotemResource,
-		rng: RandomNumberGenerator) -> Vector2i:
+		rng: RandomNumberGenerator, twin: Vector2i = NO_CELL) -> Vector2i:
 	var towers: Dictionary[Vector2i, int] = {}
 	var reach: int = ceili(with.tower_draw_cells)
 	for index: int in range(floori(lane.size() * with.lane_from), floori(lane.size() * with.lane_to)):
@@ -107,6 +126,8 @@ static func pick_cell(on_grid: Grid, lane: Array[Vector2i], with: WarTotemResour
 			for dx: int in range(-LANE_GAP_CELLS, LANE_GAP_CELLS + 1):
 				var cell: Vector2i = lane[index] + Vector2i(dx, dy)
 				if towers.has(cell) or not AmbushGroups.is_open_ground(on_grid, cell):
+					continue
+				if twin != NO_CELL and not _is_walk_apart(cell, twin, with):
 					continue
 				var near: Dictionary[int, bool] = {}
 				for y: int in range(-reach, reach + 1):
@@ -128,70 +149,105 @@ static func pick_cell(on_grid: Grid, lane: Array[Vector2i], with: WarTotemResour
 	return ranked[rng.randi_range(0, mini(with.choices, ranked.size()) - 1)]
 
 
-## Raises a totem of `kind` on `cell` at once, replacing any other.
+static func _is_walk_apart(cell: Vector2i, twin: Vector2i, with: WarTotemResource) -> bool:
+	var apart: float = Vector2(cell).distance_to(twin)
+	return apart >= with.pair_min_cells and apart <= with.pair_max_cells
+
+
+## Raises one totem of `kind` on `cell` at once, replacing any other.
 ## Example: totems.raise(WarTotems.FURY, Vector2i(6, 4), 4)
 func raise(kind: StringName, cell: Vector2i, wave: int) -> void:
 	_end(false)
-	_kind = kind
-	_last_kind = kind
-	_cell = cell
 	_wave = wave
-	_delay_left = 0.0
-	_blows_left = numbers.blows
-	_rise_left = numbers.rise_s
-	_pulse_left = 0.0
-	GEventBus.war_totem_rose.emit(kind, get_center(), get_reach(), numbers.rise_s)
+	_last_kind = kind
+	_add(kind, cell)
 
 
-## The standing totem's kind, or &"".
-func get_kind() -> StringName:
-	return _kind
+## Raises a bound pair at once, replacing any other totem.
+## Example: totems.raise_pair(WarTotems.FURY, Vector2i(6, 4), WarTotems.STONE, Vector2i(10, 4), 8)
+func raise_pair(kind: StringName, cell: Vector2i, twin_kind: StringName, twin_cell: Vector2i, wave: int) -> void:
+	raise(kind, cell, wave)
+	_add(twin_kind, twin_cell)
+	GEventBus.war_totems_bound.emit(get_center(cell), get_center(twin_cell), numbers.bound_window_s)
 
 
-## The standing totem's centre (world units), or Vector2.INF.
-func get_center() -> Vector2:
-	return grid.cell_to_world(_cell) if _kind != &"" else Vector2.INF
+## The kinds of the totems on the map, fallen twins included.
+func get_kinds() -> Array[StringName]:
+	var kinds: Array[StringName] = []
+	for totem: Totem in _totems:
+		kinds.append(totem.kind)
+	return kinds
 
 
-## How far its power reaches from its centre (world units).
+## The cells of the totems on the map, fallen twins included.
+func get_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for totem: Totem in _totems:
+		cells.append(totem.cell)
+	return cells
+
+
+## True while the totem on `cell` lies fallen, waiting for its twin.
+func is_fallen(cell: Vector2i) -> bool:
+	var totem: Totem = _find(cell)
+	return totem != null and totem.down_left > 0.0
+
+
+## The centre (world units) of the totem on `cell`.
+func get_center(cell: Vector2i) -> Vector2:
+	return grid.cell_to_world(cell)
+
+
+## How far a totem's power reaches from its centre (world units).
 func get_reach() -> float:
 	return numbers.reach_cells * grid.get_cell_size()
 
 
-## True while a totem stands and the hero at `source` can hammer on it.
-func is_in_reach(source: Vector2) -> bool:
-	return _kind != &"" and source.distance_to(get_center()) <= numbers.hammer_reach_cells * grid.get_cell_size()
+## The cell of the nearest totem the hero at `source` can hammer on, or NO_CELL.
+func reachable_from(source: Vector2) -> Vector2i:
+	var best: Vector2i = NO_CELL
+	var best_distance: float = numbers.hammer_reach_cells * grid.get_cell_size()
+	for totem: Totem in _totems:
+		var distance: float = source.distance_to(get_center(totem.cell))
+		if totem.down_left <= 0.0 and distance <= best_distance:
+			best = totem.cell
+			best_distance = distance
+	return best
 
 
-## One hammer blow; the last one breaks the totem and pays. It can be struck while
-## it is still rising. Returns true when it is gone.
-func strike() -> bool:
-	if _kind == &"":
+## One hammer blow on the totem on `cell`, which may still be rising. Returns true
+## when it falls: for good (it pays), or as the first of a bound pair.
+func strike(cell: Vector2i) -> bool:
+	var totem: Totem = _find(cell)
+	if totem == null or totem.down_left > 0.0:
 		return false
-	_blows_left -= 1
-	if _blows_left <= 0:
-		_end(true)
+	totem.blows_left -= 1
+	if totem.blows_left <= 0:
+		_fell(totem)
 		return true
-	GEventBus.war_totem_struck.emit(get_center(), _blows_left, numbers.blows)
+	GEventBus.war_totem_struck.emit(get_center(cell), totem.blows_left, numbers.blows)
 	return false
 
 
-## Advances the totem by `delta` s. Runs from _physics_process; tests call it.
+## Advances the totems by `delta` s. Runs from _physics_process; tests call it.
 func tick(delta: float) -> void:
 	if _delay_left > 0.0:
 		_delay_left -= delta
 		if _delay_left <= 0.0:
 			_rise_somewhere()
 		return
-	if _kind == &"":
-		return
-	if _rise_left > 0.0:
-		_rise_left -= delta
-		return
-	_pulse_left -= delta
-	if _pulse_left <= 0.0:
-		_pulse_left += numbers.pulse_s
-		_pulse()
+	for totem: Totem in _totems:
+		if totem.down_left > 0.0:
+			totem.down_left -= delta
+			if totem.down_left <= 0.0:
+				_stand_up(totem)
+		elif totem.rise_left > 0.0:
+			totem.rise_left -= delta
+		else:
+			totem.pulse_left -= delta
+			if totem.pulse_left <= 0.0:
+				totem.pulse_left += numbers.pulse_s
+				_pulse(totem)
 
 
 func _physics_process(delta: float) -> void:
@@ -199,35 +255,76 @@ func _physics_process(delta: float) -> void:
 
 
 func _rise_somewhere() -> void:
-	var cell: Vector2i = pick_cell(grid, lane_source.call(), numbers, _rng)
+	var lane: Array[Vector2i] = lane_source.call()
+	var cell: Vector2i = pick_cell(grid, lane, numbers, _rng)
 	if cell == NO_CELL:
 		return
-	var kinds: Array[StringName] = KINDS.filter(func(kind: StringName) -> bool: return kind != _last_kind)
-	raise(kinds[_rng.randi_range(0, kinds.size() - 1)], cell, _wave)
+	var kinds: Array[StringName] = KINDS.filter(func(other: StringName) -> bool: return other != _last_kind)
+	var kind: StringName = kinds.pop_at(_rng.randi_range(0, kinds.size() - 1))
+	var twin: Vector2i = pick_cell(grid, lane, numbers, _rng, cell) if is_pair_wave(_wave) else NO_CELL
+	if twin == NO_CELL:
+		raise(kind, cell, _wave)
+	else:
+		raise_pair(kind, cell, kinds[_rng.randi_range(0, kinds.size() - 1)], twin, _wave)
 
 
-func _pulse() -> void:
-	match _kind:
+func _add(kind: StringName, cell: Vector2i) -> void:
+	var totem := Totem.new()
+	totem.kind = kind
+	totem.cell = cell
+	totem.blows_left = numbers.blows
+	totem.rise_left = numbers.rise_s
+	_totems.append(totem)
+	GEventBus.war_totem_rose.emit(kind, get_center(cell), get_reach(), numbers.rise_s)
+
+
+func _find(cell: Vector2i) -> Totem:
+	for totem: Totem in _totems:
+		if totem.cell == cell:
+			return totem
+	return null
+
+
+func _pulse(totem: Totem) -> void:
+	var center: Vector2 = get_center(totem.cell)
+	match totem.kind:
 		FURY:
-			monster_manager.haste_around(get_center(), get_reach(), numbers.fury_speed_multiplier, numbers.linger_s)
+			monster_manager.haste_around(center, get_reach(), numbers.fury_speed_multiplier, numbers.linger_s)
 		MENDING:
-			monster_manager.mend_around(get_center(), get_reach(), numbers.mending_share_per_s * numbers.pulse_s)
+			monster_manager.mend_around(center, get_reach(), numbers.mending_share_per_s * numbers.pulse_s)
 		STONE:
-			monster_manager.shield_around(get_center(), get_reach(), numbers.stone_reduction, numbers.linger_s)
+			monster_manager.shield_around(center, get_reach(), numbers.stone_reduction, numbers.linger_s)
 
 
-## Takes the totem away, `broken` by the player (it pays) or crumbled.
-func _end(broken: bool) -> void:
+## The player brought `totem` down. While its twin stands it only lies there.
+func _fell(totem: Totem) -> void:
+	for twin: Totem in _totems:
+		if twin != totem and twin.down_left <= 0.0:
+			totem.down_left = numbers.bound_window_s
+			GEventBus.war_totem_fell.emit(get_center(totem.cell), numbers.bound_window_s)
+			return
+	_end(true, totem)
+
+
+func _stand_up(totem: Totem) -> void:
+	totem.down_left = 0.0
+	totem.blows_left = numbers.blows
+	totem.rise_left = numbers.rise_s
+	totem.pulse_left = 0.0
+	GEventBus.war_totem_stood_up.emit(get_center(totem.cell), numbers.rise_s)
+
+
+## Takes every totem away, `broken` by the player or crumbled. A broken pair pays
+## for both at the `last` one to fall.
+func _end(broken: bool, last: Totem = null) -> void:
 	_delay_left = 0.0
-	if _kind == &"":
-		return
-	var at: Vector2 = get_center()
-	_kind = &""
-	_cell = NO_CELL
-	var gold: int = gold_for_wave(_wave) if broken else 0
+	var gone: Array[Totem] = _totems
+	_totems = []
+	var gold: int = gold_for_wave(_wave) * gone.size() if broken else 0
 	if gold > 0:
 		GEventBus.resources_changed.emit(gold, GOLD_SOURCE)
-	GEventBus.war_totem_ended.emit(at, broken, gold)
+	for totem: Totem in gone:
+		GEventBus.war_totem_ended.emit(get_center(totem.cell), broken, gold if totem == last else 0)
 
 
 func _on_mission_launched(mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
@@ -253,5 +350,6 @@ func _on_mission_phase_changed(_previous_phase: String, new_phase: String, _time
 
 
 func _on_hero_bomb_exploded(at: Vector2, radius: float, _hits: int) -> void:
-	if _kind != &"" and get_center().distance_to(at) <= radius:
-		_end(true)
+	for totem: Totem in _totems.duplicate():
+		if totem.down_left <= 0.0 and get_center(totem.cell).distance_to(at) <= radius:
+			_fell(totem)

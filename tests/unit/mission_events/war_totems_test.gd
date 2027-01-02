@@ -5,6 +5,7 @@ extends GdUnitTestSuite
 
 const LANE_ROW: int = 5
 const SPOT := Vector2i(8, 4)
+const TWIN_SPOT := Vector2i(12, 4)
 
 var _grid: Grid
 var _mm: MonsterManager
@@ -39,6 +40,7 @@ func before_test() -> void:
 	_numbers = _totems.numbers
 	_spy = EventBusSpy.new()
 	for bus_signal: Signal in [GEventBus.war_totem_rose, GEventBus.war_totem_struck, GEventBus.war_totem_ended,
+			GEventBus.war_totems_bound, GEventBus.war_totem_fell, GEventBus.war_totem_stood_up,
 			GEventBus.resources_changed, GEventBus.hero_war_totem_in_reach_changed]:
 		_spy.watch(bus_signal)
 
@@ -79,27 +81,27 @@ func test_a_totem_rises_in_every_second_wave_from_the_fourth_after_a_while() -> 
 	for wave: int in [1, 2, 3, 5, 7]:
 		_totems._on_wave_started(wave, 8, 1.0)
 		_totems.tick(_numbers.delay_s + 0.1)
-		assert_str(_totems.get_kind()).is_empty()
+		assert_array(_totems.get_kinds()).is_empty()
 	_totems._on_wave_started(4, 8, 1.0)
 	_totems.tick(_numbers.delay_s - 0.1)
-	assert_str(_totems.get_kind()).is_empty()
+	assert_array(_totems.get_kinds()).is_empty()
 	_totems.tick(0.2)
-	assert_str(_totems.get_kind()).is_not_empty()
-	var first: StringName = _totems.get_kind()
+	assert_array(_totems.get_kinds()).has_size(1)
+	var first: StringName = _totems.get_kinds()[0]
 	_totems._on_wave_completed(4, 0, false)
-	assert_str(_totems.get_kind()).is_empty()
+	assert_array(_totems.get_kinds()).is_empty()
 	assert_array(_last("war_totem_ended").slice(1)).is_equal([false, 0])  # crumbles unpaid
 	assert_int(_spy.count("resources_changed")).is_equal(0)
 	_totems._on_wave_started(6, 8, 1.0)
 	_totems.tick(_numbers.delay_s + 0.1)
-	assert_str(_totems.get_kind()).is_not_empty().is_not_equal(first)
+	assert_array(_totems.get_kinds()).has_size(1).not_contains([first])
 
 
 func test_a_calm_map_has_none() -> void:
 	_totems._on_mission_launched("the_gap", [], 1)
 	_totems._on_wave_started(4, 8, 1.0)
 	_totems.tick(_numbers.delay_s + 0.1)
-	assert_str(_totems.get_kind()).is_empty()
+	assert_array(_totems.get_kinds()).is_empty()
 
 
 func test_it_rises_on_open_ground_among_the_most_towers() -> void:
@@ -151,7 +153,7 @@ func test_stone_turns_tower_damage_away_until_it_breaks() -> void:
 	_mm._pass2d_shield_guard()
 	assert_float(near.guard_reduction).is_equal_approx(0.35, 0.001)
 	for i: int in _numbers.blows:
-		_totems.strike()
+		_totems.strike(SPOT)
 	_totems.tick(1.0)
 	_mm._pass2c_archetype_behaviours(_numbers.linger_s + 0.1)
 	_mm._pass2d_shield_guard()
@@ -161,21 +163,21 @@ func test_stone_turns_tower_damage_away_until_it_breaks() -> void:
 func test_the_last_blow_breaks_it_and_pays() -> void:
 	_totems.raise(WarTotems.STONE, SPOT, 6)
 	for i: int in _numbers.blows - 1:
-		assert_bool(_totems.strike()).is_false()
+		assert_bool(_totems.strike(SPOT)).is_false()
 	assert_int(_spy.count("war_totem_struck")).is_equal(_numbers.blows - 1)
-	assert_bool(_totems.strike()).is_true()
+	assert_bool(_totems.strike(SPOT)).is_true()
 	assert_array(_last("war_totem_ended")).is_equal([_grid.cell_to_world(SPOT), true, 20])
 	assert_array(_last("resources_changed")).is_equal([20, WarTotems.GOLD_SOURCE])
-	assert_bool(_totems.strike()).is_false()
+	assert_bool(_totems.strike(SPOT)).is_false()
 	assert_int(_spy.count("resources_changed")).is_equal(1)
 
 
 func test_a_bomb_breaks_it_only_in_its_blast() -> void:
 	_stand(WarTotems.FURY)
 	_totems._on_hero_bomb_exploded(_grid.cell_to_world(SPOT) + Vector2(200.0, 0.0), 120.0, 0)
-	assert_str(_totems.get_kind()).is_equal("fury")
+	assert_array(_totems.get_kinds()).is_equal([WarTotems.FURY])
 	_totems._on_hero_bomb_exploded(_grid.cell_to_world(SPOT) + Vector2(100.0, 0.0), 120.0, 0)
-	assert_str(_totems.get_kind()).is_empty()
+	assert_array(_totems.get_kinds()).is_empty()
 	assert_int(_spy.count("resources_changed")).is_equal(1)
 
 
@@ -205,12 +207,12 @@ func test_the_hero_hammers_the_totem_before_a_damaged_tower() -> void:
 	_stand(WarTotems.FURY)
 	repair.tick(0.01, false)
 	assert_bool(repair.is_at_totem()).is_true()
-	assert_array(_last("hero_war_totem_in_reach_changed")).is_equal([true])
+	assert_array(_last("hero_war_totem_in_reach_changed")).is_equal([_grid.cell_to_world(SPOT)])
 	var blow: float = HeroTuning.load_default().repair_blow_s
 	for i: int in _numbers.blows:
-		assert_str(_totems.get_kind()).is_equal("fury")
+		assert_array(_totems.get_kinds()).is_equal([WarTotems.FURY])
 		repair.tick(blow, true)
-	assert_str(_totems.get_kind()).is_empty()
+	assert_array(_totems.get_kinds()).is_empty()
 	assert_float(tower.current_hp).is_equal(50.0)
 	repair.tick(blow, true)  # then the tower
 	assert_int(repair.get_target()).is_equal(1)
@@ -218,6 +220,115 @@ func test_the_hero_hammers_the_totem_before_a_damaged_tower() -> void:
 	repair.free()
 	towers.free()
 	hero.free()
+
+
+func _stand_pair() -> void:
+	_totems.raise_pair(WarTotems.FURY, SPOT, WarTotems.STONE, TWIN_SPOT, 8)
+	_totems.tick(_numbers.rise_s)
+
+
+func _break(cell: Vector2i) -> void:
+	for i: int in _numbers.blows:
+		_totems.strike(cell)
+
+
+func test_from_wave_eight_two_kinds_rise_a_short_walk_apart() -> void:
+	for seed_value: int in 20:
+		_totems._rng.seed = seed_value
+		_totems._on_wave_started(8, 8, 1.0)
+		_totems.tick(_numbers.delay_s + 0.1)
+		var kinds: Array[StringName] = _totems.get_kinds()
+		assert_array(kinds).has_size(2)
+		assert_str(kinds[0]).is_not_equal(kinds[1])
+		var cells: Array[Vector2i] = _totems.get_cells()
+		assert_float(Vector2(cells[0]).distance_to(cells[1])) \
+				.is_between(_numbers.pair_min_cells, _numbers.pair_max_cells)
+		assert_array(_last("war_totems_bound")) \
+				.is_equal([_totems.get_center(cells[0]), _totems.get_center(cells[1]), _numbers.bound_window_s])
+
+
+func test_without_room_for_a_twin_one_rises_alone() -> void:
+	_numbers = _numbers.duplicate() as WarTotemResource
+	_totems.numbers = _numbers
+	_numbers.pair_min_cells = 50.0
+	_numbers.pair_max_cells = 60.0
+	_totems._on_wave_started(8, 8, 1.0)
+	_totems.tick(_numbers.delay_s + 0.1)
+	assert_array(_totems.get_kinds()).has_size(1)
+	assert_int(_spy.count("war_totems_bound")).is_equal(0)
+	_break(_totems.get_cells()[0])
+	assert_array(_totems.get_kinds()).is_empty()
+
+
+func test_one_of_a_pair_lies_powerless_then_rises_again_whole() -> void:
+	var near: MonsterEntity = _spawn("goblin_runner", 1.0)
+	_stand_pair()
+	_break(SPOT)
+	assert_bool(_totems.is_fallen(SPOT)).is_true()
+	assert_bool(_totems.is_fallen(TWIN_SPOT)).is_false()
+	assert_int(_spy.count("resources_changed")).is_equal(0)
+	assert_bool(_totems.strike(SPOT)).is_false()
+	assert_that(_totems.reachable_from(_grid.cell_to_world(SPOT))).is_equal(WarTotems.NO_CELL)
+	_totems.tick(_numbers.bound_window_s - 0.1)
+	assert_float(near.haste_remaining).is_equal(0.0)
+	_totems.tick(0.2)
+	assert_array(_last("war_totem_stood_up")).is_equal([_grid.cell_to_world(SPOT), _numbers.rise_s])
+	assert_that(_totems.reachable_from(_grid.cell_to_world(SPOT))).is_equal(SPOT)
+	_totems.tick(_numbers.rise_s)
+	_totems.tick(0.1)
+	assert_float(near.haste_remaining).is_greater(0.0)
+	for i: int in _numbers.blows - 1:
+		assert_bool(_totems.strike(SPOT)).is_false()
+	assert_bool(_totems.strike(SPOT)).is_true()
+
+
+func test_a_pair_felled_in_time_is_gone_and_pays_for_two() -> void:
+	_stand_pair()
+	_break(SPOT)
+	_totems.tick(_numbers.bound_window_s - 0.1)
+	_break(TWIN_SPOT)
+	assert_array(_totems.get_kinds()).is_empty()
+	assert_int(_spy.count("war_totem_ended")).is_equal(2)
+	assert_array(_last("war_totem_ended")).is_equal([_grid.cell_to_world(TWIN_SPOT), true, 48])
+	assert_int(_spy.count("resources_changed")).is_equal(1)
+	_totems.tick(20.0)
+	assert_int(_spy.count("war_totem_stood_up")).is_equal(0)
+
+
+func test_one_bomb_over_both_ends_a_pair() -> void:
+	_stand_pair()
+	var between: Vector2 = (_grid.cell_to_world(SPOT) + _grid.cell_to_world(TWIN_SPOT)) * 0.5
+	_totems._on_hero_bomb_exploded(between, 140.0, 0)
+	assert_array(_totems.get_kinds()).is_empty()
+	assert_int(_spy.count("resources_changed")).is_equal(1)
+
+
+func test_a_pair_left_with_one_down_crumbles_unpaid() -> void:
+	_stand_pair()
+	_break(SPOT)
+	_totems._on_wave_completed(8, 0, false)
+	assert_array(_totems.get_kinds()).is_empty()
+	assert_int(_spy.count("war_totem_ended")).is_equal(2)
+	assert_int(_spy.count("resources_changed")).is_equal(0)
+
+
+func test_a_toppled_model_leans_and_stands_up_again() -> void:
+	var visual := WarTotemVisual.new()
+	add_child(visual)
+	visual.setup(WarTotems.FURY, Vector2(300.0, 300.0), 176.0, 2.0, Callable())
+	visual._process(2.1)
+	visual.topple(10.0)
+	visual._process(1.0)
+	assert_float(visual.get_height_share()).is_equal_approx(WarTotemVisual.TOPPLED_SHARE, 0.001)
+	assert_float(visual._lean()).is_greater(0.0)
+	visual.show_hint(true)
+	assert_bool(visual.is_hint_shown()).is_false()
+	visual.stand_up(2.0)
+	visual._process(2.1)
+	assert_int(visual.get_state()).is_equal(WarTotemVisual.State.STANDING)
+	assert_float(visual.get_height_share()).is_equal(1.0)
+	assert_float(visual._lean()).is_equal(0.0)
+	visual.free()
 
 
 func test_the_model_rises_shows_its_hint_and_goes() -> void:

@@ -328,6 +328,8 @@ func _ready() -> void:
 	GEventBus.flood_warned.connect(_on_flood_warned)
 	GEventBus.rubble_placed.connect(_on_rubble_placed)
 	GEventBus.war_totem_rose.connect(_on_war_totem_rose)
+	GEventBus.war_totems_bound.connect(_on_war_totems_bound)
+	GEventBus.war_totem_stood_up.connect(_on_war_totem_stood_up)
 	GEventBus.lane_fork_placed.connect(_on_lane_fork_placed)
 	GEventBus.swarm_released.connect(_on_swarm_released)
 	GEventBus.gate_reached.connect(_on_gate_reached)
@@ -468,6 +470,8 @@ func _exit_tree() -> void:
 	GEventBus.flood_warned.disconnect(_on_flood_warned)
 	GEventBus.rubble_placed.disconnect(_on_rubble_placed)
 	GEventBus.war_totem_rose.disconnect(_on_war_totem_rose)
+	GEventBus.war_totems_bound.disconnect(_on_war_totems_bound)
+	GEventBus.war_totem_stood_up.disconnect(_on_war_totem_stood_up)
 	GEventBus.lane_fork_placed.disconnect(_on_lane_fork_placed)
 	if GEventBus.swarm_released.is_connected(_on_swarm_released):
 		GEventBus.swarm_released.disconnect(_on_swarm_released)
@@ -2000,6 +2004,14 @@ func _on_rubble_placed(cells: Array[Vector2i]) -> void:
 ## War totems (2027-01-03): name the one that rises and what it does.
 func _on_war_totem_rose(kind: StringName, _at: Vector2, _reach: float, _rise_seconds: float) -> void:
 	_show_toast(tr("HUD_TOAST_WAR_TOTEM_%s" % String(kind).to_upper()), true)
+
+
+func _on_war_totems_bound(_first: Vector2, _second: Vector2, window_seconds: float) -> void:
+	_show_toast(tr("HUD_TOAST_WAR_TOTEMS_BOUND") % roundi(window_seconds), true)
+
+
+func _on_war_totem_stood_up(_at: Vector2, _rise_seconds: float) -> void:
+	_show_toast(tr("HUD_TOAST_WAR_TOTEM_STOOD_UP"), true)
 
 
 ## Forked lanes (2026-12-25): say how to flip the switch as the mission opens.

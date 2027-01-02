@@ -23,13 +23,20 @@ During a wave the hero mostly stands by the towers. Supply caches, repairs and r
 - Towers can't hit it. The hero breaks it with the repair key: 7 blows, 4.2 s, also while it still rises. Damage interrupts the work as with repairs. The key goes to the caravan first, then the totem, then towers and rubble. A bomb whose blast covers it breaks it at once.
 - Breaking it pays 8 + 2 x wave gold. What still stands when the wave ends crumbles and pays nothing.
 
+### Bound pairs (waves 8, 10, ..., Endless too)
+
+- Two totems of different kinds rise together, 3.5 to 5.5 cells apart, and a chain of light joins them. No open cell at that distance means a single totem.
+- One that falls while its twin stands topples and loses its power, but after 10 s it rises again, whole (2 s to rise). A ring around it runs down. Fell the twin in time and both are gone.
+- A broken pair pays for both (wave 8: 48 gold) when the second falls; half a pair pays nothing. One bomb that covers both breaks both.
+- Why 10 s: the second totem takes 4.2 s of hammering and a walk of a few seconds, so one interruption is affordable, two are not. Hammering both nearly down first is a fair plan, and so is silencing one for 10 s.
+
 Numbers: `assets/data/mission_events/war_totem.tres`. Code: `WarTotems`, `WarTotemVisual`, `MonsterManager.haste_around / mend_around / shield_around`. Models: `tools/asset-pipeline/blender/war_totems.py`; sounds: `tools/audio/synth_war_totems.py`.
 
-Balance: up to three totems in an 8-wave mission pay about 54 gold, of which 25 % and up is banked. `progression_sim.py --objective-gold 20` (an upper bound) moves purchases by at most two at any checkpoint; level pace is unchanged. How much harder totems make a wave is unmeasured: the sim has no lanes.
+Balance: up to three totems in an 8-wave mission pay about 54 gold, of which 25 % and up is banked. `progression_sim.py --objective-gold 20` (an upper bound) moves purchases by at most two at any checkpoint; level pace is unchanged. How much harder totems make a wave is unmeasured: the sim has no lanes. With bound pairs the totems of an 8-wave mission pay 84 gold at most. `--objective-gold 40` banked moves purchases by at most three at any checkpoint; levels do not change.
 
 ## Slices
 
 1. The mechanic, three totems, models, sounds, tip. Done 2027-01-03.
-2. Bound pairs: from wave 8, and in Endless, two totems at once that shield each other; the second must fall within a few seconds of the first or the first rises again.
+2. Bound pairs: from wave 8, and in Endless, two totems at once; the second must fall within a few seconds of the first or the first rises again. Done 2027-01-03.
 3. Totems of the land: a fourth kind per group of maps (ember: nearby towers fire slower; frost: the hero is slowed; mire: fallen monsters leave slimelets).
 4. Totems broken in the Records, an achievement and a bounty.

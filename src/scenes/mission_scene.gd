@@ -158,8 +158,8 @@ var _lava_vent_visuals: Array[LavaVentVisual] = []
 var _flood_visual: RisingWaterVisual = null
 ## Rubble piles and the old foundations left of them, by cell (2026-12-25).
 var _rubble_visuals: Dictionary[Vector2i, RubblePileVisual] = {}
-## The standing war totem (2027-01-03).
-var _totem_visual: WarTotemVisual = null
+## The war totems on the map (2027-01-03) by their centre.
+var _totem_visuals: Dictionary[Vector2, WarTotemVisual] = {}
 ## Forked lanes (2026-12-25): the switch, and its signpost, barrier and brambles.
 var _lane_switch: LaneSwitch = null
 var _lane_fork_visual: LaneForkVisual = null
@@ -558,6 +558,9 @@ func _ready() -> void:
 	GEventBus.hero_rubble_target_changed.connect(_on_hero_rubble_target_changed)
 	GEventBus.war_totem_rose.connect(_on_war_totem_rose)
 	GEventBus.war_totem_struck.connect(_on_war_totem_struck)
+	GEventBus.war_totems_bound.connect(_on_war_totems_bound)
+	GEventBus.war_totem_fell.connect(_on_war_totem_fell)
+	GEventBus.war_totem_stood_up.connect(_on_war_totem_stood_up)
 	GEventBus.war_totem_ended.connect(_on_war_totem_ended)
 	GEventBus.hero_war_totem_in_reach_changed.connect(_on_hero_war_totem_in_reach_changed)
 	GEventBus.gates_placed.connect(_on_gates_placed)
@@ -672,6 +675,9 @@ func _exit_tree() -> void:
 	GEventBus.hero_rubble_target_changed.disconnect(_on_hero_rubble_target_changed)
 	GEventBus.war_totem_rose.disconnect(_on_war_totem_rose)
 	GEventBus.war_totem_struck.disconnect(_on_war_totem_struck)
+	GEventBus.war_totems_bound.disconnect(_on_war_totems_bound)
+	GEventBus.war_totem_fell.disconnect(_on_war_totem_fell)
+	GEventBus.war_totem_stood_up.disconnect(_on_war_totem_stood_up)
 	GEventBus.war_totem_ended.disconnect(_on_war_totem_ended)
 	GEventBus.hero_war_totem_in_reach_changed.disconnect(_on_hero_war_totem_in_reach_changed)
 	GEventBus.gates_placed.disconnect(_on_gates_placed)
@@ -1852,33 +1858,51 @@ func _on_hero_rubble_target_changed(target: Vector2i) -> void:
 
 ## War totems (2027-01-03): it breaks out of the ground beside the lane.
 func _on_war_totem_rose(kind: StringName, at: Vector2, reach: float, rise_seconds: float) -> void:
-	_totem_visual = WarTotemVisual.new()
-	_totem_visual.name = "WarTotem"
-	_dynamic_visuals_root.add_child(_totem_visual)
-	_totem_visual.setup(kind, at, reach, rise_seconds, _terrain_lift, _scenery if _terrain_showing() else null)
-	_lift_above_night(_totem_visual)
+	var visual := WarTotemVisual.new()
+	visual.name = "WarTotem"
+	_dynamic_visuals_root.add_child(visual)
+	visual.setup(kind, at, reach, rise_seconds, _terrain_lift, _scenery if _terrain_showing() else null)
+	_lift_above_night(visual)
+	_totem_visuals[at] = visual
 	_shake(TOTEM_RISE_TRAUMA)
 
 
-func _on_war_totem_struck(_at: Vector2, blows_left: int, blows_total: int) -> void:
-	if is_instance_valid(_totem_visual):
-		_totem_visual.strike(blows_left, blows_total)
+func _on_war_totem_struck(at: Vector2, blows_left: int, blows_total: int) -> void:
+	_totem_visuals[at].strike(blows_left, blows_total)
 
 
-func _on_war_totem_ended(_at: Vector2, broken: bool, gold: int) -> void:
-	if not is_instance_valid(_totem_visual):
-		return
-	_totem_visual.finish(broken)
-	if broken:
-		TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, _totem_visual.position - Vector2(0.0, WarTotemVisual.BAR_RISE),
-				tr("WAR_TOTEM_BROKEN") % gold, Color(1.0, 0.86, 0.5))
-		_shake(TOTEM_BROKEN_TRAUMA)
-	_totem_visual = null
+func _on_war_totems_bound(first: Vector2, second: Vector2, _window_seconds: float) -> void:
+	_totem_visuals[first].bind_to(_totem_visuals[second])
+	_totem_visuals[second].bind_to(_totem_visuals[first])
 
 
-func _on_hero_war_totem_in_reach_changed(in_reach: bool) -> void:
-	if is_instance_valid(_totem_visual):
-		_totem_visual.show_hint(in_reach)
+func _on_war_totem_fell(at: Vector2, window_seconds: float) -> void:
+	_totem_visuals[at].topple(window_seconds)
+	_spawn_totem_note(at, tr("WAR_TOTEM_FELL"))
+
+
+func _on_war_totem_stood_up(at: Vector2, rise_seconds: float) -> void:
+	_totem_visuals[at].stand_up(rise_seconds)
+	_shake(TOTEM_RISE_TRAUMA)
+
+
+## A broken pair ends together; only the last to fall reports the gold.
+func _on_war_totem_ended(at: Vector2, broken: bool, gold: int) -> void:
+	_totem_visuals[at].finish(broken)
+	if gold > 0:
+		_spawn_totem_note(at, tr("WAR_TOTEM_BROKEN") % gold)
+	_totem_visuals.erase(at)
+
+
+func _spawn_totem_note(at: Vector2, text: String) -> void:
+	TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, _totem_visuals[at].position - Vector2(0.0, WarTotemVisual.BAR_RISE),
+			text, Color(1.0, 0.86, 0.5))
+	_shake(TOTEM_BROKEN_TRAUMA)
+
+
+func _on_hero_war_totem_in_reach_changed(at: Vector2) -> void:
+	for center: Vector2 in _totem_visuals:
+		_totem_visuals[center].show_hint(center == at)
 
 
 ## Forked lanes (2026-12-25): the signpost stands from the mission's start.

@@ -8,8 +8,10 @@ extends Node2D
 ##   2. Standing: the ring breathes, waves of light run out to it and motes rise.
 ##   3. strike(): it jolts, splinters fly and the bar drops.
 ##   4. finish(): broken, it bursts; with the wave over, it sinks back. Then it frees itself.
+## A bound pair: bind_to() hangs a chain of light between the two. topple() leaves one
+## askew in the ground, its power out, under a ring that runs down; stand_up() raises it again.
 ## The model lies in Hd2dScenery; all else is drawn here. Without scenery it is a flat
-## post. Reduce Motion: a still ring, no motes or jolt, few splinters.
+## post. Reduce Motion: a still ring and chain, no motes or jolt, few splinters.
 ##
 ## Example:
 ##   totem.setup(WarTotems.FURY, at, 176.0, 2.5, _terrain_lift, scenery)
@@ -29,14 +31,29 @@ const MOTE_RISE: float = 46.0
 const BAR_SIZE: Vector2 = Vector2(54.0, 8.0)
 const BAR_RISE: float = 122.0
 const HINT_DROP: float = 30.0
+## A toppled one: how far it still stands out, how it leans, and its countdown ring.
+const TOPPLED_SHARE: float = 0.85
+const TOPPLED_LEAN: float = 1.05
+const TOPPLE_SECONDS: float = 0.25
+const COUNTDOWN_RADIUS: float = 46.0
+const COUNTDOWN_COLOR: Color = Color(1.0, 0.95, 0.8)
+const CHAIN_LIFT: float = 44.0
+const CHAIN_SAG: float = 16.0
+## Links on each totem's half of the chain.
+const CHAIN_LINKS: int = 5
 const WOOD_DARK: Color = Color(0.25, 0.14, 0.08)
 
-enum State { RISING, STANDING, SINKING, BROKEN }
+enum State { RISING, STANDING, SINKING, BROKEN, TOPPLED }
 
 var _state: State = State.RISING
 var _color: Color = Color.WHITE
 var _reach: float = 176.0
 var _rise_seconds: float = 1.0
+## How far it stood out of the ground when its state began.
+var _from_share: float = 0.0
+var _toppled_seconds: float = 1.0
+## The other totem of a bound pair, or null.
+var _twin: WarTotemVisual = null
 var _scenery: Hd2dScenery = null
 var _ground: Vector3 = Vector3.ZERO
 var _model: Node3D = null
@@ -78,7 +95,7 @@ func setup(kind: StringName, center: Vector2, reach: float, rise_seconds: float,
 
 ## Shows or hides the key hint.
 func show_hint(shown: bool) -> void:
-	shown = shown and _state != State.BROKEN and _state != State.SINKING
+	shown = shown and (_state == State.RISING or _state == State.STANDING)
 	if _hint == null and shown:
 		_hint = _build_hint()
 	if _hint != null:
@@ -95,6 +112,27 @@ func strike(blows_left: int, blows_total: int) -> void:
 	_share = clampf(float(blows_left) / maxi(blows_total, 1), 0.0, 1.0)
 	_jolt = 0.0 if _still else JOLT_SECONDS
 	_splinters.scatter(2 if _still else 7, 0.75)
+
+
+## Hangs this totem's half of the chain towards its `twin`.
+func bind_to(twin: WarTotemVisual) -> void:
+	_twin = twin
+
+
+## It fell alone and lies there for `seconds`, until its twin falls or it stands up.
+func topple(seconds: float) -> void:
+	_enter(State.TOPPLED)
+	_toppled_seconds = maxf(seconds, 0.1)
+	show_hint(false)
+	_splinters.scatter(5 if _still else 18, 1.0)
+	_add_dust(1.2)
+
+
+## Its time ran out: it rises again, whole, over `rise_seconds`.
+func stand_up(rise_seconds: float) -> void:
+	_enter(State.RISING)
+	_rise_seconds = maxf(rise_seconds, 0.1)
+	_share = 1.0
 
 
 ## It is gone: `broken` by the player, or crumbled with the wave.
@@ -125,6 +163,7 @@ func _exit_tree() -> void:
 
 
 func _enter(state: State) -> void:
+	_from_share = get_height_share()
 	_state = state
 	_state_time = 0.0
 
@@ -180,9 +219,11 @@ func _process(delta: float) -> void:
 func get_height_share() -> float:
 	match _state:
 		State.RISING:
-			return ease(clampf(_state_time / _rise_seconds, 0.0, 1.0), 0.6)
+			return lerpf(_from_share, 1.0, ease(clampf(_state_time / _rise_seconds, 0.0, 1.0), 0.6))
 		State.SINKING:
-			return 1.0 - ease(clampf(_state_time / SINK_SECONDS, 0.0, 1.0), 2.0)
+			return _from_share * (1.0 - ease(clampf(_state_time / SINK_SECONDS, 0.0, 1.0), 2.0))
+		State.TOPPLED:
+			return lerpf(_from_share, TOPPLED_SHARE, clampf(_state_time / TOPPLE_SECONDS, 0.0, 1.0))
 	return 1.0
 
 
@@ -193,12 +234,67 @@ func _pose() -> void:
 	if not _still and (_state == State.RISING or _state == State.SINKING):
 		shake = 1.5 * sin(_time * 47.0)
 	var knock: float = sin(PI * _jolt / JOLT_SECONDS)
-	_model.position = _ground + Vector3(shake, (get_height_share() - 1.0) * MODEL_HEIGHT * MODEL_PX, 0.0)
-	_model.rotation.z = 0.12 * knock
+	# Leaning over its foot, it is pushed the other way to lie across its own spot.
+	var aside: float = sin(_lean()) * 0.4 * MODEL_HEIGHT * MODEL_PX
+	_model.position = _ground + Vector3(shake + aside, (get_height_share() - 1.0) * MODEL_HEIGHT * MODEL_PX, 0.0)
+	_model.rotation.z = 0.12 * knock + _lean()
 	_model.scale = Vector3(1.0 + 0.06 * knock, 1.0 - 0.1 * knock, 1.0 + 0.06 * knock) * MODEL_PX
 
 
+## A toppled totem leans over, and straightens as it rises again.
+func _lean() -> float:
+	if _state == State.TOPPLED:
+		return TOPPLED_LEAN * clampf(_state_time / TOPPLE_SECONDS, 0.0, 1.0)
+	if _state == State.RISING and _from_share > 0.0:
+		return TOPPLED_LEAN * (1.0 - clampf(_state_time / _rise_seconds, 0.0, 1.0))
+	return 0.0
+
+
+## This totem's half of the chain: a sagging line whose links run towards the twin.
+## It hangs dark while either of the two is down.
+func _draw_chain() -> void:
+	if not is_instance_valid(_twin) or _state == State.SINKING:
+		return
+	var lit: bool = _state != State.TOPPLED and _twin.get_state() != State.TOPPLED
+	var from := Vector2(0.0, -_chain_height())
+	var to: Vector2 = _twin.position - position - Vector2(0.0, _twin._chain_height())
+	var sag: float = CHAIN_SAG * (1.0 if lit else 2.2)
+	var line := PackedVector2Array()
+	for i: int in 13:
+		line.append(_chain_point(from, to, sag, i / 24.0))
+	var tint: Color = _color if lit else _color.darkened(0.55)
+	draw_polyline(line, Color(_color.darkened(0.75), 0.6), 7.0, true)
+	draw_polyline(line, Color(tint, 0.9), 2.5, true)
+	var run: float = 0.5 if _still or not lit else fposmod(_time * 0.9, 1.0)
+	for i: int in CHAIN_LINKS:
+		draw_circle(_chain_point(from, to, sag, 0.5 * (i + run) / CHAIN_LINKS), 4.5, tint.lightened(0.3 if lit else 0.0), true, -1.0, true)
+
+
+## The chain hangs at mid pole, and goes down with it.
+func _chain_height() -> float:
+	return CHAIN_LIFT * get_height_share() * cos(_lean())
+
+
+func _chain_point(from: Vector2, to: Vector2, sag: float, t: float) -> Vector2:
+	return from.lerp(to, t) + Vector2(0.0, sag * 4.0 * t * (1.0 - t))
+
+
+func _draw_toppled() -> void:
+	draw_arc(Vector2.ZERO, _reach, 0.0, TAU, 72, Color(_color, 0.3), 2.0, true)
+	if _scenery == null:
+		draw_rect(Rect2(-12.0, -84.0 * get_height_share(), 24.0, 84.0 * get_height_share()), WOOD_DARK)
+	var left: float = clampf(1.0 - _state_time / _toppled_seconds, 0.0, 1.0)
+	draw_arc(Vector2.ZERO, COUNTDOWN_RADIUS, 0.0, TAU, 48, Color(0.1, 0.06, 0.02, 0.75), 11.0, true)
+	if left > 0.0:
+		draw_arc(Vector2.ZERO, COUNTDOWN_RADIUS, -PI * 0.5, -PI * 0.5 + TAU * left, 48, COUNTDOWN_COLOR, 6.0, true)
+
+
 func _draw() -> void:
+	if _state != State.BROKEN:
+		_draw_chain()
+	if _state == State.TOPPLED:
+		_draw_toppled()
+		return
 	var shown: float = get_height_share() if _state != State.BROKEN else 1.0 - clampf(_state_time / 0.45, 0.0, 1.0)
 	if _state == State.BROKEN:
 		if shown > 0.0 and not _still:  # its power blows outward

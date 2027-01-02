@@ -6,6 +6,7 @@
 script = ExtResource("1")
 first_wave = 4
 wave_step = 2
+pair_from_wave = 8
 delay_s = 2.0
 rise_s = 2.0
 reach_cells = 2.75
@@ -13,6 +14,9 @@ lane_from = 0.25
 lane_to = 0.8
 tower_draw_cells = 3.5
 choices = 4
+pair_min_cells = 3.5
+pair_max_cells = 5.5
+bound_window_s = 10.0
 blows = 7
 hammer_reach_cells = 1.3
 pulse_s = 0.5

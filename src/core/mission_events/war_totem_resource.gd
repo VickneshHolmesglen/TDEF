@@ -11,6 +11,8 @@ extends Resource
 ## before the odd waves, so totems take the even ones.
 @export var first_wave: int = 4
 @export var wave_step: int = 2
+## From this wave on, totems come as a bound pair.
+@export var pair_from_wave: int = 8
 ## Seconds into the wave before it breaks out of the ground, and how long it
 ## rises before its power starts.
 @export var delay_s: float = 2.0
@@ -24,6 +26,11 @@ extends Resource
 @export var tower_draw_cells: float = 3.5
 ## It picks at random among this many best places.
 @export var choices: int = 4
+## A bound pair stands this far apart, in cells: a short walk, rings just touching.
+@export var pair_min_cells: float = 3.5
+@export var pair_max_cells: float = 5.5
+## Seconds the first of a pair lies fallen before it rises again.
+@export var bound_window_s: float = 10.0
 ## Hammer blows that break it (HeroTuning.repair_blow_s each).
 @export var blows: int = 7
 ## How close the hero must stand to its centre, in cells.

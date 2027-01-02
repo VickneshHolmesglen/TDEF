@@ -454,13 +454,27 @@ signal war_totem_rose(kind: StringName, at: Vector2, reach: float, rise_seconds:
 ## Key subscribers: MissionScene (chips, bar), audio.
 signal war_totem_struck(at: Vector2, blows_left: int, blows_total: int)
 
-## It is gone: `broken` by the player for `gold`, or crumbled with the wave.
+## The totems at `first` and `second` rose as a bound pair: one that falls alone rises
+## again after `window_seconds`. Follows their two war_totem_rose.
+## Emitted by: WarTotems. Key subscribers: MissionScene (chain), MissionHud (toast).
+signal war_totems_bound(first: Vector2, second: Vector2, window_seconds: float)
+
+## The totem at `at` fell while its twin stands; it rises again in `window_seconds`.
+## Key subscribers: MissionScene, audio.
+signal war_totem_fell(at: Vector2, window_seconds: float)
+
+## The fallen totem at `at` rises again, whole, over `rise_seconds`.
+## Key subscribers: MissionScene, MissionHud (toast), audio.
+signal war_totem_stood_up(at: Vector2, rise_seconds: float)
+
+## It is gone: `broken` by the player, or crumbled with the wave. A broken pair pays its
+## `gold` at the last one to fall; the other reports 0.
 ## Key subscribers: MissionScene, audio.
 signal war_totem_ended(at: Vector2, broken: bool, gold: int)
 
-## The hero can (or can no longer) hammer on the totem.
+## The hero can now hammer on the totem at `at`, or on none (Vector2.INF).
 ## Emitted by: HeroRepair. Key subscribers: MissionScene (key hint).
-signal hero_war_totem_in_reach_changed(in_reach: bool)
+signal hero_war_totem_in_reach_changed(at: Vector2)
 
 ## Escort missions (escort-mission spec 2026-12-25): the caravan stands ready on
 ## the lane at `at`. Emitted by: EscortCaravan. Key subscribers: MissionScene.

@@ -111,7 +111,7 @@ The Wave Manager is invisible. What the player feels is that the mission has a s
 
 12. `INTERMISSION → PRE_WAVE`: Triggered by 30s timer expiry **or** player pressing Ready. Emits `mission_phase_changed` (INTERMISSION → PRE_WAVE). Starts 10s countdown. **Early call (2026-11-04):** a Ready press with >= 1 s left first emits `wave_called_early(wave_number, seconds_skipped, wave_reward_scalar)`; Resource Economy pays for the skipped time (`resource-economy.md` Rule 10b).
 
-12c. **War totems (2027-01-03)**: in waves 4, 6, 8, ... an enemy totem rises beside the lane and strengthens the monsters around it until the hero or a bomb breaks it, or the wave ends. Owned by `WarTotems`, not by this system. See `design/quick-specs/war-totems-2027-01-03.md`.
+12c. **War totems (2027-01-03)**: in waves 4, 6, 8, ... an enemy totem rises beside the lane and strengthens the monsters around it until the hero or a bomb breaks it, or the wave ends. From wave 8 they come as a bound pair: the first to fall rises again unless the other falls within 10 s. Owned by `WarTotems`, not by this system. See `design/quick-specs/war-totems-2027-01-03.md`.
 
 12b. **Dares (2027-01-02)**: before waves 3, 5, 7, ... except the last, the player may accept a rule that toughens that one wave; letting nothing through then pays a second boon offer, Rare or better. The dare before wave 5, 11, 17, ... is a great one: two rules for an Epic offer and a reroll. Owned by `WaveDares`, not by this system. See `design/quick-specs/wave-dares-2027-01-02.md`.
 
