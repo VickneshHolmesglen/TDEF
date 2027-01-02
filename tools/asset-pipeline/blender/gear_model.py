@@ -28,23 +28,29 @@ GEAR_RAW = RAW + "gear/"
 GEAR_LOG = RAW + "gear/gear_log.txt"
 
 # ---------------------------------------------------------------- palettes
-# (main, dark, trim) per item family, read off the worn overlays.
+# (main, dark, trim) per item family, read off the worn overlays. Plate
+# families are metal over leather, the others are made of their main stuff.
+def _family(main, dark, trim, kind="metal", trim_kind="metal"):
+    return stuff(main, kind), stuff(dark, "leather" if kind == "metal" else kind), stuff(trim, trim_kind)
+
+
 PAL = {
-    "iron":        ("#8a8d92", "#4c4f55", "#6b4a2c"),
-    "reinforced":  ("#8e9096", "#5a4632", "#b08a4a"),
-    "steel":       ("#7f9cc4", "#3c4a66", "#c9d6e6"),
-    "brute":       ("#8c857c", "#55504a", "#7a6a58"),
-    "warlord":     ("#6e6a68", "#3a3434", "#b0582c"),
-    "ascendant":   ("#d8c27a", "#8a7440", "#f3e6b0"),
-    "sentinel":    ("#8f9198", "#3e4048", "#d8902e"),
-    "leather":     ("#c8782a", "#7a4a1e", "#4a3424"),
-    "goblin":      ("#c66a1e", "#5a3a22", "#9aa0a4"),
-    "rift":        ("#7a5cc4", "#3c2a70", "#c9b0f2"),
-    "troll":       ("#8a7a66", "#5a4c3e", "#b4a68e"),
-    "lurker":      ("#c4561e", "#6a2e18", "#6ab0b8"),
-    "wood":        ("#9a6a3a", "#5a3a1e", "#e0641a"),
+    "smith":       (HERO_PLATE, HERO_LEATHER, HERO_BRASS),
+    "iron":        _family("#77787a", "#443830", "#5f4329", trim_kind="leather"),
+    "reinforced":  _family("#7a7a7c", "#4f3b28", "#8a6a36"),
+    "steel":       _family("#63789a", "#2f3a50", "#a3b0c0"),
+    "brute":       _family("#6f6961", "#433e39", "#5f5244"),
+    "warlord":     _family("#56524f", "#2c2727", "#8c4826"),
+    "ascendant":   _family("#a8904f", "#5c4a2a", "#d8c68c"),
+    "sentinel":    _family("#737680", "#30323a", "#a9702a"),
+    "leather":     _family("#85532a", "#553419", "#3a2a1e", "leather", "leather"),
+    "goblin":      _family("#85501f", "#46301f", "#7c8084", "leather"),
+    "rift":        _family("#57458a", "#2e2452", "#9a86c4", "cloth"),
+    "troll":       _family("#6b5f50", "#463b30", "#8f8370", "leather", "hair"),
+    "lurker":      _family("#8a4522", "#4d2416", "#4f868c", "leather"),
+    "wood":        _family("#7d5630", "#4a3019", "#a8501c", "leather"),
 }
-BONE_WHITE = "#e6dcc4"
+BONE_WHITE = stuff("#e6dcc4", "leather")
 VISOR_DARK = "#1c1a1a"
 
 
@@ -60,13 +66,6 @@ def keep_verts(o, keep):
     bm.free()
     o.data.update()
     return o
-
-
-def dome(c, r, key, keep, thick=0.014):
-    """Ellipsoid shell trimmed by keep(world point): helms, hoods."""
-    o = ellipsoid(c[0], c[1], c[2], r[0], r[1], r[2], key, seg=24, rings=16)
-    keep_verts(o, keep)
-    return _solid(o, thick)
 
 
 def ring(c, r, rmin, key, axis="z", n=28, m=8):
@@ -126,127 +125,379 @@ def straight_blade(root, tip, width, thick, face, key, taper=0.22):
     return _attach(_obj("blade", v, f, key))
 
 
+def lighten(o, keep):
+    """Thins a piece cut from the dense skin to `keep` of its triangles."""
+    m = o.modifiers.new("dec", "DECIMATE")
+    m.ratio = keep
+    with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
+        bpy.ops.object.modifier_move_to_index(modifier="dec", index=0)
+        bpy.ops.object.modifier_apply(modifier="dec")
+
+
 def sides(make):
     """make(s, side) for s = +1 (left, .L) and -1 (right, .R)."""
     for s in (1, -1):
         make(s, "L" if s > 0 else "R")
 
 
-def torso(c, n):
-    return abs(c.y) < 0.225
-
-
-def no_crotch(c):
-    return not (c.z < 0.95 and abs(c.y) < 0.035)
-
-
 # ---------------------------------------------------------------- helmets
-HEAD_C = (0.0, 0, 1.665)
+# Every helm is a skin over one egg around the head and hair.
+HEAD_C, HEAD_R = Vector((0.004, 0, 1.672)), Vector((0.121, 0.098, 0.148))   # set by fit_head()
+NECK_Z, HEAD_SCALE = 1.538, 1.1
+
+
+def fit_head(body):
+    """Fits the egg to the head: skin above the brows plus the hair."""
+    g = body.vertex_groups["head"].index
+    co = np.array([v.co for v in body.data.vertices if any(e.group == g and e.weight > 0.9 for e in v.groups)])
+    top = co[co[:, 2] > head_z(1.7)]
+    lo, hi = top.min(0), top.max(0)
+    HEAD_R[:] = ((hi[0] - lo[0]) / 2 + 0.024, hi[1] + 0.022, 0.15 * HEAD_SCALE)
+    HEAD_C[:] = ((hi[0] + lo[0]) / 2, 0.0, hi[2] + 0.018 - HEAD_R[2])
+
+
+def head_z(z):
+    """Heights below are written for a life-size head; this one is larger."""
+    return NECK_Z + (z - NECK_Z) * HEAD_SCALE
+
+
+def egg(a, e, grow=0.0, peak=0.0):
+    """Point of the helm egg at heading a (0 = front) and elevation e."""
+    r = HEAD_R + Vector((grow, grow, grow + peak * max(0.0, math.sin(e)) ** 6))
+    return HEAD_C + Vector((r.x * math.cos(e) * math.cos(a), r.y * math.cos(e) * math.sin(a), r.z * math.sin(e)))
+
+
+def at_height(z, grow=0.0):
+    """Elevation where the egg stands at height z."""
+    return math.asin(max(-0.95, min(0.95, (head_z(z) - HEAD_C.z) / (HEAD_R.z + grow))))
+
+
+def skull(arm, key, low, high=None, grow=0.0, peak=0.0, span=None, ridge=0.0, thick=0.007, rim=None, rim_r=0.006,
+          res=(12, 40)):
+    """Part of the egg from height low(a) up to high(a) (None = the crown)."""
+    n, m = res
+    closed = span is None
+    hs = [math.tau * j / m for j in range(m)] if closed else [span[0] + (span[1] - span[0]) * j / (m - 1) for j in range(m)]
+    V, F = [], []
+    for i in range(n + 1):
+        for a in hs:
+            e0, e1 = at_height(low(a), grow), at_height(high(a), grow) if high else math.pi / 2 - 0.02
+            e = e0 + (e1 - e0) * i / n
+            p = egg(a, e, grow, peak)
+            if ridge:
+                p += (p - HEAD_C).normalized() * ridge * math.exp(-(p.y / 0.014) ** 2) * (1 if e > 0.1 else 0)
+            V.append(p)
+    for i in range(n):
+        for j in range(m if closed else m - 1):
+            F.append((i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j))
+    if closed and high is None:
+        F.append(tuple(n * m + j for j in range(m)))
+    o = _attach(_obj("skull", [tuple(v) for v in V], F, key, smooth=True))
+    so = o.modifiers.new("solid", "SOLIDIFY")
+    so.thickness, so.offset = thick, 1.0
+    with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
+        bpy.ops.object.modifier_apply(modifier="solid")
+    bind(o, arm, "head")
+    if rim:
+        out = lambda q: q + (q - HEAD_C).normalized() * thick * 0.6
+        edge = [out(v) for v in V[:m]]
+        if not closed:
+            edge += [out(V[i * m + m - 1]) for i in range(1, n)] + [out(v) for v in V[n * m:]][::-1] \
+                + [out(V[i * m]) for i in range(n - 1, 0, -1)]
+        bind(cord(edge, rim_r, rim, closed=True), arm, "head")
+
+
+def fin(arm, key, grow, peak, tall=0.03, wide=0.008, back=2.5, front=0.42):
+    """The low crest along the crown, from the brow to the nape."""
+    V, F, n = [], [], 22
+    for i in range(n + 1):
+        t = i / n
+        e = front + (back - front) * t
+        p = HEAD_C + Vector(((HEAD_R.x + grow) * math.cos(e), 0, (HEAD_R.z + grow + peak * max(0, math.sin(e)) ** 6) * math.sin(e)))
+        d = (p - HEAD_C).normalized()
+        h = tall * math.sin(math.pi * min(1.0, 0.12 + t * 0.95)) ** 0.6
+        V += [tuple(p + Vector((0, -wide, 0))), tuple(p + d * h + Vector((0, -wide * 0.45, 0))),
+              tuple(p + d * h + Vector((0, wide * 0.45, 0))), tuple(p + Vector((0, wide, 0)))]
+    for i in range(n):
+        F += [(i * 4 + k, i * 4 + k + 1, i * 4 + k + 5, i * 4 + k + 4) for k in range(3)]
+    F += [(3, 2, 1, 0), tuple(n * 4 + k for k in range(4))]
+    bind(_attach(_obj("fin", V, F, key)), arm, "head")
+
+
+def horn(arm, key, big=1.0):
+    for s in (1, -1):
+        p = egg(s * 1.35, 0.55, 0.01)
+        pts = [p, p + Vector((0.01, s * 0.045, 0.02)) * big, p + Vector((0.03, s * 0.075, 0.07)) * big,
+               p + Vector((0.065, s * 0.07, 0.125)) * big]
+        o = strand([tuple(q) for q in pts], 0.026 * big, key)
+        bind(o, arm, "head")
+        bind(ring(tuple(p), 0.027 * big, 0.006, HERO_IRON, axis="y"), arm, "head")
+
+
+def rivets(arm, pts, key, bone, r=0.0055):
+    for p in pts:
+        bind(stud(p, r, key), arm, bone)
+
+
+def ease(a, at, soft=0.16):
+    """0 in front of heading `at`, 1 behind it."""
+    x = min(1.0, max(0.0, (abs((a + math.pi) % math.tau - math.pi) - at) / soft + 0.5))
+    return x * x * (3 - 2 * x)
 
 
 def open_helm(p, crest=False, cheeks=False, nasal=True, horns=False):
     main, dark, trim = p
 
-    def make():
-        dome(HEAD_C, (0.152, 0.135, 0.165), main,
-             lambda q: q.z > 1.585 and not (q.x > 0.035 and q.z < 1.7))
-        ring((-0.002, 0, 1.69), (0.15, 0.134), 0.012, trim)
-        if nasal:
-            box(0.15, 0, 1.6, 0.018, 0.026, 0.1, dark)
-        if crest:
-            box(-0.01, 0, 1.79, 0.24, 0.024, 0.06, trim)
+    def build(arm, body):
+        fit_head(body)
+        low = lambda a: 1.712 - 0.075 * ease(a, 1.0, 0.5) - 0.03 * ease(a, 2.2, 0.8)
+        skull(arm, main, low, grow=0.006, peak=0.012, ridge=0.005, rim=trim)
+        skull(arm, trim, low, lambda a: low(a) + 0.024, grow=0.0145, res=(2, 40), thick=0.005)
+        rivets(arm, [egg(a, at_height(low(a) + 0.012, 0.0145), 0.0205) for a in
+                     (math.tau * (k + 0.5) / 14 for k in range(14))], main, "head", 0.0045)
         if cheeks:
             for s in (1, -1):
-                rot_obj(ellipsoid(0.085, s * 0.118, 1.6, 0.045, 0.014, 0.075, main), rz=s * 0.5)
+                skull(arm, main, lambda a: 1.575 + 0.05 * abs(abs(a) - 1.2), lambda a: low(a) + 0.01, grow=0.01,
+                      span=(s * 0.78, s * 1.62), res=(6, 8), rim=trim, rim_r=0.0045)
+        if nasal:
+            q = egg(0, at_height(1.7, 0.01), 0.014)
+            bind(plate([(-0.01, -0.062), (0.01, -0.062), (0.016, 0.0), (0.011, 0.03), (-0.011, 0.03), (-0.016, 0.0)],
+                       q, (1, 0, 0.02), trim, thick=0.006), arm, "head")
+        if crest:
+            fin(arm, trim, 0.012, 0.012, tall=0.026)
         if horns:
-            for s in (1, -1):
-                cone_at((0.0, s * 0.13, 1.74), 0.035, 0.14, BONE_WHITE, axis=(0.15, s * 0.8, 0.6), n=8)
-    return lambda arm, body: on_bone(arm, "head", make)
+            horn(arm, BONE_WHITE)
+    return build
 
 
 def closed_helm(p, crest=False, horns=False):
     main, dark, trim = p
 
-    def make():
-        dome((0.01, 0, 1.655), (0.168, 0.14, 0.175), main, lambda q: q.z > 1.53)
-        ring((0.008, 0, 1.56), (0.162, 0.135), 0.013, dark)
-        box(0.172, 0, 1.628, 0.02, 0.16, 0.024, VISOR_DARK)       # eye slit
-        box(0.168, 0, 1.655, 0.03, 0.17, 0.012, trim)            # brow band
+    def build(arm, body):
+        fit_head(body)
+        skull(arm, main, lambda a: 1.555 - 0.02 * ease(a, 1.9, 0.8), grow=0.014, peak=0.014, ridge=0.006, rim=trim)
+        skull(arm, VISOR_DARK, lambda a: 1.668, lambda a: 1.69, grow=0.0185, span=(-0.95, 0.95), res=(1, 16), thick=0.004)
+        skull(arm, main, lambda a: 1.57, lambda a: 1.67 - 0.012 * abs(a), grow=0.022, span=(-1.1, 1.1), res=(6, 20),
+              rim=trim, rim_r=0.005, thick=0.005)
+        skull(arm, trim, lambda a: 1.69, lambda a: 1.712, grow=0.022, span=(-1.25, 1.25), res=(1, 18), thick=0.005)
+        for s in (1, -1):
+            rivets(arm, [egg(s * a, at_height(z, 0.02), 0.029) for a in (0.28, 0.42, 0.56) for z in (1.6, 1.625, 1.65)],
+                   VISOR_DARK, "head", 0.0045)
+            rivets(arm, [egg(s * 1.15, at_height(1.69, 0.02), 0.028)], trim, "head", 0.011)
         if crest:
-            box(0.0, 0, 1.805, 0.25, 0.026, 0.065, trim)
+            fin(arm, trim, 0.018, 0.014, tall=0.036)
         if horns:
-            for s in (1, -1):
-                cone_at((0.0, s * 0.13, 1.72), 0.04, 0.17, BONE_WHITE, axis=(0.25, s * 0.75, 0.6), n=8)
-    return lambda arm, body: on_bone(arm, "head", make)
+            horn(arm, BONE_WHITE, 1.25)
+    return build
 
 
 def crown(p, fangs=False):
     main, dark, trim = p
 
-    def make():
-        ring((-0.012, 0, 1.705), (0.124, 0.112), 0.016, main if not fangs else dark)
-        n = 7 if not fangs else 6
+    def build(arm, body):
+        fit_head(body)
+        band = main if not fangs else dark
+        low = lambda a: 1.716 - 0.02 * ease(a, 1.6, 1.6)
+        skull(arm, band, low, lambda a: low(a) + 0.03, grow=0.008, res=(2, 40), thick=0.006, rim=trim, rim_r=0.004)
+        n = 9 if not fangs else 7
         for i in range(n):
-            a = math.tau * (i + 0.5) / n
-            x, y = -0.012 + 0.124 * math.cos(a), 0.112 * math.sin(a)
+            a = math.tau * i / n
+            q = egg(a, at_height(low(a) + 0.028, 0.008), 0.012)
+            out = Vector((math.cos(a), math.sin(a), 0))
             if fangs:
-                cone_at((x, y, 1.712), 0.014, 0.065, BONE_WHITE, axis=(math.cos(a) * 0.3, math.sin(a) * 0.3, 1), n=6)
+                bind(cone_at(tuple(q), 0.012, 0.06, BONE_WHITE, axis=tuple(out * 0.3 + Vector((0, 0, 1))), n=7), arm, "head")
             else:
-                cone_at((x, y, 1.712), 0.022, 0.06, main, axis=(math.cos(a) * 0.15, math.sin(a) * 0.15, 1), n=4)
+                h = 0.075 if i == 0 else 0.045
+                bind(plate([(-0.02, -0.006), (0.02, -0.006), (0.009, h * 0.55), (0.0, h), (-0.009, h * 0.55)], q - out * 0.006,
+                           out, band, thick=0.007), arm, "head")
         if not fangs:
-            ellipsoid(0.11, 0, 1.712, 0.012, 0.022, 0.022, trim)   # brow gem
-    return lambda arm, body: on_bone(arm, "head", make)
+            q = egg(0, at_height(low(0) + 0.018, 0.01), 0.02)
+            bind(ellipsoid(q.x, q.y, q.z, 0.008, 0.014, 0.018, stuff("#5aa9d8", "metal"), seg=6, rings=4), arm, "head")
+    return build
 
 
 def hood(p):
     main, dark, trim = p
 
-    def make():
-        dome((-0.015, 0, 1.672), (0.14, 0.126, 0.15), main,
-             lambda q: not (q.x > 0.04 and 1.5 < q.z < 1.72))
-    on_hood = lambda arm, body: (on_bone(arm, "head", make),
-                                 on_bone(arm, "chest", lambda: ellipsoid(-0.03, 0, 1.49, 0.15, 0.19, 0.07, main)))
-    return on_hood
-
-
-# ---------------------------------------------------------------- chest
-def pauldrons(arm, main, trim, big=1.0, spikes=False):
-    for s in (1, -1):
-        side = "L" if s > 0 else "R"
-        on_bone(arm, "upper_arm." + side, lambda s=s: (
-            rot_obj(ellipsoid(0.0, s * 0.255, 1.46, 0.14 * big, 0.125 * big, 0.085 * big, main), rx=s * 0.45),
-            rot_obj(ellipsoid(0.0, s * 0.3, 1.38, 0.115 * big, 0.085 * big, 0.055 * big, trim), rx=s * 0.75),
-            spikes and cone_at((0.0, s * (0.27 + 0.06 * big), 1.52), 0.03, 0.1 * big, BONE_WHITE,
-                               axis=(0, s * 0.5, 1), n=6)))
-
-
-def cuirass(p, big=1.0, spikes=False, skirt=True):
-    main, dark, trim = p
-
     def build(arm, body):
-        shell(body, arm, "g_cuirass", lambda c, n: 0.97 < c.z < 1.45 and torso(c, n), main,
-              push=0.045, thick=0.02)
-        shell(body, arm, "g_rim", lambda c, n: 0.94 < c.z < 0.99 and torso(c, n), trim,
-              push=0.062, thick=0.016)
-        if skirt:
-            shell(body, arm, "g_faulds", lambda c, n: 0.8 < c.z < 0.95 and abs(c.y) < 0.235 and no_crotch(c),
-                  dark, push=0.05, thick=0.014)
-        pauldrons(arm, main, trim, big, spikes)
+        fit_head(body)
+        low = lambda a: 1.737 - 0.19 * ease(a, 0.95, 0.35)
+        skull(arm, main, low, grow=0.016, peak=0.012, ridge=0.003, thick=0.009, rim=trim, rim_r=0.007)
+        collar(body, arm, main, trim, 0.03)
     return build
 
 
-def coat(p, length=0.62, collar=True):
+# ---------------------------------------------------------------- chest
+def collar(body, arm, key, trim, clear, top=1.56, flare=0.02):
+    """A standing neck piece over the shoulders."""
+    wrap(body, arm, "collar", [(-0.012, 0, 1.462), (-0.004, 0, top)], ("chest", "head"), key, rmax=0.125,
+         clear=lambda t, a: clear * 0.55 + flare * t + 0.022 * (1 - t) ** 2, thick=0.008, res=(6, 30), blur=10, rim=trim,
+         slant=lambda a: (0.0, -0.3 * math.cos(a) - 0.05), weights=lambda q: {"chest": 1.0})
+
+
+def pauldrons(arm, main, trim, big=1.0, spikes=False, strap=None):
+    """Three overlapping plates per shoulder, riding on the upper arm."""
+    for s in (1, -1):
+        bone = "upper_arm." + ("L" if s > 0 else "R")
+        c0 = Vector((0.006, s * 0.212, 1.425))
+        ax = Vector((0, s * 0.78, 0.62)).normalized()
+        down = Vector((-0.03, s * 0.3, -0.95)).normalized()
+        u = Vector((1, 0, 0))
+        v = ax.cross(u) * s                         # toward the arm's outside, downward
+        v = v if v.z < 0 else -v
+        for k, (lo, hi, r, shift, half) in enumerate(((0.0, 1.42, 0.094, 0.0, math.pi), (1.1, 1.5, 0.094, 0.032, 1.7),
+                                                       (1.15, 1.52, 0.09, 0.062, 1.55))):
+            r *= big
+            c = c0 + down * shift * big
+            m, n = (28 if k == 0 else 18), 7
+            V, F = [], []
+            for i in range(n + 1):
+                e = lo + (hi - lo) * i / n
+                for j in range(m):
+                    a = math.tau * j / m if k == 0 else -half + 2 * half * j / (m - 1)
+                    flat = 1.0 - 0.2 * max(0.0, -math.cos(a)) * math.sin(e)      # cut short at the neck
+                    d = ax * math.cos(e) * 0.92 + (u * math.sin(a) * 1.05 + v * math.cos(a)) * math.sin(e) * flat
+                    V.append(c + d * (r + 0.007 * (i / n) ** 3))
+            for i in range(n):
+                for j in range(m if k == 0 else m - 1):
+                    F.append((i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j))
+            f = F[len(F) // 2]
+            if (V[f[1]] - V[f[0]]).cross(V[f[3]] - V[f[0]]).dot(V[f[0]] - c) < 0:
+                F = [q[::-1] for q in F]
+            o = _attach(_obj("lame", [tuple(q) for q in V], F, main, smooth=True))
+            so = o.modifiers.new("solid", "SOLIDIFY")
+            so.thickness, so.offset = 0.007, 1.0
+            with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
+                bpy.ops.object.modifier_apply(modifier="solid")
+            bind(o, arm, bone)
+            edge = [q + (q - c).normalized() * 0.004 for q in V[n * m:]]
+            bind(cord(edge, 0.0042, trim, closed=k == 0), arm, bone)
+            pick = range(3, m, 5) if k == 0 else (1, m - 2)
+            rivets(arm, [V[(n - 1) * m + j] + (V[(n - 1) * m + j] - c).normalized() * 0.008 for j in pick], trim, bone)
+        if spikes:
+            for d, h in ((ax, 0.085), (ax + u * 0.55, 0.06), (ax - u * 0.55, 0.06)):
+                d = d.normalized()
+                bind(cone_at(tuple(c0 + d * 0.094 * big), 0.02, h * big, BONE_WHITE, axis=tuple(d), n=8), arm, bone)
+
+
+def skirt_weights(q):
+    """Hips at the belt, more of the nearer thigh toward the hem."""
+    k = min(0.75, max(0.0, (0.95 - q.z) / 0.35))
+    left = min(1.0, max(0.0, 0.5 + q.y / 0.16))
+    return {"hips": 1 - k, "thigh.L": k * left, "thigh.R": k * (1 - left)}
+
+
+def panel(body, arm, key, trim, span, z, clear, top=0.965, flare=0.03, thick=0.007):
+    """One hanging piece of a skirt or tabard, between two headings."""
+    wrap(body, arm, "panel", [(0.0, 0, top), (0.0, 0, z)], ("hips", "thigh.L", "thigh.R"), key, span=span,
+         clear=lambda t, a: clear + 0.01 + flare * t, thick=thick, res=(8, 12), rmax=0.27, blur=20,
+         weights=skirt_weights, rim=trim, rim_r=0.0045)
+
+
+def cuirass(p, big=1.0, spikes=False, skirt=True, extra=None):
     main, dark, trim = p
 
     def build(arm, body):
-        shell(body, arm, "g_coat", lambda c, n: length < c.z < 1.46 and abs(c.y) < 0.235 and no_crotch(c),
-              main, push=0.044, thick=0.018)
-        shell(body, arm, "g_sleeves", lambda c, n: 1.08 < c.z < 1.46 and abs(c.y) >= 0.2, main,
-              push=0.03, thick=0.014)
-        shell(body, arm, "g_belt", lambda c, n: 0.95 < c.z < 1.01 and abs(c.y) < 0.235, dark,
-              push=0.064, thick=0.016)
-        if collar:
-            on_bone(arm, "chest", lambda: ellipsoid(-0.01, 0, 1.47, 0.15, 0.19, 0.06, trim))
+        yoke(body, arm, dark, 0.017, thick=0.008, reach=0.27, middle=1.3, low=1.3)
+        k = 0.02 + 0.03 * (big - 1.0)
+        wrap(body, arm, "breast", [(0.0, 0, 1.0), (0.0, 0, 1.43)], TRUNK, main, clear=k, thick=0.009, res=(16, 44),
+             rmax=0.26, blur=12, rim=trim, rim_r=0.0065,
+             shape=lambda t, a: 0.02 * big * max(0.0, math.cos(a)) ** 2 * math.sin(math.pi * min(1, max(0, t))) ** 1.5
+             + 0.007 * math.exp(-(a if a < math.pi else a - math.tau) ** 2 / 0.006),
+             slant=lambda a: (0.0, -0.16 * math.cos(a) ** 2 - 0.1 * math.sin(a) ** 2))
+        if skirt:
+            for i in range(3):                         # faulds, overlapping downward
+                wrap(body, arm, "fauld", [(0, 0, 0.99 - 0.055 * i), (0, 0, 0.915 - 0.055 * i)],
+                     ("hips", "thigh.L", "thigh.R"), main, clear=k + 0.016 + 0.009 * i, thick=0.007, res=(3, 40),
+                     rmax=0.27, blur=20, weights=skirt_weights, rim=trim if i == 2 else None, rim_r=0.005)
+        belt(body, arm, 1.0, dark, trim, clear=k + 0.016, wide=0.04)
+        collar(body, arm, dark, trim, k)
+        pauldrons(arm, main, trim, big, spikes)
+        if extra:
+            extra(arm, body)
+    return build
+
+
+def smith_cuirass(arm, body):
+    """The Warden-Smith's own leathers: a laced leather cuirass with the
+    hammer badge, tabard and side panels, tools on a double belt."""
+    steel, lea, brass = P["smith"]
+    dk = HERO_LEATHER_DK
+    yoke(body, arm, lea, 0.016, thick=0.008, reach=0.27, middle=1.3, low=1.3)
+    wrap(body, arm, "breast", [(0.0, 0, 0.97), (0.0, 0, 1.43)], TRUNK, lea, clear=0.018, thick=0.008, res=(16, 44),
+         rmax=0.26, blur=12, rim=dk, slant=lambda a: (0.0, -0.1 * math.cos(a) ** 2 - 0.1 * math.sin(a) ** 2),
+         shape=lambda t, a: 0.012 * max(0.0, math.cos(a)) ** 2 * math.sin(math.pi * min(1, max(0, t))))
+    # seams of the shaped panels
+    for a in (0.62, -0.62, 2.5, -2.5):
+        d = Vector((math.cos(a), math.sin(a), 0))
+        bind(cord([surface(body, TRUNK, (0, 0, 1.03 + 0.045 * i), d, 0.028) for i in range(8)], 0.0045, dk), arm, None,
+             lambda q: skin_weights(_region(body, TRUNK), q))
+    collar(body, arm, lea, dk, 0.016)
+    panel(body, arm, lea, dk, (-0.62, 0.62), 0.6, 0.03)
+    panel(body, arm, lea, dk, (math.pi - 0.7, math.pi + 0.7), 0.62, 0.028)
+    for s in (1, -1):
+        panel(body, arm, dk, lea, (s * 0.66, s * 2.4) if s > 0 else (-2.4, -0.66), 0.74, 0.028, flare=0.035)
+    belt(body, arm, 1.005, dk, brass, clear=0.034, wide=0.042)
+    belt(body, arm, 0.945, dk, brass, clear=0.045, wide=0.03)
+    # badge: a steel shield with the smith's hammer
+    b = surface(body, TRUNK, (0, 0.03, 1.255), (1, 0, 0), 0.05)
+    b.y = 0.0
+    f = (1, 0, 0.08)
+    for o in (plate([(-0.042, 0.05), (0, 0.058), (0.042, 0.05), (0.042, -0.005), (0.026, -0.042), (0, -0.062),
+                     (-0.026, -0.042), (-0.042, -0.005)], b, f, steel, thick=0.01, bulge=0.004),
+              plate([(-0.006, -0.036), (0.006, -0.036), (0.006, 0.02), (-0.006, 0.02)], b + Vector((0.012, 0, 0)), f, brass, 0.007),
+              plate([(-0.026, 0.008), (0.026, 0.008), (0.026, 0.032), (-0.026, 0.032)], b + Vector((0.012, 0, 0)), f, brass, 0.009)):
+        bind(o, arm, "chest")
+    # straps from the collar to the pauldrons
+    for s in (1, -1):
+        pts = [surface(body, TRUNK, (0, s * y, z), (1, 0, 0), 0.032) for y, z in ((0.1, 1.39), (0.112, 1.31), (0.12, 1.22))]
+        bind(cord(pts, 0.013, dk, n=8, flat=0.35), arm, "chest")
+        bind(cord([pts[1] + Vector((0.006, s * y, z)) for y, z in ((-0.016, -0.014), (0.016, -0.014), (0.016, 0.014), (-0.016, 0.014))],
+                  0.0035, brass, closed=True), arm, "chest")
+    # tools: two pouches, tongs, a chisel
+    hang = ("hips", "thigh.L", "thigh.R")
+    for a, w, h in ((0.95, 0.075, 0.09), (-1.0, 0.085, 0.1), (-2.0, 0.07, 0.085)):
+        d = Vector((math.cos(a), math.sin(a), 0))
+        q = surface(body, hang, (0, 0, 0.9), d, 0.05, rmax=0.27)
+        for o in (plate([(-w / 2, -h), (w / 2, -h), (w / 2, 0.012), (-w / 2, 0.012)], q, d, dk, thick=0.04, bevel=0.01),
+                  plate([(-w / 2 - 0.004, -h * 0.45), (0, -h * 0.62), (w / 2 + 0.004, -h * 0.45), (w / 2 + 0.004, 0.018),
+                         (-w / 2 - 0.004, 0.018)], q + d * 0.038, d, lea, thick=0.008),
+                  stud(q + d * 0.049 - Vector((0, 0, h * 0.42)), 0.007, brass)):
+            bind(o, arm, "hips")
+    d = Vector((math.cos(1.5), math.sin(1.5), 0))
+    q = surface(body, hang, (0, 0, 0.92), d, 0.056, rmax=0.27)
+    for k in (1, -1):
+        bind(cord([q + Vector((k * 0.016, 0, -0.19)), q + Vector((k * 0.02, 0.004, -0.09)), q + Vector((-k * 0.006, 0.006, -0.03)),
+                   q + Vector((-k * 0.016, 0.004, 0.02)), q + Vector((-k * 0.006, 0.004, 0.045))], 0.005, HERO_IRON), arm, "hips")
+    d = Vector((math.cos(1.85), math.sin(1.85), 0))
+    q = surface(body, hang, (0, 0, 0.92), d, 0.056, rmax=0.27)
+    bind(cord([q + Vector((0, 0, 0.05)), q + Vector((0, 0, -0.02))], 0.011, HERO_CORD, n=8), arm, "hips")
+    bind(cord([q + Vector((0, 0, -0.02)), q + Vector((0, 0, -0.13))], 0.006, steel), arm, "hips")
+    pauldrons(arm, steel, brass, 0.97)
+
+
+def coat(p, length=0.62, collar_on=True):
+    main, dark, trim = p
+
+    def build(arm, body):
+        yoke(body, arm, main, 0.016, thick=0.008, middle=1.3, low=1.3)
+        wrap(body, arm, "coat", [(0.0, 0, 0.94), (0.0, 0, 1.43)], TRUNK, main, clear=0.019, thick=0.008, res=(16, 44),
+             rmax=0.26, blur=8, rim=trim, rim_r=0.005, slant=lambda a: (0.0, -0.08))
+        panel(body, arm, main, trim, (0.06, math.pi - 0.06), length, 0.028, flare=0.05)
+        panel(body, arm, main, trim, (-math.pi + 0.06, -0.06), length, 0.028, flare=0.05)
+        for s in (1, -1):
+            side = "L" if s > 0 else "R"
+            wrap(body, arm, "g_sleeve", arm_line(s), side_bones(ARM, side), main, clear=lambda t, a: 0.016 + 0.004 * t,
+                 thick=0.006, res=(14, 18), rmax=0.11, rim=trim, rim_r=0.005, slant=lambda a: (0.0, -0.3),
+                 shape=lambda t, a: 0.003 * math.sin(t * 40 + 2 * math.sin(a)))
+            bind(cord([surface(body, TRUNK, (0, s * 0.035, 1.03 + 0.05 * i), (1, 0, 0), 0.031) for i in range(7)], 0.005, trim),
+                 arm, None, lambda q: skin_weights(_region(body, TRUNK), q))
+        rivets(arm, [surface(body, TRUNK, (0, 0, z), (1, 0, 0), 0.032) for z in (1.08, 1.15, 1.22, 1.29)], trim, "chest", 0.009)
+        belt(body, arm, 0.99, dark, trim, clear=0.035, wide=0.05)
+        if collar_on:
+            collar(body, arm, main, trim, 0.02)
+        else:
+            collar(body, arm, dark, trim, 0.012, top=1.52)
     return build
 
 
@@ -254,80 +505,146 @@ def mantle(p):
     main, dark, trim = p
 
     def build(arm, body):
-        shell(body, arm, "g_hide", lambda c, n: 0.9 < c.z < 1.45 and torso(c, n), dark,
-              push=0.044, thick=0.018)
-
-        def fur():
-            for i in range(14):
-                a = math.tau * i / 14
-                x, y = -0.01 + 0.15 * math.cos(a), 0.215 * math.sin(a)
-                ellipsoid(x, y, 1.45 + 0.02 * math.sin(3 * a), 0.07, 0.07, 0.06,
-                          main if i % 2 else trim)
-        on_bone(arm, "chest", fur)
-        pauldrons(arm, main, trim, 1.05)
+        cuirass((stuff("#6e6152", "leather"), dark, main), 1.0, skirt=False)(arm, body)
+        for row, (r, z, n) in enumerate(((0.235, 1.4, 22), (0.19, 1.45, 18))):
+            for i in range(n):
+                a = math.tau * (i + 0.5 * row) / n
+                x, y = -0.015 + r * 0.68 * math.cos(a), r * 1.12 * math.sin(a)
+                o = strand([(x * 0.8, y * 0.8, z + 0.045), (x * 1.0, y * 1.0, z + 0.04), (x * 1.14, y * 1.1, z - 0.02),
+                            (x * 1.12, y * 1.1, z - 0.09)], 0.032, (main, trim, dark)[(i + row) % 3], flat=0.5, seg=7, n=6)
+                bind(o, arm, "chest")
+        for s in (1, -1):
+            panel(body, arm, dark, main, (0.3, math.pi - 0.3) if s > 0 else (-math.pi + 0.3, -0.3), 0.72, 0.03, flare=0.04)
     return build
 
 
 # ---------------------------------------------------------------- gloves
-def gauntlets(p, big=1.0, claws=None, plate=True):
+def gauntlets(p, big=1.0, claws=None, plate_on=True):
     main, dark, trim = p
+    lea = dark
 
     def build(arm, body):
         def make(s, side):
-            on_bone(arm, "forearm." + side, lambda: (
-                limb((0.0, s * 0.302, 1.07), (0.036, s * 0.318, 0.95), 0.064 * big, 0.058 * big, main),
-                ring((0.0, s * 0.302, 1.07), 0.064 * big, 0.01, trim, axis="x")))
-            on_bone(arm, "hand." + side, lambda: (
-                ellipsoid(0.072, s * 0.332, 0.87, 0.06 * big, 0.05 * big, 0.064 * big, main if plate else dark),
-                plate and box(0.105, s * 0.332, 0.86, 0.03, 0.09 * big, 0.04, trim)))
+            fore, hand = "forearm." + side, "hand." + side
+            shell(body, arm, "glove", lambda c, n: c.y * s > 0.27 and c.z < 0.955, lea, push=0.002, thick=0.004, relax=2)
+            lighten(bpy.data.objects[[o.name for o in _COLL.objects if o.name.startswith("glove")][-1]], 0.4)
+            m = Vector(HERO_JOINTS["fist"])
+            bind(ellipsoid(m.x + 0.012, s * (m.y - 0.022), m.z + 0.012, 0.034, 0.022, 0.026, lea), arm, hand)   # no hole in the fist
+            c = 0.014 * big + (big - 1) * 0.04
+            line = arm_line(s, "elbow", "wrist")
+            wrap(body, arm, "bracer", line, (fore,), main, clear=lambda t, a: c + 0.012 * max(0.0, 1 - 2.2 * (t - 0.12)),
+                 thick=0.007, res=(12, 22), rmax=0.11, blur=8, rigid=fore, rim=trim, rim_r=0.0055,
+                 slant=lambda a: (0.14 + 0.1 * math.sin(a) * s * -1, -0.1),
+                 shape=(lambda t, a: 0.006 * math.exp(-((a - s * math.pi / 2 + math.pi) % math.tau - math.pi) ** 2 / 0.02))
+                 if plate_on else None)
+            for t in (0.42, 0.72):
+                q = along(line[0], line[1], t)
+                q2 = along(line[0], line[1], t + 0.055)
+                wrap(body, arm, "strap", [q, q2], (fore,), lea if plate_on else trim, clear=c + 0.006, thick=0.006, res=(1, 20),
+                     rmax=0.11, blur=8, rigid=fore)
+            wrap(body, arm, "cuff", [along(line[0], line[1], 0.86), along(line[0], line[1], 1.06)], (fore, hand), lea,
+                 clear=c * 0.8, thick=0.006, res=(3, 20), rmax=0.07, blur=10, rigid=hand, rim=trim, rim_r=0.0045)
+            w, f = Vector(HERO_JOINTS["wrist"]), Vector(HERO_JOINTS["fist"])
+            w.y, f.y = w.y * s, f.y * s
+            out = Vector((0.1, s, 0)).normalized()
+            if plate_on:                                # back of the hand in three lames
+                for k in range(3):
+                    q = surface(body, (hand,), w.lerp(f, 0.28 + 0.3 * k), out, 0.006, rmax=0.07)
+                    wd = 0.038 * big
+                    bind(plate([(-wd, -0.021), (wd, -0.021), (wd * 0.9, 0.02), (-wd * 0.9, 0.02)], q, out + Vector((0, 0, 0.12)),
+                               main, thick=0.007, bulge=0.005), arm, hand)
+                    rivets(arm, [q + out * 0.013 + Vector((x, 0, 0)) for x in (-wd * 0.7, wd * 0.7)], trim, hand, 0.0042)
             if claws:
-                on_bone(arm, "hand." + side, lambda: [
-                    cone_at((0.11, s * 0.332 + k * 0.022, 0.84), 0.012, 0.09, claws, axis=(0.7, 0, -0.7), n=6)
-                    for k in (-1, 0, 1)])
+                key = stuff(claws, "metal")
+                for k in range(4):
+                    q = f + Vector((0.035 - 0.024 * k, s * 0.03, -0.0))
+                    o = strand([tuple(q), tuple(q + Vector((0.012, s * 0.03, -0.03))), tuple(q + Vector((0.02, s * 0.034, -0.06))),
+                                tuple(q + Vector((0.03, s * 0.02, -0.085)))],
+                               0.0095, key, seg=7, n=6)
+                    bind(o, arm, hand)
         sides(make)
     return build
 
 
 # ---------------------------------------------------------------- legs
-def leggings(p, plates=False, knees=True, tassets=False):
+def knee_cop(body, arm, s, side, key, trim, big=1.0):
+    k = Vector(HERO_JOINTS["knee"])
+    k.y *= s
+    bones = ("thigh." + side, "shin." + side)
+    wrap(body, arm, "cop", [k + Vector((-0.005, 0, 0.075 * big)), k + Vector((0.0, 0, -0.07 * big))], bones, key,
+         span=(-1.35, 1.35), rmax=0.13, blur=10, rigid="shin." + side, res=(10, 16), rim=trim, rim_r=0.005,
+         clear=lambda t, a: 0.016 + 0.026 * big * math.sin(math.pi * min(1, max(0, t))) * math.cos(a * 0.75), thick=0.007)
+    q = surface(body, bones, k, (0.1, s, 0), 0.026, rmax=0.13)           # the fan outside the knee
+    bind(plate([(math.cos(a) * 0.042 * big, math.sin(a) * 0.042 * big) for a in (math.tau * i / 12 for i in range(12))], q,
+               (0.15, s, 0), key, thick=0.007, bulge=0.012), arm, "shin." + side)
+    rivets(arm, [q + Vector((0.02 * 0.15, s * 0.02, 0))], trim, "shin." + side, 0.008)
+
+
+def leggings(p, plates=False, knees=True, tassets=False, pads=None):
     main, dark, trim = p
 
     def build(arm, body):
-        shell(body, arm, "g_legs", lambda c, n: 0.3 < c.z < 0.76, main if not plates else dark,
-              push=0.02, thick=0.014)
-
         def make(s, side):
+            th, sh = "thigh." + side, "shin." + side
+            if pads is not False:
+                wrap(body, arm, "g_leg", leg_line(s), (th, sh), main if not plates else dark, clear=0.017, thick=0.006,
+                     res=(20, 20), rmax=0.15, slant=lambda a: (0.06, -0.3),
+                     shape=lambda t, a: 0.0035 * math.sin(t * 34 + 2 * math.sin(a + 1)))
             if knees:
-                on_bone(arm, "shin." + side, lambda: ellipsoid(0.08, s * 0.14, 0.5, 0.058, 0.06, 0.052,
-                                                               main if plates else trim))
+                knee_cop(body, arm, s, side, main if plates else trim, trim if plates else dark)
+            kn, an = (Vector((v[0], v[1] * s, v[2])) for v in (HERO_JOINTS["knee"], HERO_JOINTS["ankle"]))
             if plates:
-                on_bone(arm, "shin." + side, lambda: limb((0.08, s * 0.145, 0.44), (0.06, s * 0.155, 0.22),
-                                                          0.05, 0.043, main))
-            if tassets or plates:
-                on_bone(arm, "thigh." + side, lambda: ellipsoid(0.1, s * 0.12, 0.8, 0.03, 0.09, 0.11, main))
+                wrap(body, arm, "greave", [kn.lerp(an, 0.14), kn.lerp(an, 0.84)], (sh,), main, span=(-1.75, 1.75), rigid=sh,
+                     clear=lambda t, a: 0.036 - 0.006 * t, thick=0.007, res=(12, 20), rmax=0.12, blur=8, rim=trim,
+                     shape=lambda t, a: 0.009 * math.exp(-a * a / 0.03))
+                for t in (0.35, 0.65):
+                    wrap(body, arm, "strap", [kn.lerp(an, t), kn.lerp(an, t + 0.045)], (sh,), dark, clear=0.034, thick=0.006,
+                         res=(1, 20), rmax=0.12, blur=8, rigid=sh, span=(1.6, math.tau - 1.6))
+            if tassets or (plates and pads is not False):
+                hp = Vector(HERO_JOINTS["hip"])
+                hp.y *= s
+                for i in range(2):
+                    wrap(body, arm, "tasset", [hp.lerp(kn, 0.18 + 0.2 * i), hp.lerp(kn, 0.44 + 0.2 * i)], (th,), main, rigid=th,
+                         span=(s * 0.35 - 1.1, s * 0.35 + 1.1), clear=0.031 - 0.006 * i, thick=0.007, res=(5, 14), rmax=0.16, blur=10,
+                         rim=trim if i or not plates else None, rim_r=0.005)
         sides(make)
     return build
 
 
 def boots(p, plates=False, fur=False, cuff=True):
     main, dark, trim = p
+    upper = dark if plates else main
 
     def build(arm, body):
-        shell(body, arm, "g_boots", lambda c, n: c.z < 0.34, main, push=0.022, thick=0.016)
+        sole = stuff("#2a1f16", "leather")
 
         def make(s, side):
+            sh, ft = "shin." + side, "foot." + side
+            kn, an = (Vector((v[0], v[1] * s, v[2])) for v in (HERO_JOINTS["knee"], HERO_JOINTS["ankle"]))
+            shoe(body, arm, side, upper, sole, out=0.016)
+            wrap(body, arm, "g_boot", [kn.lerp(an, 0.38), kn.lerp(an, 1.02)], (sh,), upper, clear=lambda t, a: 0.024 - 0.007 * t,
+                 thick=0.007, res=(8, 20), rmax=0.12, blur=8, rim=trim)
             if cuff:
-                on_bone(arm, "shin." + side, lambda: ring((-0.018, s * 0.159, 0.33), 0.066, 0.016,
-                                                          trim if not fur else main, axis="z"))
+                wrap(body, arm, "g_cuff", [kn.lerp(an, 0.36), kn.lerp(an, 0.52)], (sh,), dark if not plates else upper,
+                     clear=lambda t, a: 0.034 - 0.008 * t, thick=0.007, res=(3, 20), rmax=0.12, blur=8, rim=trim, rim_r=0.005)
+            for t in (0.66, 0.84):
+                wrap(body, arm, "strap", [kn.lerp(an, t), kn.lerp(an, t + 0.045)], (sh,), dark if not plates else trim, clear=0.025,
+                     thick=0.006, res=(1, 20), rmax=0.12, blur=8)
+                q = surface(body, (sh,), kn.lerp(an, t + 0.022), (0.5, s, 0), 0.033, rmax=0.12)
+                bind(plate([(-0.011, -0.012), (0.011, -0.012), (0.011, 0.012), (-0.011, 0.012)], q, (0.5, s, 0), trim, 0.005), arm, sh)
             if fur:
-                on_bone(arm, "shin." + side, lambda: [
-                    ellipsoid(-0.018 + 0.06 * math.cos(a), s * 0.159 + 0.06 * math.sin(a), 0.34,
-                              0.04, 0.04, 0.045, trim if i % 2 else main)
-                    for i, a in enumerate(math.tau * k / 8 for k in range(8))])
+                for i in range(16):
+                    a = math.tau * i / 16
+                    c, d = kn.lerp(an, 0.4), Vector((math.cos(a), math.sin(a), 0))
+                    q = surface(body, (sh,), c, d, 0.036, rmax=0.12)
+                    o = strand([tuple(q + Vector((0, 0, 0.03))), tuple(q + d * 0.018 + Vector((0, 0, 0.01))), tuple(q + d * 0.02 - Vector((0, 0, 0.03))),
+                                tuple(q + d * 0.016 - Vector((0, 0, 0.07)))], 0.022, (trim, main)[i % 2], flat=0.5, seg=6, n=6)
+                    bind(o, arm, sh)
             if plates:
-                on_bone(arm, "foot." + side, lambda: ellipsoid(0.1, s * 0.172, 0.06, 0.08, 0.05, 0.035, trim))
-                on_bone(arm, "shin." + side, lambda: limb((0.05, s * 0.155, 0.31), (0.06, s * 0.165, 0.12),
-                                                          0.045, 0.04, trim))
+                shoe(body, arm, side, main, None, out=0.022, front=0.1, top=0.1)
+                wrap(body, arm, "g_shin", [kn.lerp(an, 0.42), kn.lerp(an, 0.92)], (sh,), main, span=(-1.1, 1.1), rigid=sh, rmax=0.12,
+                     clear=0.033, thick=0.007, res=(8, 14), blur=8, rim=trim, rim_r=0.005,
+                     shape=lambda t, a: 0.008 * math.exp(-a * a / 0.03))
         sides(make)
     return build
 
@@ -455,6 +772,12 @@ P = PAL
 GEAR = {
     "hero_hammer": hammer,
     "hero_crossbow": crossbow,
+    # what the smith wears where no item is equipped (Hero.MODEL_DEFAULT_GEAR)
+    "hero_helm": open_helm(P["smith"], crest=True, cheeks=True, nasal=False),
+    "hero_cuirass": smith_cuirass,
+    "hero_gauntlets": gauntlets(P["smith"]),
+    "hero_greaves": leggings(P["smith"], plates=True, pads=False),
+    "hero_boots": boots((HERO_LEATHER_DK, HERO_LEATHER, HERO_LEATHER), cuff=False),
     # helmets
     "iron_helm": open_helm(P["iron"]),
     "reinforced_helm": open_helm(P["reinforced"], crest=True, cheeks=True),
@@ -465,7 +788,7 @@ GEAR = {
     "goblin_fang_circlet": crown(P["goblin"], fangs=True),
     "riftrunner_hood": hood(P["rift"]),
     # chest
-    "leather_jerkin": coat(P["leather"], length=0.8, collar=False),
+    "leather_jerkin": coat(P["leather"], length=0.8, collar_on=False),
     "riftrunner_coat": coat(P["rift"], length=0.6),
     "reinforced_plate": cuirass(P["reinforced"]),
     "steelwrought_cuirass": cuirass(P["steel"], big=1.08),
@@ -474,11 +797,11 @@ GEAR = {
     "ascendant_cuirass": cuirass(P["ascendant"], big=1.12),
     "troll_hide_mantle": mantle(P["troll"]),
     # gloves
-    "leather_gloves": gauntlets(P["leather"], big=0.92, plate=False),
+    "leather_gloves": gauntlets(P["leather"], big=0.92, plate_on=False),
     "reinforced_gauntlets": gauntlets(P["reinforced"]),
     "steelwrought_gauntlets": gauntlets(P["steel"], big=1.05),
     "brute_gauntlets": gauntlets(P["brute"], big=1.2),
-    "goblin_claw_gauntlets": gauntlets(P["goblin"], claws="#9aa0a4", plate=False),
+    "goblin_claw_gauntlets": gauntlets(P["goblin"], claws="#9aa0a4", plate_on=False),
     "lurker_claw_gauntlets": gauntlets(P["lurker"], claws="#6ab0b8"),
     "ascendant_grips": gauntlets(P["ascendant"], big=1.05),
     # legs
@@ -550,7 +873,7 @@ def make_gear(gid, art=True):
     bpy.context.view_layer.update()
     GEAR[gid](arm, bpy.data.objects["body"])
     parts = [o for o in _gear_parts() if o.type == "MESH"]
-    bake_lit(gid, parts)
+    bake_lit(gid, parts, detail=True)
     for o in parts:
         if o.data.users > 1:
             o.data = o.data.copy()

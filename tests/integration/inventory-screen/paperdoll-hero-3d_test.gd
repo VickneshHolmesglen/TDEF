@@ -32,13 +32,13 @@ func test_paperdoll_shows_the_3d_hero_instead_of_the_2d_portrait() -> void:
 
 
 func test_unarmed_hero_carries_the_default_hammer() -> void:
-	assert_array(_view().model.get_attachments()).contains_exactly([Hero.MODEL_DEFAULT_WEAPON])
+	assert_array(_view().model.get_attachments()).contains_exactly_in_any_order(_outfit())
 
 
 func test_equipping_redresses_the_3d_hero() -> void:
 	GInventory.equip_item("helmet", GGameDataRegistry.get_item_definition(&"iron_helm"))
 	GInventory.equip_item("main_hand", GGameDataRegistry.get_item_definition(&"iron_sword"))
-	assert_array(_view().model.get_attachments()).contains_exactly_in_any_order([&"iron_helm", &"iron_sword"])
+	assert_array(_view().model.get_attachments()).contains_exactly_in_any_order(_outfit([&"iron_helm", &"iron_sword"], ["helmet", "main_hand"]))
 
 
 func test_camera_frames_the_whole_figure() -> void:
@@ -89,3 +89,12 @@ func test_turntable_resumes_after_the_player_lets_go() -> void:
 	# Assert
 	assert_bool(view.is_spin_held()).is_false()
 	assert_float(absf(angle_difference(held, view.turntable.rotation.y))).is_greater(0.0)
+
+
+## The smith's own outfit without the pieces of `slots`, plus `worn`.
+func _outfit(worn: Array[StringName] = [], slots: Array[String] = []) -> Array[StringName]:
+	var ids: Array[StringName] = worn.duplicate()
+	for slot: String in Hero.MODEL_DEFAULT_GEAR:
+		if not slots.has(slot):
+			ids.append(Hero.MODEL_DEFAULT_GEAR[slot])
+	return ids

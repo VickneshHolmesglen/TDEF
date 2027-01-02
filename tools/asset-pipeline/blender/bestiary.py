@@ -55,7 +55,9 @@ def make_monster(mid, art=True):
     """Build, paint, render the sprite frames, export the glb and copy it to
     the game's model folder. Returns the glb path."""
     spec = SPECS[mid]
-    build_rigged(mid)
+    _, body = build_rigged(mid)
+    if spec.get("trim"):
+        spec["trim"](body)
     if "paint" in spec:
         paint_rigged(mid)
         if spec.get("post_paint"):
@@ -65,7 +67,7 @@ def make_monster(mid, art=True):
         parts = [o for o in coll.objects if o.type == "MESH"
                  and not o.data.materials[0].name.endswith("_paint")
                  and not spec.get("lit_skip", lambda o: False)(o)]
-        bake_lit(mid, parts)
+        bake_lit(mid, parts, size=spec.get("lit_size", 1024), detail=spec.get("lit_detail", False))
     render_rigged(mid)
     path = export_rigged(mid)
     if art:

@@ -715,7 +715,9 @@ def build_rigged(mid):
     for a in list(bpy.data.armatures):
         if a.users == 0:
             bpy.data.armatures.remove(a)
-    if "parts" in spec:
+    if "body" in spec:      # brings its own mesh and skin weights (hero_kit.py)
+        body = spec["body"](spec)
+    elif "parts" in spec:
         body = union_body(spec["parts"], spec["skin"], voxel=spec.get("voxel", 0.009))
     else:
         body = skin_body(spec["nodes"], spec["edges"], spec["skin"], spec["root"])
@@ -727,7 +729,11 @@ def build_rigged(mid):
     body.select_set(True)
     arm.select_set(True)
     bpy.context.view_layer.objects.active = arm
-    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    if "body" in spec:
+        body.parent = arm
+        body.modifiers.new("rig", "ARMATURE").object = arm
+    else:
+        bpy.ops.object.parent_set(type="ARMATURE_AUTO")
     spec["dress"](body, arm)
     spec["props"](arm)
     return arm, body

@@ -325,10 +325,84 @@ def _source_colour(m):
     return tuple(rgb), any(n.type == "EMISSION" for n in nodes)
 
 
-def bake_lit(mid, parts=None, collection="Rigged", size=1024, sun=(48, -10, -40)):
+# kind: (broad tone, its scale, fine tone, its scale, cavity, edge, edge colour)
+DETAIL = {
+    "metal":   (0.14, 7.0, 0.16, 85.0, 0.62, 0.75, (0.82, 0.8, 0.72)),
+    "leather": (0.2, 9.0, 0.14, 130.0, 0.7, 0.5, (0.5, 0.33, 0.17)),
+    "cloth":   (0.12, 8.0, 0.1, 220.0, 0.6, 0.18, (0.6, 0.55, 0.45)),
+    "skin":    (0.07, 14.0, 0.05, 160.0, 0.45, 0.0, (1, 1, 1)),
+    "hair":    (0.1, 20.0, 0.35, 150.0, 0.5, 0.1, (0.5, 0.35, 0.2)),
+}
+
+
+def _detailed(nt, rgb, kind):
+    """Colour output of `rgb` painted as `kind`: uneven tone, hammer marks or
+    grain, dirt in the corners and wear on the edges."""
+    broad, bs, fine, fs, cavity, edge, worn = DETAIL[kind]
+    new = nt.nodes.new
+    geo = new("ShaderNodeNewGeometry")
+    val = None
+    for amount, scale in ((broad, bs), (fine, fs)):
+        if scale == fs and kind == "metal":       # dimples of the hammer
+            tex = new("ShaderNodeTexVoronoi")
+            tex.inputs["Scale"].default_value = scale
+            out = tex.outputs["Distance"]
+        else:
+            tex = new("ShaderNodeTexNoise")
+            tex.inputs["Scale"].default_value = scale
+            tex.inputs["Detail"].default_value = 4.0
+            out = tex.outputs[0]
+        if scale == fs and kind == "hair":        # strands run down
+            mp = new("ShaderNodeMapping")
+            mp.inputs["Scale"].default_value = (1, 1, 0.12)
+            nt.links.new(geo.outputs["Position"], mp.inputs[0])
+            nt.links.new(mp.outputs[0], tex.inputs["Vector"])
+        else:
+            nt.links.new(geo.outputs["Position"], tex.inputs["Vector"])
+        mr = new("ShaderNodeMapRange")
+        mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = (0.0, 0.7) if out.name == "Distance" else (0.3, 0.7)
+        mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = 1 - amount, 1 + amount
+        nt.links.new(out, mr.inputs[0])
+        val = mr.outputs[0] if val is None else _math(nt, "MULTIPLY", val, mr.outputs[0])
+    ao = new("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = 0.035
+    dirt = new("ShaderNodeMapRange")
+    dirt.inputs["From Min"].default_value, dirt.inputs["From Max"].default_value = 0.25, 0.9
+    dirt.inputs["To Min"].default_value = 1 - cavity
+    nt.links.new(ao.outputs["AO"], dirt.inputs[0])
+    val = _math(nt, "MULTIPLY", val, dirt.outputs[0])
+    tone = new("ShaderNodeVectorMath")
+    tone.operation = "SCALE"
+    tone.inputs[0].default_value = rgb
+    nt.links.new(val, tone.inputs["Scale"])
+    if edge <= 0.0:
+        return tone.outputs[0]
+    bev = new("ShaderNodeBevel")
+    bev.samples = 6
+    bev.inputs["Radius"].default_value = 0.006
+    dot = new("ShaderNodeVectorMath")
+    dot.operation = "DOT_PRODUCT"
+    nt.links.new(bev.outputs[0], dot.inputs[0])
+    nt.links.new(geo.outputs["Normal"], dot.inputs[1])
+    wear = new("ShaderNodeMapRange")
+    wear.inputs["From Min"].default_value, wear.inputs["From Max"].default_value = 0.985, 0.85
+    wear.inputs["To Max"].default_value = edge
+    nt.links.new(dot.outputs["Value"], wear.inputs[0])
+    lit = _math(nt, "MULTIPLY", wear.outputs[0], dirt.outputs[0])
+    mix = new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    nt.links.new(lit, mix.inputs[0])
+    nt.links.new(tone.outputs[0], mix.inputs[6])
+    mix.inputs[7].default_value = (*worn, 1)
+    return mix.outputs[2]
+
+
+def bake_lit(mid, parts=None, collection="Rigged", size=1024, sun=(48, -10, -40), detail=False):
     """Bakes painted light over the parts' flat colours into one texture and
     gives them the unlit paint material. parts: default every mesh in the
-    collection. Returns the image."""
+    collection. detail: paint wear and grain by each material's "kind" (see
+    stuff() in hero_kit.py). Returns the image."""
     coll = bpy.data.collections[collection]
     arm = next(o for o in coll.objects if o.type == "ARMATURE")
     for pb in arm.pose.bones:
@@ -382,6 +456,8 @@ def bake_lit(mid, parts=None, collection="Rigged", size=1024, sun=(48, -10, -40)
         out = nt.nodes.new("ShaderNodeOutputMaterial")
         dif = nt.nodes.new("ShaderNodeBsdfDiffuse")
         dif.inputs["Color"].default_value = (*rgb, 1)
+        if detail and m.get("kind") in DETAIL:
+            nt.links.new(_detailed(nt, rgb, m["kind"]), dif.inputs["Color"])
         em = nt.nodes.new("ShaderNodeEmission")
         em.inputs["Color"].default_value = (*rgb, 1) if glow else (0, 0, 0, 1)
         add = nt.nodes.new("ShaderNodeAddShader")

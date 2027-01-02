@@ -1,13 +1,11 @@
-"""The hero (the Warden-Smith) as a rigged 3D model, like the monsters.
+"""The hero (the Warden-Smith) as a rigged 3D model on a real human body.
 
-Designed from design/art/characters/hero-visual-profile.md and the old 2D
-sprite (assets/art/characters/hero_warden_smith.png): a lean, wide-planted
-craftsperson-sentinel. Close-wrap hood that finishes in a rounded dome
-with a low plate crest-fin (the profile's apex rule), hardened leather
-jerkin (HSL 30/35/28), hammered plate at the impact zones (left pauldron,
-forearm bracers, shin guards; Fieldstone Grey #7E8590), amber cord grips,
-a tool satchel on the belt; the war hammer is gear_model.py's default
-main-hand piece, so an equipped weapon replaces it.
+Designed from design/art/characters/hero-visual-profile.md and the 2D sprite
+(assets/art/characters/hero_warden_smith.png). The body comes from MakeHuman
+(MPFB extension, see hero_kit.py), posed onto the joints below. This model is
+the smith undressed for work: linen tunic, trousers, soft boots, belt. The
+helm, leather cuirass, bracers, greaves and war hammer are gear_model.py's
+default pieces (hero_helm, hero_cuirass...), so equipped items replace them.
 No cape or loose cloth (idle rule). Painted with bake_lit like the
 bestiary. Exported as assets/art/units3d/hero_warden.glb.
 
@@ -17,104 +15,237 @@ bestiary. Exported as assets/art/units3d/hero_warden.glb.
 Conventions as in rigged_monster.py: metres, faces +X, Y is the left, Z up.
 """
 exec(open(r"G:/TDef/tools/asset-pipeline/blender/bestiary.py").read())
+import bmesh
+exec(open(r"G:/TDef/tools/asset-pipeline/blender/hero_kit.py").read())
 
-HERO_SKIN = "#c99a72"        # weathered; lightest lit value nears Parchment Cream
-HERO_LEATHER = "#614a2e"     # hardened leather, HSL 30 35 28
-HERO_LEATHER_DK = "#46341f"  # hood, boots
-HERO_CLOTH = "#4a4038"       # trousers
-HERO_PLATE = "#7e8590"       # Fieldstone Grey
-HERO_PLATE_DK = "#5a5f68"
-HERO_CORD = "#8a6c3a"        # desaturated Sanctum Amber, HSL 38 40 38
-HERO_BEARD = "#4a3424"
-HERO_IRON = "#55575c"
+HERO_SKIN = stuff("#c99a72", "skin")          # weathered; lightest lit value nears Parchment Cream
+HERO_LEATHER = stuff("#553a22", "leather")    # hardened leather, HSL 30 35 28
+HERO_LEATHER_DK = stuff("#35261a", "leather")  # straps, boots, gloves
+HERO_LINEN = stuff("#7a6b55", "cloth")        # tunic
+HERO_CLOTH = stuff("#4b443e", "cloth")        # trousers
+HERO_PLATE = stuff("#74726d", "metal")        # Fieldstone Grey
+HERO_PLATE_DK = stuff("#4d4c4a", "metal")
+HERO_CORD = stuff("#8a6c3a", "cloth")         # desaturated Sanctum Amber, HSL 38 40 38
+HERO_BRASS = stuff("#80602f", "metal")
+HERO_HAIR = stuff("#3a281b", "hair")
+HERO_IRON = stuff("#504f4c", "metal")
 
-# 1.76 m to the crown. Lean torso, square shoulders, feet wide-planted.
-HERO_PARTS = [
-    ("ell", (0.0, 0, 0.97), (0.12, 0.165, 0.12)),        # pelvis
-    ("ell", (0.01, 0, 1.12), (0.115, 0.155, 0.12)),      # waist
-    ("ell", (0.02, 0, 1.29), (0.135, 0.195, 0.14)),      # chest
-    ("ell", (0.0, 0, 1.41), (0.105, 0.215, 0.065)),      # shoulder yoke
-    ("cap", (0.0, 0, 1.42), (0.02, 0, 1.56), 0.058, 0.052),  # neck
-    ("ell", (0.03, 0, 1.635), (0.1, 0.083, 0.115)),      # head
-    ("ell", (0.07, 0, 1.565), (0.07, 0.068, 0.05)),      # jaw
-    ("cap", (0.11, 0, 1.645), (0.135, 0, 1.605), 0.019, 0.012),  # nose
-    ("ell", (0.105, 0, 1.675), (0.03, 0.07, 0.02)),      # brow
-    # arms
-    ("ell", (0.0, 0.21, 1.41), (0.072, 0.07, 0.07)),
-    ("cap", (0.0, 0.21, 1.41), (-0.02, 0.29, 1.15), 0.058, 0.048),
-    ("cap", (-0.02, 0.29, 1.15), (0.04, 0.32, 0.93), 0.05, 0.04),
-    ("ell", (0.07, 0.33, 0.87), (0.05, 0.04, 0.055)),
-    # legs, wide-planted
-    ("cap", (0.0, 0.1, 0.92), (0.03, 0.14, 0.5), 0.09, 0.062),
-    ("cap", (0.03, 0.14, 0.5), (-0.02, 0.16, 0.09), 0.06, 0.045),
-    ("cap", (-0.05, 0.165, 0.045), (0.17, 0.175, 0.035), 0.052, 0.042),
-]
-HERO_BONES = biped_bones((0.0, 0, 0.97), ((0.01, 0, 1.12), (0.02, 0, 1.29), (0.0, 0, 1.42)),
-                         ((0.01, 0, 1.5), (0.06, 0, 1.76)),
-                         (0.0, 0.21, 1.41), (-0.02, 0.29, 1.15), (0.04, 0.32, 0.93), (0.08, 0.335, 0.83),
-                         (0.0, 0.1, 0.92), (0.03, 0.14, 0.5), (-0.02, 0.16, 0.09), (0.17, 0.175, 0.03))
+# Left side; the body is posed onto these, gear_model.py builds around them.
+HERO_JOINTS = dict(shoulder=(0.01, 0.205, 1.43), elbow=(-0.02, 0.285, 1.18), wrist=(0.045, 0.325, 0.935),
+                   fist=(0.075, 0.335, 0.83), hip=(0.0, 0.11, 0.95), knee=(0.035, 0.145, 0.52),
+                   ankle=(-0.01, 0.165, 0.085), toe=(0.17, 0.185, 0.03))
+HERO_BONES = biped_bones((0.0, 0, 0.97), ((0.01, 0, 1.12), (0.0, 0, 1.29), (0.0, 0, 1.42)),
+                         ((0.0, 0, 1.53), (0.03, 0, 1.79)),
+                         *(HERO_JOINTS[k] for k in ("shoulder", "elbow", "wrist", "fist",
+                                                    "hip", "knee", "ankle", "toe")))
+# A working man in his forties, strong rather than huge.
+HERO_MACRO = dict(gender=1.0, age=0.64, muscle=0.8, weight=0.52, proportions=0.85, height=0.55,
+                  race=dict(asian=0.1, caucasian=0.75, african=0.15))
+HERO_TARGETS = {"chin-width-incr": 0.5, "chin-prominent-incr": 0.4, "head-square": 0.35,
+                "torso-vshape-incr": 0.35, "l-hand-scale-incr": 0.5, "r-hand-scale-incr": 0.5}
+HAFT = (0.8, 0.0, -0.6)   # the way a held weapon points, through the right fist
+
+ARM = ("upper_arm.", "forearm.")
+LEG = ("thigh.", "shin.")
+TRUNK = ("hips", "spine", "chest")
+
+
+def arm_line(s, first="shoulder", last="wrist"):
+    """Axis points of an arm (s = 1 left, -1 right) between two joints."""
+    names = ("shoulder", "elbow", "wrist")
+    return [(x, y * s, z) for x, y, z in (HERO_JOINTS[n] for n in names[names.index(first):names.index(last) + 1])]
+
+
+def leg_line(s, first="hip", last="ankle"):
+    names = ("hip", "knee", "ankle")
+    return [(x, y * s, z) for x, y, z in (HERO_JOINTS[n] for n in names[names.index(first):names.index(last) + 1])]
+
+
+def along(p, q, t):
+    return tuple(Vector(p).lerp(Vector(q), t))
+
+
+def side_bones(names, side):
+    return tuple(n + side for n in names)
+
+
+def yoke(body, arm, key, push, thick=0.006, low=1.33, reach=0.3, middle=1.4):
+    """The shoulders of a garment, from the neck to the upper arms, cut from
+    the skin so the shoulder joint stays covered when the arm swings."""
+    return shell(body, arm, "yoke", lambda c, n: low < c.z < 1.52 and abs(c.y) < reach
+                 and (c.z < 1.43 or math.hypot(c.x + 0.01, c.y) > 0.085) and not (c.z < middle and abs(c.y) < 0.12),
+                 key, push=push, thick=thick)
+
+
+def shoe(body, arm, side, key, sole, out=0.008, top=0.13, front=None):
+    """A boot foot: the foot's own shape without the toes, on a flat sole.
+    front: keep only what lies ahead of that x (toe caps, no sole)."""
+    s = 1 if side == "L" else -1
+    _, co, faces, _ = _region(body, ("foot." + side, "shin." + side))
+    pts = [co[i] for i in {i for f in faces for i in f} if co[i].z < top
+           and (front is None or co[i].x > front)]
+    mid = sum((Vector(p) for p in pts), Vector()) / len(pts)
+    bm = bmesh.new()
+    for p in pts:
+        d = Vector((p.x - mid.x, p.y - mid.y, 0))
+        bm.verts.new(p + d.normalized() * out + Vector((0, 0, out if p.z > 0.03 else 0)))
+    hull = bmesh.ops.convex_hull(bm, input=bm.verts)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    me = bpy.data.meshes.new("shoe")
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("shoe", me)
+    _COLL.objects.link(o)
+    me.materials.append(mat(key))
+    rm = o.modifiers.new("v", "REMESH")
+    rm.mode, rm.voxel_size, rm.use_smooth_shade = "VOXEL", 0.011, True
+    sm = o.modifiers.new("s", "SMOOTH")
+    sm.factor, sm.iterations = 0.5, 4
+    with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
+        bpy.ops.object.modifier_apply(modifier="v")
+        bpy.ops.object.modifier_apply(modifier="s")
+    bind(o, arm, "foot." + side)
+    if sole is None:
+        return o
+    # sole: the outline pressed flat
+    low = [(v.co.x, v.co.y) for v in o.data.vertices if v.co.z < 0.06]
+    c = (sum(x for x, _ in low) / len(low), sum(y for _, y in low) / len(low))
+    rim = []
+    for k in range(26):
+        a = math.tau * k / 26
+        d = (math.cos(a), math.sin(a))
+        r = max((x - c[0]) * d[0] + (y - c[1]) * d[1] for x, y in low
+                if abs((x - c[0]) * d[1] - (y - c[1]) * d[0]) < 0.02)
+        rim.append((c[0] + d[0] * (r + 0.006), c[1] + d[1] * (r + 0.006)))
+    n = len(rim)
+    so = _attach(_obj("sole", [(x, y, 0.0) for x, y in rim] + [(x, y, 0.022) for x, y in rim],
+                      [tuple(range(n))[::-1], tuple(range(n, 2 * n))]
+                      + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], sole))
+    bind(so, arm, "foot." + side)
+    return o
+
+
+def hero_body(spec):
+    return human_body(HERO_MACRO, HERO_TARGETS, HERO_JOINTS, HERO_SKIN, grip=HAFT)
 
 
 def hero_dress(body, arm):
-    paint_faces(body, lambda c, n: c.z < 0.93, HERO_CLOTH)                       # trousers
-    paint_faces(body, lambda c, n: c.z < 0.3, HERO_LEATHER_DK)                   # boots
-    paint_faces(body, lambda c, n: 0.95 < c.z < 1.17 and abs(c.y) > 0.25, HERO_LEATHER_DK)  # gloves
-    # hardened leather jerkin over the torso, skirt to mid-thigh
-    shell(body, arm, "jerkin", lambda c, n: 0.72 < c.z < 1.47 and abs(c.y) < 0.235
-          and not (c.z < 0.93 and abs(c.y) < 0.03), HERO_LEATHER, push=0.014, thick=0.022)
-    shell(body, arm, "sleeves", lambda c, n: 1.13 < c.z < 1.46 and abs(c.y) >= 0.2, HERO_LEATHER,
-          push=0.01, thick=0.015)
-    shell(body, arm, "belt", lambda c, n: 0.95 < c.z < 1.02 and abs(c.y) < 0.235, "#3a2a1c",
-          push=0.03, thick=0.02)
+    # the face: eyes, brows, hair, a short beard
+    eyes, scalp, lips, ears = (marked(body, "_" + n) for n in ("eyes", "scalp", "lips", "ears"))
+    me = body.data
+    for key in (stuff("#e9e0cf", "skin"), "#3a2817", stuff("#b07f62", "skin"), HERO_CLOTH):
+        me.materials.append(mat(key))
+    eye_c = {s: np.mean([me.vertices[i].co for i in eyes if me.vertices[i].co.y * s > 0], 0) for s in (1, -1)}
+    lip_c = np.mean([me.vertices[i].co for i in lips], 0)
+    for p in me.polygons:
+        if all(i in eyes for i in p.vertices):
+            c = eye_c[1 if p.center.y > 0 else -1]
+            d = math.hypot(p.center.y - c[1], p.center.z - c[2])
+            p.material_index = 2 if d < 0.0092 and p.center.x > c[0] else 1
+        elif all(i in lips for i in p.vertices):
+            p.material_index = 3
+        elif p.center.z < 1.0 and abs(p.center.y) < 0.27:
+            p.material_index = 4
+    hair = {tuple(round(x, 5) for x in p.center) for p in me.polygons if all(i in scalp for i in p.vertices)}
+    shell(body, arm, "hair", lambda c, n: tuple(round(x, 5) for x in c) in hair, HERO_HAIR, push=0.004, thick=0.006)
+    ear_x = np.mean([me.vertices[i].co.x for i in ears])
+    chin = min(me.vertices[i].co.z for i in range(len(me.vertices))
+               if me.vertices[i].co.x > lip_c[0] - 0.03 and me.vertices[i].co.z > 1.5)
+
+    def beard(i, co):
+        if i in lips or i in eyes or i in ears or co.z < chin - 0.012 or co.x < ear_x + 0.006:
+            return False
+        cheek = lip_c[2] - 0.006 + 0.5 * max(0.0, abs(co.y) - 0.022)       # climbs to the sideburns
+        return co.z < cheek or (abs(co.y) < 0.034 and co.z < lip_c[2] + 0.017)
+    face = {tuple(round(x, 5) for x in p.center) for p in me.polygons
+            if all(beard(i, me.vertices[i].co) for i in p.vertices)}
+    shell(body, arm, "beard", lambda c, n: tuple(round(x, 5) for x in c) in face, HERO_HAIR, push=0.002, thick=0.007)
+    for s in (1, -1):
+        c = eye_c[s]
+        pts = [surface(body, ("head",), (c[0] - 0.06, c[1] + s * dy, c[2] + dz), (1, 0, 0), 0.001)
+               for dy, dz in ((-0.017, 0.016), (-0.004, 0.02), (0.01, 0.02), (0.022, 0.013))]
+        bind(cord(pts, 0.0045, HERO_HAIR, flat=0.7), arm, "head")
+    # clothes
+    wrap(body, arm, "tunic", [(0.0, 0, 0.93), (0.0, 0, 1.39)], TRUNK, HERO_LINEN, clear=0.007, thick=0.006,
+         res=(16, 40), rmax=0.26)
+    yoke(body, arm, HERO_LINEN, 0.007, thick=0.005, middle=1.36)
+    wrap(body, arm, "hem", [(0.0, 0, 0.95), (0.0, 0, 0.76)], ("hips", "thigh.L", "thigh.R"), HERO_LINEN,
+         clear=lambda t, a: 0.016 + 0.01 * t, thick=0.005, res=(7, 40), rmax=0.26, blur=14,
+         shape=lambda t, a: 0.006 * t * math.sin(a * 9))
+    for s in (1, -1):
+        side = "L" if s > 0 else "R"
+        wrap(body, arm, "sleeve", arm_line(s), side_bones(ARM, side), HERO_LINEN, res=(16, 18), rmax=0.11,
+             clear=lambda t, a: 0.006 + 0.007 * math.sin(math.pi * min(t, 1.0)), thick=0.005,
+             shape=lambda t, a: 0.0025 * math.sin(t * 46 + 2 * math.sin(a)))
+        wrap(body, arm, "trouser", leg_line(s), side_bones(LEG, side), HERO_CLOTH, res=(18, 20), rmax=0.15,
+             clear=0.01, thick=0.005, shape=lambda t, a: 0.003 * math.sin(t * 38 + 2 * math.sin(a + 1)))
+        boot = [along(HERO_JOINTS["knee"], HERO_JOINTS["ankle"], t) for t in (0.42, 1.0)]
+        wrap(body, arm, "boot", [(x, y * s, z) for x, y, z in boot], ("shin." + side,), HERO_LEATHER_DK, res=(8, 18),
+             rmax=0.12, clear=lambda t, a: 0.016 - 0.006 * t, thick=0.005, rim=HERO_LEATHER, rim_r=0.005)
+        shoe(body, arm, side, HERO_LEATHER_DK, stuff("#2a1f16", "leather"))
 
 
 def hero_props(arm):
     body = bpy.data.objects["body"]
-    # hood: a close wrap behind the face, rounded dome, low plate crest-fin
-    on_bone(arm, "head", lambda: (
-        ellipsoid(-0.012, 0, 1.668, 0.118, 0.105, 0.128, HERO_LEATHER_DK),
-        box(-0.005, 0, 1.75, 0.15, 0.026, 0.035, HERO_PLATE),
-        ellipsoid(-0.045, 0, 1.56, 0.1, 0.1, 0.085, HERO_LEATHER_DK)))
-    on_bone(arm, "chest", lambda: ellipsoid(-0.005, 0, 1.47, 0.135, 0.17, 0.065, HERO_LEATHER_DK))  # cowl
-    # face: eyes, beard
-    for s in (-1, 1):
-        p, _ = _ray_out(body, (0.6, s * 0.036, 1.645), (0.0, s * 0.036, 1.645))
-        on_bone(arm, "head", lambda p=p: ellipsoid(p.x, p.y, p.z, 0.008, 0.012, 0.008, "#2a1e16"))
-    on_bone(arm, "head", lambda: (ellipsoid(0.1, 0, 1.55, 0.05, 0.062, 0.045, HERO_BEARD),
-                                  ellipsoid(0.115, 0, 1.585, 0.03, 0.05, 0.012, HERO_BEARD)))
-    # left pauldron, hammered plate in two lames
-    on_bone(arm, "upper_arm.L", lambda: (
-        rot_obj(ellipsoid(0.0, 0.25, 1.45, 0.125, 0.11, 0.07, HERO_PLATE), rx=0.45),
-        rot_obj(ellipsoid(0.0, 0.3, 1.37, 0.105, 0.075, 0.05, HERO_PLATE_DK), rx=0.75)))
-    for s in (-1, 1):
-        side = "L" if s > 0 else "R"
-        on_bone(arm, "forearm." + side, lambda s=s: limb((-0.005, s * 0.3, 1.09), (0.03, s * 0.315, 0.97),
-                                                        0.054, 0.048, HERO_PLATE))
-        on_bone(arm, "shin." + side, lambda s=s: limb((0.065, s * 0.145, 0.43), (0.045, s * 0.155, 0.2),
-                                                     0.04, 0.034, HERO_PLATE))
-        on_bone(arm, "shin." + side, lambda s=s: ellipsoid(0.07, s * 0.14, 0.5, 0.05, 0.05, 0.045, HERO_PLATE_DK))
-    # tool satchel and a cord knot on the belt
-    on_bone(arm, "hips", lambda: (box(-0.03, 0.175, 0.86, 0.11, 0.06, 0.11, HERO_LEATHER_DK),
-                                  ellipsoid(0.125, 0.04, 0.985, 0.025, 0.02, 0.025, HERO_CORD)))
-    # chest strap from the right hip to the left shoulder
-    on_bone(arm, "chest", lambda: limb((0.135, -0.13, 1.02), (0.12, 0.15, 1.4), 0.012, 0.012, "#3a2a1c"))
-    # The war hammer is not part of the body: it is the default main-hand
-    # piece in gear_model.py (hero_hammer), so an equipped weapon replaces it.
+    belt(body, arm, 0.985, HERO_LEATHER_DK, HERO_BRASS)
+
+
+def belt(body, arm, z, key, metal, clear=0.022, wide=0.045):
+    """A strap round the waist at height z with a square buckle in front."""
+    wrap(body, arm, "belt", [(0.0, 0, z - wide / 2), (0.0, 0, z + wide / 2)], TRUNK, key, clear=clear, thick=0.008,
+         res=(2, 40), rmax=0.26, blur=10, rigid="hips")
+    p = surface(body, TRUNK, (0, 0, z), (1, 0, 0), clear + 0.012)
+    h = wide * 0.72
+    for o in [cord([p + Vector((0, y, dz)) for y, dz in ((-h, -h), (h, -h), (h, h), (-h, h))], 0.006, metal,
+                   closed=True, n=6),
+              cord([p + Vector((0.002, -h, 0)), p + Vector((0.006, h * 0.9, 0))], 0.004, metal)]:
+        bind(o, arm, "hips")
+
+
+def hero_trim(body):
+    """Drops the skin that the clothes hide for good."""
+    gn = {g.index: g.name for g in body.vertex_groups if not g.name.startswith("_")}
+    bare = {"head", "hand.L", "hand.R"}
+    shown = set()
+    for v in body.data.vertices:
+        w = {gn[e.group]: e.weight for e in v.groups if e.group in gn}
+        if (w and max(w, key=w.get) in bare) or v.co.z > 1.44 or (v.co.z < 1.0 and abs(v.co.y) > 0.28):
+            shown.add(v.index)
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not any(v.index in shown for v in f.verts)], context="FACES")
+    bm.to_mesh(body.data)
+    bm.free()
 
 
 def hero_hammer(arm):
     """The smith's war hammer in the right fist: cord-wrapped haft, iron
     head, a spike. Shown when nothing is equipped in the main hand."""
+    d, g = Vector(HAFT).normalized(), Vector((0.075, -0.335, 0.86))
+    up = Vector((d.z * -1, 0, d.x))          # across the haft, upward
+    wood = stuff("#6b4a2c", "leather")
+    at = lambda t: tuple(g + d * t)
+
+    def slab(t, size, key):
+        """A bevelled block on the haft: size along the haft, across Y, along `up`."""
+        a, b, c = (x / 2 for x in size)
+        return plate([(-b, -c), (b, -c), (b, c), (-b, c)], g + d * (t - a), d, key, thick=2 * a, up=up, bevel=0.008)
+
     on_bone(arm, "hand.R", lambda: (
-        limb((0.07, -0.335, 0.74), (0.13, -0.335, 1.26), 0.019, 0.019, "#6b4a2c"),
-        limb((0.075, -0.335, 0.78), (0.095, -0.335, 0.95), 0.024, 0.024, HERO_CORD),
-        box(0.135, -0.335, 1.2, 0.24, 0.11, 0.12, HERO_IRON),
-        box(0.135, -0.335, 1.2, 0.26, 0.12, 0.025, HERO_PLATE),
-        cone_at((0.255, -0.335, 1.26), 0.04, 0.09, HERO_PLATE, axis=(1, 0, 0), n=6)))
+        limb(at(-0.2), at(0.52), 0.015, 0.015, wood),
+        cord([g + d * (-0.17 + 0.0052 * k) + up * (0.0165 * math.cos(k * 1.57))
+              + Vector((0, 0.0165 * math.sin(k * 1.57), 0)) for k in range(50)], 0.0042, HERO_CORD, n=5),
+        slab(-0.215, (0.03, 0.045, 0.045), HERO_IRON),
+        slab(0.47, (0.1, 0.1, 0.2), HERO_IRON),
+        *[slab(0.47, (0.116, 0.116, 0.02), HERO_PLATE) for _ in (0,)],
+        *[plate([(-0.046, -0.046), (0.046, -0.046), (0.046, 0.046), (-0.046, 0.046)], g + d * 0.47 + up * (k * 0.1),
+                up * k, HERO_PLATE, thick=0.028, up=d, bevel=0.007) for k in (1, -1)],
+        slab(0.535, (0.03, 0.05, 0.05), HERO_PLATE)))
 
 
-SPECS["hero_warden"] = dict(parts=HERO_PARTS, bones=HERO_BONES, skin=HERO_SKIN, sculpt=no_sculpt,
-                            dress=hero_dress, props=hero_props, size=2.3, target=(0.02, 0, 0.9), lit=True)
+SPECS["hero_warden"] = dict(body=hero_body, bones=HERO_BONES, skin=HERO_SKIN, sculpt=no_sculpt, trim=hero_trim,
+                            dress=hero_dress, props=hero_props, size=2.3, target=(0.02, 0, 0.9), lit=True,
+                            lit_size=1024, lit_detail=True)
 
 
 def hero_pose(phase):

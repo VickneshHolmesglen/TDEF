@@ -389,6 +389,12 @@ const MODEL_ID: StringName = &"hero_warden"
 const MODEL_GEAR_SLOTS: Array[String] = ["helmet", "chest", "gloves", "pants", "boots", "main_hand", "offhand"]
 ## Carried when no main-hand item with a 3D model is equipped.
 const MODEL_DEFAULT_WEAPON: StringName = &"hero_hammer"
+## The Warden-Smith's own outfit: worn in every slot without an equipped item.
+## Off-hand stays empty.
+const MODEL_DEFAULT_GEAR: Dictionary[String, StringName] = {
+	"helmet": &"hero_helm", "chest": &"hero_cuirass", "gloves": &"hero_gauntlets",
+	"pants": &"hero_greaves", "boots": &"hero_boots", "main_hand": MODEL_DEFAULT_WEAPON,
+}
 ## Drawn instead of the main-hand weapon in the Longshot stance (Rule 6b).
 const MODEL_LONGSHOT_WEAPON: StringName = &"hero_crossbow"
 var _scenery: Hd2dScenery = null
@@ -679,6 +685,7 @@ func refresh_model_gear() -> void:
 ## Example: Hero.dress_model(town_hero_model)
 static func dress_model(model: UnitModel3D, weapon: StringName = &"") -> void:
 	model.set_attachments(model_gear_ids(weapon))
+	model.set_held_weapon(held_model_id(weapon))
 	model.set_rune_marks(model_rune_marks(weapon), held_model_id(weapon))
 
 
@@ -707,7 +714,7 @@ static func held_model_id(weapon: StringName = &"") -> StringName:
 
 
 ## Gear model ids for what GInventory has equipped: every MODEL_GEAR_SLOTS item
-## with a gear model, plus MODEL_DEFAULT_WEAPON when no main-hand model is worn.
+## with a gear model, and the MODEL_DEFAULT_GEAR piece in every other slot.
 ## `weapon`, when it has a model, is held instead of the main-hand item.
 ## Shared by the mission model, the Inventory preview and the Sanctuary town.
 static func model_gear_ids(weapon: StringName = &"") -> Array[StringName]:
@@ -715,7 +722,9 @@ static func model_gear_ids(weapon: StringName = &"") -> Array[StringName]:
 	for slot: String in MODEL_GEAR_SLOTS:
 		var item_id: StringName = held_model_id(weapon) if slot == "main_hand" \
 				else StringName(GInventory.get_equipped_item(slot).get("item_id", ""))
-		if item_id != &"" and UnitModel3D.has_attachment(item_id):
+		if item_id == &"" or not UnitModel3D.has_attachment(item_id):
+			item_id = MODEL_DEFAULT_GEAR.get(slot, &"")
+		if item_id != &"":
 			ids.append(item_id)
 	return ids
 

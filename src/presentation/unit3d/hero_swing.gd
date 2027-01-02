@@ -189,6 +189,13 @@ const BREATH_CHEST_DEGREES: float = 3.5
 const BREATH_ARM_DEGREES: float = 4.0
 ## Bones the walk cycle never keys: put back by hand after a pose.
 const UNKEYED_BONES: Array[StringName] = [&"hand.R"]
+## The WRIST column is written for a weapon that points straight up out of the
+## hanging fist (crossbow, lance). Swords and the hammer hang forward and down,
+## this many degrees further round.
+const LOW_WEAPON_DEGREES: float = 127.0
+
+## Added to the wrist while a pose plays: 0 or LOW_WEAPON_DEGREES.
+var wrist_offset: float = 0.0
 
 var _skeleton: Skeleton3D
 var _step: int = -1
@@ -297,7 +304,7 @@ func apply(delta: float) -> float:
 	_turn(&"forearm.L", 0.0, lerpf(a[OFF_ELBOW], b[OFF_ELBOW], t) if own_head else elbow, weight)
 	if own_head:
 		_turn(&"head", lerpf(a[HEAD], b[HEAD], t), lerpf(a[NOD], b[NOD], t), weight)
-	_turn(&"hand.R", 0.0, lerpf(a[WRIST], b[WRIST], t), weight)
+	_turn(&"hand.R", 0.0, lerpf(a[WRIST], b[WRIST], t) + wrist_offset, weight)
 	return lerpf(a[HOP], b[HOP], t) * weight
 
 

@@ -90,7 +90,7 @@ func test_setup_places_the_dressed_hero_in_the_scenery_at_town_scale() -> void:
 	var model: UnitModel3D = _walker.get_model()
 	assert_object(model).is_not_null()
 	assert_object(model.get_parent()).is_same(_scenery.get_dynamic_root())
-	assert_array(model.get_attachments()).contains_exactly_in_any_order([&"iron_helm", Hero.MODEL_DEFAULT_WEAPON])
+	assert_array(model.get_attachments()).contains_exactly_in_any_order(_outfit([&"iron_helm"], ["helmet"]))
 	var town_scale: float = UnitModel3D.PX_PER_METRE * CELL / TownHeroWalker.MISSION_CELL
 	assert_float(model.scale.x).is_equal_approx(town_scale * UnitModel3D.MODEL_SCALE.get(Hero.MODEL_ID, 1.0), 0.001)
 
@@ -98,7 +98,7 @@ func test_setup_places_the_dressed_hero_in_the_scenery_at_town_scale() -> void:
 func test_equipping_redresses_the_town_hero() -> void:
 	_walker.setup(_scenery, _u_lane_cells(), CELL, [])
 	GInventory.equip_item("main_hand", GGameDataRegistry.get_item_definition(&"iron_sword"))
-	assert_array(_walker.get_model().get_attachments()).contains_exactly([&"iron_sword"])
+	assert_array(_walker.get_model().get_attachments()).contains_exactly_in_any_order(_outfit([&"iron_sword"], ["main_hand"]))
 
 
 func test_the_hero_strolls_and_stays_on_walkable_cells() -> void:
@@ -133,3 +133,12 @@ func test_nobody_walks_over_a_log_but_lanes_stay_open() -> void:
 		assert_int(clear[Vector2i(x, 0)]).is_equal(Grid.CellType.BLOCKED if x in [1, 2] else Grid.CellType.PLACEABLE)
 		assert_int(clear[Vector2i(x, 1)]).is_equal(Grid.CellType.PATH)
 	assert_int(cells[Vector2i(1, 0)]).is_equal(Grid.CellType.PLACEABLE)
+
+
+## The smith's own outfit without the pieces of `slots`, plus `worn`.
+func _outfit(worn: Array[StringName] = [], slots: Array[String] = []) -> Array[StringName]:
+	var ids: Array[StringName] = worn.duplicate()
+	for slot: String in Hero.MODEL_DEFAULT_GEAR:
+		if not slots.has(slot):
+			ids.append(Hero.MODEL_DEFAULT_GEAR[slot])
+	return ids

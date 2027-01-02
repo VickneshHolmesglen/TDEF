@@ -448,6 +448,22 @@ func set_attachments(ids: Array[StringName]) -> void:
 			_attachments[attachment_id] = _attach(attachment_id)
 
 
+## Tells the swings which worn attachment is the weapon in the right hand, so
+## the wrist suits how it is held: `held` below the fist or standing up from it.
+## Call it after set_attachments.
+## Example: hero_model.set_held_weapon(&"iron_sword")
+func set_held_weapon(held: StringName) -> void:
+	_wrist_offset = 0.0
+	var hand: int = _skeleton.find_bone("hand.R") if _skeleton != null else -1
+	if hand >= 0 and _attachments.has(held):
+		var weapon: MeshInstance3D = _attachments[held][0]
+		var centre: Vector3 = (weapon.transform * weapon.get_aabb()).get_center()
+		if centre.y < _skeleton.get_bone_global_rest(hand).origin.y - LOW_WEAPON_MARGIN_M:
+			_wrist_offset = HeroSwing.LOW_WEAPON_DEGREES
+	if _swing != null:
+		_swing.wrist_offset = _wrist_offset
+
+
 ## Attachment ids currently worn.
 func get_attachments() -> Array[StringName]:
 	return _attachments.keys()
@@ -1000,8 +1016,14 @@ func play_swing(step: int, direction: Vector2, lead: float, z_stretch: float) ->
 		return
 	if _swing == null:
 		_swing = HeroSwing.new(_skeleton)
+	_swing.wrist_offset = _wrist_offset
 	_swing.start(step, lead)
 
+
+## A weapon whose middle is this far below the wrist hangs low.
+const LOW_WEAPON_MARGIN_M: float = 0.05
+## See set_held_weapon().
+var _wrist_offset: float = 0.0
 
 const CHEER_TINT: Color = Color(1.0, 0.72, 0.2, 0.5)
 const CHEER_TINT_SECONDS: float = 0.5
