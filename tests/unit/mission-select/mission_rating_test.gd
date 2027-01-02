@@ -106,3 +106,19 @@ func test_star_row_is_shown_on_a_rated_victory_only() -> void:
 	assert_bool(screen.get_star_row().visible).is_true()
 	assert_int(screen.get_star_row().stars).is_equal(2)
 	screen.free()
+
+
+func test_losing_a_star_is_announced_once_and_never_in_endless() -> void:
+	var select: MissionSelect = auto_free(MissionSelect.new())
+	var heard: Array[int] = []
+	var listen: Callable = func(stars: int) -> void: heard.append(stars)
+	GEventBus.stars_at_stake_changed.connect(listen)
+	select.state = MissionSelect.State.LAUNCHED
+	select._on_gate_reached(Vector2i.ZERO, 0, false)
+	select._on_gate_reached(Vector2i.ZERO, 0, false)
+	assert_array(heard).is_equal([2])
+	select._reset_leaks()
+	select._runtime_modifiers = PackedStringArray([EndlessWaves.MODIFIER_ID])
+	select._on_gate_reached(Vector2i.ZERO, 0, false)
+	assert_array(heard).is_equal([2])
+	GEventBus.stars_at_stake_changed.disconnect(listen)

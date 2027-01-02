@@ -73,6 +73,15 @@ func pop_in(delay: float = 0.0) -> void:
 	_pop_tween.tween_method(_set_pop_time, -delay, length, delay + length)
 
 
+## Every earned star at rest at once; the last one still lands with its sound.
+func finish() -> void:
+	if _pop_tween == null or not _pop_tween.is_running():
+		return
+	_pop_tween.kill()
+	_set_pop_time(INF)
+	star_landed.emit(stars)
+
+
 ## Size of a landing star `time` seconds after it starts: 0, past 1, then 1.
 ## Example: pop_scale(0.0) == 0.0; pop_scale(POP_SECONDS) == 1.0.
 static func pop_scale(time: float) -> float:

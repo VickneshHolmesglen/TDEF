@@ -456,3 +456,27 @@ func test_outcome_panel_with_a_full_tray_and_long_news_fits_the_screen() -> void
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_float((_screen.get_node("Root/Center/Panel") as Control).size.y).is_less(700.0)
+
+
+func test_victory_names_a_better_rating_and_what_the_bag_refused() -> void:
+	_screen._stars_before = 1
+	_screen._stars_earned = 3
+	_screen._rating_improved = true
+	_screen._on_item_pickup_rejected("iron_ore", "material", 2, "full")
+	var won: PackedStringArray = _screen.outcome_lines(MissionOutcomeScreen.Mode.VICTORY)
+	assert_array(won).contains([tr("OUTCOME_BEST_RATING") % [3, 1], tr("OUTCOME_LEFT_BEHIND") % 2])
+	var lost: PackedStringArray = _screen.outcome_lines(MissionOutcomeScreen.Mode.DEFEAT)
+	assert_array(lost).not_contains([tr("OUTCOME_BEST_RATING") % [3, 1]])
+
+
+func test_daily_run_names_its_twists() -> void:
+	_screen._twists = [&"stampede"]
+	assert_array(_screen.outcome_lines(MissionOutcomeScreen.Mode.DEFEAT)).contains(
+			[tr("OUTCOME_TWISTS") % tr("TWIST_STAMPEDE_NAME")])
+
+
+func test_skipping_the_reveal_shows_every_news_line() -> void:
+	_screen._on_merchant_arrived()
+	_screen._show(MissionOutcomeScreen.Mode.DEFEAT)
+	_screen.skip_reveal()
+	assert_int(_screen._unlock_label.visible_characters).is_equal(-1)

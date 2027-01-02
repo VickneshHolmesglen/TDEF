@@ -1369,3 +1369,11 @@ MONSTER_HINT_SHARDBACK,"Every hit grows a crystal that protects it. One heavy hi
 MONSTER_HINT_SPOREMAW_BOSS,"Dives under the mud, where nothing can hit it. Spread your towers so some are waiting where it comes up."
 MONSTER_HINT_TWINHEAD_WARDEN_BOSS,"Shields everyone behind it and charges. A stun drops the shield and stops the charge."
 MONSTER_HINT_WARREN_QUEEN_BOSS,"Lays Brood Sacs as she walks. Use splash damage along the whole road. Fire hurts her most."
+HUD_SURGE,Surge: skills +%d%% (%d s)
+HUD_TOAST_STAR_LOST,A star is lost: a win now earns %d
+HUD_TOAST_STAR_LOST_ONE,A star is lost: a win now earns only 1
+OUTCOME_BEST_RATING,New best rating: %d stars (was %d)
+OUTCOME_TWISTS,Daily twists: %s
+OUTCOME_DAILY_STREAK,Daily streak: %d days
+OUTCOME_LEFT_BEHIND,Bag full: items left behind: %d
+OUTCOME_STATUE,A new boss statue waits in the Sanctuary

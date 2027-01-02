@@ -244,6 +244,15 @@ signal hero_combo_struck(step: int, target_position: Vector2, splash_radius: flo
 ## Emitted by: Hero System, synchronously with hero_auto_attacked.
 ## Key subscribers: MissionScene (bolt), Audio.
 signal hero_bolt_shot(step: int, from_position: Vector2, end_position: Vector2)
+## Skill modifiers (Ruthless): whether the next cast of `skill_id` is its strong one.
+## Emitted by: Hero, synchronously with a cast. Key subscriber: Mission HUD.
+signal hero_strong_cast_changed(skill_id: StringName, ready: bool)
+## Skill modifiers (Arcane Surge): casts hit `bonus` (share) harder for `seconds`.
+## Emitted by: Hero, synchronously with a cast. Key subscriber: Mission HUD.
+signal hero_surge_changed(bonus: float, seconds: float)
+## What got through the gate just cost a star: a win now earns `stars`.
+## Emitted by: MissionSelect, synchronously with monster_breached. Key subscriber: Mission HUD.
+signal stars_at_stake_changed(stars: int)
 
 ## The hero's combat stance; basic attacks reach `reach` world units.
 ## `switched` is false when a mission start only announces the stance.

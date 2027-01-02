@@ -38,6 +38,9 @@ const SHAKE_DEGREES: float = 4.0
 const MAX_SHAKE_PX: float = 4.0
 const SHAKE_STEP_DURATION: float = 0.04
 
+const TOGGLE_GLOW: float = 1.7
+const TOGGLE_GLOW_SECONDS: float = 0.35
+
 const _HOOKED_META: StringName = &"_ui_feedback_hooked"
 const _TWEEN_META: StringName = &"_ui_feedback_tween"
 const _SHAKE_META: StringName = &"_ui_feedback_shake"
@@ -106,8 +109,7 @@ static func is_eligible(node: Node) -> bool:
 
 
 func _hook_existing(node: Node) -> void:
-	if is_eligible(node):
-		_hook(node as BaseButton)
+	_on_node_added(node)
 	for child: Node in node.get_children(true):
 		_hook_existing(child)
 
@@ -232,6 +234,25 @@ static func _restart(button: BaseButton, meta: StringName = _TWEEN_META) -> Twee
 func _on_node_added(node: Node) -> void:
 	if is_eligible(node):
 		_hook(node as BaseButton)
+	elif node is CheckBox or node is CheckButton:
+		_hook_toggle(node as BaseButton)
+
+
+## Checkboxes and switches lie in rows, so they light up for a moment instead of moving.
+func _hook_toggle(button: BaseButton) -> void:
+	if button.has_meta(_HOOKED_META):
+		return
+	button.set_meta(_HOOKED_META, true)
+	button.pressed.connect(func() -> void: glow(button))
+
+
+## Lights `button` up and lets it fade back. Example: ButtonFeedbackBinder.glow(check_button)
+static func glow(button: BaseButton) -> void:
+	if not button.is_inside_tree():
+		return
+	var tween: Tween = _restart(button)
+	button.self_modulate = Color(TOGGLE_GLOW, TOGGLE_GLOW, TOGGLE_GLOW)
+	tween.tween_property(button, "self_modulate", Color.WHITE, TOGGLE_GLOW_SECONDS)
 
 
 func _exit_tree() -> void:

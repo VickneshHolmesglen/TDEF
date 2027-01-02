@@ -264,8 +264,12 @@ func _record_runtime_completion() -> void:
 func _on_gate_reached(_gate: Vector2i, tier: int, _swarmling: bool) -> void:
 	if state != State.LAUNCHED:
 		return
+	var before: int = _rating.stars_for(_runtime_leaks, _runtime_boss_leaked)
 	_runtime_leaks += 1
 	_runtime_boss_leaked = _runtime_boss_leaked or tier == MissionRating.BOSS_TIER
+	var now: int = _rating.stars_for(_runtime_leaks, _runtime_boss_leaked)
+	if now < before and not _runtime_modifiers.has(EndlessWaves.MODIFIER_ID):
+		GEventBus.stars_at_stake_changed.emit(now)
 
 
 func _reset_leaks() -> void:

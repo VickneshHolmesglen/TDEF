@@ -86,6 +86,14 @@ var _stars_earned: int = 0
 ## Sanctuary gold banked from this attempt's held mission gold (SanctuaryGold), shown on
 ## both victory and defeat.
 var _gold_banked: int = 0
+var _stars_before: int = 0
+var _rating_improved: bool = false
+var _statue_before: int = 0
+## Items the full bag had no room for.
+var _left_behind: int = 0
+## The daily challenge's twists, empty in any other run.
+var _twists: Array[StringName] = []
+var _reveal_length: float = 0.0
 ## Sanctuary gold paid for the bonus objective (mission-objectives spec 2026-12-26).
 var _objective_gold: int = 0
 var _bounties_done: Array[StringName] = []
@@ -169,6 +177,7 @@ func _ready() -> void:
 	GEventBus.caravan_lost.connect(_on_caravan_lost)
 	GEventBus.gate_lost.connect(_on_gate_lost)
 	GEventBus.mission_objective_paid.connect(_on_mission_objective_paid)
+	GEventBus.item_pickup_rejected.connect(_on_item_pickup_rejected)
 	GEventBus.bounty_completed.connect(_on_bounty_completed)
 	GEventBus.merchant_arrived.connect(_on_merchant_arrived)
 	GEventBus.achievement_medal_won.connect(_on_achievement_medal_won)
@@ -242,6 +251,7 @@ func _on_mission_completion_recorded(mission_id: String, _tier: int) -> void:
 	if mission_id != _launched_mission_id:
 		return
 	_stars_earned = GMissionSelect.get_last_stars()
+	_rating_improved = _stars_before > 0 and _stars_earned > _stars_before
 	_unlock_lines = unlock_lines_since(_open_maps_at_launch, _open_tier_at_launch, mission_id)
 	_unlock_lines.append_array(tarot_unlock_lines_since(_ascension_rank_at_launch))
 	if _shards_awarded > 0 and _shards_first_clear:
@@ -260,6 +270,10 @@ func _on_sanctuary_gold_changed(_balance: int, delta: int, source: StringName) -
 ## item_added, not materials_earned: only what found room in the bag is loot.
 func _on_item_added(item_id: String, _item_type: String, quantity: int) -> void:
 	_loot[StringName(item_id)] = _loot.get(StringName(item_id), 0) + quantity
+
+
+func _on_item_pickup_rejected(_item_id: String, _item_type: String, quantity: int, _reason: String) -> void:
+	_left_behind += quantity
 
 
 func _on_mission_objective_paid(gold: int) -> void:
@@ -300,10 +314,20 @@ func outcome_lines(mode: Mode) -> PackedStringArray:
 		lines.append(tr("OUTCOME_CARAVAN_LOST"))
 	if _lost_gate != TwoGates.NO_GATE and mode == Mode.DEFEAT:
 		lines.append(tr("OUTCOME_GATE_LOST") % tr(TwoGates.name_key(_lost_gate, GGrid)))
+	if _rating_improved and mode == Mode.VICTORY:
+		lines.append(tr("OUTCOME_BEST_RATING") % [_stars_earned, _stars_before])
+	if not _twists.is_empty():
+		lines.append(tr("OUTCOME_TWISTS") % ", ".join(_twists.map(func(id: StringName) -> String: return tr(RunTwists.name_key(id)))))
+		if mode == Mode.VICTORY and GMissionSelect.get_daily_streak() > 1:
+			lines.append(tr("OUTCOME_DAILY_STREAK") % GMissionSelect.get_daily_streak())
+	if _left_behind > 0:
+		lines.append(tr("OUTCOME_LEFT_BEHIND") % _left_behind)
 	if _objective_gold > 0 and mode == Mode.VICTORY:
 		lines.append(tr("OUTCOME_OBJECTIVE") % _objective_gold)
 	if not _blueprints_won.is_empty():
 		lines.append(tr("OUTCOME_BLUEPRINT") % ", ".join(_blueprints_won))
+	if mode == Mode.VICTORY and _statue_waits():
+		lines.append(tr("OUTCOME_STATUE"))
 	if not _skins_earned.is_empty():
 		lines.append(tr("OUTCOME_TOWER_SKIN") % ", ".join(_skins_earned))
 	if not _lore_found.is_empty():
@@ -317,6 +341,18 @@ func outcome_lines(mode: Mode) -> PackedStringArray:
 	if _merchant_arrived:
 		lines.append(tr("OUTCOME_MERCHANT"))
 	return lines
+
+
+## True when this attempt earned the map's boss a new or better statue.
+func _statue_waits() -> bool:
+	return statue_metal(_launched_mission_id) > _statue_before
+
+
+## Metal of the statue of a map's boss, 0 without one (see BossTrophies).
+static func statue_metal(mission_id: String) -> int:
+	var trophies := BossTrophies.new(GAchievements, GMissionSelect)
+	var boss: StringName = trophies.boss_of(mission_id)
+	return trophies.metal(boss) if boss != &"" else 0
 
 
 ## Escort missions: a defeat by the caravan says so.
@@ -385,6 +421,8 @@ func get_unlock_lines() -> PackedStringArray:
 
 
 func _exit_tree() -> void:
+	if GEventBus.item_pickup_rejected.is_connected(_on_item_pickup_rejected):
+		GEventBus.item_pickup_rejected.disconnect(_on_item_pickup_rejected)
 	if GEventBus.mission_completion_recorded.is_connected(_on_mission_completion_recorded):
 		GEventBus.mission_completion_recorded.disconnect(_on_mission_completion_recorded)
 	if GEventBus.ascension_shards_awarded.is_connected(_on_ascension_shards_awarded):
@@ -437,6 +475,23 @@ func _process(delta: float) -> void:
 		return
 	if _live and not _terminal_seen:
 		_stats.tick(delta)
+
+
+## A click beside the buttons shows the whole panel at once.
+func _input(event: InputEvent) -> void:
+	if not is_showing() or _reveal_tween == null or not _reveal_tween.is_running():
+		return
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT \
+			and not get_viewport().gui_get_hovered_control() is BaseButton:
+		skip_reveal()
+
+
+## Ends the unrolling, star and loot show at its last picture.
+func skip_reveal() -> void:
+	_stop_reveal()
+	_star_row.finish()
+	_pose_reveal(_reveal_length)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -528,6 +583,13 @@ func _on_mission_launched(id: String, modifiers: PackedStringArray, tier: int) -
 	_open_tier_at_launch = GMissionSelect.get_highest_unlocked_tier(id)
 	_ascension_rank_at_launch = GMissionSelect.get_highest_ascension_rank()
 	_stars_earned = 0
+	_stars_before = GMissionSelect.get_best_stars(id, tier)
+	_rating_improved = false
+	_statue_before = statue_metal(id)
+	_left_behind = 0
+	_twists.clear()
+	if GMissionSelect.is_daily_selected():
+		_twists.append_array(GMissionSelect.get_twists())
 	_shards_awarded = 0
 	_shards_first_clear = false
 	_unlock_lines = PackedStringArray()
@@ -671,6 +733,7 @@ func _start_reveal(mode: Mode) -> void:
 	_line_seconds = minf(LINE_SECONDS, LONGEST_NEWS_SECONDS / line_count)
 	var length: float = maxf(_lines_from + _line_seconds * line_count,
 			OutcomeBanner.UNROLL_SECONDS + OutcomeBanner.GLINT_SECONDS)
+	_reveal_length = length
 	if ReduceMotion.enabled():
 		_pose_reveal(length)
 		return

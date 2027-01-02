@@ -351,6 +351,8 @@ func _ready() -> void:
 	GEventBus.boss_wrath_ended.connect(_on_boss_wrath_ended)
 	_build_skill_slots()
 	GEventBus.active_skill_equipped.connect(_on_active_skill_equipped)
+	GEventBus.hero_strong_cast_changed.connect(_on_strong_cast_changed)
+	GEventBus.stars_at_stake_changed.connect(_on_stars_at_stake_changed)
 	GEventBus.hero_skill_out_of_reach.connect(_on_hero_skill_out_of_reach)
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_retry_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
@@ -437,6 +439,8 @@ func _exit_tree() -> void:
 	GEventBus.hero_winded.disconnect(_on_hero_winded)
 	GEventBus.hero_skill_cooldown_updated.disconnect(_on_skill_cooldown_display_updated)
 	GEventBus.active_skill_equipped.disconnect(_on_active_skill_equipped)
+	GEventBus.hero_strong_cast_changed.disconnect(_on_strong_cast_changed)
+	GEventBus.stars_at_stake_changed.disconnect(_on_stars_at_stake_changed)
 	GEventBus.hero_skill_out_of_reach.disconnect(_on_hero_skill_out_of_reach)
 	GEventBus.boss_hp_changed.disconnect(_on_boss_hp_changed)
 	GEventBus.monster_damage_number_requested.disconnect(_on_monster_damage_number_requested)
@@ -1269,6 +1273,30 @@ func _on_hero_skill_out_of_reach(slot: int) -> void:
 	_flash_skill_tile(slot, SKILL_REFUSED_FLASH)
 
 
+## The tile of the skill just cast dips like a pressed button, whichever key cast it.
+func _press_skill_tile(slot: int) -> void:
+	if ReduceMotion.enabled():
+		return
+	var tile: Panel = _skill_slot_tiles[slot]
+	tile.pivot_offset = tile.size * 0.5
+	tile.scale = Vector2.ONE * SKILL_PRESS_SCALE
+	create_tween().tween_property(tile, "scale", Vector2.ONE, SKILL_FLASH_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Ruthless: the number on the tile turns gold while its next cast is the strong one.
+func _on_strong_cast_changed(skill_id: StringName, ready: bool) -> void:
+	var slot: int = GHeroSkillBuild.get_active_slots().find(String(skill_id))
+	if slot == -1:
+		return
+	var number: Label = _skill_slot_tiles[slot].get_node(^"SlotLabel") as Label
+	number.text = "%d!" % (slot + 1) if ready else str(slot + 1)
+	number.add_theme_color_override("font_color", StanceLine.PIP_READY_COLOR if ready else ShellChromeStyle.UI_PARCHMENT)
+
+
+func _on_stars_at_stake_changed(stars: int) -> void:
+	_show_toast(tr("HUD_TOAST_STAR_LOST_ONE") if stars == 1 else tr("HUD_TOAST_STAR_LOST") % stars, true)
+
+
 func _flash_skill_tile(slot: int, color: Color) -> void:
 	var tile: Panel = _skill_slot_tiles[slot]
 	tile.modulate = color
@@ -1294,6 +1322,8 @@ func _on_skill_cooldown_display_updated(skill_slot: int, cooldown_remaining: flo
 	if _skill_slot_drains[skill_slot] != null:
 		_skill_slot_drains[skill_slot].kill()
 		_skill_slot_drains[skill_slot] = null
+	if on_cooldown and not fill.visible:
+		_press_skill_tile(skill_slot)
 	if fill.visible and not on_cooldown:
 		_flash_skill_tile(skill_slot, SKILL_READY_FLASH)
 	icon.modulate.a = 0.5 if on_cooldown else 1.0
@@ -1640,6 +1670,9 @@ func _build_right_column() -> void:
 	var taunt_line := TauntLine.new()  # self-subscribing
 	chrome.add_child(taunt_line)
 	chrome.move_child(taunt_line, _stance_line.get_index() + 1)
+	var surge_line := SurgeLine.new()  # self-subscribing
+	chrome.add_child(surge_line)
+	chrome.move_child(surge_line, taunt_line.get_index() + 1)
 	var xp_bar := HeroXpBar.new()  # self-subscribing
 	chrome.add_child(xp_bar)
 	chrome.move_child(xp_bar, taunt_line.get_index() + 1)
@@ -2146,6 +2179,7 @@ func _show_toast(text: String, danger: bool = false) -> void:
 
 const TOAST_MAX_WIDTH: float = 480.0  ## ToastHost's width in both mission scenes
 const DANGER_META: StringName = &"danger"
+const SKILL_PRESS_SCALE: float = 0.86
 const MESSAGE_BG: Color = Color(ShellChromeStyle.UI_CHROME, 0.92)
 const WARNING_SIGN_ROOM: float = 28.0
 

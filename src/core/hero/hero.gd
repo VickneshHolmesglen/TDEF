@@ -2069,8 +2069,10 @@ func _prepare_cast(skill_id: StringName) -> HeroSkillEffectResource:
 		_cast_counts[skill_id] = _cast_counts.get(skill_id, 0) + 1
 		if _cast_counts[skill_id] % data.nth_cast == 0:
 			scale *= data.nth_cast_scale
+		GEventBus.hero_strong_cast_changed.emit(skill_id, _cast_counts[skill_id] % data.nth_cast == data.nth_cast - 1)
 	if data.surge > 0.0:
 		add_timed_flat_buff(SURGE_KEY, {&"skill_surge": minf(surge + data.surge, SURGE_CAP)}, SURGE_SECONDS)
+		GEventBus.hero_surge_changed.emit(minf(surge + data.surge, SURGE_CAP), SURGE_SECONDS)
 	if scale != 1.0:
 		data = data.duplicate()
 		data.skill_power_coefficient *= scale
