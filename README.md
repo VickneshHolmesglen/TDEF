@@ -81,8 +81,8 @@ about whether it works.
 
 Godot 4.6.2, GDScript, built on a single rule: **every system talks only
 through one shared `EventBus`**, documented as the project's first of 50
-Architecture Decision Records (`docs/architecture/adr-*.md`). 401 scripts,
-~98k lines of game code; 498 test files with 4,995 test cases, run automatically on every push and pull request via
+Architecture Decision Records (`docs/architecture/adr-*.md`). 414 scripts,
+~103k lines of game code; 508 test files with over 5,100 test cases, run automatically on every push and pull request via
 [GitHub Actions](.github/workflows/tests.yml).
 
 ```

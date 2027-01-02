@@ -35,6 +35,10 @@ bones and joint positions.
 - Moving a joint in `HERO_JOINTS` means re-exporting every gear piece (about 8 minutes with
   five Blender processes).
 
+- Picture of eight outfits: `docs/images/hero_outfits.png`.
+- Rebuild, in Blender: exec `hero_model.py`, then `make_monster("hero_warden")`. For gear: exec
+  `gear_model.py`, `build_gear_base()`, then `make_gear(id)` for each id in `GEAR`. Reimport in Godot.
+
 ## ADR Dependencies
 ADR-0045 (painted style, rigged units), ADR-0049 (budgets), ADR-0050 (draw calls).
 
