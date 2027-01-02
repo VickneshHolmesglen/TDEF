@@ -126,7 +126,12 @@ const AFFIX_NAME_KEYS: Dictionary[StringName, String] = {
 	&"risen": "MONSTER_AFFIX_RISEN",
 	&"golden": "MONSTER_AFFIX_GOLDEN",
 }
-const AFFIX_TAG_FONT_SIZE: int = 12
+const AFFIX_TAG_FONT_SIZE: int = 13
+## Dark plate behind the tags of affixed monsters and captains.
+const TAG_PLATE: Color = Color(0.05, 0.05, 0.08, 0.62)
+## A captain's pennant: pole height and cloth size in px.
+const PENNANT_POLE: float = 46.0
+const PENNANT_CLOTH: Vector2 = Vector2(22.0, 15.0)
 ## Captains (2026-12-23): the gold of a mini-boss's name, crown and foot ring,
 ## its larger name tag, and how far outside the first affix ring the second
 ## wind's ring is drawn.
@@ -209,6 +214,10 @@ const WARD_POP_SECONDS: float = 0.4
 const BLINK_COLOR := Color(0.72, 0.42, 1.0, 0.9)
 const BLINK_CORE_COLOR := Color(0.95, 0.85, 1.0, 0.95)
 const BLINK_SECONDS: float = 0.45
+## Seconds before a blink that the body starts to shimmer.
+const BLINK_TELL_SECONDS: float = 0.8
+const REGROW_COLOR := Color(0.45, 0.95, 0.45)
+const REGROW_SECONDS: float = 1.1
 const STATUS_COLORS: Dictionary[StringName, Color] = {
 	&"burn": Color(1.0, 0.55, 0.15),    # flame triangle
 	&"poison": Color(0.45, 0.85, 0.3),  # drop
@@ -341,6 +350,10 @@ var _ward_pop_t: float = 0.0
 ## Blinker: where the last blink started (world) and the tear's life (1 -> 0).
 var _blink_from: Vector2 = Vector2.ZERO
 var _blink_t: float = 0.0
+## How near the next blink is, 0 (not yet) to 1 (now).
+var _blink_tell: float = 0.0
+var _regrowing: bool = false
+var _regrow_time: float = 0.0
 ## Break burst: 1 -> 0 while the ring expands and fades.
 var _shield_break_t: float = 0.0
 ## Vampiric drain progress, 1 at the start of the drain down to 0.
@@ -914,11 +927,38 @@ func get_ward_pop_t() -> float:
 ## Example: `instance.play_blink(old_world_position)`
 func play_blink(from_world: Vector2) -> void:
 	_blink_from = from_world
+	_blink_tell = 0.0
 	_blink_t = 1.0
 	var tween := create_tween()
 	tween.tween_method(func(v: float) -> void:
 		_blink_t = v
 		queue_redraw(), 1.0, 0.0, BLINK_SECONDS)
+
+
+## Blinker: the rift gathers round the body before it jumps, 0 (not yet) to 1 (now).
+func set_blink_tell(nearness: float) -> void:
+	if nearness == _blink_tell:
+		return
+	_blink_tell = nearness
+	queue_redraw()
+
+
+func get_blink_tell() -> float:
+	return _blink_tell
+
+
+## Green crosses rise from a monster whose health grows back (the Regenerating affix,
+## the Trollblood twist).
+func set_regrowing(growing: bool) -> void:
+	if growing == _regrowing:
+		return
+	_regrowing = growing
+	_regrow_time = 0.0
+	queue_redraw()
+
+
+func is_regrowing() -> bool:
+	return _regrowing
 
 
 ## Life of the current blink tear, 1 -> 0 (for tests).
@@ -1386,9 +1426,10 @@ func _configure_nameplate(display_name: String) -> void:
 			if _captain_name != "":
 				color = CAPTAIN_COLOR
 				_nameplate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			_nameplate.add_theme_color_override(&"font_color", color.lightened(0.25))
+			_nameplate.add_theme_color_override(&"font_color", color.lightened(0.4))
 			_nameplate.add_theme_color_override(&"font_outline_color", Color(0.05, 0.05, 0.08))
-			_nameplate.add_theme_constant_override(&"outline_size", 3 if _captain_name != "" else 4)
+			_nameplate.add_theme_constant_override(&"outline_size", 2)
+			_nameplate.add_theme_stylebox_override(&"normal", _tag_plate())
 			_nameplate.add_theme_font_size_override(&"font_size",
 					CAPTAIN_TAG_FONT_SIZE if _captain_name != "" else AFFIX_TAG_FONT_SIZE)
 		# get_minimum_size() (not .size) — recomputes synchronously from font
@@ -1405,6 +1446,20 @@ func _configure_nameplate(display_name: String) -> void:
 		_nameplate.visible = false
 
 	queue_redraw()
+
+
+static var _plate: StyleBoxFlat = null
+
+
+## Shared by every tag.
+static func _tag_plate() -> StyleBoxFlat:
+	if _plate == null:
+		_plate = StyleBoxFlat.new()
+		_plate.bg_color = TAG_PLATE
+		_plate.set_corner_radius_all(4)
+		_plate.content_margin_left = 5.0
+		_plate.content_margin_right = 5.0
+	return _plate
 
 
 ## How much its name tag matters where several overlap: 0 = it shows none.
@@ -1508,6 +1563,9 @@ func advance_animation(delta: float, preparing: bool = false) -> void:
 	if _affix == &"golden":
 		_golden_time += delta
 		queue_redraw()  # circling glints
+	if _regrowing:
+		_regrow_time += delta
+		queue_redraw()  # rising crosses
 	if _carried_gold > 0:
 		_sack_time += delta
 		queue_redraw()  # sack bob and glint
@@ -2182,6 +2240,10 @@ func _draw() -> void:
 		_draw_shard_crystals()
 	if _blink_t > 0.0:
 		_draw_blink_tear()
+	if _blink_tell > 0.0:
+		_draw_blink_tell()
+	if _regrowing:
+		_draw_regrowth()
 	if _ward_charges > 0 or _ward_pop_t > 0.0:
 		_draw_ward()
 	if _shield_fraction > 0.0 or _shield_break_t > 0.0:
@@ -2206,6 +2268,7 @@ func _draw() -> void:
 			if _captain_name != "":
 				# The crown sits over the two-line name tag.
 				_draw_crown(Vector2(0.0, _nameplate.position.y - BOSS_BADGE_SIZE * 0.4), CAPTAIN_COLOR)
+				_draw_pennant()
 			else:
 				_draw_elite_badge()
 		2:
@@ -2246,6 +2309,35 @@ func _draw_progress_bar() -> void:
 	_ink.polygon(ShapeBatch.corners(Rect2(top_left, TELEGRAPH_BAR_SIZE)), Color(0.14, 0.12, 0.09))
 	_ink.polygon(ShapeBatch.corners(Rect2(top_left, Vector2(TELEGRAPH_BAR_SIZE.x * _telegraph_progress, TELEGRAPH_BAR_SIZE.y))), TELEGRAPH_COLOR)
 	_ink.polyline(ShapeBatch.corners(Rect2(top_left, TELEGRAPH_BAR_SIZE)), TELEGRAPH_COLOR, 1.0, true)
+
+
+## Blinker: a violet ring draws in round the feet and slivers of the rift stand beside
+## the body, brighter as the jump comes near.
+func _draw_blink_tell() -> void:
+	var k: float = _blink_tell
+	var r: float = _sprite_half_size.x * 0.55
+	var feet := Vector2(0.0, _sprite_half_size.y * 0.35)
+	var near: float = 1.0 if ReduceMotion.enabled() else 2.2 - 1.2 * k
+	_ink.pose = Transform2D(0.0, Vector2(1.0, AFFIX_RING_Y_SQUASH), 0.0, feet)
+	_ink.arc(Vector2.ZERO, Vector2.ONE * (r * near), 0.0, TAU, 24, Color(BLINK_COLOR, 0.8 * k), 2.5)
+	_ink.pose = Transform2D.IDENTITY
+	for side: float in [-1.0, 1.0]:
+		var at := Vector2(side * r * near, -r * 0.5)
+		var h: float = r * 0.7 * k
+		_ink.polygon(PackedVector2Array([at + Vector2(0.0, -h), at + Vector2(r * 0.13, 0.0),
+				at + Vector2(0.0, h), at + Vector2(-r * 0.13, 0.0)]), Color(BLINK_CORE_COLOR, 0.85 * k))
+
+
+## Three green crosses rising beside the body, one after the other.
+func _draw_regrowth() -> void:
+	var still: bool = ReduceMotion.enabled()
+	for i: int in 3:
+		var k: float = 0.5 if still else fposmod(_regrow_time / REGROW_SECONDS + float(i) / 3.0, 1.0)
+		var at := Vector2((float(i) - 1.0) * _sprite_half_size.x * 0.5, _sprite_half_size.y * (0.1 - 0.9 * k))
+		var color := Color(REGROW_COLOR, sin(k * PI))
+		var arm: float = 4.0
+		_ink.line(at - Vector2(arm, 0.0), at + Vector2(arm, 0.0), color, 2.5)
+		_ink.line(at - Vector2(0.0, arm), at + Vector2(0.0, arm), color, 2.5)
 
 
 ## Blinker: the closing tear at the start point, the streak to here and the
@@ -2455,6 +2547,20 @@ func _draw_elite_badge() -> void:
 		center + Vector2(half, -half * 0.4),
 	])
 	_ink.polyline(points, ELITE_BADGE_COLOR, 2.5)
+
+
+## A captain carries a swallow-tailed pennant in its affix's colour behind its shoulder.
+func _draw_pennant() -> void:
+	var side: float = -1.0 if _heading.x > 0.0 else 1.0
+	var foot := Vector2(side * _sprite_half_size.x * 0.55, _sprite_half_size.y * 0.1)
+	var top: Vector2 = foot - Vector2(0.0, PENNANT_POLE)
+	var cloth := PackedVector2Array([top, top + Vector2(side * PENNANT_CLOTH.x, 1.0),
+			top + Vector2(side * PENNANT_CLOTH.x * 0.68, PENNANT_CLOTH.y * 0.5),
+			top + Vector2(side * PENNANT_CLOTH.x, PENNANT_CLOTH.y - 1.0), top + Vector2(0.0, PENNANT_CLOTH.y)])
+	_ink.line(foot, top - Vector2(0.0, 4.0), Color(0.16, 0.1, 0.07), 4.0)
+	_ink.polygon(cloth, AFFIX_COLORS.get(_affix, CAPTAIN_COLOR))
+	_ink.polyline(cloth + PackedVector2Array([top]), Color(0.1, 0.07, 0.06), 2.0)
+	_ink.circle(top - Vector2(0.0, 5.0), 3.0, CAPTAIN_COLOR)
 
 
 ## A simple 3-point crown silhouette (base band + left/center/right spikes,

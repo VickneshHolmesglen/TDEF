@@ -330,7 +330,7 @@ signal companion_ability_used(species_id: StringName, at: Vector2, radius: float
 ## strikes every monster within `radius` world units on placement and every
 ## `pulse_interval` s for `duration` s.
 ## Key subscribers: MissionScene (ward stone and pulse rings).
-signal hero_ward_planted(ward_position: Vector2, radius: float, duration: float, pulse_interval: float)
+signal hero_ward_planted(ward_position: Vector2, radius: float, duration: float, pulse_interval: float, damage_type: String, totem: bool)
 
 ## Mission events (2026-12-08): a supply cache dropped at `world_position`;
 ## it waits `lifetime` s for the hero to walk over it.

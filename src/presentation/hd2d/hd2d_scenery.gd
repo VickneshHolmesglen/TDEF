@@ -544,6 +544,7 @@ func _build_ground() -> void:
 		mat.set_shader_parameter(&"side_shade", profile.painted_side_shade)
 		mat.set_shader_parameter(&"patch_tint", profile.painted_patch_tint)
 		mat.set_shader_parameter(&"lane_color", profile.painted_lane)
+		mat.set_shader_parameter(&"wetness", 1.0 if profile.weather == "rain" else 0.0)
 		mat.set_shader_parameter(&"stone_color", profile.painted_stone)
 		mat.set_shader_parameter(&"level_height", TerrainTuning.load_default().height_per_level_cells * _cell)
 		mat.set_shader_parameter(&"max_level", float(GridConfig.MAX_HEIGHT_LEVEL))

@@ -80,6 +80,8 @@ var _cell_size: float = 64.0
 var _candidates: Array[Vector2i] = []
 var _water_near: Dictionary[Vector2i, bool] = {}
 var _is_free: Callable = Callable()
+## Whether a cell is under water now (a flood); invalid for grids without one.
+var _is_wet: Callable = Callable()
 var _to_world: Callable = Callable()
 var _rng := RandomNumberGenerator.new()
 var _critters: Array[Dictionary] = []
@@ -98,6 +100,7 @@ func setup(grid: Object, rng_seed: int = 0) -> void:
 	_cell_size = grid.call(&"get_cell_size")
 	_is_free = Callable(grid, &"is_placeable")
 	_to_world = Callable(grid, &"cell_to_world")
+	_is_wet = Callable(grid, &"is_wading") if grid.has_method(&"is_wading") else Callable()
 	_candidates = home_candidates(grid)
 	_water_near.clear()
 	for cell: Vector2i in _candidates:
@@ -208,6 +211,8 @@ func _step_critter(index: int, delta: float, check: bool, threats: PackedVector2
 				var threat: Vector2 = _nearest_threat(c["pos"], threats, FLEE_RADIUS_CELLS)
 				if threat != Vector2.INF:
 					_flee(c, threat)
+				elif _flooded(c["home"]):
+					_flee(c, (c["pos"] as Vector2) + Vector2(0.0, 1.0))  # the river rose over its home
 				elif not _is_free.call(c["home"]):
 					_flee(c, (c["pos"] as Vector2) + Vector2(0.0, 1.0))  # a tower went up on its home
 		CritterState.FLEEING:
@@ -325,8 +330,12 @@ func _try_return(index: int, threats: PackedVector2Array) -> void:
 	c["pop"] = 0.0
 
 
+func _flooded(cell: Vector2i) -> bool:
+	return _is_wet.is_valid() and _is_wet.call(cell)
+
+
 func _home_usable(cell: Vector2i, index: int, threats: PackedVector2Array) -> bool:
-	if not _is_free.call(cell) or _home_taken(cell, index):
+	if _flooded(cell) or not _is_free.call(cell) or _home_taken(cell, index):
 		return false
 	return _nearest_threat(_to_world.call(cell), threats, FLEE_RADIUS_CELLS * 1.5) == Vector2.INF
 

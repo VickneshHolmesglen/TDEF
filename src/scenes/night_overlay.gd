@@ -25,6 +25,9 @@ const SHEET_MARGIN_PX: float = 2000.0
 ## Over every unit and tower, under the HUD (a CanvasLayer).
 const OVERLAY_Z: int = 60
 
+const FLASH_SECONDS: float = 0.5
+const MAX_FLASHES: int = 12
+
 const EYE_COLOR: Color = Color(1.0, 0.86, 0.35)
 const ELITE_EYE_COLOR: Color = Color(1.0, 0.42, 0.22)
 const EYE_HEIGHT_PX: float = 16.0
@@ -44,6 +47,8 @@ var _still: bool = false
 var _time: float = 0.0
 ## The armed blueprint's light, x/y/radius; radius 0 = none.
 var _ghost: Vector3 = Vector3.ZERO
+## Short flashes of skills, bombs and fire: {light: Vector3, age: float, seconds: float}.
+var _flashes: Array[Dictionary] = []
 var _uniform: PackedVector3Array = PackedVector3Array()
 
 
@@ -82,6 +87,21 @@ func show_ghost_light(center: Vector2, radius: float) -> void:
 	_ghost = Vector3(center.x, center.y - _lift(center), radius)
 
 
+## Lights the map round `at` for a moment (a skill, a bomb, a fire shot). Looks only: the
+## towers see no further for it. The pool shrinks away over `seconds`.
+## Example: overlay.flash(Vector2(96, 96), 120.0)
+func flash(at: Vector2, radius: float, seconds: float = FLASH_SECONDS) -> void:
+	if not visible or radius <= 0.0:
+		return
+	if _flashes.size() >= MAX_FLASHES:
+		_flashes.pop_front()
+	_flashes.append({"light": Vector3(at.x, at.y - _lift(at), radius), "age": 0.0, "seconds": seconds})
+
+
+func get_flash_count() -> int:
+	return _flashes.size()
+
+
 ## Current darkness, 0 (day) to NIGHT_DARKNESS.
 func get_darkness() -> float:
 	return _darkness
@@ -95,6 +115,9 @@ func _process(delta: float) -> void:
 	_darkness = target if _still else move_toward(_darkness, target,
 			delta * (NIGHT_DARKNESS - DUSK_DARKNESS) / FALL_SECONDS)
 	_material.set_shader_parameter(&"darkness", _darkness)
+	for burst: Dictionary in _flashes:
+		burst["age"] += delta / burst["seconds"]
+	_flashes = _flashes.filter(func(burst: Dictionary) -> bool: return burst["age"] < 1.0)
 	_push_lights()
 	_eyes.queue_redraw()
 
@@ -102,11 +125,16 @@ func _process(delta: float) -> void:
 func _push_lights() -> void:
 	var centers: PackedVector2Array = _lights.get_light_centers()
 	var radii: PackedFloat32Array = _lights.get_light_radii()
-	var count: int = mini(centers.size(), MAX_LIGHTS - 1)
+	var count: int = mini(centers.size(), MAX_LIGHTS - 1 - _flashes.size())
 	for i: int in count:
 		_uniform[i] = Vector3(centers[i].x, centers[i].y - _lift(centers[i]), radii[i])
 	if _ghost.z > 0.0:
 		_uniform[count] = _ghost
+		count += 1
+	for burst: Dictionary in _flashes:
+		var light: Vector3 = burst["light"]
+		light.z *= 1.0 - pow(burst["age"], 2.0)
+		_uniform[count] = light
 		count += 1
 	_material.set_shader_parameter(&"lights", _uniform)
 	_material.set_shader_parameter(&"light_count", count)
@@ -147,6 +175,7 @@ func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, _di
 	visible = modifiers.has(NightLights.MODIFIER_ID)
 	_darkness = DUSK_DARKNESS
 	_ghost = Vector3.ZERO
+	_flashes.clear()
 	queue_redraw()  # the map's size may have changed
 
 

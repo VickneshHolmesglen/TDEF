@@ -1,6 +1,9 @@
 class_name TowerBoulderVisual
 extends Node2D
 
+## The stone came down on the lane at `at` (map position).
+signal landed(at: Vector2)
+
 ## The stone of a Rockslide Ramp (boss-blueprints spec 2026-12-27): it flies off
 ## the tower, lands on the road and rolls back along it, throwing up dust, and
 ## breaks up at the end. It only reads its TowerBoulder, which TowerSystem moves.
@@ -73,6 +76,7 @@ func _process(delta: float) -> void:
 		return
 	if not _landed and _boulder.age >= TowerBoulder.AIR_SECONDS:
 		_landed = true
+		landed.emit(_boulder.position())
 		_burst(0.8)
 	var now: Vector2 = _boulder.position()
 	var moved: Vector2 = now - _at

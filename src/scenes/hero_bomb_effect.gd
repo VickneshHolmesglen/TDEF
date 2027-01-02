@@ -34,6 +34,8 @@ var _radius: float = 96.0
 var _time: float = 0.0
 var _still: bool = false
 var _painted: bool = false
+## False when ShotMarks leaves the scorch on the ground instead.
+var draws_scorch: bool = true
 ## Per puff / clod: unit direction x reach share, z = size share.
 var _puffs: Array[Vector3] = []
 var _clods: Array[Vector3] = []
@@ -83,7 +85,8 @@ func _draw() -> void:
 		_draw_flight(_time / _flight)
 		return
 	var since: float = _time - _flight
-	_draw_scorch(since / SCORCH_SECONDS)
+	if draws_scorch:
+		_draw_scorch(since / SCORCH_SECONDS)
 	if _painted:
 		return
 	if since < SMOKE_SECONDS:

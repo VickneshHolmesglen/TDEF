@@ -25,13 +25,13 @@ func before_test() -> void:
 	_wards_planted.clear()
 	GEventBus.hero_skill_attacked.connect(_record)
 	GEventBus.hero_dashed.connect(_record_dash)
-	GEventBus.hero_ward_planted.connect(_record_ward)
+	GEventBus.hero_ward_planted.connect(_record_ward.unbind(2))
 
 
 func after_test() -> void:
 	GEventBus.hero_skill_attacked.disconnect(_record)
 	GEventBus.hero_dashed.disconnect(_record_dash)
-	GEventBus.hero_ward_planted.disconnect(_record_ward)
+	GEventBus.hero_ward_planted.disconnect(_record_ward.unbind(2))
 	if _hero != null and is_instance_valid(_hero):
 		_hero.free()
 	_hero = null

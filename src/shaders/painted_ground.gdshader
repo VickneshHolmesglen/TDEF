@@ -32,6 +32,8 @@ uniform float paving = 0.0; // town lanes: 1 rough track .. 5 dressed stone; 0 =
 uniform float lane_wear = 9.0; // px the lane edges wander
 uniform float water_y = 0.0; // the water's height (below 0), 0 on a dry map
 uniform vec3 bank_color : source_color = vec3(0.45, 0.36, 0.24);
+uniform float wetness = 0.0; // 1 = a rainy map: darker earth, puddles on the road
+uniform vec3 puddle_color : source_color = vec3(0.42, 0.52, 0.58);
 uniform float grain = 0.065;
 uniform float patch_strength = 0.26;
 
@@ -153,6 +155,15 @@ void fragment() {
 		col = mix(col, bank_color, smoothstep(0.12, 0.6, dip) * 0.85);
 		col *= 1.0 - 0.35 * smoothstep(0.75, 1.15, dip);
 	}
+	float puddle = 0.0;
+	if (wetness > 0.0) {
+		col *= 1.0 - wetness * mix(0.06, 0.2, lane_w);
+		float pool = vnoise(map_pos * vec2(1.0, 1.5) / 34.0 + 71.0);
+		float road_core = smoothstep(0.6, 0.85, mask.r) * smoothstep(0.35, 0.1, abs(world_front));
+		puddle = smoothstep(0.66, 0.69, pool) * road_core * wetness;
+		float shore = smoothstep(0.62, 0.66, pool) * (1.0 - smoothstep(0.66, 0.69, pool)) * road_core * wetness;
+		col = mix(col * (1.0 - 0.25 * shore), puddle_color * (0.92 + 0.3 * smoothstep(0.7, 0.85, pool)), puddle * 0.75);
+	}
 	// Directional brush grain.
 	float g = vnoise(map_pos * vec2(0.08, 0.32)) * 0.6 + vnoise(map_pos * vec2(0.21, 0.7)) * 0.4;
 	col *= 1.0 + (g - 0.5) * 2.0 * grain;
@@ -163,10 +174,10 @@ void fragment() {
 		vec4 stone = texture(stone_surface, map_pos / 170.0);
 		vec4 s = mix(grass, dirt, lane_w);
 		s = mix(s, stone, max(smoothstep(0.42, 0.58, mask.g), lane_w * stony * 0.5));
-		vec2 bend = (s.xy * 2.0 - 1.0) * relief;
+		vec2 bend = (s.xy * 2.0 - 1.0) * relief * (1.0 - puddle);
 		vec3 n = normalize(normalize(world_n) + vec3(bend.x, 0.0, -bend.y));
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-		surface_rough = s.z;
+		surface_rough = mix(s.z, 0.12, puddle);
 		col *= mix(1.0, s.w, 0.55 * min(relief, 1.0));
 	}
 	ALBEDO = col;

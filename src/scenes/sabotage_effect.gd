@@ -13,6 +13,8 @@ extends Node2D
 ##      and the tower itself takes a violet tint (TowerInstance.set_jammed),
 ##      so a silent tower reads as "jammed", not "idle", at the default zoom.
 ##   4. The last FADE_SECONDS fade everything out.
+## A boss's Wrath throws nothing and leaves no jinx: the tower is dazed instead, amber
+## stars circle its crown and the ring is amber (2027-01-02).
 ## Reduce Motion: the smoke holds still and the sparks stop flickering.
 
 const FLIGHT_SECONDS: float = 0.4
@@ -38,6 +40,9 @@ const JINX_COLOR: Color = Color(0.62, 1.0, 0.35)
 const SMOKE_COLOR: Color = Color(0.3, 0.26, 0.38, 0.82)
 const SLASH_COLOR: Color = Color(0.92, 0.2, 0.18)
 const PUFF_COUNT: int = 9
+const DAZE_COLOR: Color = Color(1.0, 0.76, 0.3)
+const DAZE_STARS: int = 5
+const DAZE_ORBIT: Vector2 = Vector2(26.0, 9.0)
 const SPARK_COUNT: int = 5
 
 var _time: float = 0.0
@@ -45,6 +50,7 @@ var _duration: float = 3.0
 var _start: Vector2 = Vector2.ZERO
 var _still: bool = false
 var _painted: bool = false
+var _dazed: bool = false
 var _spark_seed: int = 0
 var _rng := RandomNumberGenerator.new()
 var _crown_y: float = CROWN_Y
@@ -66,6 +72,7 @@ func setup(start_local: Vector2, duration: float) -> void:
 ## Starts at the burst with no bomb thrown (a boss's Wrath shook the tower).
 ## Example: fx.setup_unthrown(4.0)
 func setup_unthrown(duration: float) -> void:
+	_dazed = true
 	setup(Vector2.ZERO, duration + FLIGHT_SECONDS)
 	_time = FLIGHT_SECONDS
 
@@ -111,7 +118,7 @@ func _hold_tower() -> void:
 	if _held_tower != null:
 		return
 	_held_tower = get_parent() as TowerInstance
-	_painted = PaintedVfx.play(self, &"Poison_Impact", Vector2(0.0, _crown_y), 46.0) != null
+	_painted = _dazed or PaintedVfx.play(self, &"Poison_Impact", Vector2(0.0, _crown_y), 46.0) != null
 	if _held_tower != null:
 		_held_tower.set_jammed(true)
 
@@ -153,6 +160,31 @@ func _draw() -> void:
 		var b: float = since / BURST_SECONDS
 		draw_arc(crown, 14.0 + 40.0 * b, 0.0, TAU, 32, Color(JINX_COLOR, (1.0 - b) * 0.9), 4.0, true)
 		draw_circle(crown, 20.0 * (1.0 - b), Color(1.0, 1.0, 0.85, 1.0 - b))
+	if _dazed:
+		_draw_daze(crown, since, alpha * grow)
+	else:
+		_draw_smoke(crown, since, alpha, grow)
+	var icon_bob: float = 0.0 if _still else sin(since * 3.0) * 2.5
+	var left: float = clampf((_duration - _time) / maxf(_duration - FLIGHT_SECONDS, 0.001), 0.0, 1.0)
+	_draw_jam_icon(Vector2(0.0, icon_height(get_global_transform_with_canvas(), _crown_y - ICON_RISE) + icon_bob),
+			alpha * grow, left)
+
+
+## Five-pointed stars going round the crown.
+func _draw_daze(crown: Vector2, since: float, alpha: float) -> void:
+	for i: int in DAZE_STARS:
+		var a: float = TAU * float(i) / float(DAZE_STARS) + (0.0 if _still else since * 3.2)
+		var at: Vector2 = crown + Vector2(cos(a), sin(a)) * DAZE_ORBIT
+		var size: float = 7.0 + 1.5 * sin(a)
+		var star := PackedVector2Array()
+		for k: int in 10:
+			star.append(at + Vector2.from_angle(TAU * float(k) / 10.0 - PI * 0.5) * (size if k % 2 == 0 else size * 0.45))
+		draw_colored_polygon(star, Color(DAZE_COLOR, alpha))
+		star.append(star[0])
+		draw_polyline(star, Color(0.3, 0.16, 0.05, alpha), 1.5, true)
+
+
+func _draw_smoke(crown: Vector2, since: float, alpha: float, grow: float) -> void:
 	for i: int in PUFF_COUNT:
 		var a: float = TAU * float(i) / float(PUFF_COUNT) + (0.0 if _still else since * 0.9)
 		var r: float = 22.0 * grow
@@ -167,10 +199,6 @@ func _draw() -> void:
 		for k: int in 3:
 			pts.append(pts[pts.size() - 1] + Vector2(rng.randf_range(-10.0, 10.0), rng.randf_range(-10.0, 10.0)))
 		draw_polyline(pts, Color(JINX_COLOR, alpha), 2.2, true)
-	var icon_bob: float = 0.0 if _still else sin(since * 3.0) * 2.5
-	var left: float = clampf((_duration - _time) / maxf(_duration - FLIGHT_SECONDS, 0.001), 0.0, 1.0)
-	_draw_jam_icon(Vector2(0.0, icon_height(get_global_transform_with_canvas(), _crown_y - ICON_RISE) + icon_bob),
-			alpha * grow, left)
 
 
 ## Height of the jam icon over the tower's foot: `wanted`, or lower where that would
@@ -186,11 +214,12 @@ static func icon_height(on_screen: Transform2D, wanted: float) -> float:
 func _draw_ground_ring(since: float, alpha: float) -> void:
 	var pulse: float = 0.0 if _still else fposmod(since, GROUND_PULSE_SECONDS) / GROUND_PULSE_SECONDS
 	var scale_y := Vector2(1.0, GROUND_RING_SQUASH)
+	var color: Color = DAZE_COLOR if _dazed else JINX_COLOR
 	draw_set_transform(Vector2.ZERO, 0.0, scale_y)
-	draw_arc(Vector2.ZERO, GROUND_RING_RADIUS, 0.0, TAU, 40, Color(JINX_COLOR, 0.75 * alpha), 3.0, true)
+	draw_arc(Vector2.ZERO, GROUND_RING_RADIUS, 0.0, TAU, 40, Color(color, 0.75 * alpha), 3.0, true)
 	if not _still:
 		draw_arc(Vector2.ZERO, GROUND_RING_RADIUS * (1.0 + 0.45 * pulse), 0.0, TAU, 40,
-				Color(JINX_COLOR, 0.6 * (1.0 - pulse) * alpha), 2.0, true)
+				Color(color, 0.6 * (1.0 - pulse) * alpha), 2.0, true)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

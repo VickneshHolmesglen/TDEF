@@ -2942,6 +2942,8 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 		var regen: float = (_twist_regen if res.tier != 2 else 0.0) + (AFFIX_REGEN_FRACTION_PER_SECOND if entity.has_affix(&"regenerating") else 0.0)
 		if regen > 0.0 and entity.current_hp < entity.scaled_hp:
 			entity.current_hp = minf(entity.scaled_hp, entity.current_hp + entity.scaled_hp * regen * delta)
+		if regen > 0.0 and entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+			entity.monster_instance.set_regrowing(entity.current_hp < entity.scaled_hp)
 		if _rule_rush > 0.0 and entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 			entity.monster_instance.set_rushing(_is_rushing(entity))
 		if res.tier == 2:
@@ -3211,6 +3213,9 @@ func _tick_shard_hide(entity: MonsterEntity, delta: float) -> void:
 ## otherwise it jumps blink_cells ahead and its instance plays the rift tear.
 func _tick_blink(entity: MonsterEntity, delta: float) -> void:
 	entity.blink_cooldown_remaining -= delta
+	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+		entity.monster_instance.set_blink_tell(0.0 if is_blink_pinned(entity) else
+				clampf(1.0 - entity.blink_cooldown_remaining / MonsterInstance.BLINK_TELL_SECONDS, 0.0, 1.0))
 	if entity.blink_cooldown_remaining > 0.0:
 		return
 	if is_blink_pinned(entity):

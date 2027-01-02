@@ -78,6 +78,15 @@ func reset() -> void:
 	multimesh.visible_instance_count = 0
 
 
+## One ring where something falls into the water (a shot, a bomb). True when it hit water.
+## Example: if ripples.splash(at, 30.0): ...
+func splash(at: Vector2, reach: float) -> bool:
+	if not GGrid.is_wading(GGrid.world_to_cell(at)):
+		return false
+	_drop_ring(at, clampf(reach, REACH_RANGE.x, REACH_RANGE.y), 1.0)
+	return true
+
+
 ## Rings still showing.
 func get_ring_count() -> int:
 	return _rings.size()

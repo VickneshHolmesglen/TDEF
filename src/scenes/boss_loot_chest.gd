@@ -20,8 +20,8 @@ const GROUP_NAME: StringName = &"boss_loot_chest"
 ## Kit units -> 2D gameplay pixels: the chest is about one cell wide.
 const PX_PER_UNIT: float = 54.0
 const YAW: float = 0.42
-## The chest lands this far in front of the boss.
-const LAND_OFFSET: Vector2 = Vector2(0.0, 46.0)
+## The chest lands this far in front of the boss, clear of where its body falls.
+const LAND_OFFSET: Vector2 = Vector2(0.0, 76.0)
 const LAND_AT: float = 0.55
 ## The body falls over the chest and has all but faded (UnitModel3D.DEATH_SECONDS_BOSS)
 ## by the time the rattle builds up.

@@ -63,7 +63,9 @@ func setup(scenery: Hd2dScenery, monsters: Callable) -> void:
 func reset() -> void:
 	_runners.clear()
 	_puffs.clear()
-	_tint = _scenery.profile.painted_lane.lerp(Color.WHITE, 0.65)
+	# Lighter than the road, but on a pale road darker, or the clouds vanish against it.
+	var lane: Color = _scenery.profile.painted_lane
+	_tint = lane.lerp(Color.WHITE, 0.65).darkened(remap(clampf(lane.get_luminance(), 0.7, 0.85), 0.7, 0.85, 0.0, 0.3))
 	multimesh.visible_instance_count = 0
 
 

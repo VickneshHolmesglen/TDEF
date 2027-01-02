@@ -127,6 +127,7 @@ func _ready() -> void:
 	GEventBus.monsters_died_batch.connect(_on_monsters_died_batch)
 	GEventBus.boss_phase_changed.connect(_on_boss_phase_changed)
 	GEventBus.captain_second_wind.connect(_on_captain_second_wind)
+	GEventBus.captain_slain.connect(_on_captain_slain)
 	GEventBus.boss_wrath_started.connect(_on_boss_wrath_started)
 	GEventBus.boss_wrath_ended.connect(_on_boss_wrath_ended)
 
@@ -143,6 +144,8 @@ func _exit_tree() -> void:
 		GEventBus.monsters_died_batch.disconnect(_on_monsters_died_batch)
 	if GEventBus.boss_phase_changed.is_connected(_on_boss_phase_changed):
 		GEventBus.boss_phase_changed.disconnect(_on_boss_phase_changed)
+	if GEventBus.captain_slain.is_connected(_on_captain_slain):
+		GEventBus.captain_slain.disconnect(_on_captain_slain)
 	if GEventBus.captain_second_wind.is_connected(_on_captain_second_wind):
 		GEventBus.captain_second_wind.disconnect(_on_captain_second_wind)
 	if GEventBus.boss_wrath_started.is_connected(_on_boss_wrath_started):
@@ -291,6 +294,12 @@ func _on_boss_wrath_started(_entity_id: int, _monster_id: StringName, _seconds: 
 func _on_boss_wrath_ended(_entity_id: int, broken: bool) -> void:
 	shake(WRATH_BREAK_TRAUMA if broken else WRATH_LAND_TRAUMA)
 	hit_stop(WRATH_END_HIT_STOP)
+
+
+## A captain falls with a punch between an elite's and a boss's.
+func _on_captain_slain(_entity_id: int, _name_key: StringName) -> void:
+	shake((KILL_TRAUMA[1] + KILL_TRAUMA[2]) * 0.5)
+	hit_stop((KILL_HIT_STOP[1] + KILL_HIT_STOP[2]) * 0.5)
 
 
 ## A captain's second wind shakes half as hard as a boss phase, without the pause.

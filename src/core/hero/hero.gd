@@ -2205,7 +2205,7 @@ func _plant_ward(data: HeroSkillEffectResource, skill_id: StringName) -> void:
 			&"remaining": data.zone_duration, &"pulse_left": 0.0})
 	if not follows:
 		GEventBus.hero_ward_planted.emit(global_position, data.reach_cells * GGrid.get_cell_size(),
-				data.zone_duration, data.zone_pulse_interval)
+				data.zone_duration, data.zone_pulse_interval, data.damage_type, data.delivery == "totem")
 	_tick_wards(0.0)
 
 

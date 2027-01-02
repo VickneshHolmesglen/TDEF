@@ -89,6 +89,14 @@ const CARAVAN_HIT_TRAUMA: float = 0.12
 ## A monster getting through a gate, by tier (standard, elite, boss).
 const GATE_HIT_TRAUMA: Array[float] = [0.2, 0.32, 0.7]
 ## Lava vents erupting (2026-12-25).
+## Water drops and night flashes (2027-01-02), in px.
+const SHOT_SPLASH_PX: float = 22.0
+const BOULDER_MARK_PX: float = 30.0
+const SHOT_FLASH_PX: float = 48.0
+const SKILL_FLASH_PX: float = 90.0
+const LAVA_FLASH_PX: float = 110.0
+## Coins of a slain golden monster, as if this much gold were paid.
+const GOLDEN_SHOWER_GOLD: int = 84
 const LAVA_ERUPT_TRAUMA: float = 0.35
 const AoeRingVisualScene: PackedScene = preload("res://src/scenes/AoeRingVisual.tscn")
 const PlacementRejectFlashScene: PackedScene = preload("res://src/scenes/PlacementRejectFlash.tscn")
@@ -762,7 +770,8 @@ func _build_scenery(cols: int, rows: int, cell_size: float) -> void:
 		_wading_ripples = WadingRipples.new()
 		_wading_ripples.name = "WadingRipples"
 		_wading_ripples.setup(_scenery, func() -> Array[MonsterEntity]: return _monster_manager.active_monsters,
-				func() -> Array[Vector2]: return [_hero_world_position(), _companion_view.get_walking_position()])
+				func() -> Array[Vector2]: return [_hero_world_position(), _companion_view.get_walking_position(),
+						_escort_caravan.get_position()])
 		_shot_marks = ShotMarks.new()
 		_shot_marks.name = "ShotMarks"
 		_shot_marks.setup(_scenery)
@@ -1003,6 +1012,7 @@ func _on_tower_projectile_fired(tower_id: int, target_monster_id: int, is_armore
 			projectile.set_ballistic_aim(aim, flight)
 	if _shot_marks != null:
 		_shot_marks.follow(projectile, state.world_position)
+	projectile.landed.connect(_on_shot_landed.bind(projectile))
 	var flash := AttackBurstVfx.new()
 	flash.name = "MuzzleFlash"
 	_dynamic_visuals_root.add_child(flash)
@@ -1083,6 +1093,7 @@ func _on_tower_boulder_thrown(tower_id: int, boulder: RefCounted) -> void:
 	var fx := TowerBoulderVisual.new()
 	fx.name = "TowerBoulder"
 	_dynamic_visuals_root.add_child(fx)
+	fx.landed.connect(_on_boulder_landed)
 	fx.setup(stone, state.world_position, _muzzle_height(tower_vis), _terrain_lift, _scenery if _terrain_showing() else null)
 
 
@@ -1437,6 +1448,7 @@ func _on_hero_skill_landed(at: Vector2, effect: HeroSkillEffectResource) -> void
 		impact.shake(HERO_SLAM_TRAUMA)
 	if effect.delivery == "aoe_zone" and effect.zone_at_target and effect.damage_type != "":
 		GEventBus.hero_skill_landed.emit(effect.damage_type, at)
+	_night_overlay.flash(at, maxf(HeroSkillEffect.mark_radius(effect, GGrid.get_cell_size()) * 2.2, SKILL_FLASH_PX))
 	var kind: ShotMarks.Kind = HeroSkillEffect.mark_kind(effect)
 	if _shot_marks != null and kind != ShotMarks.Kind.NONE:
 		_shot_marks.add_mark(at, kind, HeroSkillEffect.mark_radius(effect, GGrid.get_cell_size()), HeroSkillEffect.color_for(effect))
@@ -1515,6 +1527,7 @@ func _on_hero_rolled(direction: Vector2, duration: float, _cooldown: float) -> v
 	fx.name = "HeroRollDust"
 	_dynamic_visuals_root.add_child(fx)
 	fx.setup(direction, duration, _hero_feet_on_screen, _is_hero_wading)
+	_splash(_hero.global_position, SHOT_SPLASH_PX * 1.4)
 
 
 ## Sprint (2026-12-24): a dust trail for as long as the hero sprints.
@@ -1559,10 +1572,14 @@ func _on_hero_bomb_thrown(from: Vector2, to: Vector2, flight_seconds: float, rad
 	fx.name = "HeroBombEffect"
 	_dynamic_visuals_root.add_child(fx)
 	fx.global_position = to - Vector2(0.0, _terrain_lift(to))
+	fx.draws_scorch = _shot_marks == null
 	fx.setup(_hero_feet_on_screen() - fx.global_position, flight_seconds, radius)
 
 
-func _on_hero_bomb_exploded(_at: Vector2, _radius: float, hits: int) -> void:
+func _on_hero_bomb_exploded(at: Vector2, radius: float, hits: int) -> void:
+	_night_overlay.flash(at, radius * 1.6)
+	if not _splash(at, radius * 0.5) and _shot_marks != null:
+		_shot_marks.add_mark(at, ShotMarks.Kind.BURN, radius * 0.5, Color(1.0, 0.5, 0.12))
 	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
 	if impact != null:
 		impact.shake(BOMB_TRAUMA)
@@ -1586,6 +1603,33 @@ func _on_hero_leveled_up(new_level: int) -> void:
 		impact.shake(LEVEL_UP_TRAUMA)
 
 
+## A shot that falls into water throws up drops; at night a fire or lightning shot
+## lights the spot for a moment.
+func _on_shot_landed(at: Vector2, shot: ProjectileVisual) -> void:
+	if not shot.hits_in_the_air():
+		_splash(at, SHOT_SPLASH_PX)
+	if ShotMarks.BURNING.has(shot.get_element()):
+		_night_overlay.flash(at, SHOT_FLASH_PX, 0.25)
+
+
+## Rockslide: the stone comes down on the lane and leaves a hole, or a splash.
+func _on_boulder_landed(at: Vector2) -> void:
+	if not _splash(at, SHOT_SPLASH_PX * 1.6) and _shot_marks != null:
+		_shot_marks.add_mark(at, ShotMarks.Kind.HOLE, BOULDER_MARK_PX, Color.WHITE)
+
+
+## Drops and a ring where something hits the water at map point `at`; false on dry land.
+func _splash(at: Vector2, reach: float) -> bool:
+	if _wading_ripples == null or not _wading_ripples.splash(at, reach):
+		return false
+	var fx := WaterSplash.new()
+	fx.name = "WaterSplash"
+	_dynamic_visuals_root.add_child(fx)
+	fx.global_position = at - Vector2(0.0, _terrain_lift(at))
+	fx.setup(reach)
+	return true
+
+
 ## Ultimate: the blast out to its reach, a hard shake and a beat of hit stop.
 func _on_hero_ultimate_unleashed(ultimate_id: StringName, world_position: Vector2, radius: float) -> void:
 	var fx := HeroUltimateEffect.new()
@@ -1593,6 +1637,7 @@ func _on_hero_ultimate_unleashed(ultimate_id: StringName, world_position: Vector
 	_dynamic_visuals_root.add_child(fx)
 	fx.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
 	fx.setup(ultimate_id, radius)
+	_night_overlay.flash(world_position, radius, 1.0)
 	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
 	if impact != null:
 		impact.shake(ULTIMATE_TRAUMA)
@@ -1610,12 +1655,13 @@ func _is_hero_wading() -> bool:
 
 
 ## Warding Stone (2026-12-08): the rune stone and its pulse rings.
-func _on_hero_ward_planted(ward_position: Vector2, radius: float, duration: float, pulse_interval: float) -> void:
+func _on_hero_ward_planted(ward_position: Vector2, radius: float, duration: float, pulse_interval: float,
+		damage_type: String, totem: bool) -> void:
 	var fx := HeroWardEffect.new()
 	fx.name = "HeroWardEffect"
 	_dynamic_visuals_root.add_child(fx)
 	fx.global_position = ward_position
-	fx.setup(radius, duration, pulse_interval)
+	fx.setup(radius, duration, pulse_interval, damage_type, totem)
 
 
 ## Supply caches (2026-12-08): the crate drops in at the cache.
@@ -1939,6 +1985,7 @@ func _on_lava_vents_warned(indices: PackedInt32Array, warning_seconds: float) ->
 func _on_lava_vents_erupted(indices: PackedInt32Array, _pool_seconds: float) -> void:
 	for index: int in indices:
 		_lava_vent_visuals[index].erupt()
+		_night_overlay.flash(_lava_vents.get_centers()[index], LAVA_FLASH_PX, 1.2)
 	_shake(LAVA_ERUPT_TRAUMA)
 
 
@@ -2072,6 +2119,8 @@ func _spawn_monster_death_vfx(payload: MonsterDiedEvent) -> void:
 	vfx.global_position = payload.world_position
 	vfx.configure(payload.monster_id, payload.tier,
 			_monster_manager.is_splitter_monster(payload.monster_id), not payload.body_3d)
+	if payload.affix == MonsterManager.AFFIX_GOLDEN:
+		_on_thief_gold_burst(payload.entity_id, GOLDEN_SHOWER_GOLD, payload.world_position)
 	# Boss/elite kill shake and hit stop live in ImpactFeedback.
 
 

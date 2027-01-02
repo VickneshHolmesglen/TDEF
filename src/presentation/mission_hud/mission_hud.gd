@@ -745,6 +745,9 @@ func _on_monster_breached(entity_id: int, _monster_id: StringName, tier: int) ->
 	if _terminal:
 		return
 	_release_captain_bar(entity_id)
+	if entity_id == _golden_id:
+		_golden_id = -1
+		_show_toast(tr("HUD_TOAST_GOLDEN_ESCAPED"))
 	_enemies_alive_display = maxi(_enemies_alive_display - 1, 0)
 	_breach_count += 1
 	_on_breach_count_changed_display()  # AC-59
@@ -2133,8 +2136,13 @@ func _on_thief_escaped(_entity_id: int, amount: int, _world_position: Vector2) -
 	_show_toast(tr("HUD_TOAST_THIEF_ESCAPED") % amount)
 
 
+## The golden monster on the lane, -1 = none seen yet (ids are never reused).
+var _golden_id: int = -1
+
+
 ## Golden monster (2026-12-20): a rare, fast treasure monster is on the lane.
-func _on_golden_monster_spawned(_entity_id: int, _monster_id: StringName, _world_position: Vector2) -> void:
+func _on_golden_monster_spawned(entity_id: int, _monster_id: StringName, _world_position: Vector2) -> void:
+	_golden_id = entity_id
 	_show_toast(tr("HUD_TOAST_GOLDEN_MONSTER"))
 
 
