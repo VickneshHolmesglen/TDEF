@@ -235,3 +235,30 @@ func test_auto_attack_snapshot_survives_reused_input_payload() -> void:
 	assert_float(first.current_hp).is_less(1000.0)
 	assert_float(other.current_hp).is_equal(1000.0)
 	assert_int(_heals.size()).is_equal(1)
+
+
+func test_numbers_count_armour_shred_and_show_damage_over_time() -> void:
+	var shown: Array[DamageNumberEvent] = []
+	var record := func(hit: DamageNumberEvent) -> void: shown.append(hit)
+	GEventBus.monster_damage_number_requested.connect(record)
+	var victim: MonsterEntity = _spawn()
+	victim.vulnerability_bonus = 0.5
+	victim.vulnerability_remaining = 5.0
+	var hit := MonsterDamageTaken.new()
+	hit.entity_id = victim.entity_id
+	hit.amount = 80
+	hit.hero_bonus_tier = 2
+	GEventBus.monster_damage_taken.emit(hit)
+	_flush()
+	assert_int(shown[0].amount).is_equal(120)
+	assert_int(shown[0].hero_bonus_tier).is_equal(2)
+	assert_bool(shown[0].over_time).is_false()
+
+	_manager.apply_dot(victim.entity_id, "poison", 0.1, 2.0)  # 50 a second
+	var before: float = victim.current_hp
+	_manager._tick_dot_instances(victim, MonsterManager.STATUS_TICK_INTERVAL)
+	GEventBus.monster_damage_number_requested.disconnect(record)
+	assert_int(shown.size()).is_equal(2)
+	assert_bool(shown[1].over_time).is_true()
+	assert_str(shown[1].damage_type).is_equal("poison")
+	assert_float(before - victim.current_hp).is_equal_approx(shown[1].amount, 0.6)

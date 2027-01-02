@@ -387,7 +387,7 @@ func _pass1_damage() -> void:
 		# still resolves to a live entity with a real global_position, so the
 		# HUD-facing position is sourced from here instead.
 		if not ward_swallowed:  # the ward pop and "Warded!" stand in for the number
-			_show_damage_number(entity, dealt, dmg.is_crit, dmg.element)
+			_show_damage_number(entity, dealt, dmg.is_crit, dmg.element, dmg.hero_bonus_tier)
 		# Art & Animation Pipeline Upgrade, vertical slice (design/art/
 		# animation-pipeline.md §2 "Monsters: procedural first") -- monster_
 		# instance.gd previously had zero Tween usage at all despite being
@@ -395,6 +395,8 @@ func _pass1_damage() -> void:
 		# closest existing call site to "a monster just took a hit."
 		if entity.monster_instance != null and not ward_swallowed:
 			entity.monster_instance.play_hit_flash()
+			if dmg.hero_bonus_tier > 0:
+				entity.monster_instance.play_bonus_flash(dmg.hero_bonus_tier)
 			# Impact pass slice 3: heavy hits (ImpactFeedback's definition) shove
 			# the visible body back along the lane; the path position is untouched.
 			entity.monster_instance.play_knockback(
@@ -411,10 +413,15 @@ func _pass1_damage() -> void:
 	_pending_damage.clear()
 
 
-## Asks the HUD for a number over `entity`, coloured by `damage_type`.
-func _show_damage_number(entity: MonsterEntity, amount: int, is_crit: bool, damage_type: StringName) -> void:
-	GEventBus.monster_damage_number_requested.emit(
-			DamageNumberEvent.create(entity.entity_id, entity.global_position, amount, is_crit, damage_type))
+## Asks the HUD for a number over `entity`, coloured by `damage_type`. `amount` is
+## before armour shred, as _remove_hp() takes it.
+func _show_damage_number(entity: MonsterEntity, amount: float, is_crit: bool, damage_type: StringName,
+		hero_bonus_tier: int = 0, over_time: bool = false) -> void:
+	var event := DamageNumberEvent.create(entity.entity_id, entity.global_position,
+			roundi(amount * _vulnerability_multiplier(entity)), is_crit, damage_type)
+	event.hero_bonus_tier = hero_bonus_tier
+	event.over_time = over_time
+	GEventBus.monster_damage_number_requested.emit(event)
 
 
 # ---------------------------------------------------------------------------
@@ -461,7 +468,7 @@ func _echo_along(bond: ShadowBond, hit_id: int, lost: float) -> void:
 			continue
 		GEventBus.shadow_echoed.emit(bond.tower_id, entity_id, minf(amount, other.current_hp))
 		if roundi(amount) > 0:
-			_show_damage_number(other, roundi(amount), false, &"arcane")
+			_show_damage_number(other, amount, false, &"arcane")
 		_apply_status_damage(other, amount, &"tower", bond.tower_id)
 
 
@@ -756,7 +763,7 @@ func _shatter(entity: MonsterEntity, damage: float, source: StringName = &"tower
 		return
 	_break_chill(entity)
 	var pos: Vector2 = entity.global_position
-	_show_damage_number(entity, roundi(bonus), true, &"ice")
+	_show_damage_number(entity, bonus, true, &"ice")
 	_apply_status_damage(entity, bonus, source, tower_id)
 	GEventBus.elemental_reaction.emit(REACTION_SHATTER, pos, entity.entity_id)
 
@@ -778,7 +785,7 @@ func _reaction_splash(center_entity: MonsterEntity, pos: Vector2, reach: float, 
 			continue
 		if other.global_position.distance_to(pos) > reach:
 			continue
-		_show_damage_number(other, roundi(amount), false, &"fire")
+		_show_damage_number(other, amount, false, &"fire")
 		_apply_status_damage(other, amount, source, tower_id)
 
 
@@ -794,7 +801,7 @@ func _scald(entity: MonsterEntity, source: StringName = &"tower", tower_id: int 
 	_break_chill(entity)
 	var burst: float = fuel * SCALD_FUEL_MULT
 	var pos: Vector2 = entity.global_position
-	_show_damage_number(entity, roundi(burst), true, &"fire")
+	_show_damage_number(entity, burst, true, &"fire")
 	_apply_status_damage(entity, burst, source, tower_id)
 	_reaction_splash(entity, pos, SCALD_RADIUS_CELLS * CELL_SIZE, burst * SCALD_SPLASH_SHARE, source, tower_id)
 	GEventBus.elemental_reaction.emit(REACTION_SCALD, pos, entity.entity_id)
@@ -816,7 +823,7 @@ func _try_combust(entity: MonsterEntity, source: StringName = &"tower", tower_id
 	var burst: float = fuel * COMBUST_FUEL_MULT
 	var pos: Vector2 = entity.global_position
 	var reach: float = COMBUST_RADIUS_CELLS * CELL_SIZE
-	_show_damage_number(entity, roundi(burst), true, &"fire")
+	_show_damage_number(entity, burst, true, &"fire")
 	_apply_status_damage(entity, burst, source, tower_id)
 	_reaction_splash(entity, pos, reach, burst * COMBUST_SPLASH_SHARE, source, tower_id)
 	GEventBus.elemental_reaction.emit(REACTION_COMBUST, pos, entity.entity_id)
@@ -1078,7 +1085,7 @@ func apply_bleed(target_monster_id: int, value_per_stack: float, duration: float
 	if can_rupture and bleed.stacks >= BLEED_MAX_STACKS:
 		var burst: float = bleed.tick_damage * float(bleed.ticks_remaining) * HAEMORRHAGE_RUPTURE_MULTIPLIER
 		entity.active_status_effects.erase(bleed)
-		_show_damage_number(entity, roundi(burst), true, &"bleed")
+		_show_damage_number(entity, burst, true, &"bleed")
 		_apply_status_damage(entity, burst, source, tower_id)
 
 
@@ -1256,6 +1263,8 @@ func _tick_dot_instances(entity: MonsterEntity, delta: float) -> void:
 		if effect.tick_interval_remaining <= 0.0:
 			effect.tick_interval_remaining += STATUS_TICK_INTERVAL
 			effect.ticks_remaining -= 1
+			if effect.tick_damage >= 0.5 and not entity.burrowed and entity.lifecycle_state == MonsterEntity.State.ACTIVE:
+				_show_damage_number(entity, effect.tick_damage, false, StringName(effect.effect_type), 0, true)
 			if _apply_status_damage(entity, effect.tick_damage, effect.source, effect.source_tower_id):
 				return
 		if effect.ticks_remaining <= 0:

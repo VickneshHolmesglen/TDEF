@@ -42,6 +42,7 @@ func test_states_and_circles_stay_far_apart() -> void:
 func test_damage_numbers_stay_apart() -> void:
 	var colors: Dictionary = Colourblind.DAMAGE.duplicate()
 	colors.erase(&"frost")  # the towers' name for ice
+	colors.erase(&"burn")  # fire over time
 	assert_float(_closest(colors.values() + [DamageNumberPop.NORMAL_COLOR])).is_greater(0.12)
 
 

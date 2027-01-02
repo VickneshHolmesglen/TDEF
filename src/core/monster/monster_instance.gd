@@ -1230,6 +1230,12 @@ func play_heal_glow() -> void:
 	_play_body_tint(HEAL_GLOW_COLOR, HEAL_GLOW_SECONDS)
 
 
+## The hero's bonus damage told on the body: silver on an elite (1), gold and longer on
+## a boss (2), like the mark beside the number.
+func play_bonus_flash(tier: int) -> void:
+	_play_body_tint(BOSS_BADGE_COLOR if tier >= 2 else ELITE_BADGE_COLOR, 0.35 if tier >= 2 else 0.22)
+
+
 ## Tints the sprite (self_modulate) and the 3D model, fading back to white.
 func _play_body_tint(color: Color, seconds: float) -> void:
 	if _heal_tween != null and _heal_tween.is_valid():
@@ -2038,7 +2044,7 @@ func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 	var r: float = STATUS_PIP_SIZE * 0.5
 	var color: Color = STATUS_COLORS.get(status, Color.WHITE)
 	if Colourblind.enabled():
-		color = Colourblind.DAMAGE.get(&"fire" if status == &"burn" else status, color)
+		color = Colourblind.DAMAGE.get(status, color)
 	_ink.circle(c, r + 1.5, Color(0, 0, 0, 0.6))  # dark backing for contrast on any sprite
 	match status:
 		&"burn":

@@ -1427,7 +1427,7 @@ func _on_monster_damage_number_requested(hit: DamageNumberEvent) -> void:
 	if _terminal:
 		return
 	var screen_pos: Vector2 = get_viewport().get_canvas_transform() * hit.world_position
-	DamageNumberPop.spawn(_damage_number_host, screen_pos, hit.amount, hit.is_crit, hit.damage_type)
+	DamageNumberPop.show_hit(_damage_number_host, screen_pos, hit)
 
 
 ## Warded (Runeling): the rune ward swallowed a hit, so an amber "Warded!"

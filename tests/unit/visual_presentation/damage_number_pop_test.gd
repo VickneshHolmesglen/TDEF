@@ -81,6 +81,63 @@ func test_number_overshoots_then_settles_then_frees_itself() -> void:
 	assert_bool(is_instance_valid(number)).is_false()
 
 
+func _hit(id: int, amount: int, type: StringName = &"", crit: bool = false) -> DamageNumberEvent:
+	return DamageNumberEvent.create(id, Vector2.ZERO, amount, crit, type)
+
+
+func _texts() -> Array:
+	return _host.get_children().map(func(label: Label) -> String: return label.text)
+
+
+func test_quick_hits_of_one_kind_on_one_monster_add_up() -> void:
+	for hit: DamageNumberEvent in [_hit(1, 10, &"fire"), _hit(1, 5, &"fire"), _hit(2, 7, &"fire"),
+			_hit(1, 3, &"ice"), _hit(1, 20, &"fire", true), _hit(1, 4, &"fire", true)]:
+		DamageNumberPop.show_hit(_host, Vector2(200.0, 300.0), hit)
+	assert_array(_texts()).contains_exactly(["15", "7", "3", "24!"])
+
+
+func test_a_later_hit_gets_its_own_number() -> void:
+	DamageNumberPop.show_hit(_host, Vector2.ZERO, _hit(1, 10))
+	(_host.get_child(0) as DamageNumberPop.Number).tween.custom_step(DamageNumberPop.MERGE_SECONDS)
+	DamageNumberPop.show_hit(_host, Vector2.ZERO, _hit(1, 5))
+	assert_array(_texts()).contains_exactly(["10", "5"])
+
+
+func test_a_crowd_hit_at_one_spot_spreads_its_numbers() -> void:
+	for id: int in DamageNumberPop.CROWD:
+		DamageNumberPop.show_hit(_host, Vector2(300.0, 300.0), _hit(id, 40 + id))
+	var numbers: Array[Node] = _host.get_children()
+	assert_int(numbers.size()).is_equal(DamageNumberPop.CROWD)
+	for i: int in numbers.size():
+		for j: int in i:
+			assert_bool(numbers[i].rest.intersects(numbers[j].rest)).is_false()
+
+
+func test_a_full_spot_adds_up_across_monsters_but_far_ones_keep_their_number() -> void:
+	for id: int in DamageNumberPop.CROWD + 3:
+		DamageNumberPop.show_hit(_host, Vector2(300.0, 300.0), _hit(id, 10))
+	assert_int(_host.get_child_count()).is_equal(DamageNumberPop.CROWD)
+	assert_array(_texts()).contains(["40"])
+	DamageNumberPop.show_hit(_host, Vector2(900.0, 300.0), _hit(99, 10))
+	assert_int(_host.get_child_count()).is_equal(DamageNumberPop.CROWD + 1)
+
+
+func test_ticks_are_small_and_the_hero_bonus_is_marked() -> void:
+	var tick: DamageNumberEvent = _hit(1, 3, &"burn")
+	tick.over_time = true
+	DamageNumberPop.show_hit(_host, Vector2.ZERO, tick)
+	var label := _host.get_child(0) as Label
+	assert_int(label.get_theme_font_size("font_size")).is_equal(DamageNumberPop.TICK_FONT_SIZE)
+	assert_that(label.modulate).is_equal(DamageNumberPop.color_for(&"fire"))
+	assert_int(label.get_child_count()).is_equal(0)
+	for tier: int in [1, 2]:
+		var hit: DamageNumberEvent = _hit(tier + 1, 50)
+		hit.hero_bonus_tier = tier
+		DamageNumberPop.show_hit(_host, Vector2.ZERO, hit)
+		var mark := _host.get_child(tier).get_child(0) as DamageNumberPop.BonusMark
+		assert_bool(mark.boss).is_equal(tier == 2)
+
+
 func test_reduce_motion_skips_the_bounce() -> void:
 	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, true)
 	var number: Label = DamageNumberPop.spawn(_host, Vector2(200.0, 300.0), 99, true)

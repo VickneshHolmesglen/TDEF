@@ -583,6 +583,7 @@ D&S does not own any UI widgets directly. It is the source system for floating d
 - `hero_bonus_tier = 2` (BOSS): number must carry a stronger visual variant than ELITE. **Required at MVP.** The boss encounter is the design's climactic scenario — the feedback must distinguish it.
 - `source_type=0` (tower) vs `source_type=1` (hero): numbers may use different base colors to distinguish damage sources at a glance. Optional at MVP.
 - Simultaneous hits on the same target (EC-8) should stagger floating numbers to avoid overlap.
+- *(Built 2027-01-02, `DamageNumberPop.show_hit`.)* Hits of one kind (type, crit, bonus, over time) on one monster within 0.35 s add up in one number. A new number takes the nearest free spot. With 6 numbers within 80 px, hits of one kind also add up across monsters. Burn, poison and bleed ticks show small numbers, without shake or yelp. The hero's bonus is marked by a silver diamond (ELITE) or gold crown (BOSS) and, as second channel, a silver or gold flash on the body. Amounts include armour shred.
 
 ## Acceptance Criteria
 

@@ -15,6 +15,7 @@ const BAD: Color = Color(0.9, 0.38, 0.05)
 ## Damage numbers and the matching monster status icons.
 const DAMAGE: Dictionary[StringName, Color] = {
 	&"fire": Color(1.0, 0.38, 0.04),
+	&"burn": Color(1.0, 0.38, 0.04),
 	&"ice": Color(0.38, 0.81, 1.0),
 	&"frost": Color(0.38, 0.81, 1.0),
 	&"poison": Color(0.0, 0.67, 0.5),

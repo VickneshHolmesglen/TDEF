@@ -156,6 +156,9 @@ func test_impact_kills_shake_and_stop_by_tier() -> void:
 
 
 func test_impact_heavy_hit_shakes_but_ordinary_hit_does_not() -> void:
+	var tick := DamageNumberEvent.create(7, Vector2.ZERO, 60, false)
+	tick.over_time = true
+	GEventBus.monster_damage_number_requested.emit(tick)  # burn, poison, bleed: no shake
 	GEventBus.monster_damage_number_requested.emit(DamageNumberEvent.create(7, Vector2.ZERO, 10, false))
 	assert_float(_impact.get_trauma()).is_equal(0.0)
 	GEventBus.monster_damage_number_requested.emit(DamageNumberEvent.create(7, Vector2.ZERO, 60, false))

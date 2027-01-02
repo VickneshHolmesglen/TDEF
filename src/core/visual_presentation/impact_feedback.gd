@@ -237,6 +237,8 @@ func _apply_time_factor() -> void:
 
 
 func _on_monster_damage_number_requested(payload: DamageNumberEvent) -> void:
+	if payload.over_time:
+		return
 	var max_hp: float = float(_max_hp_provider.call(payload.entity_id)) if _max_hp_provider.is_valid() else 0.0
 	var trauma: float = trauma_for_hit(float(payload.amount), max_hp, payload.is_crit)
 	if trauma <= 0.0:
