@@ -31,7 +31,8 @@ const FLEE_PX_PER_S: float = 260.0
 const FLEE_SWERVE: float = 0.6
 const BAR_RISE: float = 74.0
 const DOT_SPACING: float = 18.0
-const WAY_COLOR: Color = Color(1.0, 0.87, 0.5, 0.9)
+## Orange: clear of the blue route line and the pale road, for colourblind players too.
+const WAY_COLOR: Color = Color(1.0, 0.56, 0.14, 0.95)
 const WAY_DARK: Color = Color(0.2, 0.11, 0.04, 0.85)
 const FLAG_COLOR: Color = Color(0.82, 0.2, 0.15)
 const WOOD: Color = Color(0.55, 0.36, 0.2)
@@ -195,8 +196,8 @@ func _draw_way() -> void:
 		var step: float = way[i - 1].distance_to(way[i])
 		while until_dot <= step:
 			var dot: Vector2 = _local(way[i - 1].move_toward(way[i], until_dot))
-			draw_circle(dot, 5.0, WAY_DARK)
-			draw_circle(dot, 3.4, WAY_COLOR)
+			draw_circle(dot, 6.0, WAY_DARK)
+			draw_circle(dot, 4.2, WAY_COLOR)
 			until_dot += DOT_SPACING
 		until_dot -= step
 	var camp: Vector2 = _local(way[way.size() - 1])

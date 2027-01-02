@@ -65,6 +65,7 @@ func setup(gate: Vector2i, second: bool, grid: Grid, lift_source: Callable, scen
 	var at: Vector2 = grid.cell_to_world(gate)
 	position = at - Vector2(0.0, lift_source.call(at) if lift_source.is_valid() else 0.0)
 	_splinters = Splinters.new()
+	_splinters.stone_share = 0.6
 	add_child(_splinters)
 	_sign = Label.new()
 	_sign.text = tr("GATE_MARK")

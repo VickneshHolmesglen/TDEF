@@ -77,6 +77,7 @@ const ULTIMATE_HIT_STOP: float = 0.1
 const BOMB_TRAUMA: float = 0.45
 const BOMB_HIT_STOP: float = 0.05
 ## A rolling boulder landing on the lane, running into something, breaking up (2026-12-25).
+const SPORE_PUFF_PX: float = 110.0
 const BOULDER_LAND_TRAUMA: float = 0.4
 const BOULDER_HIT_TRAUMA: float = 0.25
 const BOULDER_END_TRAUMA: float = 0.3
@@ -160,6 +161,8 @@ var _lane_fork_visual: LaneForkVisual = null
 ## Night missions (2026-12-25): the lights and the darkness around them.
 var _night_lights: NightLights = null
 var _night_overlay: NightOverlay = null
+## Centres of the cells a flood is taking or has taken; birds and critters leave them.
+var _flood_points: PackedVector2Array = PackedVector2Array()
 ## Escort missions (2026-12-25): the caravan's rules and its wagon.
 var _escort_caravan: EscortCaravan = null
 var _caravan_visual: EscortCaravanVisual = null
@@ -541,6 +544,7 @@ func _ready() -> void:
 	GEventBus.hero_rubble_target_changed.connect(_on_hero_rubble_target_changed)
 	GEventBus.gates_placed.connect(_on_gates_placed)
 	GEventBus.gate_marked.connect(_on_gate_marked)
+	GEventBus.boss_phase_changed.connect(_on_boss_phase_changed)
 	GEventBus.gate_strength_changed.connect(_on_gate_strength_changed)
 	GEventBus.gate_lost.connect(_on_gate_lost)
 	GEventBus.gate_reached.connect(_on_gate_reached)
@@ -650,6 +654,7 @@ func _exit_tree() -> void:
 	GEventBus.hero_rubble_target_changed.disconnect(_on_hero_rubble_target_changed)
 	GEventBus.gates_placed.disconnect(_on_gates_placed)
 	GEventBus.gate_marked.disconnect(_on_gate_marked)
+	GEventBus.boss_phase_changed.disconnect(_on_boss_phase_changed)
 	GEventBus.gate_strength_changed.disconnect(_on_gate_strength_changed)
 	GEventBus.gate_lost.disconnect(_on_gate_lost)
 	GEventBus.gate_reached.disconnect(_on_gate_reached)
@@ -1704,7 +1709,8 @@ func _spawn_scenery_birds() -> void:
 		_scenery_birds.queue_free()
 	_scenery_birds = SceneryBirds.new()
 	_scenery_birds.name = "SceneryBirds"
-	_scenery_birds.threat_source = _scenery_pusher_positions
+	_flood_points.clear()
+	_scenery_birds.threat_source = _scenery_threat_positions
 	_scenery_birds.lift_source = _terrain_lift
 	_dynamic_visuals_root.add_child(_scenery_birds)
 	_scenery_birds.setup(GGrid)
@@ -1712,13 +1718,13 @@ func _spawn_scenery_birds() -> void:
 		_scenery_critters.queue_free()
 	_scenery_critters = SceneryCritters.new()
 	_scenery_critters.name = "SceneryCritters"
-	_scenery_critters.threat_source = _scenery_pusher_positions
+	_scenery_critters.threat_source = _scenery_threat_positions
 	_scenery_critters.lift_source = _terrain_lift
 	_dynamic_visuals_root.add_child(_scenery_critters)
 	_scenery_critters.setup(GGrid)
 
 
-## What birds and critters flee from and grass bends away from: the hero first (so it
+## What grass bends away from, and birds and critters flee from: the hero first (so it
 ## always bends grass), then every live monster (flat-map points).
 func _scenery_pusher_positions() -> PackedVector2Array:
 	var out := PackedVector2Array()
@@ -1728,6 +1734,13 @@ func _scenery_pusher_positions() -> PackedVector2Array:
 	for entity: MonsterEntity in _monster_manager.active_monsters:
 		if is_instance_valid(entity):
 			out.append(entity.global_position)
+	return out
+
+
+## The same, and the rising water.
+func _scenery_threat_positions() -> PackedVector2Array:
+	var out: PackedVector2Array = _scenery_pusher_positions()
+	out.append_array(_flood_points)
 	return out
 
 
@@ -1866,9 +1879,17 @@ func _on_gates_placed(gates: Array[Vector2i], _strength: int) -> void:
 		_gate_visuals[gate] = visual
 
 
+## Sporemaw's caps puff a cloud of spores as its brood hatches.
+func _on_boss_phase_changed(_entity_id: int, monster_id: StringName, _phase: int, world_position: Vector2) -> void:
+	if monster_id == &"sporemaw_boss":
+		PaintedVfx.play_element(_dynamic_visuals_root, "poison", world_position - Vector2(0.0, _terrain_lift(world_position)),
+				SPORE_PUFF_PX, Color.WHITE, 5)
+
+
 func _on_gate_marked(gate: Vector2i, _wave_number: int) -> void:
 	for each: Vector2i in _gate_visuals:
 		_gate_visuals[each].show_marked(each == gate)
+		_lift_above_night(_gate_visuals[each])
 
 
 func _on_gate_strength_changed(gate: Vector2i, strength: int, max_strength: int, change: int) -> void:
@@ -1949,10 +1970,18 @@ func _on_boulder_announced(from: Vector2, to: Vector2, warning_seconds: float) -
 	_boulder_visual.setup(from, to, warning_seconds,
 			_rolling_boulders.boulder.hit_radius_cells * GGrid.get_cell_size(), _rolling_boulders.get_boulder_position,
 			_terrain_lift, _scenery if _terrain_showing() else null)
+	_lift_above_night(_boulder_visual)
+
+
+## Warnings the player must read stay bright in a night mission.
+func _lift_above_night(warning: CanvasItem) -> void:
+	if _night_lights.night:
+		warning.z_index = NightOverlay.OVERLAY_Z + 1
 
 
 func _on_boulder_released(_from: Vector2, _to: Vector2) -> void:
 	if is_instance_valid(_boulder_visual):
+		_boulder_visual.z_index = 1
 		_boulder_visual.release()
 	_shake(BOULDER_LAND_TRAUMA)
 
@@ -2011,6 +2040,9 @@ func _on_flood_warned(cells: Array[Vector2i], warning_seconds: float) -> void:
 	_dynamic_visuals_root.add_child(_flood_visual)
 	_flood_visual.setup(cells, GGrid, _terrain_lift, _scenery if _terrain_showing() else null)
 	_flood_visual.warn(warning_seconds)
+	_flood_points.clear()
+	for cell: Vector2i in cells:
+		_flood_points.append(GGrid.cell_to_world(cell))
 
 
 func _on_flood_risen(_flood_seconds: float) -> void:
@@ -2019,6 +2051,7 @@ func _on_flood_risen(_flood_seconds: float) -> void:
 
 
 func _on_flood_receded() -> void:
+	_flood_points.clear()
 	if is_instance_valid(_flood_visual):
 		_flood_visual.recede()
 

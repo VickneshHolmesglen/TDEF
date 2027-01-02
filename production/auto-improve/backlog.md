@@ -206,11 +206,11 @@ The entries below this list were closed on 2027-01-02: what they asked for is bu
 
 - [ ] `needs-user` Play-test: how hard it all is has only been estimated (gate strength, Hard and Nightmare rules, run modifiers, dares, constellations, runes, modifiers, hero skills, boss towers, hazards, night, escort, two gates, stars, bounties, medals, the merchant).
 - [ ] `needs-user` Listen: nobody has heard the sounds and music added since 2026-12 (level, taste, whether any tires).
-- [ ] Towers and gate: the storm sail, the Headsman cloth and the gatehouse flags hang still; lantern and brazier flames do not flicker; what a tower throws or keeps ignores its look's colours; gate splinters are wood only.
-- [ ] Water and weather: frogs and ducks make no rings; rising water has no rings; birds and rabbits sit on in a flood; rain only on The Coilmarsh.
-- [ ] Night: hazard warnings, brambles and the "Main attack" sign are dim outside the light.
-- [ ] Monsters: no spore puff when Sporemaw hatches its brood; the Twinhead Warden's nameplate crosses its chest; monsters walk over glowing vents.
-- [ ] Escort: the dotted way looks like the route line while scouting; hazards roll through the wagon.
+- [ ] Towers and gate: the storm sail, the Headsman cloth and the gatehouse flags hang still; lantern and brazier flames do not flicker; what a tower throws or keeps ignores its look's colours.
+- [ ] Water and weather: frogs and ducks make no rings; rising water has no rings; rain only on The Coilmarsh.
+- [ ] Night: brambles are dim outside the light.
+- [ ] Monsters: the Twinhead Warden's nameplate crosses its chest; monsters walk over glowing vents.
+- [ ] Escort: hazards roll through the wagon.
 - [ ] Hero and companion: the companion cuts across towers; the salute is covered by the wave banner; a defeated hero still stands.
 - [ ] HUD: five loot messages cover the dare card for 2 s; level-up words and the wave banner can overlap; the boon picker covers a gate on the bottom edge.
 - [ ] Town: the Sanctuary's gold and materials jump when spent; a building that grows a tier only pops; the aurora stag has no idle; a treat's happiness counts from the next mission only.

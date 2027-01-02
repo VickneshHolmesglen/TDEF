@@ -279,3 +279,26 @@ func test_the_wading_hero_makes_rings_and_no_dust() -> void:
 	assert_bool(_scene._is_hero_wading()).is_true()
 	flood.clear()
 	GGrid.set_flooded_cells(flood)
+
+
+func test_birds_and_critters_flee_a_flood_until_it_recedes() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect.confirm_launch()
+	var cells: Array[Vector2i] = [Vector2i(5, 5), Vector2i(6, 5)]
+	GEventBus.flood_warned.emit(cells, 3.0)
+	assert_array(Array(_scene._scenery_threat_positions())).contains([GGrid.cell_to_world(cells[0]), GGrid.cell_to_world(cells[1])])
+	assert_array(Array(_scene._scenery_pusher_positions())).not_contains([GGrid.cell_to_world(cells[0])])
+	GEventBus.flood_receded.emit()
+	assert_array(Array(_scene._scenery_threat_positions())).not_contains([GGrid.cell_to_world(cells[0])])
+
+
+func test_the_gate_sign_stays_over_the_dark_at_night_only() -> void:
+	GMissionSelect.select_mission("the_gap")
+	GMissionSelect.confirm_launch()
+	var gate: Vector2i = GGrid.get_goal_cells()[0]
+	var visual: GateVisual = _scene._gate_visuals[gate]
+	GEventBus.gate_marked.emit(gate, 1)
+	assert_int(visual.z_index).is_less(NightOverlay.OVERLAY_Z)
+	_scene._night_lights.night = true
+	GEventBus.gate_marked.emit(gate, 2)
+	assert_int(visual.z_index).is_greater(NightOverlay.OVERLAY_Z)
