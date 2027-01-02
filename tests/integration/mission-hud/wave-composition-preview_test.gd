@@ -105,7 +105,7 @@ func test_intermission_mount_renders_tier_bucketed_totals() -> void:
 	GEventBus.wave_preview_available.emit(2, _composition(), Vector2i(-1, -1))
 
 	var host: VBoxContainer = _hud._planning_cluster._composition_preview_host
-	assert_int(host.get_child_count()).is_equal(2)  # only 2 non-zero buckets, no BOSS line
+	assert_int(host.get_child_count()).is_equal(3)  # 2 non-zero buckets, no BOSS line, and what the wave is weak to
 	assert_str((host.get_child(0) as Label).text).is_equal(tr("HUD_PREVIEW_TIER_COUNT") % [3, tr("HUD_TIER_STANDARD")])
 	assert_str((host.get_child(1) as Label).text).is_equal(tr("HUD_PREVIEW_TIER_COUNT") % [1, tr("HUD_TIER_ELITE")])
 
@@ -127,7 +127,7 @@ func test_same_payload_renders_differently_by_mount_phase_alone() -> void:
 	var intermission_host: VBoxContainer = _hud._planning_cluster._composition_preview_host
 
 	assert_int(scout_line_count).is_equal(2)  # full breakdown: 1 line per monster type
-	assert_int(intermission_host.get_child_count()).is_equal(2)  # tier-bucketed: 1 line per tier
+	assert_int(intermission_host.get_child_count()).is_equal(3)  # tier-bucketed: 1 line per tier, and the weakness line
 	assert_str((intermission_host.get_child(0) as Label).text).is_equal(tr("HUD_PREVIEW_TIER_COUNT") % [3, tr("HUD_TIER_STANDARD")])
 
 
@@ -146,3 +146,12 @@ func test_fresh_planning_cluster_starts_with_no_composition_display() -> void:
 	# New instance, no wave_preview_available received yet — must start empty.
 	var host: VBoxContainer = _hud._planning_cluster._composition_preview_host
 	assert_int(host.get_child_count()).is_equal(0)
+
+
+func test_the_weakness_line_does_not_stretch_the_card() -> void:
+	for phase: Array in [["IDLE", "SCOUT"], ["SCOUT", "PRE_WAVE"], ["PRE_WAVE", "WAVE_ACTIVE"], ["WAVE_ACTIVE", "INTERMISSION"]]:
+		_hud._on_mission_phase_changed(phase[0], phase[1], 0.0)
+	GEventBus.wave_preview_available.emit(2, _composition(), Vector2i(-1, -1))
+	await await_idle_frame()
+	await await_idle_frame()
+	assert_float(_hud._planning_cluster._composition_card.size.y).is_less(150.0)

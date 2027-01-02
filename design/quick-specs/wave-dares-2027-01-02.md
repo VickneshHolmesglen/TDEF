@@ -105,3 +105,12 @@ Numbers: the `great_dare` group of `run_twists.tres`.
   counts as fought once its wave starts, so taking it back costs nothing here either.
 - Counted by `Achievements` from `wave_dare_changed`. Dares won before this was
   built were never recorded.
+
+## Teaching (2027-01-02)
+
+`FirstMissionHints` owns every one-time card. Each monster with a trick explains itself the first time
+it walks in (`MonsterResource.hint()`, text `MONSTER_HINT_<ID>`, at most one waiting, a boss first), and
+dares, constellations, traps, captains, the boss's blow, boulders, lava, caches, the golden monster, the
+Ultimate and the crossbow have a card too. Tips keep 3 s apart. The same hints stand on the Next Wave card's
+tooltips and in the Hall of Deeds' Bestiary tab (`BestiaryPage`); between waves the card also names the two
+damage types that hurt the coming wave most.

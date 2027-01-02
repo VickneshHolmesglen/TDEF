@@ -617,11 +617,14 @@ func render_composition_preview(composition: Array, current_planning_phase: Stri
 func _render_tier_bucketed(composition: Array) -> void:
 	_clear_composition_preview_host()
 	var totals: Dictionary[String, int] = {"STANDARD": 0, "ELITE": 0, "BOSS": 0}
+	var boss_hint: String = ""
 	for entry: Dictionary in composition:
 		var resource: MonsterResource = GGameDataRegistry.get_monster_resource(entry["monster_id"])
 		if resource == null:
 			continue
 		totals[TIER_NAMES[resource.tier]] += entry["count"] as int
+		if TIER_NAMES[resource.tier] == "BOSS":
+			boss_hint = "%s\n%s" % [resource.display_name, resource.hint()]
 	for tier_name: String in TIER_NAMES:
 		if totals[tier_name] > 0:
 			var label := Label.new()
@@ -629,6 +632,9 @@ func _render_tier_bucketed(composition: Array) -> void:
 			label.text = tr("HUD_PREVIEW_TIER_COUNT") % [totals[tier_name], tr("HUD_TIER_" + tier_name)]
 			label.add_theme_font_size_override("font_size", MissionHud.BODY_FONT_SIZE)
 			label.add_theme_color_override("font_color", ShellChromeStyle.UI_PARCHMENT)
+			if tier_name == "BOSS":
+				label.tooltip_text = boss_hint
+				label.mouse_filter = Control.MOUSE_FILTER_STOP
 			_composition_preview_host.add_child(label)
 	# Captains (2026-12-23): name the mini-boss leading the wave, so the player
 	# can prepare for it between waves.
@@ -638,9 +644,43 @@ func _render_tier_bucketed(composition: Array) -> void:
 		var captain_label := Label.new()
 		captain_label.text = tr("HUD_PREVIEW_CAPTAIN") % tr(entry["captain"] as StringName)
 		captain_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		captain_label.custom_minimum_size.x = COMPOSITION_TEXT_WIDTH
 		captain_label.add_theme_font_size_override("font_size", MissionHud.BODY_FONT_SIZE)
 		captain_label.add_theme_color_override("font_color", MonsterInstance.CAPTAIN_COLOR)
 		_composition_preview_host.add_child(captain_label)
+	var weak: PackedStringArray = weak_elements(composition)
+	if not weak.is_empty():
+		var weak_label := Label.new()
+		weak_label.name = "WeakLine"
+		weak_label.text = tr("HUD_PREVIEW_WEAK") % ", ".join(weak)
+		weak_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		weak_label.custom_minimum_size.x = COMPOSITION_TEXT_WIDTH
+		weak_label.add_theme_font_size_override("font_size", RESIST_FONT_SIZE)
+		weak_label.add_theme_color_override("font_color", RESIST_WEAK_COLOR)
+		_composition_preview_host.add_child(weak_label)
+
+
+const WEAK_ELEMENTS_SHOWN: int = 2
+
+
+## The damage types that pay off most against the whole wave, best first: each
+## monster's weakness counts with its health, and resistances take it away again.
+## Example: 4 Armored Brutes and 2 Bog Slimes -> ["Lightning", "Fire"]
+static func weak_elements(composition: Array) -> PackedStringArray:
+	var scores: Dictionary[String, float] = {}
+	for entry: Dictionary in composition:
+		var resource: MonsterResource = GGameDataRegistry.get_monster_resource(entry["monster_id"])
+		if resource == null:
+			continue
+		for element: Variant in resource.elemental_resistances:
+			scores[String(element)] = scores.get(String(element), 0.0) \
+					- float(resource.elemental_resistances[element]) * resource.base_hp * int(entry["count"])
+	var best: Array = scores.keys().filter(func(element: String) -> bool: return scores[element] > 0.0)
+	best.sort_custom(func(a: String, b: String) -> bool: return scores[a] > scores[b])
+	var names: PackedStringArray = []
+	for element: String in best.slice(0, WEAK_ELEMENTS_SHOWN):
+		names.append(TranslationServer.translate("SKILL_DAMAGE_TYPE_%s" % element.to_upper()))
+	return names
 
 
 const COMPOSITION_ICON_SIZE: Vector2 = Vector2(24, 24)
@@ -668,7 +708,7 @@ func _render_full_breakdown(composition: Array) -> void:
 			continue
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
-		row.tooltip_text = resource.display_name
+		row.tooltip_text = (resource.display_name + "\n" + resource.hint()).strip_edges()
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		var texture: Texture2D = MonsterInstance.MONSTER_TEXTURES.get(monster_id)
 		var count_label := Label.new()
@@ -758,6 +798,8 @@ const COMPOSITION_CARD_BOTTOM: float = 616.0
 const NEXT_WAVE_CARD_GROUP: StringName = &"hud_next_wave_card"
 const COMPOSITION_CARD_LEFT: float = 1128.0
 const COMPOSITION_CARD_WIDTH: float = 144.0
+## A wrapping line needs its width up front, or the card grows to one word a row.
+const COMPOSITION_TEXT_WIDTH: float = 124.0
 var _composition_card: PanelContainer = null
 
 

@@ -221,6 +221,14 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 @export var ward_regrow_seconds: float = 0.0
 
 
+## How to beat it in one line, for the one-time tips, the Next Wave card and the
+## Bestiary; empty for a monster without tricks. Text key: MONSTER_HINT_<ID>.
+func hint() -> String:
+	var key: String = "MONSTER_HINT_%s" % String(monster_id).to_upper()
+	var text: String = TranslationServer.translate(key)
+	return text if text != key else ""
+
+
 ## True when this monster flies (straight-line path, untargetable by BALLISTIC).
 func is_flying() -> bool:
 	return movement_type == "flying"

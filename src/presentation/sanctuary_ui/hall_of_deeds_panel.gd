@@ -6,7 +6,8 @@ extends TownPanel
 ## along it is. One button pays every medal that waits. A fifth tab holds the
 ## lifetime numbers (RecordsPage, records spec 2026-12-27), a sixth the looks
 ## towers have earned (TowerLooksPage, tower-looks spec 2026-12-28), a seventh
-## the maps' stories (LorePage, map-lore spec 2026-12-28).
+## the maps' stories (LorePage, map-lore spec 2026-12-28), an eighth the monsters
+## met so far (BestiaryPage, 2027-01-02).
 ##
 ## Example:
 ##   var panel := HallOfDeedsPanel.new()
@@ -34,7 +35,9 @@ const TAB_KEYS: Array[String] = ["ACHV_TAB_BATTLE", "ACHV_TAB_HERO", "ACHV_TAB_C
 const RECORDS_TAB: int = 4
 const TOWERS_TAB: int = 5
 const LORE_TAB: int = 6
-const PAGE_KEYS: Dictionary[int, String] = {RECORDS_TAB: "RECORDS_TAB", TOWERS_TAB: "TOWER_SKIN_TAB", LORE_TAB: "LORE_TAB"}
+const BESTIARY_TAB: int = 7
+const PAGE_KEYS: Dictionary[int, String] = {RECORDS_TAB: "RECORDS_TAB", TOWERS_TAB: "TOWER_SKIN_TAB", LORE_TAB: "LORE_TAB",
+		BESTIARY_TAB: "BESTIARY_TAB"}
 
 ## Defaults to the GAchievements autoload.
 var achievements: Achievements = null
@@ -45,6 +48,7 @@ var _grid: GridContainer = null
 var _records: RecordsPage = null
 var _looks: TowerLooksPage = null
 var _lore: LorePage = null
+var _bestiary: BestiaryPage = null
 var _count_label: Label = null
 var _hint: Label = null
 var _collect_button: Button = null
@@ -99,6 +103,9 @@ func _build() -> void:
 	_lore.achievements = achievements
 	_lore.page_read.connect(_refresh_tabs)
 	column.add_child(_lore)
+	_bestiary = BestiaryPage.new()
+	_bestiary.achievements = achievements
+	column.add_child(_bestiary)
 	var bottom := HBoxContainer.new()
 	bottom.custom_minimum_size.y = BOTTOM_HEIGHT  # the panel keeps its place when Collect goes
 	bottom.add_theme_constant_override("separation", 16)
@@ -118,7 +125,7 @@ func _build() -> void:
 	bottom.add_child(_collect_button)
 
 
-## Switches to one of the tabs (an AchievementResource.Category, RECORDS_TAB, TOWERS_TAB or LORE_TAB).
+## Switches to one of the tabs (an AchievementResource.Category, or a key of PAGE_KEYS).
 func show_category(category: int) -> void:
 	_category = category
 	_refresh()
@@ -132,6 +139,7 @@ func _refresh() -> void:
 	_records.visible = _category == RECORDS_TAB
 	_looks.visible = _category == TOWERS_TAB
 	_lore.visible = _category == LORE_TAB
+	_bestiary.visible = _category == BESTIARY_TAB
 	if _category == RECORDS_TAB:
 		_records.fill()
 		_hint.text = tr("RECORDS_HINT")
@@ -141,6 +149,9 @@ func _refresh() -> void:
 	elif _category == LORE_TAB:
 		_lore.fill()
 		_hint.text = tr("LORE_HINT")
+	elif _category == BESTIARY_TAB:
+		_bestiary.fill()
+		_hint.text = tr("BESTIARY_HINT")
 	else:
 		var shown: Array[AchievementResource] = catalog.in_category(_category as AchievementResource.Category)
 		var slim: bool = shown.size() > ROOMY_CARDS
@@ -173,6 +184,7 @@ func _clear() -> void:
 	_records.clear()
 	_looks.clear()
 	_lore.clear()
+	_bestiary.clear()
 
 
 func _card(achievement: AchievementResource, slim: bool) -> Control:

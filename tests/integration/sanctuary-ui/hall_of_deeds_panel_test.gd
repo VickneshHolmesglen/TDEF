@@ -199,3 +199,18 @@ func test_records_numbers_read_well() -> void:
 	assert_str(RecordsPage.grouped(1234567)).is_equal("1,234,567")
 	assert_str(RecordsPage.play_time(59 * 60 + 59)).is_equal("59 min")
 	assert_str(RecordsPage.play_time(7500)).is_equal("2h 05m")
+
+
+func test_bestiary_names_only_monsters_that_were_defeated() -> void:
+	GAchievements._count_tally(Achievements.FOE_KILLS, &"goblin_charger")
+	_castle().pressed.emit()
+	_castle().pressed.emit()
+	_panel().show_category(HallOfDeedsPanel.BESTIARY_TAB)
+	var page: BestiaryPage = _panel().find_child("BestiaryPage", true, false)
+	assert_str(page.get_title()).is_equal("Goblin Charger")
+	assert_str(page.get_text()).is_equal(tr("MONSTER_HINT_GOBLIN_CHARGER"))
+	assert_str(page.get_row(&"prismhorn_boss").text).is_equal("?")
+	page.show_monster(&"prismhorn_boss")
+	assert_str(page.get_title()).is_equal(tr("BESTIARY_UNKNOWN"))
+	_panel().close()
+	assert_int(page.get_child_count()).is_equal(0)
