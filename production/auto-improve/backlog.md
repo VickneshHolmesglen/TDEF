@@ -173,7 +173,7 @@ Audio
 - [x] UI sound set: hover, confirm, cancel, error. Done 2026-12-30: confirm, cancel and error were already there; the missing hover is now a quiet wooden tick when you move the mouse onto a usable button, or the focus with keys or a gamepad (`UiAudioBinder.CUE_HOVER`, `synth_ui_hover.py`).
 - [x] Ambient sound loop per map. Done 2026-12-30: the four weather maps had one; the other eight now have theirs (`Hd2dSceneryProfile.ambience`, `synth_map_ambience.py`), The Gap and The Foothills also a night one, and all of them play 10 dB louder because the music hid them (`Hd2dScenery.AMBIENCE_GAIN_DB`).
 - [x] Sanctuary town ambience and building sounds. Done 2026-12-30: pressing a building already had its sound; now the town has a loop for each time of day that turns with the light, and every building is heard at work from where it stands, more often the higher its tier (`TownSounds`, `synth_town_ambience.py`).
-- [ ] Tension cue when the gate is low: a pulsing gate bar and a heartbeat sound (proposed to the user 2027-01-01, not answered). The one-time callout "The Gate Is Failing!" already exists.
+- [x] Tension cue when the gate is low. Done 2027-01-02: at 30 % strength or less the gate's (or caravan's) bar pulses with a heartbeat during waves, faster the weaker it is (`GateHeartbeat`, `gate_heartbeat`, `synth_gate_heartbeat.py`).
 
 Controls, comfort and accessibility
 - [ ] Game speed 1x / 2x / 3x. (Note 2026-12-30: `GameSpeed` and the HUD's speed button already do this and were seen working; confirm and tick.)

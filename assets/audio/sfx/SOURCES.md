@@ -107,6 +107,7 @@ CC0 by default; a CC-BY source also needs its attribution in `LICENSE.txt`.
 | caravan_lost (caravan_lost.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_caravan.py: a splintering crash, then planks and a wheel falling; 44.1 kHz mono, loud-part RMS -18 dBFS |
 | gate_marked (gate_marked.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_gates.py: a war horn, two rising notes; 44.1 kHz mono, loud-part RMS -18 dBFS |
 | gate_struck (gate_struck.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_gates.py: a heavy blow on a door, its iron rattling; 44.1 kHz mono, loud-part RMS -18 dBFS |
+| gate_heartbeat (gate_heartbeat.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_gate_heartbeat.py: two soft thuds of a heart; 44.1 kHz mono, see the script for the level |
 | gate_lost (gate_lost.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_gates.py: doors bursting, then masonry coming down; 44.1 kHz mono, loud-part RMS -18 dBFS |
 | town_building_castle (town_building_castle.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_town_buildings.py: a short brass fanfare, four rising notes; 44.1 kHz mono, loud-part RMS -18 dBFS |
 | town_building_seers_tower (town_building_seers_tower.wav) | Synthesized (no samples) | none | CC0 (original) | n/a | tools/audio/synth_town_buildings.py: a run of glassy chimes up a pentatonic scale; 44.1 kHz mono, loud-part RMS -18 dBFS |

@@ -1583,6 +1583,7 @@ func _build_right_column() -> void:
 	chrome.add_child(gate_line)
 	chrome.move_child(_breach_counter_label, _wave_label.get_index() + 1)
 	chrome.move_child(gate_line, _breach_counter_label.get_index() + 1)
+	add_child(GateHeartbeat.new())  # self-subscribing, every mission
 	var gate_lines := GateLines.new()  # self-subscribing, two-gate missions only
 	chrome.add_child(gate_lines)
 	chrome.move_child(gate_lines, gate_line.get_index() + 1)

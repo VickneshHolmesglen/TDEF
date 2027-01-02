@@ -81,6 +81,10 @@ signal endless_wave_started(wave_number: int, waves_past: int)
 ## Emitted by WaveManager. Key subscribers: Mission HUD (EndlessGateLine).
 signal endless_gate_changed(strength: int, max_strength: int)
 
+## One heartbeat of a gate or caravan close to falling, only while a wave runs.
+## Emitted by GateHeartbeat. Key subscribers: Mission HUD (StrengthLine), Audio.
+signal gate_heartbeat()
+
 ## Endless mode: the run just beat an earlier best (once per run, never on a
 ## first run). Emitted by MissionSelect. Key subscribers: Mission HUD.
 signal endless_record_broken(mission_id: String, waves: int)

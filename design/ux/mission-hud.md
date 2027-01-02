@@ -250,7 +250,7 @@ The diamond outline (vs. PC-2's full-square outline), the cross-hatch (vs. PC-2'
 | **DEFEAT** | `mission_phase_changed → DEFEAT` | Hero death VFX fires; HUD fades out; defeat screen overlays |
 | **Low HP variant** | Hero HP < 20% | Screen-edge vignette activates; HP bar pulses red; no layout change |
 | **Breach event** | `monster_breached` | Screen-edge flash (goal-side for STANDARD/ELITE; all-edge ring for BOSS tier); breach counter scale-pops |
-| **Gate weak** | `endless_gate_changed`, first time the gate is close to falling | Callout "The Gate Is Failing!", once; the gatehouse on the map is cracked by then |
+| **Gate weak** | `endless_gate_changed`, first time the gate is close to falling | Callout "The Gate Is Failing!", once; the gatehouse on the map is cracked by then. During a wave the gate's bar then pulses with a heartbeat sound, faster the weaker it is (`GateHeartbeat`, 2027-01-02; Reduce Motion keeps the bar still and leaves the sound) |
 | **Paused** | Pause input (any phase) | Pause menu overlays; HUD dims to ~40% opacity beneath |
 | **Empty state — no tower selected** | SCOUT/INTERMISSION with no tower selected or hovered | Tower Info Panel shows "No tower selected" placeholder; Sell button absent |
 | **Wave stalled** | `wave_stalled` (wave has not progressed for 30s) | HUD warning text "Wave stalled — check spawn area" appears in Zone A alongside the phase indicator; camera nudges toward the spawn cell; no layout shift to other zones |

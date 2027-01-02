@@ -30,6 +30,7 @@ const DEFAULT_FAMILY_CAPS: Dictionary[StringName, int] = {
 	&"ui_hover": 2,
 	&"combat_impact": 12,
 	&"tower_shot": 4,
+	&"gate_heartbeat": 1,
 	&"hero_death": 2,
 }
 

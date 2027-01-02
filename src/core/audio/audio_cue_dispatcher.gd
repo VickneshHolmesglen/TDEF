@@ -572,6 +572,7 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.gate_strength_changed, func(gate: Vector2i, _b: int, _c: int, change: int) -> void:
 			if change < 0:
 				_dispatch_spatial(&"gate_struck", gate))
+	_wire(GEventBus.gate_heartbeat, func() -> void: dispatch_cue(&"gate_heartbeat"))
 	_wire(GEventBus.gate_lost, func(_a: Vector2i) -> void: dispatch_cue(&"gate_lost"))
 	_wire(GEventBus.lane_switched, func(fork: Vector2i, _b: int) -> void: _dispatch_spatial(&"lane_switched", fork))
 	# Ambush burrowers (2026-12-19) burst out with the ambush cue.
@@ -809,7 +810,7 @@ func _release_player(player: AudioStreamPlayer) -> void:
 
 ## Warnings the player has to hear, on top of every UI cue but the hover tick.
 const URGENT_CUES: Array[StringName] = [&"hero_died", &"monster_windup_warning", &"wave_countdown_warning",
-		&"boss_phase_changed", &"boss_wrath_started", &"monster_breached", &"gate_struck", &"gate_lost",
+		&"boss_phase_changed", &"boss_wrath_started", &"monster_breached", &"gate_struck", &"gate_lost", &"gate_heartbeat",
 		&"lava_vents_warned", &"flood_warned"]
 ## Crowd noise: many a second in a big wave, so any of them may be dropped.
 const CROWD_PREFIXES: Array[String] = ["tower_attacked", "tower_fired", "monster_died", "monster_hurt", "monster_grunt", "monster_footstep"]
