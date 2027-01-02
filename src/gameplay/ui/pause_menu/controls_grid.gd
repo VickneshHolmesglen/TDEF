@@ -21,6 +21,8 @@ const ROWS: Dictionary[String, Array] = {
 	"CONTROLS_BUILD_KEYS": PlanningCluster.BUILD_ACTIONS,
 	"CONTROLS_OVERCHARGE": [&"build"],
 	"CONTROLS_START_WAVE": [&"start_wave"],
+	"CONTROLS_HOLD": [&"hold_countdown"],
+	"CONTROLS_AUTO_START": [&"auto_start_waves"],
 	"CONTROLS_UNDO": [&"undo_placement"],
 	"CONTROLS_PAUSE": [&"pause"],
 }

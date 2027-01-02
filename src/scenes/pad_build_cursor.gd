@@ -24,6 +24,8 @@ signal cancelled()
 signal hud_left()
 signal undo_pressed()
 signal ready_pressed()
+signal hold_pressed()
+signal auto_start_pressed()
 ## A during a wave, when there is no cursor.
 signal wave_action_pressed()
 
@@ -164,6 +166,12 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"start_wave"):
 		get_viewport().set_input_as_handled()
 		ready_pressed.emit()
+	elif event.is_action_pressed(&"hold_countdown"):
+		get_viewport().set_input_as_handled()
+		hold_pressed.emit()
+	elif event.is_action_pressed(&"auto_start_waves"):
+		get_viewport().set_input_as_handled()
+		auto_start_pressed.emit()
 
 
 ## Gives the input back to the map without stepping on a direction still held.

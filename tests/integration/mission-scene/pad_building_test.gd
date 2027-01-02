@@ -162,13 +162,38 @@ func test_the_cursor_stops_at_the_map_edge() -> void:
 	assert_bool(GGrid.is_in_bounds(_cursor.get_cell() + Vector2i.ONE)).is_false()
 
 
+func test_lb_holds_the_countdown_and_rb_switches_auto_start() -> void:
+	var toggles: Array[bool] = []
+	var count: Callable = func() -> void: toggles.append(true)
+	GEventBus.countdown_hold_toggled.connect(count)
+	_tap(JOY_BUTTON_LEFT_SHOULDER)  # no cursor open: a skill button
+	_tap(JOY_BUTTON_A)
+	_tap(JOY_BUTTON_LEFT_SHOULDER)
+	GEventBus.countdown_hold_toggled.disconnect(count)
+	assert_int(toggles.size()).is_equal(1)
+	_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	assert_bool(_hud._auto_start.is_enabled()).is_true()
+	_tap(JOY_BUTTON_RIGHT_SHOULDER)
+	assert_bool(_hud._auto_start.is_enabled()).is_false()
+
+
+func test_switched_on_hold_and_auto_do_not_widen_the_status_card() -> void:
+	var body: Control = _hud._speed_button.get_parent()
+	var width: float = body.size.x
+	_hud._on_countdown_hold_changed(true)
+	_hud._show_auto_start(true)
+	assert_float(body.get_combined_minimum_size().x).is_less_equal(width)
+	_hud._on_countdown_hold_changed(false)
+	assert_float(body.get_combined_minimum_size().x).is_less_equal(width)
+
+
 func test_prompts_follow_the_step_and_hide_for_the_mouse() -> void:
 	_tap(JOY_BUTTON_DPAD_LEFT)
 	_scene._refresh_pad_prompts()
 	assert_array(_hud._pad_prompts.get_prompts()).is_equal([["A", "HUD_PAD_BUILD"]])
 	_tap(JOY_BUTTON_A)
 	_scene._refresh_pad_prompts()
-	assert_int(_hud._pad_prompts.get_prompts().size()).is_equal(4)
+	assert_int(_hud._pad_prompts.get_prompts().size()).is_equal(5)
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_RIGHT
 	click.pressed = true

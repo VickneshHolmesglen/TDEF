@@ -306,6 +306,7 @@ func _ready() -> void:
 	_update_sell_button_existence()
 	GEventBus.resources_changed.connect(_on_resources_changed)
 	GEventBus.phase_timer_tick.connect(_on_phase_timer_tick)
+	GEventBus.countdown_hold_changed.connect(_on_countdown_hold_changed)
 	GEventBus.tower_placement_preview_updated.connect(_on_tower_placement_preview_updated)
 	GEventBus.trap_selected.connect(_on_trap_selected)
 	_cover_cell_host = Control.new()
@@ -362,6 +363,8 @@ func _exit_tree() -> void:
 		GEventBus.resources_changed.disconnect(_on_resources_changed)
 	if GEventBus.tower_placement_preview_updated.is_connected(_on_tower_placement_preview_updated):
 		GEventBus.tower_placement_preview_updated.disconnect(_on_tower_placement_preview_updated)
+	if GEventBus.countdown_hold_changed.is_connected(_on_countdown_hold_changed):
+		GEventBus.countdown_hold_changed.disconnect(_on_countdown_hold_changed)
 	if GEventBus.phase_timer_tick.is_connected(_on_phase_timer_tick):
 		GEventBus.phase_timer_tick.disconnect(_on_phase_timer_tick)
 	if GEventBus.trap_selected.is_connected(_on_trap_selected):
@@ -386,9 +389,15 @@ func _on_phase_timer_tick(phase: String, seconds_remaining: float) -> void:
 	if phase != "INTERMISSION":
 		return
 	var gold: int = ResourceEconomy.early_call_gold(seconds_remaining, GWaveManager.get_wave_reward_scalar())
-	if seconds_remaining >= WaveManager.EARLY_CALL_MIN_SECONDS and gold > 0:
+	if seconds_remaining >= WaveManager.EARLY_CALL_MIN_SECONDS and gold > 0 and GWaveManager.pays_early_call():
 		_ready_button.text = tr(EARLY_CALL_LABEL) % gold
 	else:
+		_ready_button.text = tr(READY_LABEL)
+
+
+## Holding the countdown gives up the early-call gold.
+func _on_countdown_hold_changed(held: bool) -> void:
+	if held:
 		_ready_button.text = tr(READY_LABEL)
 
 

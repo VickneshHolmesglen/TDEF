@@ -125,6 +125,14 @@ signal wave_stalled(wave_number: int, enemies_remaining: int)
 ## Wave Manager ignores this event outside SCOUT and INTERMISSION (Rules 9 and 12).
 signal player_ready()
 
+## The player stops the planning countdown to build in peace, or lets it run on.
+## Wave Manager ignores it outside SCOUT and INTERMISSION. Emitted by Mission HUD.
+signal countdown_hold_toggled()
+
+## The planning countdown now stands still (`held`) or runs. Also false when the
+## phase ends. Emitted by WaveManager. Key subscribers: Mission HUD, WaveAutoStart.
+signal countdown_hold_changed(held: bool)
+
 # =============================================================================
 # Pause System
 # =============================================================================

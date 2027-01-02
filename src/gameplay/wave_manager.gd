@@ -118,6 +118,12 @@ var _wave_reward_scalar: float = 1.0
 ## wave_called_early. Below it the skip is too small to be worth a reward.
 const EARLY_CALL_MIN_SECONDS: float = 1.0
 
+## The player holds the planning countdown (SCOUT, INTERMISSION).
+var _countdown_held: bool = false
+## Held at any time in this phase: the early-call gold is off, or building on a
+## stopped clock would earn it for nothing.
+var _hold_used: bool = false
+
 
 ## Read-only: the most recent wave's reward scalar (1.0 before wave 1). The
 ## HUD previews the early-call bonus with it.
@@ -280,6 +286,7 @@ func _ready() -> void:
 	_wave_config_loader = _default_load_wave_config
 
 	GEventBus.player_ready.connect(_on_player_ready)
+	GEventBus.countdown_hold_toggled.connect(_on_countdown_hold_toggled)
 	GEventBus.templates_ready.connect(_on_templates_ready)
 	GEventBus.monster_spawned.connect(_on_monster_spawned)
 	GEventBus.monster_died.connect(_on_monster_died)
@@ -297,6 +304,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	GEventBus.player_ready.disconnect(_on_player_ready)
+	GEventBus.countdown_hold_toggled.disconnect(_on_countdown_hold_toggled)
 	GEventBus.templates_ready.disconnect(_on_templates_ready)
 	GEventBus.monster_spawned.disconnect(_on_monster_spawned)
 	GEventBus.monster_died.disconnect(_on_monster_died)
@@ -385,6 +393,8 @@ func _stop_phase_timers() -> void:
 	_watchdog_stall_timer.stop()
 	_watchdog_force_timer.stop()
 	_phase_tick_timer.stop()
+	_set_countdown_held(false)
+	_hold_used = false
 
 
 func _phase_name(phase: Phase) -> String:
@@ -1157,6 +1167,27 @@ func _on_intermission_timer_timeout() -> void:
 # EventBus handlers (event handler guard pattern — ADR-0012 Key Interfaces)
 # =============================================================================
 
+func _on_countdown_hold_toggled() -> void:
+	if _phase_locked: return
+	if _phase == Phase.SCOUT or _phase == Phase.INTERMISSION:
+		_set_countdown_held(not _countdown_held)
+
+
+func _set_countdown_held(held: bool) -> void:
+	if _countdown_held == held:
+		return
+	_countdown_held = held
+	_hold_used = _hold_used or held
+	for timer: Timer in [_scout_timer, _intermission_timer, _phase_tick_timer]:
+		timer.paused = held
+	GEventBus.countdown_hold_changed.emit(held)
+
+
+## False once the countdown was held in this break.
+func pays_early_call() -> bool:
+	return not _hold_used
+
+
 ## Reuses the existing EventBus.player_ready signal (see s3-06 collaboration
 ## notes) instead of adding a new player_ready_pressed signal — player_ready
 ## already carries the exact SCOUT/INTERMISSION gate semantics this ADR needs.
@@ -1172,7 +1203,7 @@ func _on_player_ready() -> void:
 			# must gate here too, not just on the timer-driven path.
 			# Early-call spec 2026-11-04: Ready with time left calls the wave early.
 			var seconds_skipped: float = _intermission_timer.time_left
-			if seconds_skipped >= EARLY_CALL_MIN_SECONDS:
+			if seconds_skipped >= EARLY_CALL_MIN_SECONDS and pays_early_call():
 				GEventBus.wave_called_early.emit(_wave_index + 1, seconds_skipped, _wave_reward_scalar)
 			_check_rebuild_gate()
 			_transition_to(Phase.PRE_WAVE)

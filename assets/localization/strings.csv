@@ -202,6 +202,8 @@ CONTROLS_BUILD,Build or pick a tower
 CONTROLS_BUILD_KEYS,Pick a tower from the list
 CONTROLS_OVERCHARGE,Overcharge a tower (wave)
 CONTROLS_START_WAVE,Start the wave (building)
+CONTROLS_HOLD,Hold the countdown (building)
+CONTROLS_AUTO_START,Start waves by themselves
 CONTROLS_UNDO,Undo last tower (building)
 CONTROLS_PAUSE,Pause
 CONTROLS_RIGHT_CLICK,Right-click
@@ -521,6 +523,13 @@ HUD_CALLOUT_BREACH,Breach!
 HUD_CALLOUT_BREACH_SUBTITLE,Every monster that gets through damages the gate
 HUD_GAME_SPEED,Speed %dx
 HUD_GAME_SPEED_TOOLTIP,Change game speed (F)
+HUD_HOLD,Hold
+HUD_HOLD_ON,Held
+HUD_HOLD_TOOLTIP,Stop the countdown while you build (H). No early-call gold for this break.
+HUD_COUNTDOWN_HELD,On hold
+HUD_AUTO_ON,Auto on
+HUD_AUTO_OFF,Auto off
+HUD_AUTO_TOOLTIP,Start the next wave by itself 3 seconds after a wave (N). Waits for your boon choice.
 HINT_BUILD_TITLE,Build your defense
 HINT_BUILD_BODY,"Pick a tower on the left (or press F1 to F9), then click an open tile beside the path to build it. Towers cost gold."
 HINT_READY_TITLE,Call the first wave

@@ -2073,6 +2073,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_update_placement_preview()
 	elif event is InputEventKey and event.is_action_pressed(&"start_wave"):
 		GEventBus.player_ready.emit()
+	elif event is InputEventKey and event.is_action_pressed(&"hold_countdown"):
+		GEventBus.countdown_hold_toggled.emit()
+	elif event is InputEventKey and event.is_action_pressed(&"auto_start_waves"):
+		(_hud as MissionHud).toggle_auto_start()
 	elif event.is_action_pressed(&"dodge"):
 		if _hero.try_roll():
 			get_viewport().set_input_as_handled()
@@ -2309,6 +2313,8 @@ func _setup_pad_cursor() -> void:
 	_pad_cursor.wave_action_pressed.connect(_on_pad_overcharge)
 	_pad_cursor.undo_pressed.connect(func() -> void: GEventBus.tower_undo_requested.emit())
 	_pad_cursor.ready_pressed.connect(func() -> void: GEventBus.player_ready.emit())
+	_pad_cursor.hold_pressed.connect(func() -> void: GEventBus.countdown_hold_toggled.emit())
+	_pad_cursor.auto_start_pressed.connect(func() -> void: (_hud as MissionHud).toggle_auto_start())
 
 
 func _is_armed() -> bool:
@@ -2437,7 +2443,7 @@ func _refresh_pad_prompts() -> void:
 	else:
 		var on_tower: bool = _tower_in_cell(_pad_cursor.get_cell()) != -1
 		prompts = [["A", "HUD_PAD_TOWER" if on_tower else "HUD_PAD_BUILD_HERE"], ["B", "HUD_PAD_DONE"],
-				["X", "HUD_PAD_UNDO"], ["Y", "HUD_PAD_START_WAVE"]]
+				["X", "HUD_PAD_UNDO"], ["Y", "HUD_PAD_START_WAVE"], ["LB", "HUD_HOLD"]]
 	(_hud as MissionHud).show_pad_prompts(prompts)
 
 

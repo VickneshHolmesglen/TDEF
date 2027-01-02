@@ -311,6 +311,7 @@ func _ready() -> void:
 	GEventBus.monster_ward_broken.connect(_on_monster_ward_broken)
 	GEventBus.wave_started.connect(_on_wave_started)
 	GEventBus.phase_timer_tick.connect(_on_phase_timer_tick)
+	GEventBus.countdown_hold_changed.connect(_on_countdown_hold_changed)
 	GEventBus.wave_countdown_warning.connect(_on_wave_countdown_warning)
 	GEventBus.materials_earned.connect(_on_materials_earned)
 	GEventBus.resources_changed.connect(_on_resources_changed)
@@ -377,6 +378,7 @@ func _ready() -> void:
 	_build_effect_list()
 	_build_right_column()
 	_build_speed_button()
+	_build_wave_switches()
 	# Top-centre boss HP bar with phase notches; driven from _boss_state below.
 	_boss_health_bar = BossHealthBar.new()
 	add_child(_boss_health_bar)
@@ -433,6 +435,7 @@ func _exit_tree() -> void:
 	GEventBus.monster_ward_broken.disconnect(_on_monster_ward_broken)
 	GEventBus.wave_started.disconnect(_on_wave_started)
 	GEventBus.phase_timer_tick.disconnect(_on_phase_timer_tick)
+	GEventBus.countdown_hold_changed.disconnect(_on_countdown_hold_changed)
 	GEventBus.wave_countdown_warning.disconnect(_on_wave_countdown_warning)
 	GEventBus.materials_earned.disconnect(_on_materials_earned)
 	GEventBus.resources_changed.disconnect(_on_resources_changed)
@@ -531,6 +534,7 @@ func _on_mission_phase_changed(previous_phase: String, new_phase: String, _times
 	# FSM only ever enters SCOUT as a mission-start transition (never
 	# mid-mission), so gating on new_phase alone is safe and is what AC-70
 	# actually requires ("reacts to it exactly like an initial mission launch").
+	_hold_button.disabled = not new_phase in PadBuildCursor.BUILD_PHASES
 	match new_phase:
 		"SCOUT":
 			_enter_scout()
@@ -2132,6 +2136,7 @@ static func _draw_warning_sign(toast: Label) -> void:
 # ---------------------------------------------------------------------------
 
 var _speed_button: Button = null
+const WAVE_SWITCH_FONT_SIZE: int = 13
 
 
 func _build_speed_button() -> void:
@@ -2170,6 +2175,69 @@ func _on_speed_button_pressed() -> void:
 func _update_speed_button(multiplier: float) -> void:
 	if _speed_button != null:
 		_speed_button.text = tr("HUD_GAME_SPEED") % int(multiplier)
+
+
+# ---------------------------------------------------------------------------
+# Hold the countdown / start waves by themselves (2027-01-02), one row under the
+# speed button. No keyboard focus: after a click Space would press them again
+# instead of starting the wave. H and N, or LB and RB while building, do the same.
+# ---------------------------------------------------------------------------
+
+var _hold_button: Button = null
+var _auto_button: Button = null
+var _auto_start: WaveAutoStart = null
+
+
+func _build_wave_switches() -> void:
+	var row := HBoxContainer.new()
+	row.name = "WaveSwitches"
+	row.add_theme_constant_override("separation", 4)
+	_speed_button.add_sibling(row)
+	_hold_button = _make_wave_switch(row, "HoldButton", "HUD_HOLD_TOOLTIP")
+	_hold_button.pressed.connect(func() -> void: GEventBus.countdown_hold_toggled.emit())
+	_hold_button.text = tr("HUD_HOLD")
+	_hold_button.disabled = true
+	_auto_button = _make_wave_switch(row, "AutoStartButton", "HUD_AUTO_TOOLTIP")
+	_auto_start = WaveAutoStart.new()
+	add_child(_auto_start)
+	_auto_button.pressed.connect(toggle_auto_start)
+	_auto_start.changed.connect(_show_auto_start)
+	_show_auto_start(_auto_start.is_enabled())
+
+
+func _make_wave_switch(row: HBoxContainer, node_name: String, tooltip: String) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.focus_mode = Control.FOCUS_NONE
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.tooltip_text = tr(tooltip)
+	button.add_theme_font_size_override("font_size", WAVE_SWITCH_FONT_SIZE)
+	button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
+	row.add_child(button)
+	return button
+
+
+func toggle_auto_start() -> void:
+	_auto_start.toggle()
+
+
+func _show_auto_start(on: bool) -> void:
+	_auto_button.text = tr("HUD_AUTO_ON" if on else "HUD_AUTO_OFF")
+	_tint_switch(_auto_button, on)
+
+
+func _on_countdown_hold_changed(held: bool) -> void:
+	_hold_button.text = tr("HUD_HOLD_ON" if held else "HUD_HOLD")
+	_tint_switch(_hold_button, held)
+	if held:
+		_phase_timer_label.text = tr("HUD_COUNTDOWN_HELD")
+
+
+func _tint_switch(button: Button, on: bool) -> void:
+	if on:
+		button.add_theme_color_override("font_color", ShellChromeStyle.UI_ACCENT)
+	else:
+		button.remove_theme_color_override("font_color")
 
 
 # ---------------------------------------------------------------------------
