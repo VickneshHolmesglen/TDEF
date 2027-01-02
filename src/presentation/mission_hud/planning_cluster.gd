@@ -109,6 +109,7 @@ const TILE_PRICE_SHORT_COLOR: Color = Color(1.0, 0.5, 0.42)  ## the purse can't 
 ## tower_placement_preview_updated, the same decoupling
 ## _on_tower_placement_blocked() already uses for the blocked-cell markers.
 @onready var _placement_cursor: ColorRect = $NonReadyControls/PlacementCursor
+var _placement_valid: bool = true
 const PLACEMENT_VALID_COLOR: Color = Color(0.2, 0.85, 0.3, 0.35)
 const PLACEMENT_INVALID_COLOR: Color = Color(0.9, 0.2, 0.2, 0.35)
 ## Free placement (2026-11-04): tint for cells an off-grid square only partly
@@ -312,6 +313,7 @@ func _ready() -> void:
 	_cover_cell_host = Control.new()
 	_cover_cell_host.name = "PlacementCoverHost"
 	_cover_cell_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_placement_cursor.draw.connect(_draw_blocked_cross)
 	_placement_cursor.get_parent().add_child(_cover_cell_host)
 	_placement_cursor.get_parent().move_child(_cover_cell_host, _placement_cursor.get_index())
 	theme = MissionHud.make_theme()
@@ -1448,7 +1450,11 @@ func _on_tower_placement_preview_updated(cell: Vector2i, footprint: Vector2i, va
 		_tower_stats_panel.visible = false
 		return
 	_placement_cursor.visible = true
-	_placement_cursor.color = PLACEMENT_VALID_COLOR if valid else PLACEMENT_INVALID_COLOR
+	_placement_cursor.color = Colourblind.pick(PLACEMENT_VALID_COLOR, Colourblind.GOOD) if valid \
+			else Colourblind.pick(PLACEMENT_INVALID_COLOR, Colourblind.BAD)
+	if valid != _placement_valid:
+		_placement_valid = valid
+		_placement_cursor.queue_redraw()
 	_placement_cursor.size = Vector2(footprint.x, footprint.y) * _screen_cell_size()
 	var world_pos: Vector2 = GGrid.cell_to_world(cell) - Vector2(CELL_SIZE_PX, CELL_SIZE_PX) * 0.5
 	if world_center != Vector2.INF:
@@ -1538,3 +1544,15 @@ func _tower_icon(blueprint_id: StringName, data: TowerBlueprintData) -> Texture2
 	view.show_blueprint(data, GTowerSkins.worn(blueprint_id))
 	_tower_views[blueprint_id] = view
 	return view.get_texture()
+
+
+## Colourblind colours: a cross where the tower can't go, so it reads by shape too.
+func _draw_blocked_cross() -> void:
+	if _placement_valid or not Colourblind.enabled():
+		return
+	var at := Rect2(Vector2.ZERO, _placement_cursor.size).grow(-8.0)
+	for back: bool in [true, false]:
+		var color: Color = Color(0.1, 0.05, 0.0, 0.8) if back else Colourblind.BAD
+		var width: float = 9.0 if back else 5.0
+		_placement_cursor.draw_line(at.position, at.end, color, width, true)
+		_placement_cursor.draw_line(Vector2(at.end.x, at.position.y), Vector2(at.position.x, at.end.y), color, width, true)

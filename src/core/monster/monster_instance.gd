@@ -2037,6 +2037,8 @@ func _draw_status_pips() -> void:
 func _draw_status_glyph(status: StringName, c: Vector2) -> void:
 	var r: float = STATUS_PIP_SIZE * 0.5
 	var color: Color = STATUS_COLORS.get(status, Color.WHITE)
+	if Colourblind.enabled():
+		color = Colourblind.DAMAGE.get(&"fire" if status == &"burn" else status, color)
 	_ink.circle(c, r + 1.5, Color(0, 0, 0, 0.6))  # dark backing for contrast on any sprite
 	match status:
 		&"burn":

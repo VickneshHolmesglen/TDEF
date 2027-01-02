@@ -169,6 +169,8 @@ MAIN_MENU_GRAPHICS_LOW,Low
 MAIN_MENU_GRAPHICS_MEDIUM,Medium
 MAIN_MENU_GRAPHICS_HIGH,High
 MAIN_MENU_REDUCE_MOTION,Reduce Motion
+MAIN_MENU_COLOURBLIND,Colourblind colours
+MAIN_MENU_COLOURBLIND_HINT,"Replaces red and green with orange and blue, and adds shapes where colour matters"
 MAIN_MENU_REDUCE_MOTION_HINT,"Turns off screen shake, flashes and decorative movement"
 MAIN_MENU_BACK,Back
 MAIN_MENU_LOAD_GAME,Load Game

@@ -953,11 +953,11 @@ func _on_hero_health_changed(current_health: float, max_health: float) -> void:
 func _show_hero_hp_state(current: float, maximum: float) -> void:
 	var low: bool = current < maximum * HeroFeedback.LOW_HP_FRACTION
 	var alarm: bool = HeroFeedback.is_low_hp(current, maximum) and not ReduceMotion.enabled()  # not when fallen
-	var color: Color = HP_BAR_FILL_COLOR
+	var color: Color = Colourblind.pick(HP_BAR_FILL_COLOR, Colourblind.GOOD)
 	if low:
-		color = HP_BAR_LOW_COLOR
+		color = Colourblind.pick(HP_BAR_LOW_COLOR, Colourblind.BAD)
 	elif current <= maximum * HP_HURT_FRACTION:
-		color = HP_BAR_HURT_COLOR
+		color = Colourblind.pick(HP_BAR_HURT_COLOR, Colourblind.CAREFUL)
 	(_hero_hp_bar.get_theme_stylebox("fill") as StyleBoxTexture).modulate_color = color
 	_hero_hp_label.add_theme_color_override("font_color", LOW_TEXT_COLOR if low else ShellChromeStyle.UI_PARCHMENT)
 	var pulsing: bool = _hero_hp_pulse != null and _hero_hp_pulse.is_valid()
@@ -1619,7 +1619,7 @@ func _build_right_column() -> void:
 	var hp_fill := StyleBoxTexture.new()
 	hp_fill.texture = load(ShellChromeStyle.SKIN_DIR + "bar_fill.png") as Texture2D
 	hp_fill.set_texture_margin_all(4)
-	hp_fill.modulate_color = HP_BAR_FILL_COLOR
+	hp_fill.modulate_color = Colourblind.pick(HP_BAR_FILL_COLOR, Colourblind.GOOD)
 	_hero_hp_bar.add_theme_stylebox_override("fill", hp_fill)
 	chrome.add_child(_hero_hp_bar)
 	chrome.move_child(_hero_hp_bar, _hero_hp_label.get_index() + 1)

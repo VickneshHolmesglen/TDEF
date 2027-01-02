@@ -63,7 +63,8 @@ func get_text() -> String:
 
 
 func show_strength(text: String, strength: int, max_strength: int) -> void:
-	var color: Color = WEAK_COLOR if is_weak(strength, max_strength) else STRONG_COLOR
+	var color: Color = Colourblind.pick(WEAK_COLOR, Colourblind.BAD) if is_weak(strength, max_strength) \
+			else Colourblind.pick(STRONG_COLOR, Colourblind.GOOD)
 	_label.text = text
 	_label.add_theme_color_override("font_color", color)
 	_fill.modulate_color = color

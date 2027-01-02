@@ -535,6 +535,18 @@ func test_reduce_motion_switch_applies_stills_the_menu_and_persists() -> void:
 	assert_object(backdrop.get_node_or_null("Fireflies")).is_not_null()
 
 
+func test_colourblind_switch_applies_and_persists() -> void:
+	var check: CheckButton = _menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/ColourblindCheck")
+	check.button_pressed = true
+	assert_bool(Colourblind.enabled()).is_true()
+	var config := ConfigFile.new()
+	config.load(DISPLAY_SETTINGS_PATH)
+	assert_bool(config.get_value(DISPLAY_SETTINGS_SECTION, "colourblind_colours", false)).is_true()
+
+	check.button_pressed = false
+	assert_bool(Colourblind.enabled()).is_false()
+
+
 func test_dragging_the_ui_scale_slider_scales_content_groups_and_persists() -> void:
 	_menu.get_node("Buttons/SettingsButton").pressed.emit()
 
@@ -643,6 +655,7 @@ func test_tab_presses_while_settings_open_stay_within_the_panel() -> void:
 		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/GraphicsRow/OptionButton"),
 		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/UiScaleRow/Slider"),
 		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/ReduceMotionCheck"),
+		_menu.get_node("SettingsPanel/SettingsContent/DisplaySettings/FullscreenRow/ColourblindCheck"),
 		_menu.get_node("SettingsPanel/SettingsContent/BackButton"),
 	]
 

@@ -116,7 +116,8 @@ func _draw() -> void:
 		if radius <= 0.0:
 			continue
 		var center: Vector2 = other.get("center", Vector2.ZERO)
-		var base: Color = AURA_COLOR if other.get("aura", false) else ATTACK_COLOR
+		var base: Color = Colourblind.pick(AURA_COLOR, Colourblind.REACH[&"aura"]) if other.get("aura", false) \
+				else Colourblind.pick(ATTACK_COLOR, Colourblind.REACH[&"attack"])
 		if _linked.has(i):
 			batch.ellipse(center, Vector2.ONE * radius, Color(LINK_COLOR, LINK_FILL_ALPHA), ARC_POINTS)
 			batch.arc(center, Vector2.ONE * radius, 0.0, TAU, ARC_POINTS, OUTLINE_COLOR, LINK_LINE_WIDTH + 2.0)
@@ -125,9 +126,10 @@ func _draw() -> void:
 			batch.ellipse(center, Vector2.ONE * radius, Color(base, OTHER_FILL_ALPHA), ARC_POINTS)
 			batch.arc(center, Vector2.ONE * radius, 0.0, TAU, ARC_POINTS, Color(base, OTHER_LINE_ALPHA), OTHER_LINE_WIDTH)
 		_draw_blind_zone(batch, center, other.get("min_radius", 0.0) as float, 2.0)
-	var ghost: Color = GHOST_VALID_COLOR if _ghost_valid else GHOST_INVALID_COLOR
+	var ghost: Color = Colourblind.pick(GHOST_VALID_COLOR, Colourblind.GOOD) if _ghost_valid \
+			else Colourblind.pick(GHOST_INVALID_COLOR, Colourblind.BAD)
 	if _ghost_aura and _ghost_valid:
-		ghost = AURA_COLOR
+		ghost = Colourblind.pick(AURA_COLOR, Colourblind.REACH[&"aura"])
 	batch.ellipse(_ghost_center, Vector2.ONE * _ghost_radius, Color(ghost, GHOST_FILL_ALPHA), ARC_POINTS)
 	batch.arc(_ghost_center, Vector2.ONE * _ghost_radius, 0.0, TAU, ARC_POINTS, OUTLINE_COLOR, GHOST_LINE_WIDTH + 2.5)
 	batch.arc(_ghost_center, Vector2.ONE * _ghost_radius, 0.0, TAU, ARC_POINTS, ghost, GHOST_LINE_WIDTH)
@@ -144,4 +146,4 @@ func _draw_blind_zone(batch: ShapeBatch, center: Vector2, radius: float, width: 
 	for i: int in BLIND_DASHES:
 		var a: float = i * step
 		batch.arc(center, Vector2.ONE * radius, a, a + step * 0.55, 6, OUTLINE_COLOR, width + 2.0)
-		batch.arc(center, Vector2.ONE * radius, a, a + step * 0.55, 6, BLIND_EDGE, width)
+		batch.arc(center, Vector2.ONE * radius, a, a + step * 0.55, 6, Colourblind.pick(BLIND_EDGE, Colourblind.REACH[&"blind"]), width)
