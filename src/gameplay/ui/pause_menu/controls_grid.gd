@@ -1,7 +1,9 @@
+class_name ControlsGrid
 extends GridContainer
 
 ## The pause menu's list of mission controls: what it does, keyboard/mouse, gamepad.
-## Keys come from the InputMap, so the list follows the real bindings.
+## Keys come from the InputMap, so the list follows the real bindings. The dare card
+## names its key through the same functions.
 
 ## Text key -> the actions it covers.
 const ROWS: Dictionary[String, Array] = {
@@ -51,7 +53,7 @@ func _ready() -> void:
 ## The keyboard and mouse inputs of `actions`; of several actions only the first key each.
 ## More than four show as a range.
 ## Example: keys_text([&"dodge"]) -> "C / Right-click"; the build keys -> "F1 - F9"
-func keys_text(actions: Array) -> String:
+static func keys_text(actions: Array) -> String:
 	var names: PackedStringArray = []
 	for action: StringName in actions:
 		for event: InputEvent in InputMap.action_get_events(action):
@@ -62,9 +64,9 @@ func keys_text(actions: Array) -> String:
 				if actions.size() > 1:
 					break
 			elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
-				names.append(tr("CONTROLS_RIGHT_CLICK"))
+				names.append(TranslationServer.translate("CONTROLS_RIGHT_CLICK"))
 			elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-				names.append(tr("CONTROLS_LEFT_CLICK"))
+				names.append(TranslationServer.translate("CONTROLS_LEFT_CLICK"))
 	if actions.size() > 4 and names.size() > 1:
 		return "%s - %s" % [names[0], names[-1]]
 	return " / ".join(names) if not names.is_empty() else NONE
@@ -72,7 +74,7 @@ func keys_text(actions: Array) -> String:
 
 ## The gamepad inputs of `actions`, by their Xbox names.
 ## Example: pad_text([&"ultimate"]) -> "Y"
-func pad_text(actions: Array) -> String:
+static func pad_text(actions: Array) -> String:
 	var names: PackedStringArray = []
 	for action: StringName in actions:
 		for event: InputEvent in InputMap.action_get_events(action):
@@ -80,13 +82,13 @@ func pad_text(actions: Array) -> String:
 			if event is InputEventJoypadButton:
 				var index: int = (event as InputEventJoypadButton).button_index
 				match index:
-					JOY_BUTTON_DPAD_UP: text = tr("CONTROLS_DPAD_UP")
-					JOY_BUTTON_DPAD_DOWN: text = tr("CONTROLS_DPAD_DOWN")
-					JOY_BUTTON_DPAD_LEFT: text = tr("CONTROLS_DPAD_LEFT")
-					JOY_BUTTON_DPAD_RIGHT: text = tr("CONTROLS_DPAD_RIGHT")
+					JOY_BUTTON_DPAD_UP: text = TranslationServer.translate("CONTROLS_DPAD_UP")
+					JOY_BUTTON_DPAD_DOWN: text = TranslationServer.translate("CONTROLS_DPAD_DOWN")
+					JOY_BUTTON_DPAD_LEFT: text = TranslationServer.translate("CONTROLS_DPAD_LEFT")
+					JOY_BUTTON_DPAD_RIGHT: text = TranslationServer.translate("CONTROLS_DPAD_RIGHT")
 					_: text = PAD_BUTTONS.get(index, str(index))
 			elif event is InputEventJoypadMotion:
-				text = PAD_AXES.get((event as InputEventJoypadMotion).axis, tr("CONTROLS_LEFT_STICK"))
+				text = PAD_AXES.get((event as InputEventJoypadMotion).axis, TranslationServer.translate("CONTROLS_LEFT_STICK"))
 			if text != "" and not names.has(text):
 				names.append(text)
 	return " / ".join(names) if not names.is_empty() else NONE
