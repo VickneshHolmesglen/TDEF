@@ -48,13 +48,17 @@ const SHAPE_N: Dictionary[String, int] = {
 	"quad_line": 4,
 	"l_corner": 4,
 	"cross_plus": 5,
+	"rainbow_line": 3,
 }
+## Shapes whose towers must all bear different signs; the others need one sign in common.
+const MIXED_SHAPES: Array[String] = ["rainbow_line"]
 
 const SHAPE_COMPLEXITY_BONUS: Dictionary[String, float] = {
 	"triad_line": 0.00,
 	"quad_line": 0.00,
 	"l_corner": 0.02,
 	"cross_plus": 0.03,
+	"rainbow_line": 0.00,
 }
 
 ## Equipment-Forge rune bonus per shape (rune-variety spec §3.1/§4), keyed by
@@ -67,17 +71,22 @@ const SHAPE_RUNE_STAT_DELTA: Dictionary[String, Dictionary] = {
 	"quad_line": {&"attack_range": 24.0, &"physical_attack": 2.5},
 	"l_corner": {&"magic_attack": 7.5},
 	"cross_plus": {&"additive_bonus_total": 0.05},
+	"rainbow_line": {&"elemental_resist_fire": 0.045, &"elemental_resist_frost": 0.045},
 }
 
 const DAMAGE: String = "damage_pct"
 const CRIT: String = "crit_pct"
 const HASTE: String = "haste_pct"
+## The share of armor and resistance a tower's hits ignore.
+const PIERCE: String = "pierce_pct"
+const PIERCE_BONUS: float = 0.5
 ## What each shape gives its towers.
 const SHAPE_BONUS_TYPE: Dictionary[String, String] = {
 	"triad_line": DAMAGE,
 	"quad_line": CRIT,
 	"l_corner": HASTE,
 	"cross_plus": DAMAGE,
+	"rainbow_line": PIERCE,
 }
 ## The lines drawn between a shape's cells, as index pairs into its offsets.
 const SHAPE_LINKS: Dictionary[String, Array] = {
@@ -85,6 +94,7 @@ const SHAPE_LINKS: Dictionary[String, Array] = {
 	"quad_line": [[0, 1], [1, 2], [2, 3]],
 	"l_corner": [[0, 1], [1, 2], [0, 3]],
 	"cross_plus": [[0, 1], [0, 2], [0, 3], [0, 4]],
+	"rainbow_line": [[0, 1], [1, 2]],
 }
 const GROUP_NAME: StringName = &"constellation"
 ## Stands for the tower still in the player's hand in ConstellationInstance.member_tower_ids.
@@ -156,6 +166,7 @@ static func _get_catalogue() -> Dictionary:
 		_catalogue_cache["quad_line"] = _line_orientations(4)
 		_catalogue_cache["l_corner"] = _l_corner_orientations()
 		_catalogue_cache["cross_plus"] = [CROSS_PLUS_OFFSETS]
+		_catalogue_cache["rainbow_line"] = _line_orientations(3)
 	return _catalogue_cache
 
 
@@ -246,6 +257,8 @@ static func _format_pattern_id(shape_id: String, anchor: Vector2i, orientation: 
 ## Formula 1: constellation_bonus_value = min(bonus_cap, base_unit_bonus *
 ## (1 + size_growth_rate * (N - N_min)) + shape_complexity_bonus)
 static func _compute_bonus_value(shape_id: String) -> float:
+	if SHAPE_BONUS_TYPE[shape_id] == PIERCE:
+		return PIERCE_BONUS
 	var n: int = SHAPE_N[shape_id]
 	var complexity: float = SHAPE_COMPLEXITY_BONUS[shape_id]
 	var raw: float = BASE_UNIT_BONUS * (1.0 + SIZE_GROWTH_RATE * (n - N_MIN)) + complexity
@@ -327,7 +340,7 @@ func _new_instances_at(cell: Vector2i, ghosts: Dictionary) -> Array[Constellatio
 				var pattern_id: String = _format_pattern_id(shape_id, anchor, orientation)
 				if _active_instances.has(pattern_id):
 					continue
-				var result: Dictionary = _check_eligibility(member_cells, occupied_set, ghosts)
+				var result: Dictionary = _check_eligibility(member_cells, occupied_set, ghosts, MIXED_SHAPES.has(shape_id))
 				if not (result["valid"] as bool):
 					continue
 				var instance := ConstellationInstance.new()
@@ -343,9 +356,11 @@ func _new_instances_at(cell: Vector2i, ghosts: Dictionary) -> Array[Constellatio
 
 
 ## Core Rule 2: every cell must be occupied by an eligible (non-empty-tag)
-## tower, AND all member towers must share the identical tag value.
-func _check_eligibility(member_cells: Array[Vector2i], occupied_set: Dictionary, ghosts: Dictionary) -> Dictionary:
-	var tag: String = ""
+## tower, AND all member towers must share the identical tag value, or, in a `mixed`
+## shape, each have another one.
+func _check_eligibility(member_cells: Array[Vector2i], occupied_set: Dictionary, ghosts: Dictionary,
+		mixed: bool = false) -> Dictionary:
+	var tags: Array[String] = []
 	var member_tower_ids: Array[int] = []
 	for cell: Vector2i in member_cells:
 		if not occupied_set.get(cell, false):
@@ -354,10 +369,9 @@ func _check_eligibility(member_cells: Array[Vector2i], occupied_set: Dictionary,
 		var cell_tag: String = ghosts.get(cell, _tag_cache.get(tower_id, ""))
 		if cell_tag == "":
 			return {"valid": false}
-		if tag == "":
-			tag = cell_tag
-		elif tag != cell_tag:
+		if not tags.is_empty() and tags.has(cell_tag) == mixed:
 			return {"valid": false}
+		tags.append(cell_tag)
 		member_tower_ids.append(tower_id)
 	return {"valid": true, "member_tower_ids": member_tower_ids}
 
@@ -426,7 +440,7 @@ func bonus_for(tower_id: int, bonus_type: String) -> float:
 ## Example: "+20% damage\n+14% crit chance"
 func bonus_lines(tower_id: int) -> String:
 	var lines: PackedStringArray = []
-	for bonus_type: String in [DAMAGE, CRIT, HASTE]:
+	for bonus_type: String in [DAMAGE, CRIT, HASTE, PIERCE]:
 		var value: float = bonus_for(tower_id, bonus_type)
 		if value > 0.0:
 			lines.append(bonus_text(bonus_type, value))

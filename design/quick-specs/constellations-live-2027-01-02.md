@@ -20,6 +20,7 @@ reach?". Constellations add "what does it stand beside?". Sources:
 | Four in a line | The Hunter | +13.5 points of crit chance |
 | Three in a line and one around the corner | The Plough | +15.5 % attack speed |
 | One tower with four around it | The Great Star | +20 % damage |
+| Three in a line, each with another sign | The Rainbow | hits ignore half of armor and resistance |
 
 The values are the GDD's Formula 1. New decisions:
 
@@ -50,8 +51,8 @@ The values are the GDD's Formula 1. New decisions:
 ## Slices
 
 1. Mechanic, threads, preview, messages, card line, tip, runes. Done 2027-01-02.
-2. A star chart to read: the four shapes, which are found, what each gives.
-3. Constellations of mixed signs (fire beside frost, say) with an effect of their own instead of a number.
-4. Records and an achievement.
+2. A star chart to read: Hall of Deeds, Discoveries tab (`ConstellationChart`). All five shapes can be read from the start; the rune is what one finds. Done 2027-01-02.
+3. The Rainbow, a line of three different signs. It answers the counterweight above (one element in one place): half of armor and of a positive resistance is ignored, a weakness stays whole. Done 2027-01-02.
+4. A Records entry and the Star Reader achievement (10 / 150 / 600): each shape that stands when a wave begins counts once per mission. Done 2027-01-02.
 
 Open: how much this eases missions is unmeasured; the progression sim has no tower layouts.

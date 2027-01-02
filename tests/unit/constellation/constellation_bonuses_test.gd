@@ -33,7 +33,7 @@ func _line(count: int) -> void:
 func test_every_shape_has_a_bonus_a_name_and_links_inside_it() -> void:
 	for shape_id: String in Constellation.SHAPE_N:
 		assert_str(Constellation.name_of(shape_id)).not_contains("CONSTELLATION_")
-		assert_str(Constellation.bonus_text(Constellation.SHAPE_BONUS_TYPE[shape_id], 0.1)).contains("+10%")
+		assert_str(Constellation.bonus_text(Constellation.SHAPE_BONUS_TYPE[shape_id], 0.1)).contains("10%")
 		for link: Array in Constellation.SHAPE_LINKS[shape_id]:
 			assert_int(maxi(link[0], link[1])).is_less(Constellation.SHAPE_N[shape_id])
 
@@ -99,6 +99,30 @@ func test_a_sign_is_the_badge_of_the_build_tile() -> void:
 	for data: TowerBlueprintData in GGameDataRegistry.get_all_tower_blueprints().values():
 		var badge: String = BuildTileBadge.role_of(data)
 		assert_str(TowerSystem.star_sign(data)).is_equal("" if badge == "support" else badge)
+
+
+func test_a_rainbow_needs_three_different_signs_and_pierces() -> void:
+	_place(1, Vector2i(2, 4), "fire")
+	_place(2, Vector2i(3, 4), "frost")
+	assert_array(_constellation.would_form(Vector2i(4, 4), "fire")).is_empty()
+	_place(3, Vector2i(4, 4), "poison")
+	assert_float(_constellation.bonus_for(1, Constellation.PIERCE)).is_equal_approx(0.5, 0.0001)
+	assert_float(_constellation.bonus_for(1, DAMAGE)).is_equal(0.0)
+	var tower_system: TowerSystem = auto_free(TowerSystem.new())
+	var state := TowerMissionState.new()
+	state.tower_id = 1
+	state.foundation = FoundationComponent.new()
+	state.weapon = WeaponComponent.new()
+	state.weapon.weapon_damage = 10.0
+	state.weapon.element = "fire"
+	state.weapon.armor_penetration = 0.7
+	var plain: float = tower_system._hit_damage(state, {}, false)
+	var tough: Dictionary = {"elemental_resistances": {"fire": 0.4}}
+	var weak: Dictionary = {"elemental_resistances": {"fire": -0.4}}
+	tower_system.constellation = _constellation
+	assert_float(tower_system._hit_damage(state, tough, false)).is_equal_approx(plain * 0.8, 0.001)
+	assert_float(tower_system._hit_damage(state, weak, false)).is_equal_approx(plain * 1.4, 0.001)
+	assert_float(tower_system._armor_pierce(state)).is_equal(1.0)
 
 
 func test_tower_system_applies_all_three_bonuses() -> void:

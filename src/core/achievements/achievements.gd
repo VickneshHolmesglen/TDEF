@@ -66,6 +66,7 @@ const TOWERS_BUILT: StringName = &"towers_built"    ## Placed and still standing
 const LEAKS: StringName = &"leaks"                  ## Monsters that got through a gate.
 const DARES_FOUGHT: StringName = &"dares_fought"    ## Accepted and still so when the wave began.
 const GREAT_DARES_WON: StringName = &"great_dares_won"
+const CONSTELLATIONS: StringName = &"constellations"  ## Formed and still whole when a wave began.
 
 ## Tallies: one total per tower, monster or map, kept as "<tally>:<id>".
 const TOWER_KILLS: StringName = &"tower_kills"      ## By blueprint id.
@@ -81,6 +82,7 @@ const STATS: Array[StringName] = [
 	WRATHS_BROKEN, SPECIAL_WINS, BOUNTIES, CRAFTED, HERO_LEVEL, MAPS, HARD_MAPS, NIGHTMARE_MAPS, STARS,
 	ENDLESS_WAVE, OBJECTIVES, SPECIES, KEEP_WORKS, DISCOVERIES, BATTLE_SECONDS, MISSIONS, WINS, GOLD_EARNED,
 	TOWERS_BUILT, LEAKS, DARES_WON, DARES_FOUGHT, GREAT_DARES_WON,
+	CONSTELLATIONS,
 ]
 
 ## Gold the player starts with or gets back rather than earns.
@@ -111,6 +113,8 @@ var _mission_id: String = ""
 var _tower_blueprints: Dictionary[int, StringName] = {}
 ## Placed since the last wave began: a full refund can still take them back.
 var _new_towers: Array[int] = []
+## Constellations of this mission by pattern id, true once counted.
+var _constellations: Dictionary[String, bool] = {}
 ## Seconds of battle not yet added to the total; only runs in a mission.
 var _clock: float = 0.0
 
@@ -157,6 +161,8 @@ func _connect_events() -> void:
 	GEventBus.wave_dare_changed.connect(_on_wave_dare_changed)
 	GEventBus.tower_placed.connect(_on_tower_placed)
 	GEventBus.tower_removed.connect(_on_tower_removed)
+	GEventBus.constellation_activated.connect(_on_constellation_activated)
+	GEventBus.constellation_deactivated.connect(_on_constellation_deactivated)
 	GEventBus.monster_breached.connect(func(_id: int, _monster: StringName, _tier: int) -> void: _count(LEAKS))
 	GEventBus.resources_changed.connect(_on_resources_changed)
 	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
@@ -373,6 +379,17 @@ func _on_tower_removed(tower_id: int, _cell: Vector2i, _archetype: String, _tag:
 	_new_towers.erase(tower_id)
 
 
+func _on_constellation_activated(pattern_id: String, _cell: Vector2i, _type: String, _value: float) -> void:
+	if not _constellations.has(pattern_id):
+		_constellations[pattern_id] = false
+
+
+## One that was counted stays known, so that building it again counts nothing.
+func _on_constellation_deactivated(pattern_id: String, _reason: String) -> void:
+	if not _constellations.get(pattern_id, true):
+		_constellations.erase(pattern_id)
+
+
 func _on_wave_started(wave: int, _total_waves: int, _difficulty: float) -> void:
 	set_process(true)
 	if wave == 1:
@@ -382,6 +399,10 @@ func _on_wave_started(wave: int, _total_waves: int, _difficulty: float) -> void:
 		_count(TOWERS_BUILT)
 		_count_tally(TOWER_BUILDS, _tower_blueprints[tower_id])
 	_new_towers.clear()
+	for pattern_id: String in _constellations:
+		if not _constellations[pattern_id]:
+			_constellations[pattern_id] = true
+			_count(CONSTELLATIONS)
 
 
 func _on_resources_changed(gold: int, source: StringName) -> void:
@@ -473,6 +494,7 @@ func _forget_mission() -> void:
 	_clock = 0.0
 	_tower_blueprints.clear()
 	_new_towers.clear()
+	_constellations.clear()
 
 
 func _to_plain(from: Dictionary[StringName, int]) -> Dictionary:

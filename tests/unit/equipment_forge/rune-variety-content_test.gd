@@ -9,6 +9,7 @@ const EXPECTED: Dictionary[StringName, Dictionary] = {
 	&"rune_quad_line": {&"attack_range": 24.0, &"physical_attack": 2.5},
 	&"rune_l_corner": {&"magic_attack": 7.5},
 	&"rune_cross_plus": {&"additive_bonus_total": 0.05},
+	&"rune_rainbow_line": {&"elemental_resist_fire": 0.045, &"elemental_resist_frost": 0.045},
 	&"rune_apex_predator": {&"crit_chance": 0.04, &"crit_multiplier": 0.10},
 	&"rune_hunters_pace": {&"move_speed": 15.0, &"attack_range": 12.0},
 	&"rune_swift_current": {&"move_speed": 20.0, &"cdr": 0.02},
@@ -45,7 +46,7 @@ const MAX_FLAT: Dictionary[StringName, float] = {
 
 
 func test_there_are_exactly_25_expected_runes() -> void:
-	assert_int(EXPECTED.size()).is_equal(25)  # 22 + 3 Ascension cards (2026-11-03)
+	assert_int(EXPECTED.size()).is_equal(26)  # 22 + 3 Ascension cards (2026-11-03) + the Rainbow (2027-01-02)
 
 
 func test_every_rune_resolves_to_exactly_its_spec_value() -> void:

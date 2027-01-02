@@ -1247,7 +1247,7 @@ func _try_attack(state: TowerMissionState, ready_target: int = -1) -> bool:
 			"effect_type": effect_type,
 			"effect_value": effect_value,
 			"effect_duration": effect_duration,
-			"armor_penetration": state.weapon.armor_penetration,
+			"armor_penetration": _armor_pierce(state),
 			"is_crit": is_crit,
 			"aoe_radius_cells": state.weapon.aoe_radius_cells,
 		}
@@ -1268,7 +1268,7 @@ func _try_attack(state: TowerMissionState, ready_target: int = -1) -> bool:
 	# BEAM (the only remaining projectile_type here) — unchanged: immediate,
 	# no pool involvement, no flight delay.
 	GEventBus.tower_attacked.emit.call_deferred(state.tower_id, target_id, damage, is_siege, is_armored,
-			effect_type, effect_value, effect_duration, state.weapon.armor_penetration, is_crit)
+			effect_type, effect_value, effect_duration, _armor_pierce(state), is_crit)
 	_record_shot(state, target_id, damage)
 	_apply_chain(state, target_id, damage, is_siege, is_crit)
 	_bind_shadows(state, target_id)
@@ -1305,7 +1305,15 @@ func _hit_damage(state: TowerMissionState, entry: Dictionary, is_crit: bool) -> 
 	var constellation_mult: float = 1.0 + _constellation_bonus(state, Constellation.DAMAGE)
 	var damage: float = base_damage * crit_mult * vs_tag_mult * boss_mult * aura_mult * rank_mult * boon_mult * constellation_mult
 	var resistance: float = _resolve_element_resistance(state.weapon.element, entry)
+	if resistance > 0.0:  # a weakness stays whole
+		resistance *= 1.0 - _constellation_bonus(state, Constellation.PIERCE)
 	return damage * (1.0 - resistance)
+
+
+## The share of a monster's armor this tower's hits ignore: its weapon's own and that of
+## a constellation of mixed signs.
+func _armor_pierce(state: TowerMissionState) -> float:
+	return minf(1.0, state.weapon.armor_penetration + _constellation_bonus(state, Constellation.PIERCE))
 
 
 ## A QUAKE blow (boss-blueprints spec 2026-12-27): every monster on the ground
@@ -1316,7 +1324,7 @@ func _strike_around(state: TowerMissionState, target_id: int, is_siege: bool, is
 		var entry: Dictionary = _monster_cache[entity_id] as Dictionary
 		var damage: float = _hit_damage(state, entry, is_crit)
 		GEventBus.tower_attacked.emit.call_deferred(state.tower_id, entity_id, damage, is_siege,
-				entry["is_armored"] as bool, "", 0.0, 0.0, state.weapon.armor_penetration, is_crit)
+				entry["is_armored"] as bool, "", 0.0, 0.0, _armor_pierce(state), is_crit)
 		if entity_id == target_id:
 			_record_shot(state, target_id, damage)
 		else:
@@ -1363,7 +1371,7 @@ func _crush_under(boulder: TowerBoulder, state: TowerMissionState) -> void:
 		boulder.struck[entity_id] = true
 		var damage: float = _hit_damage(state, entry, boulder.is_crit)
 		GEventBus.tower_attacked.emit.call_deferred(state.tower_id, entity_id, damage, state.foundation.tier == 4,
-				entry["is_armored"] as bool, "", 0.0, 0.0, state.weapon.armor_penetration, boulder.is_crit)
+				entry["is_armored"] as bool, "", 0.0, 0.0, _armor_pierce(state), boulder.is_crit)
 		state.damage_dealt += damage
 
 
@@ -1446,7 +1454,7 @@ func _moth_bites(moth: TowerMoth, state: TowerMissionState, entry: Dictionary) -
 	var burns: bool = randf() < state.weapon.status_proc_chance
 	GEventBus.tower_attacked.emit.call_deferred(state.tower_id, moth.target_id, damage, state.foundation.tier == 4,
 			entry["is_armored"] as bool, state.power.effect_type if burns else "", state.power.effect_value,
-			state.power.effect_duration, state.weapon.armor_penetration, is_crit)
+			state.power.effect_duration, _armor_pierce(state), is_crit)
 	_record_shot(state, moth.target_id, damage)
 	GEventBus.tower_moth_bit.emit(state.tower_id, moth.target_id)
 	moth.last_bitten = moth.target_id
@@ -1547,7 +1555,7 @@ func _hatchling_bites(hatchling: TowerHatchling, state: TowerMissionState) -> vo
 	var is_crit: bool = _rolls_crit(state)
 	var damage: float = _hit_damage(state, entry, is_crit)
 	GEventBus.tower_attacked.emit.call_deferred(state.tower_id, hatchling.target_id, damage, state.foundation.tier == 4,
-			entry["is_armored"] as bool, "", 0.0, 0.0, state.weapon.armor_penetration, is_crit)
+			entry["is_armored"] as bool, "", 0.0, 0.0, _armor_pierce(state), is_crit)
 	_record_shot(state, hatchling.target_id, damage)
 	GEventBus.tower_hatchling_bit.emit(state.tower_id, hatchling.target_id)
 
@@ -1622,7 +1630,7 @@ func _strike_plain(state: TowerMissionState, entity_id: int, share: float, is_cr
 	var entry: Dictionary = _monster_cache[entity_id] as Dictionary
 	var damage: float = _hit_damage(state, entry, is_crit) * share
 	GEventBus.tower_attacked.emit.call_deferred(state.tower_id, entity_id, damage, state.foundation.tier == 4,
-			entry["is_armored"] as bool, "", 0.0, 0.0, state.weapon.armor_penetration, is_crit)
+			entry["is_armored"] as bool, "", 0.0, 0.0, _armor_pierce(state), is_crit)
 	state.damage_dealt += damage
 
 
@@ -1853,7 +1861,7 @@ func _strike_with_tongue(state: TowerMissionState, entity_id: int, is_crit: bool
 	var damage: float = _hit_damage(state, entry, is_crit)
 	GEventBus.tower_attacked.emit.call_deferred(state.tower_id, entity_id, damage, state.foundation.tier == 4,
 			entry["is_armored"] as bool, state.power.effect_type, state.power.effect_value, state.power.effect_duration,
-			state.weapon.armor_penetration, is_crit)
+			_armor_pierce(state), is_crit)
 	state.damage_dealt += damage
 
 
@@ -1879,7 +1887,7 @@ func _loose_spirits(state: TowerMissionState, target_id: int) -> void:
 		var id: int = targets[i % targets.size()]
 		var damage: float = _hit_damage(state, _monster_cache[id] as Dictionary, false) * SPIRIT_DAMAGE_SHARE
 		var payload: Dictionary = {"damage": damage, "is_siege": false, "effect_type": "", "effect_value": 0.0,
-				"effect_duration": 0.0, "armor_penetration": state.weapon.armor_penetration, "is_crit": false,
+				"effect_duration": 0.0, "armor_penetration": _armor_pierce(state), "is_crit": false,
 				"aoe_radius_cells": 0}
 		if _projectile_manager.fire(state.tower_id, &"HOMING", _tower_center(state), id, _monster_position(id), payload):
 			state.damage_dealt += damage
@@ -1937,7 +1945,7 @@ func _apply_splash_damage(state: TowerMissionState, primary_id: int, blast_cente
 		var splash_damage: float = damage * splash_multiplier
 		var is_armored: bool = entry["is_armored"] as bool
 		GEventBus.tower_attacked.emit.call_deferred(state.tower_id, entity_id, splash_damage, is_siege,
-				is_armored, "", 0.0, 0.0, state.weapon.armor_penetration, is_crit)
+				is_armored, "", 0.0, 0.0, _armor_pierce(state), is_crit)
 		# tower.md Rule 23: splash is real weapon damage delivered, so it
 		# counts toward damage_dealt -- but it is not itself a distinct
 		# "shot" (shots_fired/scatter_target_cycle are only touched by the
@@ -1985,7 +1993,7 @@ func _apply_chain(state: TowerMissionState, primary_id: int, damage: float, is_s
 		jump_damage *= CHAIN_DAMAGE_FALLOFF
 		var is_armored: bool = (_monster_cache[best_id] as Dictionary)["is_armored"] as bool
 		GEventBus.tower_attacked.emit.call_deferred(state.tower_id, best_id, jump_damage, is_siege,
-				is_armored, "", 0.0, 0.0, state.weapon.armor_penetration, is_crit)
+				is_armored, "", 0.0, 0.0, _armor_pierce(state), is_crit)
 		state.damage_dealt += jump_damage
 		struck.append(best_id)
 		from = _monster_position(best_id)

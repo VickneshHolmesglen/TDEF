@@ -45,7 +45,7 @@ func test_castle_opens_the_hall_after_its_show_and_cancel_goes_back() -> void:
 	assert_bool(_panel().visible).is_false()
 	await get_tree().create_timer(0.6).timeout
 	assert_bool(_panel().visible).is_true()
-	assert_int(_cards().size()).is_equal(7)
+	assert_int(_cards().size()).is_equal(8)
 	assert_bool(_panel().get_collect_button().visible).is_false()
 	_panel().close()
 	assert_int(_cards().size()).is_equal(0)

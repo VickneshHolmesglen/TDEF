@@ -4,7 +4,7 @@ extends HBoxContainer
 ## The Discoveries tab of the Hall of Deeds (2027-01-02): what the Encyclopedia has
 ## logged besides the map stories. Runes, recipes, creatures and hero skills on the left,
 ## the picked one on the right with its picture and what it does. What is not found yet
-## stays nameless. HallOfDeedsPanel owns the page and fills it each time the tab is shown.
+## stays nameless, but for the constellations: their charts are there to be learned. HallOfDeedsPanel owns the page and fills it each time the tab is shown.
 ##
 ## Example:
 ##   var page := DiscoveriesPage.new()
@@ -14,7 +14,7 @@ extends HBoxContainer
 const ICON_PX: float = 150.0
 const MenagerieScreen: Script = preload("res://src/gameplay/ui/menagerie_screen/menagerie_screen.gd")
 const EquipmentInfoPanel: Script = preload("res://src/gameplay/ui/inventory_screen/equipment_info_panel.gd")
-const KINDS: Array[String] = ["rune", "recipe", "creature", "skill"]
+const KINDS: Array[String] = ["constellation", "rune", "recipe", "creature", "skill"]
 
 ## Defaults to the GEncyclopedia autoload.
 var encyclopedia: Encyclopedia = null
@@ -45,7 +45,7 @@ static func all_entries() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for shape: String in Constellation.SHAPE_N:
 		var rune_id := StringName("rune_%s" % shape)
-		out.append(_entry("rune", "constellation_rune", rune_id, Constellation.name_of(shape), _rune_text.bind(rune_id), null))
+		out.append(_entry("constellation", "constellation_rune", rune_id, Constellation.name_of(shape), _constellation_text.bind(shape), null))
 	for card: TarotCardResource in GGameDataRegistry.get_all_tarot_cards().values():
 		if card.linked_rune_id != &"":
 			out.append(_entry("rune", "tarot_rune", card.linked_rune_id,
@@ -99,11 +99,18 @@ func show_entry(key: String) -> void:
 	for child: Node in _stage.get_children():
 		_stage.remove_child(child)
 		child.queue_free()
-	_title.text = entry["name"] if found else tr("DISCOVERY_UNKNOWN")
+	var chart: bool = entry["kind"] == "constellation"
+	_title.text = entry["name"] if found or chart else tr("DISCOVERY_UNKNOWN")
 	_kind.text = tr("DISCOVERY_KIND_%s" % (entry["kind"] as String).to_upper())
-	_text.text = (entry["text"] as Callable).call() if found else tr("DISCOVERY_HOW_%s" % (entry["category"] as String).to_upper())
-	_text.modulate.a = 1.0 if found else 0.7
-	if found and entry["icon"] != null:
+	_text.text = (entry["text"] as Callable).call() if found or chart else tr("DISCOVERY_HOW_%s" % (entry["category"] as String).to_upper())
+	if chart and not found:
+		_text.text += "\n\n" + tr("DISCOVERY_HOW_CONSTELLATION_RUNE")
+	_text.modulate.a = 1.0 if found or chart else 0.7
+	if chart:
+		var sky := ConstellationChart.new()
+		sky.show_shape((entry["id"] as String).trim_prefix("rune_"), found)
+		_stage.add_child(sky)
+	elif found and entry["icon"] != null:
 		_stage.add_child(TownPanel._icon(entry["icon"], ICON_PX))
 	else:
 		var mark: Label = TownPanel._label("?" if not found else "✦", 96, Color(TownPanel.INK, 0.25), TownPanel.HEADING_FONT)
@@ -151,6 +158,15 @@ static func _rune_text(rune_id: StringName) -> String:
 	return _translated("DISCOVERY_RUNE_GIVES") % EquipmentInfoPanel.delta_text(EquipmentForge.resolve_rune_stat_delta(rune_id))
 
 
+## What a shape asks for, gives its towers, and what its rune gives.
+static func _constellation_text(shape_id: String) -> String:
+	var mixed: bool = Constellation.MIXED_SHAPES.has(shape_id)
+	return "%s\n\n%s\n\n%s" % [
+			_translated("DISCOVERY_STARS_MIXED" if mixed else "DISCOVERY_STARS_SAME") % Constellation.SHAPE_N[shape_id],
+			_translated("DISCOVERY_STARS_GIVE") % Constellation.bonus_text(Constellation.SHAPE_BONUS_TYPE[shape_id], Constellation._compute_bonus_value(shape_id)),
+			_rune_text(StringName("rune_%s" % shape_id))]
+
+
 ## "Needs: 3 Goblin Hide, 1 Iron Ore".
 static func _recipe_text(recipe: Resource) -> String:
 	var parts: PackedStringArray = []
@@ -181,7 +197,7 @@ func _shelf() -> Control:
 			row.name = "Entry_%s_%s" % [entry["category"], entry["id"]]
 			row.custom_minimum_size.y = BestiaryPage.ROW_HEIGHT
 			row.clip_text = true
-			row.text = entry["name"] if _is_found(entry) else "?"
+			row.text = entry["name"] if _is_found(entry) or kind == "constellation" else "?"
 			row.add_theme_font_size_override("font_size", 14)
 			row.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_PAGE)
 			row.pressed.connect(show_entry.bind(key))

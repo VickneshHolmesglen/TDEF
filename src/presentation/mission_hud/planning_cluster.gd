@@ -306,6 +306,7 @@ func _ready() -> void:
 	_holds_label = _build_tower_line("HoldsLabel", HOLDS_LABEL_POSITION, HOLDS_LABEL_SIZE)
 	GEventBus.tower_holds_shown.connect(_on_tower_holds_shown)
 	_constellation_label = _build_tower_line("ConstellationLabel", CONSTELLATION_LABEL_POSITION, CONSTELLATION_LABEL_SIZE)
+	_constellation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	GEventBus.tower_specialization_offered.connect(_on_tower_specialization_offered)
 	GEventBus.tower_specialized.connect(_on_tower_specialized)
 	GEventBus.tower_veterancy_shown.connect(_on_tower_veterancy_shown)

@@ -286,3 +286,15 @@ func test_records_tallies_survive_a_save() -> void:
 	var copy: Achievements = _make()
 	assert_bool(copy.restore_save_data(_achv.get_save_data())).is_true()
 	assert_int(copy.get_tally(Achievements.TOWER_KILLS, &"archer")).is_equal(1)
+
+
+func test_constellations_count_once_when_a_wave_begins() -> void:
+	_achv._on_constellation_activated("triad_line@(1,1)", Vector2i.ZERO, "", 0.1)
+	_achv._on_constellation_activated("quad_line@(1,1)", Vector2i.ZERO, "", 0.1)
+	_achv._on_constellation_deactivated("quad_line@(1,1)", "tower_removed")
+	assert_int(_achv.get_total(Achievements.CONSTELLATIONS)).is_equal(0)
+	_achv._on_wave_started(2, 8, 1.0)
+	_achv._on_constellation_deactivated("triad_line@(1,1)", "tower_destroyed")
+	_achv._on_constellation_activated("triad_line@(1,1)", Vector2i.ZERO, "", 0.1)
+	_achv._on_wave_started(3, 8, 1.0)
+	assert_int(_achv.get_total(Achievements.CONSTELLATIONS)).is_equal(1)

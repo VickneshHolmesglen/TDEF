@@ -20,13 +20,14 @@ const MAP_PICTURE_PX: float = 118.0
 const TOWER_MARGIN: float = 1.04
 const MARCH_SPEED: float = 26.0
 const TOWER_TURN_SECONDS: float = 14.0
-const LEDGER_COLUMNS: int = 6
+const LEDGER_COLUMNS: int = 7
 ## Each entry's caption is RECORDS_STAT_<key>.
 const LEDGER: Array[Array] = [
 	["TIME", Achievements.BATTLE_SECONDS], ["MISSIONS", Achievements.MISSIONS], ["WINS", Achievements.WINS],
 	["WAVES", Achievements.WAVES], ["GOLD", Achievements.GOLD_EARNED], ["KILLS", Achievements.KILLS],
 	["HERO_KILLS", Achievements.HERO_KILLS], ["BOSSES", Achievements.BOSS_KILLS], ["LEAKS", Achievements.LEAKS],
 	["TOWERS", Achievements.TOWERS_BUILT], ["DARES", Achievements.DARES_WON], ["GREAT_DARES", Achievements.GREAT_DARES_WON],
+	["CONSTELLATIONS", Achievements.CONSTELLATIONS],
 ]
 ## Wins shown with their share of the tries.
 const SHARE_OF: Dictionary[StringName, StringName] = {
