@@ -948,6 +948,8 @@ BOUNTY_CAPTAINS_HEADS_TITLE,Captains' Heads
 BOUNTY_CAPTAINS_HEADS_TASK,Defeat %d monster captains
 BOUNTY_LOST_SUPPLIES_TITLE,Lost Supplies
 BOUNTY_LOST_SUPPLIES_TASK,Pick up %d supply caches in missions
+BOUNTY_IDOLS_DOWN_TITLE,Down with the Idols
+BOUNTY_IDOLS_DOWN_TASK,Break %d war totems
 BOUNTY_THE_HARD_WAY_TITLE,The Hard Way
 BOUNTY_THE_HARD_WAY_TASK,Win a mission on Hard or above
 BOUNTY_WANTED_TITLE,Wanted: %s
@@ -1428,9 +1430,12 @@ HUD_HOLDS_SPOT,Spot: up to +%d%%
 HUD_COST_OLD_FOUNDATION,"Cost: %dg (old foundation, base %dg)   Footprint: %dx%d"
 CONSTELLATION_RAINBOW_LINE,The Rainbow
 CONSTELLATION_BONUS_PIERCE_PCT,%d%% of armor and resistance ignored
+ACHV_TOTEM_BREAKER_TITLE,Totem Breaker
+ACHV_TOTEM_BREAKER_TASK,Break %d war totems with your hammer or a bomb
 ACHV_STAR_READER_TITLE,Star Reader
 ACHV_STAR_READER_TASK,Form %d constellations and start the wave with them
 RECORDS_STAT_CONSTELLATIONS,Constellations
+RECORDS_STAT_TOTEMS,Totems broken
 DISCOVERY_KIND_CONSTELLATION,Constellation
 DISCOVERY_COUNT_CONSTELLATION,Constellations: %d of %d
 DISCOVERY_STARS_SAME,"%d towers with the same badge, in this shape."

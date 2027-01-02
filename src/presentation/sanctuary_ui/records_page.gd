@@ -27,7 +27,7 @@ const LEDGER: Array[Array] = [
 	["WAVES", Achievements.WAVES], ["GOLD", Achievements.GOLD_EARNED], ["KILLS", Achievements.KILLS],
 	["HERO_KILLS", Achievements.HERO_KILLS], ["BOSSES", Achievements.BOSS_KILLS], ["LEAKS", Achievements.LEAKS],
 	["TOWERS", Achievements.TOWERS_BUILT], ["DARES", Achievements.DARES_WON], ["GREAT_DARES", Achievements.GREAT_DARES_WON],
-	["CONSTELLATIONS", Achievements.CONSTELLATIONS],
+	["CONSTELLATIONS", Achievements.CONSTELLATIONS], ["TOTEMS", Achievements.TOTEMS_BROKEN],
 ]
 ## Wins shown with their share of the tries.
 const SHARE_OF: Dictionary[StringName, StringName] = {

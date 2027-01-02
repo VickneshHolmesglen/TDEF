@@ -473,7 +473,7 @@ signal war_totem_stood_up(at: Vector2, rise_seconds: float)
 
 ## It is gone: `broken` by the player, or crumbled with the wave. A broken pair pays its
 ## `gold` at the last one to fall; the other reports 0.
-## Key subscribers: MissionScene, audio.
+## Key subscribers: MissionScene, audio, Achievements, BountyBoard.
 signal war_totem_ended(at: Vector2, broken: bool, gold: int)
 
 ## The hero can now hammer on the totem at `at`, or on none (Vector2.INF).

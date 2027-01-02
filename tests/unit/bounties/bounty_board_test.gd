@@ -117,6 +117,7 @@ func test_bounties_every_feat_moves_on_its_event() -> void:
 		&"chain_of_elements": _board._on_elemental_reaction.bind(&"combust", Vector2.ZERO, 1),
 		&"captains_heads": _board._on_captain_slain.bind(1, &"X"),
 		&"lost_supplies": _board._on_supply_cache_collected.bind(1, Vector2.ZERO, 5, 0),
+		&"idols_down": _board._on_war_totem_ended.bind(Vector2.ZERO, true, 20),
 		&"three_victories": _board._on_mission_completion_recorded.bind("the_gap", 1),
 		&"not_one_through": _board._on_mission_completion_recorded.bind("the_gap", 1),
 		&"the_hard_way": _board._on_mission_completion_recorded.bind("the_gap", 2),
@@ -128,6 +129,9 @@ func test_bounties_every_feat_moves_on_its_event() -> void:
 		_pin(id)
 		events[id].call()
 		assert_int(_board.get_progress(FEAT)).override_failure_message(String(id)).is_equal(1)
+	_pin(&"idols_down")
+	_board._on_war_totem_ended(Vector2.ZERO, false, 0)  # crumbled, not broken
+	assert_int(_board.get_progress(FEAT)).is_equal(0)
 	# A plain two-star win on Normal is neither perfect nor hard.
 	_select._last_stars = 2
 	for id: StringName in [&"not_one_through", &"the_hard_way"]:

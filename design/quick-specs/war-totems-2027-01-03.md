@@ -48,9 +48,18 @@ Numbers: `assets/data/mission_events/war_totem.tres`. Code: `WarTotems`, `WarTot
 
 Balance: up to three totems in an 8-wave mission pay about 54 gold, of which 25 % and up is banked. `progression_sim.py --objective-gold 20` (an upper bound) moves purchases by at most two at any checkpoint; level pace is unchanged. How much harder totems make a wave is unmeasured: the sim has no lanes. With bound pairs the totems of an 8-wave mission pay 84 gold at most. `--objective-gold 40` banked moves purchases by at most three at any checkpoint; levels do not change.
 
+### Remembered
+
+- Every totem the player breaks counts once, by hammer or bomb; a bound pair counts as two when its second falls, and half a pair counts nothing. One that crumbles with the wave does not count.
+- **Totem Breaker** (Hall of Deeds, Hero): 5, 40 and 150 totems. An 8-wave mission raises up to four.
+- **Down with the Idols** (bounty, a feat): break 5 for 70 gold and 10 Warlord Iron, offered once The Foothills is open, the first map with totems.
+- The Records tab shows totems broken. Totems broken before this existed were not recorded.
+
+`progression_sim.py --missions 70` with 8 more gold a mission than the last check (173 instead of 165) gives the same gear and purchases at every checkpoint.
+
 ## Slices
 
 1. The mechanic, three totems, models, sounds, tip. Done 2027-01-03.
 2. Bound pairs: from wave 8, and in Endless, two totems at once; the second must fall within a few seconds of the first or the first rises again. Done 2027-01-03.
 3. Totems of the land: a fourth kind per group of maps (Ember, Frost, Mire). Done 2027-01-03.
-4. Totems broken in the Records, an achievement and a bounty.
+4. Totems broken in the Records, an achievement and a bounty. Done 2027-01-03.

@@ -101,6 +101,10 @@ func test_achievements_other_deeds_count_only_when_earned() -> void:
 	_achv._on_boss_wrath_ended(1, false)
 	_achv._on_boss_wrath_ended(1, true)
 	assert_int(_achv.get_total(Achievements.WRATHS_BROKEN)).is_equal(1)
+	_achv._on_war_totem_ended(Vector2.ZERO, false, 0)  # crumbled with the wave
+	_achv._on_war_totem_ended(Vector2.ZERO, true, 0)  # the first of a bound pair
+	_achv._on_war_totem_ended(Vector2.ZERO, true, 48)
+	assert_int(_achv.get_total(Achievements.TOTEMS_BROKEN)).is_equal(2)
 	_achv._on_wave_completed(1, 0, true)
 	_achv._on_wave_completed(2, 0, false)
 	assert_int(_achv.get_total(Achievements.WAVES)).is_equal(1)
@@ -130,7 +134,7 @@ func test_achievements_autoload_hears_the_event_bus() -> void:
 	for event: Signal in [GEventBus.captain_slain, GEventBus.elemental_reaction, GEventBus.hero_dodged_blow,
 			GEventBus.hero_ultimate_unleashed, GEventBus.hero_xp_progress_changed, GEventBus.bounty_collected,
 			GEventBus.component_crafted, GEventBus.hero_equipment_crafted, GEventBus.mission_launched,
-			GEventBus.wave_dare_changed]:
+			GEventBus.wave_dare_changed, GEventBus.war_totem_ended]:
 		var heard: bool = event.get_connections().any(func(link: Dictionary) -> bool:
 				return (link["callable"] as Callable).get_object() == GAchievements)
 		assert_bool(heard).override_failure_message(String(event.get_name())).is_true()

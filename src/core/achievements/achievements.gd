@@ -46,6 +46,7 @@ const SPECIAL_WINS: StringName = &"special_wins"    ## Night, Escort or Two Gate
 const BOUNTIES: StringName = &"bounties"            ## Bounties collected.
 const CRAFTED: StringName = &"crafted"              ## Tower parts and hero gear made.
 const DARES_WON: StringName = &"dares_won"          ## Wave dares won, great ones included.
+const TOTEMS_BROKEN: StringName = &"totems_broken"  ## War totems broken by hammer or bomb; a bound pair is two.
 ## Read from the system that owns them; only the best is kept.
 const HERO_LEVEL: StringName = &"hero_level"
 const MAPS: StringName = &"maps"                    ## Maps cleared.
@@ -82,7 +83,7 @@ const STATS: Array[StringName] = [
 	WRATHS_BROKEN, SPECIAL_WINS, BOUNTIES, CRAFTED, HERO_LEVEL, MAPS, HARD_MAPS, NIGHTMARE_MAPS, STARS,
 	ENDLESS_WAVE, OBJECTIVES, SPECIES, KEEP_WORKS, DISCOVERIES, BATTLE_SECONDS, MISSIONS, WINS, GOLD_EARNED,
 	TOWERS_BUILT, LEAKS, DARES_WON, DARES_FOUGHT, GREAT_DARES_WON,
-	CONSTELLATIONS,
+	CONSTELLATIONS, TOTEMS_BROKEN,
 ]
 
 ## Gold the player starts with or gets back rather than earns.
@@ -171,6 +172,7 @@ func _connect_events() -> void:
 	GEventBus.hero_ultimate_unleashed.connect(func(_id: StringName, _at: Vector2, _radius: float) -> void: _count(ULTIMATES))
 	GEventBus.hero_bomb_exploded.connect(_on_hero_bomb_exploded)
 	GEventBus.boss_wrath_ended.connect(_on_boss_wrath_ended)
+	GEventBus.war_totem_ended.connect(_on_war_totem_ended)
 	GEventBus.hero_xp_progress_changed.connect(func(level: int, _xp: int, _needed: int) -> void: _raise(HERO_LEVEL, level))
 	GEventBus.mission_launched.connect(_on_mission_launched)
 	GEventBus.mission_completion_recorded.connect(_on_mission_completion_recorded)
@@ -439,6 +441,11 @@ func _on_hero_bomb_exploded(_at: Vector2, _radius: float, hits: int) -> void:
 func _on_boss_wrath_ended(_entity_id: int, broken: bool) -> void:
 	if broken:
 		_count(WRATHS_BROKEN)
+
+
+func _on_war_totem_ended(_at: Vector2, broken: bool, _gold: int) -> void:
+	if broken:
+		_count(TOTEMS_BROKEN)
 
 
 func _on_mission_launched(mission_id: String, modifiers: PackedStringArray, _tier: int) -> void:
