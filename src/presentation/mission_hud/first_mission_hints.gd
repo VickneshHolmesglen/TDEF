@@ -38,6 +38,7 @@ const TIPS: Dictionary[StringName, String] = {
 	&"BOULDER": WAVE,
 	&"GOLDEN": WAVE,
 	&"REPAIR": WAVE,
+	&"TOTEM": WAVE,
 	&"BOSS": WAVE,
 	&"CAPTAIN": WAVE,
 	&"CACHE": WAVE,
@@ -184,6 +185,7 @@ func _ready() -> void:
 	GEventBus.gate_strength_changed.connect(_on_one_gate_changed)
 	GEventBus.supply_cache_dropped.connect(_on_supply_cache_dropped)
 	GEventBus.boulder_announced.connect(_on_boulder_announced)
+	GEventBus.war_totem_rose.connect(_on_war_totem_rose)
 	GEventBus.lava_vents_warned.connect(_on_lava_vents_warned)
 	GEventBus.hero_stance_changed.connect(_on_hero_stance_changed)
 	GEventBus.ultimate_skill_changed.connect(_on_ultimate_skill_changed)
@@ -205,6 +207,7 @@ func _exit_tree() -> void:
 	GEventBus.gate_strength_changed.disconnect(_on_one_gate_changed)
 	GEventBus.supply_cache_dropped.disconnect(_on_supply_cache_dropped)
 	GEventBus.boulder_announced.disconnect(_on_boulder_announced)
+	GEventBus.war_totem_rose.disconnect(_on_war_totem_rose)
 	GEventBus.lava_vents_warned.disconnect(_on_lava_vents_warned)
 	GEventBus.hero_stance_changed.disconnect(_on_hero_stance_changed)
 	GEventBus.ultimate_skill_changed.disconnect(_on_ultimate_skill_changed)
@@ -356,6 +359,10 @@ func _on_supply_cache_dropped(_cache_id: int, _world_position: Vector2, _lifetim
 
 func _on_boulder_announced(_from: Vector2, _to: Vector2, _warning_seconds: float) -> void:
 	_request_tip(&"BOULDER")
+
+
+func _on_war_totem_rose(_kind: StringName, _at: Vector2, _reach: float, _rise_seconds: float) -> void:
+	_request_tip(&"TOTEM")
 
 
 func _on_lava_vents_warned(_indices: PackedInt32Array, _warning_seconds: float) -> void:

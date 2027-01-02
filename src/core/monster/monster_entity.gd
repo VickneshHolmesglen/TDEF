@@ -199,6 +199,10 @@ var guard_reduction: float = 0.0
 ## monster takes (null = unguarded), and, on a bearer, how many monsters it
 ## guards this frame. Both recomputed with guard_reduction.
 var guard_source: MonsterEntity = null
+## Stone Totem (war-totems spec 2027-01-03): share of tower damage it turns away, and
+## the seconds left since its last pulse. Joins guard_reduction; the larger one counts.
+var stone_reduction: float = 0.0
+var stone_remaining: float = 0.0
 var guarding_count: int = 0
 ## Haste from a drummer (2026-11-04): seconds left and the multiplier. A new
 ## pulse refreshes the timer and keeps the larger multiplier; hastes never stack.

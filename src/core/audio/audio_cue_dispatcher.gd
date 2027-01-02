@@ -645,6 +645,12 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.flood_receded, func() -> void: dispatch_cue(&"flood_receded"))
 	_wire(GEventBus.rubble_struck, func(cell: Vector2i, _b: int, _c: int) -> void: _dispatch_spatial(&"rubble_struck", cell))
 	_wire(GEventBus.rubble_cleared, func(cell: Vector2i) -> void: _dispatch_spatial(&"rubble_cleared", cell))
+	_wire(GEventBus.war_totem_rose, func(_a: StringName, _b: Vector2, _c: float, _d: float) -> void: dispatch_cue(&"war_totem_rose"))
+	_wire(GEventBus.war_totem_struck, func(at: Vector2, _b: int, _c: int) -> void:
+			_dispatch_spatial(&"trap_triggered_barricade", GGrid.world_to_cell(at)))
+	_wire(GEventBus.war_totem_ended, func(_a: Vector2, broken: bool, _c: int) -> void:
+			if broken:
+				dispatch_cue(&"war_totem_broken"))
 	_wire(GEventBus.caravan_strength_changed, func(_a: int, _b: int, change: int) -> void:
 			if change < 0:
 				dispatch_cue(&"caravan_struck"))

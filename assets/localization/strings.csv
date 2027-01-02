@@ -1436,3 +1436,11 @@ DISCOVERY_COUNT_CONSTELLATION,Constellations: %d of %d
 DISCOVERY_STARS_SAME,"%d towers with the same badge, in this shape."
 DISCOVERY_STARS_MIXED,"%d towers in a row, each with a different badge."
 DISCOVERY_STARS_GIVE,Its towers: %s
+HUD_TOAST_WAR_TOTEM_FURY,Fury Totem! Monsters near it run 40% faster.
+HUD_TOAST_WAR_TOTEM_MENDING,Mending Totem! Monsters near it heal.
+HUD_TOAST_WAR_TOTEM_STONE,Stone Totem! Towers deal 35% less damage near it.
+WAR_TOTEM_HINT,Hold E: break totem
+WAR_TOTEM_BROKEN,Totem broken! +%dg
+TIP_TOTEM_TITLE,A war totem
+TIP_TOTEM_BODY,"It strengthens every monster inside its ring, except bosses, until the wave ends. Towers can't hit it: stand next to it and hold E to break it, or throw a bomb. It pays gold."
+TIP_TOTEM_BODY_PAD,"It strengthens every monster inside its ring, except bosses, until the wave ends. Towers can't hit it: stand next to it and hold D-pad up to break it, or throw a bomb. It pays gold."

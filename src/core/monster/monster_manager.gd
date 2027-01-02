@@ -2939,6 +2939,7 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 			MonsterTactics.schedule_support(entity, applied)
 		if entity.haste_remaining > 0.0:
 			entity.haste_remaining = maxf(0.0, entity.haste_remaining - delta)
+		entity.stone_remaining = maxf(0.0, entity.stone_remaining - delta)
 		var regen: float = (_twist_regen if res.tier != 2 else 0.0) + (AFFIX_REGEN_FRACTION_PER_SECOND if entity.has_affix(&"regenerating") else 0.0)
 		if regen > 0.0 and entity.current_hp < entity.scaled_hp:
 			entity.current_hp = minf(entity.scaled_hp, entity.current_hp + entity.scaled_hp * regen * delta)
@@ -3316,7 +3317,7 @@ func _pass2d_shield_guard() -> void:
 	for entity in active_monsters:
 		if not is_instance_valid(entity):
 			continue
-		entity.guard_reduction = 0.0
+		entity.guard_reduction = entity.stone_reduction if entity.stone_remaining > 0.0 else 0.0
 		entity.guard_source = null
 		entity.guarding_count = 0
 		if entity.resource.is_shieldbearer():
@@ -3531,9 +3532,54 @@ func _vengeful_burst(dead: MonsterEntity) -> void:
 			continue
 		if not WorldRange.within(origin, other.global_position, AFFIX_VENGEFUL_RADIUS_CELLS):
 			continue
-		var current: float = other.haste_multiplier if other.haste_remaining > 0.0 else 1.0
-		other.haste_multiplier = maxf(current, AFFIX_VENGEFUL_HASTE_MULT)
-		other.haste_remaining = maxf(other.haste_remaining, AFFIX_VENGEFUL_HASTE_SECONDS)
+		_hasten(other, AFFIX_VENGEFUL_HASTE_MULT, AFFIX_VENGEFUL_HASTE_SECONDS)
+
+
+## Refreshes `entity`'s haste: the timer restarts and the larger multiplier wins.
+func _hasten(entity: MonsterEntity, multiplier: float, seconds: float) -> void:
+	var current: float = entity.haste_multiplier if entity.haste_remaining > 0.0 else 1.0
+	entity.haste_multiplier = maxf(current, multiplier)
+	entity.haste_remaining = maxf(entity.haste_remaining, seconds)
+
+
+## What a war totem reaches: every live monster within `reach` world units but bosses
+## and those underground or swallowed (war-totems spec 2027-01-03).
+func _totem_targets(center: Vector2, reach: float) -> Array[MonsterEntity]:
+	var found: Array[MonsterEntity] = []
+	for entity in active_monsters:
+		if is_instance_valid(entity) and entity.lifecycle_state == MonsterEntity.State.ACTIVE and entity.resource.tier != 2 \
+				and not entity.burrowed and entity.ambush_surface_remaining <= 0.0 and entity.swallowed_remaining <= 0.0 \
+				and center.distance_to(entity.global_position) <= reach:
+			found.append(entity)
+	return found
+
+
+## Fury Totem: the monsters in reach walk `multiplier` times as fast for `seconds`.
+## Example: monster_manager.haste_around(center, 176.0, 1.4, 0.8)
+func haste_around(center: Vector2, reach: float, multiplier: float, seconds: float) -> void:
+	for entity: MonsterEntity in _totem_targets(center, reach):
+		_hasten(entity, multiplier, seconds)
+
+
+## Mending Totem: `share` of their max HP grows back on the monsters in reach.
+## Example: monster_manager.mend_around(center, 176.0, 0.015)
+func mend_around(center: Vector2, reach: float, share: float) -> void:
+	for entity: MonsterEntity in _totem_targets(center, reach):
+		if entity.current_hp <= 0.0 or entity.current_hp >= entity.scaled_hp:
+			continue
+		entity.current_hp = minf(entity.scaled_hp, entity.current_hp + entity.scaled_hp * share)
+		if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
+			entity.monster_instance.play_heal_glow()
+		if entity.is_captain():
+			GEventBus.boss_hp_changed.emit(entity.entity_id, entity.current_hp, entity.scaled_hp)
+
+
+## Stone Totem: `reduction` of tower damage glances off the monsters in reach for `seconds`.
+## Example: monster_manager.shield_around(center, 176.0, 0.35, 0.8)
+func shield_around(center: Vector2, reach: float, reduction: float, seconds: float) -> void:
+	for entity: MonsterEntity in _totem_targets(center, reach):
+		entity.stone_reduction = reduction
+		entity.stone_remaining = seconds
 
 
 func _haste_pulse(drummer: MonsterEntity) -> bool:
@@ -3548,8 +3594,7 @@ func _haste_pulse(drummer: MonsterEntity) -> bool:
 		var current: float = other.haste_multiplier if other.haste_remaining > 0.0 else 1.0
 		if current >= res.haste_speed_multiplier and other.haste_remaining >= res.haste_duration_seconds:
 			continue
-		other.haste_multiplier = maxf(current, res.haste_speed_multiplier)
-		other.haste_remaining = maxf(other.haste_remaining, res.haste_duration_seconds)
+		_hasten(other, res.haste_speed_multiplier, res.haste_duration_seconds)
 		applied = true
 	return applied
 

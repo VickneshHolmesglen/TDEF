@@ -129,7 +129,7 @@ static func plan_entry(on_grid: Grid, lane: Array[Vector2i], rng: RandomNumberGe
 		for cell: Vector2i in frontier:
 			for dir: Vector2i in _DIRECTIONS:
 				var step: Vector2i = cell + dir
-				if dist.has(step) or not _is_open_ground(on_grid, step):
+				if dist.has(step) or not is_open_ground(on_grid, step):
 					continue
 				dist[step] = depth
 				parent[step] = cell
@@ -151,7 +151,7 @@ static func plan_entry(on_grid: Grid, lane: Array[Vector2i], rng: RandomNumberGe
 
 
 ## Open ground a pack can cross: a build cell, flat, dry, without a tower or rubble.
-static func _is_open_ground(on_grid: Grid, cell: Vector2i) -> bool:
+static func is_open_ground(on_grid: Grid, cell: Vector2i) -> bool:
 	return on_grid.is_in_bounds(cell) 			and on_grid.get_cell_type(cell) == Grid.CellType.PLACEABLE 			and on_grid.get_occupant(cell) == -1 			and on_grid.get_height_level(cell) == 0 			and not on_grid.is_water(cell) and not on_grid.is_rubble(cell)
 
 

@@ -445,6 +445,23 @@ signal rubble_cleared(cell: Vector2i)
 ## Emitted by: HeroRepair. Key subscribers: MissionScene (key hint).
 signal hero_rubble_target_changed(cell: Vector2i)
 
+## War totems (war-totems spec 2027-01-03): one of `kind` (WarTotems.KINDS) breaks out of
+## the ground at `at`; after `rise_seconds` it strengthens the monsters within `reach` world
+## units. Emitted by: WarTotems. Key subscribers: MissionScene (model), MissionHud (toast), audio.
+signal war_totem_rose(kind: StringName, at: Vector2, reach: float, rise_seconds: float)
+
+## A hammer blow hit it; `blows_left` of `blows_total` remain.
+## Key subscribers: MissionScene (chips, bar), audio.
+signal war_totem_struck(at: Vector2, blows_left: int, blows_total: int)
+
+## It is gone: `broken` by the player for `gold`, or crumbled with the wave.
+## Key subscribers: MissionScene, audio.
+signal war_totem_ended(at: Vector2, broken: bool, gold: int)
+
+## The hero can (or can no longer) hammer on the totem.
+## Emitted by: HeroRepair. Key subscribers: MissionScene (key hint).
+signal hero_war_totem_in_reach_changed(in_reach: bool)
+
 ## Escort missions (escort-mission spec 2026-12-25): the caravan stands ready on
 ## the lane at `at`. Emitted by: EscortCaravan. Key subscribers: MissionScene.
 signal caravan_set_out(at: Vector2)

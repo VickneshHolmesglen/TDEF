@@ -1,0 +1,239 @@
+extends GdUnitTestSuite
+
+## War totems (war-totems spec 2027-01-03): when and where they rise, what each
+## kind does to the monsters in reach, and how the hero or a bomb breaks them.
+
+const LANE_ROW: int = 5
+const SPOT := Vector2i(8, 4)
+
+var _grid: Grid
+var _mm: MonsterManager
+var _totems: WarTotems
+var _numbers: WarTotemResource
+var _spy: EventBusSpy
+
+
+func before_test() -> void:
+	var config := GridConfig.new()
+	config.cols = 20
+	config.rows = 11
+	for col: int in config.cols:
+		for row: int in config.rows:
+			config.cells[Vector2i(col, row)] = Grid.CellType.PATH if row == LANE_ROW else Grid.CellType.PLACEABLE
+	_grid = Grid.new()
+	add_child(_grid)
+	_grid.initialize(config)
+	_mm = MonsterManager.new()
+	add_child(_mm)
+	_mm._grid = _grid
+	_mm._is_wave_active = true
+	_mm._resource_table = {}
+	_mm.set_physics_process(false)
+	_totems = WarTotems.new()
+	_totems.grid = _grid
+	_totems.monster_manager = _mm
+	_totems.lane_source = _lane
+	add_child(_totems)
+	_totems.set_physics_process(false)
+	_totems._rng.seed = 5
+	_numbers = _totems.numbers
+	_spy = EventBusSpy.new()
+	for bus_signal: Signal in [GEventBus.war_totem_rose, GEventBus.war_totem_struck, GEventBus.war_totem_ended,
+			GEventBus.resources_changed, GEventBus.hero_war_totem_in_reach_changed]:
+		_spy.watch(bus_signal)
+
+
+func after_test() -> void:
+	_spy.disconnect_all()
+	_mm.clear_all_entities()
+	_totems.free()
+	_mm.free()
+	_grid.free()
+
+
+func _last(signal_name: String) -> Array:
+	return (_spy.emissions[signal_name] as Array).back()
+
+
+func _lane() -> Array[Vector2i]:
+	var lane: Array[Vector2i] = []
+	for col: int in 20:
+		lane.append(Vector2i(col, LANE_ROW))
+	return lane
+
+
+func _spawn(id: String, cells_away: float) -> MonsterEntity:
+	var res := load("res://assets/data/monsters/%s.tres" % id) as MonsterResource
+	_mm._resource_table[res.monster_id] = res
+	var entity: MonsterEntity = _mm.spawn_on_route(res.monster_id, _lane(), 1, 1)
+	entity.global_position = _grid.cell_to_world(SPOT) + Vector2(cells_away * 64.0, 0.0)
+	return entity
+
+
+func _stand(kind: StringName) -> void:
+	_totems.raise(kind, SPOT, 4)
+	_totems.tick(_numbers.rise_s)
+
+
+func test_a_totem_rises_in_every_second_wave_from_the_fourth_after_a_while() -> void:
+	for wave: int in [1, 2, 3, 5, 7]:
+		_totems._on_wave_started(wave, 8, 1.0)
+		_totems.tick(_numbers.delay_s + 0.1)
+		assert_str(_totems.get_kind()).is_empty()
+	_totems._on_wave_started(4, 8, 1.0)
+	_totems.tick(_numbers.delay_s - 0.1)
+	assert_str(_totems.get_kind()).is_empty()
+	_totems.tick(0.2)
+	assert_str(_totems.get_kind()).is_not_empty()
+	var first: StringName = _totems.get_kind()
+	_totems._on_wave_completed(4, 0, false)
+	assert_str(_totems.get_kind()).is_empty()
+	assert_array(_last("war_totem_ended").slice(1)).is_equal([false, 0])  # crumbles unpaid
+	assert_int(_spy.count("resources_changed")).is_equal(0)
+	_totems._on_wave_started(6, 8, 1.0)
+	_totems.tick(_numbers.delay_s + 0.1)
+	assert_str(_totems.get_kind()).is_not_empty().is_not_equal(first)
+
+
+func test_a_calm_map_has_none() -> void:
+	_totems._on_mission_launched("the_gap", [], 1)
+	_totems._on_wave_started(4, 8, 1.0)
+	_totems.tick(_numbers.delay_s + 0.1)
+	assert_str(_totems.get_kind()).is_empty()
+
+
+func test_it_rises_on_open_ground_among_the_most_towers() -> void:
+	for i: int in 3:
+		_grid.place_tower(i + 1, Vector2i(9 + i, 4), Vector2i.ONE)
+	for seed_value: int in 20:
+		_totems._rng.seed = seed_value
+		var cell: Vector2i = WarTotems.pick_cell(_grid, _lane(), _numbers, _totems._rng)
+		assert_bool(AmbushGroups.is_open_ground(_grid, cell)).is_true()
+		assert_int(absi(cell.y - LANE_ROW)).is_between(1, WarTotems.LANE_GAP_CELLS)
+		for i: int in 3:  # every tower is near
+			assert_float(Vector2(cell).distance_to(Vector2i(9 + i, 4))).is_less_equal(_numbers.tower_draw_cells)
+	var none: Array[Vector2i] = []
+	assert_that(WarTotems.pick_cell(_grid, none, _numbers, _totems._rng)).is_equal(WarTotems.NO_CELL)
+
+
+func test_fury_hastens_only_what_is_in_reach_and_no_boss() -> void:
+	var near: MonsterEntity = _spawn("goblin_runner", 1.0)
+	var far: MonsterEntity = _spawn("goblin_runner", 4.0)
+	var boss: MonsterEntity = _spawn("goblin_warlord_boss", 1.0)
+	_totems.raise(WarTotems.FURY, SPOT, 4)
+	_totems.tick(0.1)
+	assert_float(near.haste_remaining).is_equal(0.0)  # still rising
+	_totems.tick(_numbers.rise_s)
+	_totems.tick(0.1)
+	assert_float(_mm._effective_speed(near)).is_equal_approx(near.scaled_speed * 1.4, 0.01)
+	assert_float(far.haste_remaining).is_equal(0.0)
+	assert_float(boss.haste_remaining).is_equal(0.0)
+	_mm._pass2c_archetype_behaviours(_numbers.linger_s + 0.1)
+	assert_float(_mm._effective_speed(near)).is_equal_approx(near.scaled_speed, 0.01)
+
+
+func test_mending_heals_three_percent_a_second() -> void:
+	var near: MonsterEntity = _spawn("goblin_runner", 1.0)
+	near.current_hp = near.scaled_hp * 0.5
+	_stand(WarTotems.MENDING)
+	for i: int in 2:
+		_totems.tick(_numbers.pulse_s)
+	assert_float(near.current_hp / near.scaled_hp).is_equal_approx(0.53, 0.001)
+	near.current_hp = near.scaled_hp
+	_totems.tick(_numbers.pulse_s)
+	assert_float(near.current_hp).is_equal(near.scaled_hp)
+
+
+func test_stone_turns_tower_damage_away_until_it_breaks() -> void:
+	var near: MonsterEntity = _spawn("goblin_runner", 1.0)
+	_stand(WarTotems.STONE)
+	_totems.tick(0.1)
+	_mm._pass2d_shield_guard()
+	assert_float(near.guard_reduction).is_equal_approx(0.35, 0.001)
+	for i: int in _numbers.blows:
+		_totems.strike()
+	_totems.tick(1.0)
+	_mm._pass2c_archetype_behaviours(_numbers.linger_s + 0.1)
+	_mm._pass2d_shield_guard()
+	assert_float(near.guard_reduction).is_equal(0.0)
+
+
+func test_the_last_blow_breaks_it_and_pays() -> void:
+	_totems.raise(WarTotems.STONE, SPOT, 6)
+	for i: int in _numbers.blows - 1:
+		assert_bool(_totems.strike()).is_false()
+	assert_int(_spy.count("war_totem_struck")).is_equal(_numbers.blows - 1)
+	assert_bool(_totems.strike()).is_true()
+	assert_array(_last("war_totem_ended")).is_equal([_grid.cell_to_world(SPOT), true, 20])
+	assert_array(_last("resources_changed")).is_equal([20, WarTotems.GOLD_SOURCE])
+	assert_bool(_totems.strike()).is_false()
+	assert_int(_spy.count("resources_changed")).is_equal(1)
+
+
+func test_a_bomb_breaks_it_only_in_its_blast() -> void:
+	_stand(WarTotems.FURY)
+	_totems._on_hero_bomb_exploded(_grid.cell_to_world(SPOT) + Vector2(200.0, 0.0), 120.0, 0)
+	assert_str(_totems.get_kind()).is_equal("fury")
+	_totems._on_hero_bomb_exploded(_grid.cell_to_world(SPOT) + Vector2(100.0, 0.0), 120.0, 0)
+	assert_str(_totems.get_kind()).is_empty()
+	assert_int(_spy.count("resources_changed")).is_equal(1)
+
+
+func test_the_hero_hammers_the_totem_before_a_damaged_tower() -> void:
+	var hero := Hero.new()
+	add_child(hero)
+	hero.set_process(false)
+	hero.set_physics_process(false)
+	hero.apply_placeholder_base_stats()
+	hero._phase = Hero.HeroPhase.COMBAT
+	hero.global_position = _grid.cell_to_world(SPOT) + Vector2(60.0, 0.0)
+	var towers := TowerSystem.new()
+	towers._current_phase = TowerSystem.Phase.WAVE_ACTIVE
+	var tower := TowerMissionState.new()
+	tower.tower_id = 1
+	tower.world_position = hero.global_position
+	tower.foundation = FoundationComponent.new()
+	tower.max_hp = 100.0
+	tower.current_hp = 50.0
+	towers.placed_towers[1] = tower
+	var repair := HeroRepair.new()
+	repair.hero = hero
+	repair.tower_system = towers
+	repair.totems = _totems
+	add_child(repair)
+	repair.set_physics_process(false)
+	_stand(WarTotems.FURY)
+	repair.tick(0.01, false)
+	assert_bool(repair.is_at_totem()).is_true()
+	assert_array(_last("hero_war_totem_in_reach_changed")).is_equal([true])
+	var blow: float = HeroTuning.load_default().repair_blow_s
+	for i: int in _numbers.blows:
+		assert_str(_totems.get_kind()).is_equal("fury")
+		repair.tick(blow, true)
+	assert_str(_totems.get_kind()).is_empty()
+	assert_float(tower.current_hp).is_equal(50.0)
+	repair.tick(blow, true)  # then the tower
+	assert_int(repair.get_target()).is_equal(1)
+	assert_bool(repair.is_at_totem()).is_false()
+	repair.free()
+	towers.free()
+	hero.free()
+
+
+func test_the_model_rises_shows_its_hint_and_goes() -> void:
+	var visual := WarTotemVisual.new()
+	add_child(visual)
+	visual.setup(WarTotems.MENDING, Vector2(300.0, 300.0), 176.0, 2.0, Callable())
+	assert_float(visual.get_height_share()).is_equal(0.0)
+	visual._process(2.1)
+	assert_int(visual.get_state()).is_equal(WarTotemVisual.State.STANDING)
+	visual.show_hint(true)
+	assert_bool(visual.is_hint_shown()).is_true()
+	visual.strike(3, 7)
+	visual.finish(true)
+	assert_bool(visual.is_hint_shown()).is_false()
+	visual._process(Splinters.CHIP_SECONDS + 0.1)
+	assert_bool(visual.is_queued_for_deletion()).is_true()
+	for kind: StringName in WarTotems.KINDS:
+		assert_bool(ResourceLoader.exists(WarTotemVisual.MODEL_PATH % kind)).is_true()
+		assert_str(tr("HUD_TOAST_WAR_TOTEM_" + String(kind).to_upper())).not_contains("HUD_TOAST")

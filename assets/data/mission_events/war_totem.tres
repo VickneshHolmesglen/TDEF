@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WarTotemResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/mission_events/war_totem_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+first_wave = 4
+wave_step = 2
+delay_s = 2.0
+rise_s = 2.0
+reach_cells = 2.75
+lane_from = 0.25
+lane_to = 0.8
+tower_draw_cells = 3.5
+choices = 4
+blows = 7
+hammer_reach_cells = 1.3
+pulse_s = 0.5
+linger_s = 0.8
+fury_speed_multiplier = 1.4
+mending_share_per_s = 0.03
+stone_reduction = 0.35
+gold_base = 8
+gold_per_wave = 2
