@@ -1,5 +1,0 @@
-start 3
-ok riftrunner_hood
-ok riftrunner_coat
-ok riftrunner_striders
-done
