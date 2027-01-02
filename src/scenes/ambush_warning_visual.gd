@@ -13,6 +13,8 @@ extends Node2D
 const BURST_SECONDS: float = 0.7
 const DISMISS_SECONDS: float = 0.3
 const CHEVRON_SPACING: float = 30.0
+## Room the badge keeps from panels and the screen's edge (px).
+const BADGE_ROOM: float = 34.0
 const RED: Color = Color(0.92, 0.2, 0.16)
 const EMBER: Color = Color(1.0, 0.55, 0.2)
 const OUTLINE: Color = Color(0.12, 0.05, 0.04)
@@ -25,13 +27,16 @@ var _warning_seconds: float = 5.0
 var _time: float = 0.0
 var _end_time: float = 0.0
 var _still: bool = false
+## HUD panels the badge must not hide under.
+var _panels: Array[Control] = []
 
 
 ## Starts the warning. `local_points` is the run in this node's space (entry
 ## first at the origin, the lane cell last); `warning_seconds` matches
 ## AmbushGroups.WARNING_SECONDS.
 ## Example: fx.setup(points, 5.0)
-func setup(local_points: PackedVector2Array, warning_seconds: float) -> void:
+func setup(local_points: PackedVector2Array, warning_seconds: float, panels: Array[Control] = []) -> void:
+	_panels = panels
 	_points = local_points
 	_warning_seconds = maxf(warning_seconds, 0.1)
 	_still = ReduceMotion.enabled()
@@ -90,7 +95,37 @@ func _draw_warning(batch: ShapeBatch, alpha: float) -> void:
 	batch.arc(Vector2.ZERO, Vector2.ONE * (22.0 + 18.0 * pulse), 0.0, TAU, 40, Color(RED, 0.7 * (1.0 - pulse) * alpha), 3.0)
 	batch.arc(Vector2.ZERO, Vector2(28.0, 28.0), -PI / 2.0, -PI / 2.0 + TAU * get_time_fraction(), 40, Color(EMBER, 0.95 * alpha), 4.0)
 	var bob: float = 0.0 if _still else 3.0 * sin(_time * 6.0)
-	_draw_badge(batch, Vector2(0.0, -52.0 + bob), alpha)
+	var usual := Vector2(0.0, -52.0)
+	var badge: Vector2 = _badge_spot(usual)
+	if not badge.is_equal_approx(usual):  # the ring at the entry is hidden too
+		batch.arc(badge + Vector2(0.0, bob), Vector2(19.0, 19.0), -PI / 2.0, -PI / 2.0 + TAU * get_time_fraction(), 40,
+				Color(EMBER, 0.95 * alpha), 4.0)
+	_draw_badge(batch, badge + Vector2(0.0, bob), alpha)
+
+
+## Where the badge goes: at `usual`, or beside the HUD panel that would hide it.
+func _badge_spot(usual: Vector2) -> Vector2:
+	var on_screen: Transform2D = get_global_transform_with_canvas()
+	var covers: Array[Rect2] = []
+	for panel: Control in _panels:
+		if is_instance_valid(panel) and panel.is_visible_in_tree():
+			covers.append(panel.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, panel.size))
+	var wanted: Vector2 = on_screen * usual
+	var seen: Vector2 = clear_spot(wanted, covers, get_viewport_rect())
+	return usual if seen == wanted else on_screen.affine_inverse() * seen
+
+
+## `wanted` (screen px) moved inside `screen` and sideways out of `panels`, toward
+## the middle of the screen.
+## Example: clear_spot(Vector2(1200, 60), [Rect2(1128, 8, 144, 200)], Rect2(0, 0, 1280, 720)) == Vector2(1094, 60)
+static func clear_spot(wanted: Vector2, panels: Array[Rect2], screen: Rect2) -> Vector2:
+	var inside: Rect2 = screen.grow(-BADGE_ROOM)
+	var spot: Vector2 = wanted.clamp(inside.position, inside.end)
+	for panel: Rect2 in panels:
+		var taken: Rect2 = panel.grow(BADGE_ROOM)
+		if taken.has_point(spot):
+			spot.x = taken.position.x if panel.get_center().x > screen.get_center().x else taken.end.x
+	return spot
 
 
 ## Chevrons along the run, pointing at the lane, marching toward it.

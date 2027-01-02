@@ -76,6 +76,8 @@ func setup(size_px: Vector2, buildings: Array[SanctuaryBuildingResource],
 	_scenery.build(cols, rows, CELL, cells)
 	_scenery.set_paving(_lanes)
 	_scenery.frame_rect(Rect2(Vector2.ZERO, Vector2(target)))
+	# From here on `cells` is only asked where somebody can walk.
+	cells = TownHeroWalker.without_props(cells, CELL, _scenery.get_debris_rects())
 	if _hero_walker == null:
 		_hero_walker = TownHeroWalker.new()
 		_hero_walker.name = "TownHeroWalker"

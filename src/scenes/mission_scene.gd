@@ -1671,7 +1671,11 @@ func _on_ambush_announced(approach: PackedVector2Array, warning_seconds: float, 
 	_ambush_visual.name = "AmbushWarning"
 	_dynamic_visuals_root.add_child(_ambush_visual)
 	_ambush_visual.global_position = origin - Vector2(0.0, _terrain_lift(origin))
-	_ambush_visual.setup(local, warning_seconds)
+	var panels: Array[Control] = []
+	for panel: NodePath in [^"CombatCluster/RightColumn", ^"CombatCluster/UltimateButton"]:
+		if _hud.has_node(panel):
+			panels.append(_hud.get_node(panel) as Control)
+	_ambush_visual.setup(local, warning_seconds, panels)
 
 
 func _on_ambush_sprung(_entry_position: Vector2, _pack_size: int) -> void:

@@ -113,6 +113,8 @@ var _plant_tints: Dictionary[StringName, Array] = {}
 ## The forest has its own stream too, so planting one never moves anything else.
 var _forest_rng := RandomNumberGenerator.new()
 ## Feet of the spires, crystals and campfires (2D px), which the forest leaves in view.
+## Ground (2D-map px) under each log, stump and mushroom clump of this build.
+var _debris_rects: Array[Rect2] = []
 var _tall_props: PackedVector2Array = PackedVector2Array()
 var _kit_mesh_cache: Dictionary = {}  # PackedScene path -> Mesh
 ## Atmosphere pass: cloud-shadow decal pair, campfire lights, clock.
@@ -155,6 +157,7 @@ func build(cols: int, rows: int, cell_size: float, cells: Dictionary) -> void:
 	_plants.clear()
 	_plant_tints.clear()
 	_tall_props.clear()
+	_debris_rects.clear()
 	_mirror = null
 	_shafts = null
 	_cols = cols
@@ -1713,6 +1716,14 @@ func _build_debris() -> void:
 		kit.scale = Vector3.ONE * k
 		kit.position = _on_ground(p)
 		kit.rotation.y = yaw
+		var turned := Vector2(absf(cos(yaw)) * size.x + absf(sin(yaw)) * size.z,
+				(absf(sin(yaw)) * size.x + absf(cos(yaw)) * size.z) / _z_stretch) * k
+		_debris_rects.append(Rect2(p - turned * 0.5, turned))
+
+
+## Ground (2D-map px) under the logs, stumps and mushrooms, for whoever walks there.
+func get_debris_rects() -> Array[Rect2]:
+	return _debris_rects
 
 
 ## An open in-grid spot at least half a cell from any lane (roads, and the

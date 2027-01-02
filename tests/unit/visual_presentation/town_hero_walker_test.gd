@@ -119,3 +119,17 @@ func test_set_blockers_recomputes_the_clear_cells() -> void:
 	var feet: Vector2 = TownHeroWalker.cell_center(Vector2i(3, 3), CELL)
 	_walker.set_blockers([Rect2(feet + Vector2(-10.0, -30.0), Vector2(20.0, 10.0))])
 	assert_bool(_walker._walkable.has(Vector2i(3, 3))).is_false()
+
+
+func test_nobody_walks_over_a_log_but_lanes_stay_open() -> void:
+	var cells: Dictionary = {}
+	for x: int in 5:
+		cells[Vector2i(x, 0)] = Grid.CellType.PLACEABLE
+		cells[Vector2i(x, 1)] = Grid.CellType.PATH
+	# A log across two grass cells that only just touches a third, and one on the lane.
+	var props: Array[Rect2] = [Rect2(50.0, 15.0, 73.0, 10.0), Rect2(10.0, 50.0, 20.0, 20.0)]
+	var clear: Dictionary = TownHeroWalker.without_props(cells, 40.0, props)
+	for x: int in 5:
+		assert_int(clear[Vector2i(x, 0)]).is_equal(Grid.CellType.BLOCKED if x in [1, 2] else Grid.CellType.PLACEABLE)
+		assert_int(clear[Vector2i(x, 1)]).is_equal(Grid.CellType.PATH)
+	assert_int(cells[Vector2i(1, 0)]).is_equal(Grid.CellType.PLACEABLE)

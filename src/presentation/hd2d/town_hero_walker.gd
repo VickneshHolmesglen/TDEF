@@ -27,6 +27,8 @@ const FIGURE_HEIGHT: float = 64.0
 const LANE_TYPES: Array[int] = [Grid.CellType.PATH, Grid.CellType.GOAL, Grid.CellType.SPAWN]
 ## Step cost of open grass relative to a lane cell.
 const GRASS_COST: float = 4.0
+## A log reaching less than this into a cell leaves it free: walkers keep to the middle.
+const PROP_OVERLAP_PX: float = 5.0
 const NEIGHBOURS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
 
 var _scenery: Hd2dScenery = null
@@ -100,6 +102,20 @@ func get_position_px() -> Vector2:
 func set_blockers(blockers: Array[Rect2]) -> void:
 	_walkable = walkable_cells(_cells, _cell, blockers)
 	_route.clear()
+
+
+## `cells` with the grass under `props` (logs, stumps) BLOCKED, so nobody walks through them.
+static func without_props(cells: Dictionary, cell: float, props: Array[Rect2]) -> Dictionary:
+	var out: Dictionary = cells.duplicate()
+	for prop: Rect2 in props:
+		var inset: Vector2 = (prop.size * 0.5).min(Vector2.ONE * PROP_OVERLAP_PX)
+		var near := Rect2(prop.position + inset, prop.size - inset * 2.0)
+		var last := Vector2i((near.end / cell).floor())
+		for y: int in range(floori(near.position.y / cell), last.y + 1):
+			for x: int in range(floori(near.position.x / cell), last.x + 1):
+				if out.get(Vector2i(x, y), -1) == Grid.CellType.PLACEABLE:
+					out[Vector2i(x, y)] = Grid.CellType.BLOCKED
+	return out
 
 
 ## Every cell the hero may stand on, with its step cost: lanes (PATH, GOAL,

@@ -303,3 +303,13 @@ func test_ambush_never_rolls_in_the_gap_and_returns_elsewhere() -> void:
 	for wave: int in range(AmbushGroups.FIRST_WAVE, AmbushGroups.FIRST_WAVE + AmbushGroups.PITY_MISSES + 1):
 		rolled = rolled or _ambush.roll(wave)
 	assert_bool(rolled).is_true()
+
+
+func test_ambush_badge_slides_out_from_under_hud_panels_and_screen_edges() -> void:
+	var screen := Rect2(0, 0, 1280, 720)
+	var panels: Array[Rect2] = [Rect2(1128, 8, 144, 200), Rect2(8, 672, 144, 40)]
+	var room: float = AmbushWarningVisual.BADGE_ROOM
+	assert_vector(AmbushWarningVisual.clear_spot(Vector2(600, 300), panels, screen)).is_equal(Vector2(600, 300))
+	assert_vector(AmbushWarningVisual.clear_spot(Vector2(1200, 60), panels, screen)).is_equal(Vector2(1128 - room, 60))
+	assert_vector(AmbushWarningVisual.clear_spot(Vector2(60, 680), panels, screen)).is_equal(Vector2(152 + room, 680))
+	assert_vector(AmbushWarningVisual.clear_spot(Vector2(600, -20), panels, screen)).is_equal(Vector2(600, room))

@@ -106,6 +106,9 @@ const RECOGNIZED_SLOW_EFFECTS: Array[String] = ["slow"]
 const SPEED_MULTIPLIER_FLOOR := 0.05
 ## World units a split child is offset from its parent's death point.
 const SPLIT_SPREAD_PX := 10.0
+## Name tags are checked for overlap this often; they may touch by this much.
+const TAG_CHECK_SECONDS := 0.1
+const TAG_ROOM_PX := 2.0
 ## Phase 2 adds start this far out instead, clear of the boss's big body.
 const SUMMON_SPREAD_PX := 32.0
 
@@ -164,6 +167,7 @@ var _rule_ward_chance: float = 0.0
 var _rule_bond_heal: float = 0.0
 var _rule_bond_cells: float = 0.0
 var _is_wave_active: bool = false
+var _tag_check_in: float = 0.0
 ## Hero-damage spec §4.2: the Hero's last known grid cell (from hero_position_changed) and
 ## whether it can be targeted. The cell is deliberately NOT cleared on wave/mission reset:
 ## Hero emits only when its cell changes, so clearing it would leave it unrefreshed.
@@ -1964,7 +1968,29 @@ static func status_bits_for(entity: MonsterEntity) -> int:
 	return bits
 
 
+## Where name tags overlap only the most important stays: bosses, then captains, then
+## whoever came first. A hidden one returns once it has a little room to spare.
+func _declutter_tags() -> void:
+	var kept: Array[Rect2] = []
+	for rank: int in [3, 2, 1]:
+		for entity: MonsterEntity in active_monsters:
+			if not is_instance_valid(entity) or not is_instance_valid(entity.monster_instance) \
+					or entity.monster_instance.tag_rank() != rank:
+				continue
+			var body: MonsterInstance = entity.monster_instance
+			var rect: Rect2 = body.tag_rect()
+			var tested: Rect2 = rect.grow(TAG_ROOM_PX if body.is_tag_covered() else -TAG_ROOM_PX)
+			var covered: bool = rank < 3 and kept.any(func(other: Rect2) -> bool: return other.intersects(tested))
+			body.set_tag_covered(covered)
+			if not covered:
+				kept.append(rect)
+
+
 func _pass3c_visual_sync(delta: float) -> void:
+	_tag_check_in -= delta
+	if _tag_check_in <= 0.0:
+		_tag_check_in = TAG_CHECK_SECONDS
+		_declutter_tags()
 	for entity: MonsterEntity in active_monsters:
 		# See _pass1b_status_effects()'s identical guard for the full
 		# rationale (live-caught 2026-08-26).

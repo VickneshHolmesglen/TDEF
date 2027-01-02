@@ -315,6 +315,8 @@ var _affix: StringName = &""
 var _captain_name: String = ""
 ## Height of the name tag over the body where there is room for it.
 var _tag_y: float = 0.0
+var _tag_covered: bool = false
+const TAG_FADE_SECONDS: float = 0.15
 ## Names of bosses and captains stay below this screen height, clear of the boss bar.
 const TAG_SCREEN_TOP: float = 80.0
 var _second_affix: StringName = &""
@@ -1396,6 +1398,30 @@ func _configure_nameplate(display_name: String) -> void:
 		_nameplate.visible = false
 
 	queue_redraw()
+
+
+## How much its name tag matters where several overlap: 0 = it shows none.
+func tag_rank() -> int:
+	if not _nameplate.visible:
+		return 0
+	return 3 if _tier == 2 else (2 if _captain_name != "" else 1)
+
+
+## The name tag's place on the map.
+func tag_rect() -> Rect2:
+	return get_global_transform() * Rect2(_nameplate.position, _nameplate.get_minimum_size())
+
+
+func is_tag_covered() -> bool:
+	return _tag_covered
+
+
+## Fades the name tag out while a more important one lies over it, and back in.
+func set_tag_covered(covered: bool) -> void:
+	if covered == _tag_covered:
+		return
+	_tag_covered = covered
+	create_tween().tween_property(_nameplate, "modulate:a", 0.0 if covered else 1.0, TAG_FADE_SECONDS)
 
 
 ## Near the top of the screen the name of a boss or captain slides down over its body

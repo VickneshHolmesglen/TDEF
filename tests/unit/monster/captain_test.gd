@@ -184,3 +184,27 @@ func test_captain_name_stays_below_the_boss_bar_at_the_top_of_the_screen() -> vo
 	body.global_position = Vector2(300.0, 400.0)
 	body.advance_animation(0.0)
 	assert_float(body._nameplate.position.y).is_equal_approx(usual, 0.01)
+
+
+func test_overlapping_name_tags_leave_the_captain_and_come_back_with_room() -> void:
+	_res(&"grunt", 0)
+	var first: MonsterEntity = _mm.spawn_monster(&"grunt", Vector2i.ZERO, 5, 1)
+	var second: MonsterEntity = _mm.spawn_monster(&"grunt", Vector2i.ZERO, 5, 1)
+	var captain: MonsterEntity = _captain()
+	for grunt: MonsterEntity in [first, second]:
+		grunt.monster_instance.set_affix(&"swift")
+		grunt.monster_instance.global_position = Vector2(300.0, 300.0)
+	# The captain's tag floats higher: bring it level with theirs.
+	captain.monster_instance.global_position = Vector2(300.0, 300.0)
+	captain.monster_instance.global_position.y += first.monster_instance.tag_rect().position.y \
+			- captain.monster_instance.tag_rect().position.y
+	_mm._declutter_tags()
+	assert_bool(captain.monster_instance.is_tag_covered()).is_false()
+	assert_bool(first.monster_instance.is_tag_covered()).is_true()
+	assert_bool(second.monster_instance.is_tag_covered()).is_true()
+
+	first.monster_instance.global_position.x += 400.0
+	second.monster_instance.global_position.x += 400.0
+	_mm._declutter_tags()
+	assert_bool(first.monster_instance.is_tag_covered()).is_false()
+	assert_bool(second.monster_instance.is_tag_covered()).is_true()
