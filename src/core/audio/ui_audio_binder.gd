@@ -7,7 +7,7 @@ extends Node
 ## Spec: docs/superpowers/specs/2026-09-27-ui-audio-cues-design.md §3-§4.
 ##
 ## Per-button override: set node meta `ui_audio` to `KIND_CONFIRM`,
-## `KIND_CANCEL` or `KIND_NONE`; absent means an ordinary click. Example:
+## `KIND_CANCEL`, `KIND_PAGE` or `KIND_NONE`; absent means an ordinary click. Example:
 ## `button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)`.
 ##
 ## A disabled `BaseButton` emits no `pressed`, so denial is detected from
@@ -21,10 +21,12 @@ extends Node
 const META_KEY: StringName = &"ui_audio"
 const KIND_CONFIRM: StringName = &"confirm"
 const KIND_CANCEL: StringName = &"cancel"
+const KIND_PAGE: StringName = &"page"
 const KIND_NONE: StringName = &"none"
 const CUE_CLICK: StringName = &"ui_click"
 const CUE_CONFIRM: StringName = &"ui_confirm"
 const CUE_CANCEL: StringName = &"ui_cancel"
+const CUE_PAGE: StringName = &"page_turned"
 const CUE_DENIED: StringName = &"ui_denied"
 const CUE_HOVER: StringName = &"ui_hover"
 
@@ -64,6 +66,8 @@ static func cue_for(kind: Variant) -> StringName:
 				return CUE_CONFIRM
 			KIND_CANCEL:
 				return CUE_CANCEL
+			KIND_PAGE:
+				return CUE_PAGE
 			KIND_NONE:
 				return &""
 	return CUE_CLICK

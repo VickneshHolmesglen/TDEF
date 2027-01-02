@@ -136,6 +136,16 @@ var _last_trap_cue_msec: Dictionary[StringName, int] = {}
 const REACTION_CUE_MIN_GAP_MSEC: int = 80
 var _last_reaction_cue_msec: Dictionary[StringName, int] = {}
 
+## Events that were silent until 2027-01-02: one cue per kind per window, as a pack can
+## dive, charge or split in the same frame.
+const EVENT_CUE_MIN_GAP_MSEC: int = 120
+var _last_event_cue_msec: Dictionary[StringName, int] = {}
+## Gate strength as last heard, so only a loss sounds (-1 = nothing heard this mission).
+var _gate_strength: int = -1
+## MissionObjectives.Status as last heard; once the mission is over its own sting covers it.
+var _objective_status: int = MissionObjectives.Status.OPEN
+var _mission_over: bool = false
+
 var cue_map: AudioCueMap
 var _lookup: Dictionary[StringName, AudioCueEntry] = {}
 
@@ -398,6 +408,8 @@ func flush_pending_hurt(force: bool = false) -> void:
 ## position cached from a previous attempt must never leak into the next one.
 func _on_mission_launched(_mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
 	_hero_cell = UNKNOWN_CELL
+	_gate_strength = -1
+	_mission_over = false
 	_tower_cells.clear()
 	_tower_shot_cues.clear()
 	_trap_cells.clear()
@@ -466,6 +478,33 @@ func _dispatch_elemental_reaction(reaction: StringName, world_position: Vector2)
 	dispatch_cue(cue, _hero_distance_to(cell))
 
 
+## Plays `cue` heard from `world_position`, at most once per EVENT_CUE_MIN_GAP_MSEC.
+func _dispatch_event_at(cue: StringName, world_position: Vector2) -> void:
+	var now: int = Time.get_ticks_msec()
+	if now - _last_event_cue_msec.get(cue, -EVENT_CUE_MIN_GAP_MSEC) < EVENT_CUE_MIN_GAP_MSEC:
+		return
+	_last_event_cue_msec[cue] = now
+	_dispatch_spatial(cue, Vector2i((world_position / MonsterManager.CELL_SIZE).floor()))
+
+
+func _on_gate_changed(strength: int, _max_strength: int) -> void:
+	if strength < _gate_strength:
+		_dispatch_event_at(&"gate_struck", Vector2.ZERO)
+	_gate_strength = strength
+
+
+func _on_objective_changed(kind: StringName, _progress: int, _target: int, status: int) -> void:
+	if status == _objective_status:
+		return
+	_objective_status = status
+	if kind.is_empty() or _mission_over:
+		return
+	if status == MissionObjectives.Status.MET:
+		dispatch_cue(&"objective_met")
+	elif status == MissionObjectives.Status.FAILED:
+		dispatch_cue(&"objective_lost")
+
+
 func _dispatch_denied_event() -> void:
 	var now: int = Time.get_ticks_msec()
 	if now - _last_denied_event_msec < DENIED_EVENT_MIN_GAP_MSEC:
@@ -507,6 +546,7 @@ func _connect_all_events() -> void:
 	# The generic mission_phase_changed stays deliberately unmapped (music owns phase changes);
 	# only the per-phase variants that carry a sting (MISSION_COMPLETE, DEFEAT) make a sound.
 	_wire(GEventBus.mission_phase_changed, func(_a: String, new_phase: String, _c: float) -> void:
+			_mission_over = new_phase in ["MISSION_COMPLETE", "DEFEAT"]
 			_dispatch_with_variant(StringName("mission_phase_changed_%s" % new_phase), &"mission_phase_changed"))
 	_wire(GEventBus.wave_countdown_warning, func(_a: int) -> void: dispatch_cue(&"wave_countdown_warning"))
 	_wire(GEventBus.hero_skill_activated, func(skill_id: String, _b: Vector2) -> void:
@@ -574,6 +614,26 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.gate_strength_changed, func(gate: Vector2i, _b: int, _c: int, change: int) -> void:
 			if change < 0:
 				_dispatch_spatial(&"gate_struck", gate))
+	_wire(GEventBus.endless_gate_changed, _on_gate_changed)
+	_wire(GEventBus.mission_objective_changed, _on_objective_changed)
+	_wire(GEventBus.endless_record_broken, func(_a: String, _b: int) -> void: dispatch_cue(&"endless_record_broken"))
+	_wire(GEventBus.boon_picked, func(_a: StringName, _b: int) -> void: dispatch_cue(&"boon_picked"))
+	_wire(GEventBus.mission_star_landed, func(number: int) -> void:
+			dispatch_cue(StringName("mission_star_landed_%d" % number)))
+	_wire(GEventBus.final_kill_slowed, func() -> void: dispatch_cue(&"final_kill_slowed"))
+	_wire(GEventBus.monster_feat, func(feat: StringName, at: Vector2) -> void:
+			_dispatch_event_at(StringName("monster_feat_%s" % feat), at))
+	_wire(GEventBus.monster_blinked, func(_a: int, from: Vector2, _c: Vector2) -> void: _dispatch_event_at(&"monster_blinked", from))
+	_wire(GEventBus.monster_ward_broken, func(_a: int, at: Vector2, _c: int) -> void: _dispatch_event_at(&"monster_ward_broken", at))
+	_wire(GEventBus.monster_finished, func(_a: int, at: Vector2) -> void: _dispatch_event_at(&"monster_finished", at))
+	_wire(GEventBus.tower_moth_hatched, func(tower_id: int, _b: RefCounted) -> void:
+			_dispatch_spatial(&"tower_moth_hatched", _tower_cells.get(tower_id, _hero_cell)))
+	_wire(GEventBus.hero_skill_landed, func(damage_type: String, at: Vector2) -> void:
+			var own := StringName("hero_skill_landed_%s" % damage_type)
+			_dispatch_event_at(own if _lookup.has(own) else &"hero_skill_landed", at))
+	_wire(GEventBus.hero_skill_out_of_reach, func(_a: int) -> void: _dispatch_denied_event())
+	_wire(GEventBus.hero_ultimate_out_of_reach, _dispatch_denied_event)
+	_wire(GEventBus.lane_switch_denied, func(_a: float) -> void: _dispatch_denied_event())
 	_wire(GEventBus.gate_heartbeat, func() -> void: dispatch_cue(&"gate_heartbeat"))
 	_wire(GEventBus.gate_lost, func(_a: Vector2i) -> void: dispatch_cue(&"gate_lost"))
 	_wire(GEventBus.lane_switched, func(fork: Vector2i, _b: int) -> void: _dispatch_spatial(&"lane_switched", fork))

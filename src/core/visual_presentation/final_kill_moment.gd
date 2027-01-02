@@ -63,6 +63,7 @@ func _on_monster_died(payload: MonsterDiedEvent) -> void:
 		return
 	_won_frame = -1
 	_impact.slow_motion()
+	GEventBus.final_kill_slowed.emit()
 	_kill_camera.play(payload.world_position, GGrid.get_world_rect())
 
 

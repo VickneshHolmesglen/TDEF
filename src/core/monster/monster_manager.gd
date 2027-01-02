@@ -621,6 +621,7 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 		# The brood springs out of the burst body (same pop as the Splitting affix).
 		_queue_split(entity, entity.resource.split_into_monster_id, entity.resource.split_count,
 				{"body_scale": 1.0})
+		GEventBus.monster_feat.emit(&"split", entity.global_position)
 	if entity.affix == &"splitting":
 		_queue_split(entity, entity.resource.monster_id, AFFIX_SPLIT_COUNT, {
 			"hp": entity.scaled_hp * AFFIX_SPLIT_HP_FRACTION,
@@ -1511,6 +1512,7 @@ func _break_tower_windup(entity: MonsterEntity) -> void:
 		entity.siege_cooldown_remaining = entity.resource.siege_interval_seconds
 	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 		entity.monster_instance.end_tower_mark(false)
+	GEventBus.monster_feat.emit(&"blow_broken", entity.global_position)
 
 
 ## Towers whose square centre lies within `reach_cells` of the monster (WorldRange), closest
@@ -2568,6 +2570,7 @@ func start_ambush_surface(entity: MonsterEntity, fraction: float) -> bool:
 	entity.burrowed = true
 	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 		entity.monster_instance.play_ambush_tremor()
+	GEventBus.monster_feat.emit(&"tremor", _grid.cell_to_world(entity.current_path[step]))
 	return true
 
 
@@ -2597,6 +2600,7 @@ func start_sky_drop(entity: MonsterEntity, fraction: float) -> bool:
 	entity.burrowed = true
 	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 		entity.monster_instance.play_sky_drop_warning(SKY_DROP_WARN_SECONDS)
+	GEventBus.monster_feat.emit(&"swoop", _grid.cell_to_world(entity.current_path[step]))
 	return true
 
 
@@ -2958,11 +2962,13 @@ func _tick_burrow(entity: MonsterEntity, delta: float) -> void:
 			entity.burrow_remaining = 0.0
 			entity.burrow_cooldown_remaining = res.burrow_interval_seconds
 			_set_burrowed(entity, false)
+			GEventBus.monster_feat.emit(&"surface", entity.global_position)
 	elif entity.stun_remaining <= 0.0:
 		entity.burrow_cooldown_remaining -= delta
 		if entity.burrow_cooldown_remaining <= 0.0:
 			entity.burrow_remaining = res.burrow_duration_seconds
 			_set_burrowed(entity, true)
+			GEventBus.monster_feat.emit(&"dive", entity.global_position)
 
 
 ## Sabotage cycle: when the timer runs out the saboteur throws at the nearest
@@ -3143,6 +3149,7 @@ func _apply_shard_hide(entity: MonsterEntity, dealt: int) -> int:
 	if res.shard_shatter_fraction > 0.0 and float(dealt) >= res.shard_shatter_fraction * entity.scaled_hp:
 		if entity.shard_stacks > 0:
 			entity.shard_stacks = 0
+			GEventBus.monster_feat.emit(&"crystal", entity.global_position)
 			if entity.monster_instance != null and is_instance_valid(entity.monster_instance):
 				entity.monster_instance.play_shard_shatter()
 		return dealt
@@ -3386,6 +3393,7 @@ func _tick_dash(entity: MonsterEntity, delta: float) -> void:
 			entity.dash_cooldown_remaining += res.dash_interval_seconds
 			if res.is_charger():
 				entity.windup_remaining = res.dash_windup_seconds
+				GEventBus.monster_feat.emit(&"charge_boss" if res.tier == 2 else &"charge", entity.global_position)
 			else:
 				entity.dash_remaining = res.dash_duration_seconds
 	if entity.monster_instance != null and is_instance_valid(entity.monster_instance):

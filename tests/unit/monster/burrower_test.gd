@@ -186,3 +186,14 @@ func test_burrow_mound_radius_has_a_readable_floor_and_scales_up() -> void:
 	var big: float = 40.0
 	assert_float(MonsterInstance.burrow_mound_radius(big)) \
 			.is_equal_approx(big * MonsterInstance.BURROW_MOUND_WIDTH, 0.001)
+
+
+func test_diving_and_surfacing_are_announced() -> void:
+	var feats: Array[StringName] = []
+	var hear: Callable = func(feat: StringName, _at: Vector2) -> void: feats.append(feat)
+	GEventBus.monster_feat.connect(hear)
+	_spawn(_sapper())
+	_mm._pass2c_archetype_behaviours(3.05)
+	_mm._pass2c_archetype_behaviours(2.05)
+	GEventBus.monster_feat.disconnect(hear)
+	assert_array(feats).is_equal([&"dive", &"surface"] as Array[StringName])

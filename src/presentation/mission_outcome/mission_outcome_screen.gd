@@ -177,6 +177,7 @@ func _ready() -> void:
 	GEventBus.encyclopedia_entry_added.connect(_on_encyclopedia_entry_added)
 	_build_unlock_label()
 	_star_row = StarRow.create(STAR_SIZE_PX)
+	_star_row.star_landed.connect(GEventBus.mission_star_landed.emit)
 	_title_label.add_sibling(_star_row)
 	_banner = OutcomeBanner.attach_to(_title_label)
 	_loot_tray = LootTray.new()

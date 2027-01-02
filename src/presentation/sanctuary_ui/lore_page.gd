@@ -157,6 +157,7 @@ func _tile(entry: MissionEntry) -> Button:
 	tile.name = "Map_%s" % entry.mission_id
 	tile.custom_minimum_size = TILE_SIZE
 	tile.tooltip_text = entry.display_name
+	tile.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_PAGE)
 	tile.pressed.connect(_on_map_pressed.bind(entry.mission_id))
 	var icon: TextureRect = _country(_country_region(entry, TILE_COUNTRY_SHARE, TILE_PICTURE_SIZE))
 	tile.add_child(icon)
@@ -252,6 +253,7 @@ func _page_button(page: MapLore.Page) -> Button:
 	button.name = "Page_%s" % MapLore.PAGE_NAMES[page]
 	button.text = tr("LORE_PAGE_%s" % MapLore.PAGE_NAMES[page].to_upper())
 	button.custom_minimum_size = PAGE_BUTTON_SIZE
+	button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_PAGE)
 	button.pressed.connect(func() -> void: show_page(_picked, page))
 	var mark: Control = _mark_layer(button)
 	mark.draw.connect(func() -> void:

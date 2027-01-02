@@ -155,3 +155,16 @@ func test_partial_line_cuts_by_length() -> void:
 	assert_array(AttackGroundMark.partial_line(line, 0.75)).contains_exactly(
 			[Vector2.ZERO, Vector2(10, 0), Vector2(10, 5)])
 	assert_array(AttackGroundMark.partial_line(line, 0.0)).contains_exactly([Vector2.ZERO])
+
+
+func test_breaking_a_blow_is_announced_once() -> void:
+	var feats: Array[StringName] = []
+	var hear: Callable = func(feat: StringName, _at: Vector2) -> void: feats.append(feat)
+	GEventBus.monster_feat.connect(hear)
+	var boss: MonsterEntity = _spawn("goblin_warlord_boss")
+	_mm.apply_stun(boss.entity_id, 0.1)  # nothing wound up yet
+	boss.stun_remaining = 0.0
+	_mm._pass2_boss_logic(DELTA)
+	_mm.apply_stun(boss.entity_id, 1.0)
+	GEventBus.monster_feat.disconnect(hear)
+	assert_array(feats).is_equal([&"blow_broken"] as Array[StringName])

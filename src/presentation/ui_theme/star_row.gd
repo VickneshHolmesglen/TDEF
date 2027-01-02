@@ -11,6 +11,10 @@ extends Control
 ##   row.stars = 2   # two filled, one empty
 ##   row.pop_in()    # the earned ones land one after the other
 
+## Earned star `number` (from 1) touches down during pop_in(); with Reduce Motion
+## only the last one is announced.
+signal star_landed(number: int)
+
 const POINTS: int = 5
 ## Inner corner radius as a share of the outer one: a chunky star.
 const INNER_RATIO: float = 0.5
@@ -60,6 +64,8 @@ func pop_in(delay: float = 0.0) -> void:
 		_pop_tween.kill()
 	if ReduceMotion.enabled() or stars == 0 or not is_inside_tree():
 		_set_pop_time(INF)
+		if stars > 0:
+			star_landed.emit(stars)
 		return
 	var length: float = POP_SECONDS + POP_STAGGER_SECONDS * (stars - 1)
 	_set_pop_time(-delay)
@@ -79,6 +85,10 @@ static func pop_scale(time: float) -> float:
 
 
 func _set_pop_time(value: float) -> void:
+	for i: int in stars:
+		var lands_at: float = POP_STAGGER_SECONDS * i + POP_SECONDS * 0.5
+		if is_finite(value) and _pop_time < lands_at and value >= lands_at:
+			star_landed.emit(i + 1)
 	_pop_time = value
 	queue_redraw()
 

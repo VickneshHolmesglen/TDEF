@@ -144,3 +144,15 @@ func test_shipped_charger_content() -> void:
 	assert_bool(waves.contains("goblin_charger")).is_true()
 	var hound := load("res://assets/data/monsters/rift_hound.tres") as MonsterResource
 	assert_bool(hound.is_charger()).is_false()  # the Rift Hound keeps its instant bursts
+
+
+func test_a_charge_is_announced_as_it_winds_up() -> void:
+	var feats: Array[StringName] = []
+	var hear: Callable = func(feat: StringName, _at: Vector2) -> void: feats.append(feat)
+	GEventBus.monster_feat.connect(hear)
+	var m := _spawn(_charger())
+	m.dash_cooldown_remaining = 0.05
+	_mm._tick_dash(m, 0.1)
+	_mm._tick_dash(m, 0.1)
+	GEventBus.monster_feat.disconnect(hear)
+	assert_array(feats).is_equal([&"charge"] as Array[StringName])

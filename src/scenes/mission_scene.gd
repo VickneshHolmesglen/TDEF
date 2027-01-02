@@ -1394,6 +1394,8 @@ func _on_hero_skill_landed(at: Vector2, effect: HeroSkillEffectResource) -> void
 	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
 	if impact != null and effect.damage_type != "" and effect.skill_power_coefficient >= 1.5:
 		impact.shake(HERO_SLAM_TRAUMA)
+	if effect.delivery == "aoe_zone" and effect.zone_at_target and effect.damage_type != "":
+		GEventBus.hero_skill_landed.emit(effect.damage_type, at)
 	var kind: ShotMarks.Kind = HeroSkillEffect.mark_kind(effect)
 	if _shot_marks != null and kind != ShotMarks.Kind.NONE:
 		_shot_marks.add_mark(at, kind, HeroSkillEffect.mark_radius(effect, GGrid.get_cell_size()), HeroSkillEffect.color_for(effect))

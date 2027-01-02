@@ -74,6 +74,10 @@ The complete event catalogue follows, organised by the system that publishes eac
 | `wave_completed` | `wave_number: int`, `enemies_remaining: int`, `was_boss_breached: bool` | Monster, Resource Economy, Mission HUD, Damage & Status (end-of-wave state cleanup — **added 2026-07-15, `/design-review`**: `wave-manager.md` confirms this dependency, previously missing from this row) | All wave enemies are dead or boss is killed |
 | `wave_countdown_warning` | `seconds_remaining: int` | Mission HUD, Audio | 10 seconds before wave launch |
 | `gate_heartbeat` | none | Mission HUD, Audio | One beat of a gate or caravan at 30 % strength or less, while a wave runs: every 1.4 s, down to 0.75 s with almost nothing left. Emitted by `GateHeartbeat` (added 2027-01-02) |
+| `monster_feat` | `feat: StringName`, `world_position: Vector2` | Audio | A monster dives, surfaces, winds up a charge, loses its crystals, splits, shakes the ground or swoops before it appears, or has its blow at a tower broken. Emitted by Monster Manager (added 2027-01-02) |
+| `hero_skill_landed` | `damage_type: String`, `world_position: Vector2` | Audio | A skill dropped on the ground arrives. Emitted by MissionScene (added 2027-01-02) |
+| `final_kill_slowed` | none | Audio | The winning kill goes into slow motion. Emitted by `FinalKillMoment` (added 2027-01-02) |
+| `mission_star_landed` | `number: int` | Audio | A star lands on the victory screen. Emitted by the Mission Outcome screen (added 2027-01-02) |
 | `countdown_hold_toggled` | none | Wave Manager | The player holds or releases the planning countdown. Ignored outside SCOUT and INTERMISSION. Emitted by Mission HUD and MissionScene (added 2027-01-02) |
 | `countdown_hold_changed` | `held: bool` | Mission HUD, WaveAutoStart | The planning countdown stands still or runs. Emitted by Wave Manager (added 2027-01-02) |
 | `wave_pressure_changed` | `pressure: float` | Audio | Up to 4 times a second while it changes: how hard the monsters on the road press, 0–1. 0 when the mission closes. Emitted by `WavePressure` (added 2026-12-30) |

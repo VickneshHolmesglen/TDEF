@@ -208,6 +208,10 @@ signal hero_skill_attacked(payload: HeroSkillAttackEvent)
 ## Key subscribers: Hero (activate_skill).
 signal hero_skill_cast_requested(slot_index: int)
 
+## A skill dropped on the ground arrived at `world_position`. Emitted by: MissionScene.
+## Key subscribers: audio.
+signal hero_skill_landed(damage_type: String, world_position: Vector2)
+
 ## The cast was refused because nothing it could hit is in reach; its cooldown
 ## did not start. Key subscribers: Mission HUD (tile flashes red).
 signal hero_skill_out_of_reach(slot_index: int)
@@ -467,6 +471,14 @@ signal gate_lost(gate: Vector2i)
 ## Emitted by: MissionObjectives. Key subscribers: MissionHud (line, toasts).
 signal mission_objective_changed(kind: StringName, progress: int, target: int, status: int)
 
+## The kill that wins the mission plays in slow motion. Emitted by: FinalKillMoment.
+## Key subscribers: audio.
+signal final_kill_slowed()
+
+## Star `number` (1 to 3) lands on the victory screen. Emitted by: Mission Outcome
+## screen. Key subscribers: audio.
+signal mission_star_landed(number: int)
+
 ## The mission was won with its bonus objective met. Emitted by:
 ## MissionObjectives, after paying. Key subscribers: Mission Outcome screen.
 signal mission_objective_paid(gold: int)
@@ -612,6 +624,12 @@ signal monster_blinked(entity_id: int, from_position: Vector2, to_position: Vect
 ## (world); `remaining` hits it still swallows. Emitter: MonsterManager.
 ## Key subscribers: audio (ward pop), future HUD hints.
 signal monster_ward_broken(entity_id: int, position: Vector2, remaining: int)
+## A monster starts or suffers something worth hearing at `world_position`. `feat` is
+## dive, surface (Burrower), charge, charge_boss (wind-up of a charge), crystal (its
+## crystals shatter), split (it bursts into a brood), tremor, swoop (warning before one
+## breaks out of the ground or dives in) or blow_broken (a stun broke its blow at a
+## tower). Emitter: MonsterManager. Key subscribers: audio (cue monster_feat_<feat>).
+signal monster_feat(feat: StringName, world_position: Vector2)
 ## Necromancer (2026-12-16): a necromancer raised `count` fallen monsters as
 ## risen copies (they spawn this frame). Emitter: MonsterManager. Key
 ## subscribers: MissionHud (toast), audio.
