@@ -7,7 +7,8 @@ extends TownPanel
 ## lifetime numbers (RecordsPage, records spec 2026-12-27), a sixth the looks
 ## towers have earned (TowerLooksPage, tower-looks spec 2026-12-28), a seventh
 ## the maps' stories (LorePage, map-lore spec 2026-12-28), an eighth the monsters
-## met so far (BestiaryPage, 2027-01-02).
+## met so far (BestiaryPage, 2027-01-02), a ninth the runes, recipes, creatures and skills
+## found (DiscoveriesPage, 2027-01-02).
 ##
 ## Example:
 ##   var panel := HallOfDeedsPanel.new()
@@ -30,14 +31,16 @@ const BAR_FULL: Color = Color(0.55, 0.76, 0.38)
 const COLUMNS: int = 2
 const BOTTOM_HEIGHT: float = 34.0
 const STRIKE_GAP_SECONDS: float = 0.08
+const TAB_FONT_SIZE: int = 14
 const TAB_KEYS: Array[String] = ["ACHV_TAB_BATTLE", "ACHV_TAB_HERO", "ACHV_TAB_CAMPAIGN", "ACHV_TAB_SANCTUARY"]
 ## The tabs after the categories.
 const RECORDS_TAB: int = 4
 const TOWERS_TAB: int = 5
 const LORE_TAB: int = 6
 const BESTIARY_TAB: int = 7
+const DISCOVERIES_TAB: int = 8
 const PAGE_KEYS: Dictionary[int, String] = {RECORDS_TAB: "RECORDS_TAB", TOWERS_TAB: "TOWER_SKIN_TAB", LORE_TAB: "LORE_TAB",
-		BESTIARY_TAB: "BESTIARY_TAB"}
+		BESTIARY_TAB: "BESTIARY_TAB", DISCOVERIES_TAB: "DISCOVERY_TAB"}
 
 ## Defaults to the GAchievements autoload.
 var achievements: Achievements = null
@@ -49,6 +52,7 @@ var _records: RecordsPage = null
 var _looks: TowerLooksPage = null
 var _lore: LorePage = null
 var _bestiary: BestiaryPage = null
+var _discoveries: DiscoveriesPage = null
 var _count_label: Label = null
 var _hint: Label = null
 var _collect_button: Button = null
@@ -80,12 +84,13 @@ func _build() -> void:
 	column.get_node(^"Top").add_child(_count_label)
 	column.get_node(^"Top").move_child(_count_label, 1)
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
+	tabs.add_theme_constant_override("separation", 5)
 	column.add_child(tabs)
 	for category: int in TAB_KEYS.size() + PAGE_KEYS.size():
 		var tab := Button.new()
 		tab.name = "Tab%d" % category
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.add_theme_font_size_override("font_size", TAB_FONT_SIZE)
 		tab.pressed.connect(show_category.bind(category))
 		tabs.add_child(tab)
 		_tabs.append(tab)
@@ -106,6 +111,8 @@ func _build() -> void:
 	_bestiary = BestiaryPage.new()
 	_bestiary.achievements = achievements
 	column.add_child(_bestiary)
+	_discoveries = DiscoveriesPage.new()
+	column.add_child(_discoveries)
 	var bottom := HBoxContainer.new()
 	bottom.custom_minimum_size.y = BOTTOM_HEIGHT  # the panel keeps its place when Collect goes
 	bottom.add_theme_constant_override("separation", 16)
@@ -127,6 +134,8 @@ func _build() -> void:
 
 ## Switches to one of the tabs (an AchievementResource.Category, or a key of PAGE_KEYS).
 func show_category(category: int) -> void:
+	if _tabs[_category].has_focus():  # the frame goes along
+		_tabs[category].grab_focus()
 	_category = category
 	_refresh()
 
@@ -140,6 +149,7 @@ func _refresh() -> void:
 	_looks.visible = _category == TOWERS_TAB
 	_lore.visible = _category == LORE_TAB
 	_bestiary.visible = _category == BESTIARY_TAB
+	_discoveries.visible = _category == DISCOVERIES_TAB
 	if _category == RECORDS_TAB:
 		_records.fill()
 		_hint.text = tr("RECORDS_HINT")
@@ -152,6 +162,9 @@ func _refresh() -> void:
 	elif _category == BESTIARY_TAB:
 		_bestiary.fill()
 		_hint.text = tr("BESTIARY_HINT")
+	elif _category == DISCOVERIES_TAB:
+		_discoveries.fill()
+		_hint.text = tr("DISCOVERY_HINT")
 	else:
 		var shown: Array[AchievementResource] = catalog.in_category(_category as AchievementResource.Category)
 		var slim: bool = shown.size() > ROOMY_CARDS
@@ -185,6 +198,7 @@ func _clear() -> void:
 	_looks.clear()
 	_lore.clear()
 	_bestiary.clear()
+	_discoveries.clear()
 
 
 func _card(achievement: AchievementResource, slim: bool) -> Control:

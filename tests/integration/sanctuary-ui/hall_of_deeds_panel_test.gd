@@ -157,7 +157,7 @@ func test_encyclopedia_tab_opens_at_the_unread_story_and_marks_it_read() -> void
 	var page: LorePage = _panel().find_child("LorePage", true, false)
 	assert_str(_text("Book", "Title")).is_equal(MapLore.title("the_narrows/boss"))
 	assert_array(GEncyclopedia.get_unread()).is_empty()
-	assert_str((_panel().find_child("Tab%d" % HallOfDeedsPanel.LORE_TAB, true, false) as Button).text).is_equal("Encyclopedia")
+	assert_str((_panel().find_child("Tab%d" % HallOfDeedsPanel.LORE_TAB, true, false) as Button).text).is_equal("Stories")
 	page.get_page_button(MapLore.Page.LOG).pressed.emit()
 	assert_str(_text("Book", "Text")).contains("on Hard")
 	page.get_map_button("the_gap").pressed.emit()
@@ -212,5 +212,24 @@ func test_bestiary_names_only_monsters_that_were_defeated() -> void:
 	assert_str(page.get_row(&"prismhorn_boss").text).is_equal("?")
 	page.show_monster(&"prismhorn_boss")
 	assert_str(page.get_title()).is_equal(tr("BESTIARY_UNKNOWN"))
+	_panel().close()
+	assert_int(page.get_child_count()).is_equal(0)
+
+
+func test_discoveries_name_only_what_was_found() -> void:
+	GEncyclopedia._try_add_entry("creature", "aurora_stag", false)
+	_castle().pressed.emit()
+	_castle().pressed.emit()
+	_panel().show_category(HallOfDeedsPanel.DISCOVERIES_TAB)
+	var page: DiscoveriesPage = _panel().find_child("DiscoveriesPage", true, false)
+	page.show_entry("creature:aurora_stag")
+	assert_str(page.get_title()).is_equal("Aurora Stag")
+	assert_str(page.get_text()).is_equal(tr("COMPANION_DESC_AURORA_STAG"))
+	for entry: Dictionary in DiscoveriesPage.all_entries():
+		assert_str((entry["text"] as Callable).call()).override_failure_message(str(entry["id"])).is_not_empty()
+	GEncyclopedia._ledger.erase("recipe:recipe_healing_salve")
+	page.show_entry("recipe:recipe_healing_salve")
+	assert_str(page.get_title()).is_equal(tr("DISCOVERY_UNKNOWN"))
+	assert_str(page.get_text()).is_equal(tr("DISCOVERY_HOW_RECIPE"))
 	_panel().close()
 	assert_int(page.get_child_count()).is_equal(0)

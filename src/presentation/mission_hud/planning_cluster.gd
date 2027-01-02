@@ -251,6 +251,8 @@ var _spec_taken_label: Label = null
 ## above Target; fed by tower_veterancy_shown, shown with Sell.
 var _veterancy_label: Label = null
 var _constellation_label: Label = null
+## What the picked tower holds now (eggs, spirits, heat), while a wave runs too.
+var _holds_label: Label = null
 var _veterancy_tower_id: int = -1
 var _veterancy_rank: int = 0
 var _veterancy_kills: int = 0
@@ -301,6 +303,8 @@ func _ready() -> void:
 	GEventBus.tower_targeting_mode_changed.connect(_on_tower_targeting_mode_changed)
 	_build_spec_buttons()
 	_veterancy_label = _build_tower_line("VeterancyLabel", VETERANCY_LABEL_POSITION, VETERANCY_LABEL_SIZE)
+	_holds_label = _build_tower_line("HoldsLabel", HOLDS_LABEL_POSITION, HOLDS_LABEL_SIZE)
+	GEventBus.tower_holds_shown.connect(_on_tower_holds_shown)
 	_constellation_label = _build_tower_line("ConstellationLabel", CONSTELLATION_LABEL_POSITION, CONSTELLATION_LABEL_SIZE)
 	GEventBus.tower_specialization_offered.connect(_on_tower_specialization_offered)
 	GEventBus.tower_specialized.connect(_on_tower_specialized)
@@ -350,6 +354,8 @@ func _exit_tree() -> void:
 		GEventBus.tower_inspected.disconnect(_on_tower_inspected)
 	if GEventBus.tower_targeting_mode_changed.is_connected(_on_tower_targeting_mode_changed):
 		GEventBus.tower_targeting_mode_changed.disconnect(_on_tower_targeting_mode_changed)
+	if GEventBus.tower_holds_shown.is_connected(_on_tower_holds_shown):
+		GEventBus.tower_holds_shown.disconnect(_on_tower_holds_shown)
 	if GEventBus.tower_specialization_offered.is_connected(_on_tower_specialization_offered):
 		GEventBus.tower_specialization_offered.disconnect(_on_tower_specialization_offered)
 	if GEventBus.tower_specialized.is_connected(_on_tower_specialized):
@@ -1008,6 +1014,20 @@ const CONSTELLATION_LABEL_POSITION: Vector2 = Vector2(976, 496)
 const CONSTELLATION_LABEL_SIZE: Vector2 = Vector2(144, 60)
 
 
+## One line over the constellation's: "Eggs: 2 of 4".
+const HOLDS_LABEL_POSITION: Vector2 = Vector2(976, 466)
+const HOLDS_LABEL_SIZE: Vector2 = Vector2(144, 26)
+
+
+func _on_tower_holds_shown(line: String) -> void:
+	_holds_label.text = line
+	_holds_label.visible = line != ""
+
+
+func get_holds_label() -> Label:
+	return _holds_label
+
+
 func _build_tower_line(line_name: String, at: Vector2, line_size: Vector2) -> Label:
 	var label := Label.new()
 	label.name = line_name
@@ -1417,7 +1437,9 @@ func _show_tower_stats(blueprint_id: StringName) -> void:
 		return
 	var lines: PackedStringArray = []
 	lines.append(data.display_name)
-	if _hover_cost > data.placement_cost:
+	if _hover_cost != -1 and _hover_cost < data.placement_cost:
+		lines.append(tr("HUD_COST_OLD_FOUNDATION") % [_hover_cost, data.placement_cost, data.foundation.footprint.x, data.foundation.footprint.y])
+	elif _hover_cost > data.placement_cost:
 		lines.append("Cost: %dg (hill, base %dg)   Footprint: %dx%d" % [_hover_cost, data.placement_cost, data.foundation.footprint.x, data.foundation.footprint.y])
 	else:
 		lines.append("Cost: %dg   Footprint: %dx%d" % [data.placement_cost, data.foundation.footprint.x, data.foundation.footprint.y])

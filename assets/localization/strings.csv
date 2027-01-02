@@ -1172,7 +1172,7 @@ MENAGERIE_BOND_CONTENT,content for now
 MENAGERIE_BOND_HINT,"Bond grows when you feed and pet it, a little after each mission. Its favourite treat counts double. Each heart readies its mission ability %d%% faster."
 TOWN_CREATURE_WAITING,"%s (%s) has been waiting for you. Click to pet it."
 TOWN_CREATURE_PETTED,"%s (%s) is happy. Your bond grows again after the next mission."
-LORE_TAB,Encyclopedia
+LORE_TAB,Stories
 LORE_HINT,"Each map has three pages to find: win it, win it with 3 stars, and win it on Hard."
 LORE_PAGE_PLACE,Place
 LORE_PAGE_BOSS,Boss
@@ -1403,3 +1403,26 @@ VILLAGER_SAY_GIRL_1,The hare let me pet it!
 VILLAGER_SAY_GIRL_2,I counted all the flags. There are never enough.
 VILLAGER_SAY_GIRL_3,Did you see a dragon? You can tell me.
 HUD_TOAST_GOLDEN_ESCAPED,The golden monster got away.
+DISCOVERY_TAB,Discoveries
+DISCOVERY_HINT,"The runes, recipes, creatures and hero skills you have found."
+DISCOVERY_UNKNOWN,Not found yet
+DISCOVERY_KIND_RUNE,Rune
+DISCOVERY_KIND_RECIPE,Recipe
+DISCOVERY_KIND_CREATURE,Creature
+DISCOVERY_KIND_SKILL,Hero skill
+DISCOVERY_COUNT_RUNE,Runes: %d of %d
+DISCOVERY_COUNT_RECIPE,Recipes: %d of %d
+DISCOVERY_COUNT_CREATURE,Creatures: %d of %d
+DISCOVERY_COUNT_SKILL,Skills: %d of %d
+DISCOVERY_RUNE_GIVES,Set into gear it gives: %s
+DISCOVERY_RECIPE_NEEDS,Needs: %s
+DISCOVERY_HOW_CONSTELLATION_RUNE,"Form a constellation with your towers to find this rune."
+DISCOVERY_HOW_TAROT_RUNE,"Unlock its tarot card to find this rune."
+DISCOVERY_HOW_RECIPE,"Own everything it needs at the same time to work out this recipe."
+DISCOVERY_HOW_CREATURE,"Lure or breed this creature in the Menagerie."
+DISCOVERY_HOW_SKILL,"Learn it in the skill tree, or master a tower that teaches it."
+HUD_HOLDS_EGGS,Eggs: %d of %d
+HUD_HOLDS_SPIRITS,Spirits: %d of %d
+HUD_HOLDS_HEAT,Ray heat: +%d%%
+HUD_HOLDS_SPOT,Spot: up to +%d%%
+HUD_COST_OLD_FOUNDATION,"Cost: %dg (old foundation, base %dg)   Footprint: %dx%d"

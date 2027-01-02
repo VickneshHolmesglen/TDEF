@@ -840,6 +840,9 @@ signal tower_specialization_offered(tower_id: int, paths: Array[StringName], cos
 ## tower's veterancy rank (0-3) and the kills credited to it this mission
 ## (0, 0 when nothing is selected). Subscriber: PlanningCluster (tower card).
 signal tower_veterancy_shown(tower_id: int, rank: int, kills: int)
+## What the selected tower holds right now ("Eggs: 2 of 4"), "" = nothing to say. Emitted by
+## MissionScene whenever the line changes. Subscriber: PlanningCluster (tower card).
+signal tower_holds_shown(line: String)
 
 ## Emitted by the Mission HUD's branch buttons. TowerSystem specialises the
 ## tower if the rules allow and answers with tower_specialized.

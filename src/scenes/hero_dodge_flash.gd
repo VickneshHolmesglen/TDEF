@@ -14,6 +14,9 @@ const BODY_CENTRE_PX: float = 26.0
 const TEXT_START_PX: float = 74.0
 const TEXT_RISE_PX: float = 26.0
 const FONT_SIZE: int = 20
+## Near the top of the screen (the boss bar) the word goes this far below the feet instead.
+const TOP_ROOM_PX: float = 190.0
+const TEXT_BELOW_PX: float = 16.0
 
 var _time: float = 0.0
 var _feet: Callable = Callable()
@@ -50,7 +53,11 @@ func _advance(delta: float) -> void:
 	global_position = _feet.call() as Vector2
 	var t: float = _time / LIFE_SECONDS
 	var rise: float = 0.0 if _still else TEXT_RISE_PX * (1.0 - pow(1.0 - t, 3.0))
-	_label.position = Vector2(-_label.get_minimum_size().x * 0.5, -TEXT_START_PX - rise)
+	var on_screen: Transform2D = get_global_transform_with_canvas()
+	var top: float = -TEXT_START_PX - rise
+	if on_screen.origin.y < TOP_ROOM_PX * on_screen.get_scale().y:
+		top = TEXT_BELOW_PX - rise * 0.5
+	_label.position = Vector2(-_label.get_minimum_size().x * 0.5, top)
 	_label.modulate.a = clampf((1.0 - t) * 2.5, 0.0, 1.0)
 	queue_redraw()
 

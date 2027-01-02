@@ -359,15 +359,20 @@ func _build_twists_label() -> void:
 	_config_body.move_child(_twists_label, _difficulty_header.get_index())
 
 
-func _refresh_twists_label() -> void:
+## What a difficulty does: its health and reward factors, and its rules.
+func _tier_lines(tier: int, rules: Array[StringName]) -> PackedStringArray:
 	var lines := PackedStringArray()
-	var tier: int = mission_select.difficulty_tier
 	if tier > 1:
 		lines.append(tr("MISSION_SELECT_TIER_EFFECT") % [
 				String.num(MonsterManager.tier_hp_multiplier(tier), 2),
 				String.num(DifficultyRewards.multiplier_for_tier(tier), 2)])
-	for twist: StringName in mission_select.get_run_rules():
+	for twist: StringName in rules:
 		lines.append(tr("RUN_TWIST_LINE") % [tr(RunTwists.name_key(twist)), tr(RunTwists.desc_key(twist))])
+	return lines
+
+
+func _refresh_twists_label() -> void:
+	var lines: PackedStringArray = _tier_lines(mission_select.difficulty_tier, mission_select.get_run_rules())
 	_twists_label.text = "\n".join(lines)
 	_twists_label.visible = not lines.is_empty()
 
@@ -820,11 +825,13 @@ func _create_tier_button(tier: int) -> Button:
 ## pushed the tier row wider than the column and clipped it.
 func _refresh_tier_button_labels() -> void:
 	var highest_open: int = mission_select.get_highest_unlocked_tier(mission_select.get_current_mission_id())
+	var entry: MissionEntry = GGameDataRegistry.get_mission_entry(mission_select.get_current_mission_id())
 	for tier: int in _tier_buttons.keys():
 		var button: Button = _tier_buttons[tier]
 		var selected: bool = mission_select.difficulty_tier == tier
 		var unlocked: bool = tier <= highest_open
 		button.disabled = not unlocked
+		button.tooltip_text = "\n".join(_tier_lines(tier, entry.difficulty_rules(tier))) if entry != null else ""
 		button.text = _tier_display_name(tier) if unlocked else tr("MISSION_SELECT_TIER_LOCKED") % _tier_display_name(tier)
 		var box: StyleBox = ShellChromeStyle.skin_button_for(selected)
 		button.add_theme_stylebox_override("normal", box)

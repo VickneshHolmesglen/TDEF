@@ -1830,16 +1830,24 @@ func _on_lane_fork_placed(fork: Vector2i) -> void:
 
 func _on_lane_switched(_fork: Vector2i, open_lane: int) -> void:
 	_lane_fork_visual.show_open(open_lane)
-	TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, _lane_fork_visual.get_note_spot(),
-			tr("LANE_SWITCHED"), Color(1.0, 0.86, 0.5))
+	_show_lane_note(tr("LANE_SWITCHED"), Color(1.0, 0.86, 0.5))
 	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
 	if impact != null:
 		impact.shake(LANE_SWITCH_TRAUMA)
 
 
 func _on_lane_switch_denied(seconds_left: float) -> void:
-	TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, _lane_fork_visual.get_note_spot(),
-			tr("OVERCHARGE_NOTE_COOLING") % ceili(seconds_left) if seconds_left > 0.0 else tr("LANE_SWITCH_CARAVAN"))
+	_show_lane_note(tr("OVERCHARGE_NOTE_COOLING") % ceili(seconds_left) if seconds_left > 0.0 else tr("LANE_SWITCH_CARAVAN"))
+
+
+var _lane_note: Label = null
+
+
+## One note over the signpost at a time; a new one takes the old one's place.
+func _show_lane_note(text: String, color: Color = Color(1.0, 0.9, 0.7)) -> void:
+	if is_instance_valid(_lane_note):
+		_lane_note.queue_free()
+	_lane_note = TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, _lane_fork_visual.get_note_spot(), text, color)
 
 
 ## A gatehouse on each gate, blue on the main lane. `gates` is empty outside
@@ -2140,6 +2148,7 @@ func _on_tower_blueprint_selected(blueprint_id: StringName) -> void:
 func _process(_delta: float) -> void:
 	_refresh_pad_target()
 	_refresh_pad_prompts()
+	_refresh_holds_line()
 	_follow_camera_with_ghost()
 	_update_tower_reach(_hovered_tower_id())
 	if not is_instance_valid(_hero):
@@ -2286,7 +2295,21 @@ func inspect_tower_at(pointer: Vector2) -> int:
 	return tower_id
 
 
+## The tower on the card and the line shown for it.
+var _inspected_id: int = -1
+var _holds_line: String = ""
+
+
+## Keeps the card's "Eggs: 2 of 4" line up to date.
+func _refresh_holds_line() -> void:
+	var line: String = _tower_system.holds_line(_inspected_id) if _inspected_id != -1 else ""
+	if line != _holds_line:
+		_holds_line = line
+		GEventBus.tower_holds_shown.emit(line)
+
+
 func _inspect_tower(tower_id: int) -> void:
+	_inspected_id = tower_id
 	GEventBus.tower_inspected.emit(tower_id, _tower_system.get_targeting_mode(tower_id))
 	GEventBus.tower_specialization_offered.emit(tower_id,
 			_tower_system.specialization_paths_for(tower_id), _tower_system.specialization_cost(tower_id),

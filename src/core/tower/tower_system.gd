@@ -1706,6 +1706,28 @@ func _drop_ray(ray: PrismRay, state: TowerMissionState) -> void:
 	ray.target_id = -1
 
 
+## What a tower holds now, as one line for its card: eggs, spirits, the ray's heat, or what
+## its spot is worth to a rift weapon (its damage at the farthest entrance). "" = nothing.
+## Example: holds_line(nest_id) -> "Eggs: 2 of 4"
+func holds_line(tower_id: int) -> String:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	if state == null or state.weapon == null:
+		return ""
+	if state.weapon.clutch_size > 0:
+		return TranslationServer.translate(&"HUD_HOLDS_EGGS") % [maxi(state.eggs, 0), state.weapon.clutch_size]
+	if state.weapon.spirit_cap > 0:
+		return TranslationServer.translate(&"HUD_HOLDS_SPIRITS") % [state.spirits, state.weapon.spirit_cap]
+	if state.weapon.heat_step > 0.0:
+		var ray: PrismRay = _rays.get(tower_id)
+		return TranslationServer.translate(&"HUD_HOLDS_HEAT") % roundi((ray.heat if ray != null else 0.0) * 100.0)
+	if state.weapon.distance_step > 0.0:
+		var cells: float = 0.0
+		for spawn: Vector2i in _grid.get_spawn_cells():
+			cells = maxf(cells, _grid.cell_to_world(spawn).distance_to(_tower_center(state)) / _grid.get_cell_size())
+		return TranslationServer.translate(&"HUD_HOLDS_SPOT") % roundi(state.weapon.distance_step * minf(cells, RIFT_FAR_CELLS) * 100.0)
+	return ""
+
+
 ## Rays let go of what fell, got away or hid, and go dark with a jammed tower.
 func _tick_rays() -> void:
 	for tower_id: int in _rays.keys():

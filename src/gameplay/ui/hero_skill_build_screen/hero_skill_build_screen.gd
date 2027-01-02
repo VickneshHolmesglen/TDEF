@@ -207,6 +207,11 @@ func _rebuild_ultimate_label() -> void:
 	# check showed the raw sentinel on screen); a real id gets its display label.
 	var ultimate_id: String = hero_skill_build.get_all_slot_bindings()["U"]
 	_ultimate_label.text = tr("SKILL_BUILD_ULTIMATE_NONE") if ultimate_id == "EMPTY" or ultimate_id.is_empty() else tr("SKILL_BUILD_ULTIMATE") % _ultimate_display_name(ultimate_id)
+	var does: String = GGameDataRegistry.get_ultimate_combo_table().describe(StringName(ultimate_id))
+	_ultimate_label.tooltip_text = does
+	_ultimate_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	if does != "":
+		_ultimate_label.text += "\n" + does
 
 
 ## UI Requirements' "deliberate pedagogical surface": one letter-glyph badge
