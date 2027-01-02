@@ -3612,6 +3612,7 @@ func _is_rushing(entity: MonsterEntity) -> bool:
 ## Blood Bond: a death heals the living monsters close by. Never a boss, whose
 ## escort dying around it would make the fight endless.
 func _bond_heal(dead: MonsterEntity) -> void:
+	var healed: bool = false
 	for other: MonsterEntity in active_monsters:
 		if other == dead or not is_instance_valid(other) or other.lifecycle_state != MonsterEntity.State.ACTIVE:
 			continue
@@ -3620,10 +3621,13 @@ func _bond_heal(dead: MonsterEntity) -> void:
 		if not WorldRange.within(dead.global_position, other.global_position, _rule_bond_cells):
 			continue
 		other.current_hp = minf(other.scaled_hp, other.current_hp + other.scaled_hp * _rule_bond_heal)
+		healed = true
 		if other.monster_instance != null and is_instance_valid(other.monster_instance):
 			other.monster_instance.play_heal_glow()
 		if other.is_captain():
 			GEventBus.boss_hp_changed.emit(other.entity_id, other.current_hp, other.scaled_hp)
+	if healed:
+		GEventBus.monster_feat.emit(&"bond", dead.global_position)
 
 
 ## Restless Dead: an ordinary monster may stand up again where it fell, as the
@@ -3640,6 +3644,7 @@ func _try_rise(entity: MonsterEntity) -> bool:
 	body["affix"] = AFFIX_RISEN
 	body["body_scale"] = 1.0
 	_pending_splits.append(body)
+	GEventBus.monster_feat.emit(&"raise", entity.global_position)
 	return true
 
 

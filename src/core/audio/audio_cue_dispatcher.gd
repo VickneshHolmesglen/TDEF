@@ -93,8 +93,12 @@ var _last_monster_vocal_msec: Dictionary[StringName, int] = {}
 ## across all stompers, so a pack reads as a steady rumble instead of a machine gun.
 const MONSTER_FOOTSTEP_MIN_GAP_MSEC: int = 160
 const MONSTER_FOOTSTEP_CUE: StringName = &"monster_footstep_stomp"
+const BOSS_FOOTSTEP_CUE: StringName = &"monster_footstep_boss"
+## All support towers together hum at most this often.
+const AURA_MIN_GAP_MSEC: int = 1400
+var _last_aura_msec: int = -AURA_MIN_GAP_MSEC
 var _last_monster_footstep_msec: int = -MONSTER_FOOTSTEP_MIN_GAP_MSEC
-## Entity ids of live stomp-family monsters, filled on spawn (one family lookup per monster).
+## Entity ids of live stomp-family monsters (true for a boss), filled on spawn (one family lookup per monster).
 var _stomper_ids: Dictionary[int, bool] = {}
 ## Live monsters, cached from monster_spawned / monster_cell_entered (the attack events only carry
 ## an entity id): monster id, last cell and max HP. Erased on death and breach.
@@ -304,6 +308,13 @@ static func monster_sound_family(monster_id: StringName) -> StringName:
 	return &"march"
 
 
+## True for a boss whose steps are felt: a heavy walker, not a flyer or a slime.
+## Example: if AudioCueDispatcher.is_heavy_boss(payload.monster_id): shake()
+static func is_heavy_boss(monster_id: StringName) -> bool:
+	var res: MonsterResource = GGameDataRegistry.get_monster_resource(monster_id)
+	return res != null and res.tier == MissionRating.BOSS_TIER and monster_sound_family(monster_id) == &"stomp"
+
+
 ## Plays a death cue for each killed monster in `payloads`: `monster_died_<family>`
 ## (see monster_sound_family) from where it fell, or the generic `monster_died`
 ## when the family has no cue. A burst collapses to one cue per family per
@@ -334,7 +345,7 @@ func _on_monster_spawned(payload: MonsterSpawnedEvent) -> void:
 	_monster_cells[payload.entity_id] = payload.grid_position
 	_monster_hp_max[payload.entity_id] = payload.hp_max
 	if monster_sound_family(payload.monster_id) == &"stomp":
-		_stomper_ids[payload.entity_id] = true
+		_stomper_ids[payload.entity_id] = is_heavy_boss(payload.monster_id)
 
 
 func _forget_monster(entity_id: int) -> void:
@@ -358,7 +369,7 @@ func _on_monster_cell_entered(entity_id: int, grid_cell: Vector2i) -> void:
 	if now - _last_monster_footstep_msec < MONSTER_FOOTSTEP_MIN_GAP_MSEC:
 		return
 	_last_monster_footstep_msec = now
-	dispatch_cue(MONSTER_FOOTSTEP_CUE, _hero_distance_to(grid_cell))
+	dispatch_cue(BOSS_FOOTSTEP_CUE if _stomper_ids[entity_id] else MONSTER_FOOTSTEP_CUE, _hero_distance_to(grid_cell))
 
 
 ## Plays `monster_<kind>_<family>` for a known live monster from its last cell, at most once per
@@ -505,6 +516,41 @@ func _on_objective_changed(kind: StringName, _progress: int, _target: int, statu
 		dispatch_cue(&"objective_lost")
 
 
+## The cast sound of a skill without its own: by element, then by school.
+## Example: _skill_cue(&"elem_frostbolt") -> &"hero_skill_activated_frost_nova"
+static func _skill_cue(skill_id: StringName) -> StringName:
+	var skill: SkillDefinitionResource = GGameDataRegistry.get_skill_definition(skill_id)
+	if skill != null and skill.effect_data != null and CAST_BY_ELEMENT.has(skill.effect_data.damage_type):
+		return CAST_BY_ELEMENT[skill.effect_data.damage_type]
+	for school: String in CAST_BY_SCHOOL:
+		if String(skill_id).begins_with(school):
+			return CAST_BY_SCHOOL[school]
+	return &"hero_skill_activated"
+
+
+const CAST_BY_ELEMENT: Dictionary[String, StringName] = {
+	"fire": &"hero_skill_activated_fireball", "ice": &"hero_skill_activated_frost_nova",
+	"lightning": &"hero_skill_activated_chain_lightning", "poison": &"hero_skill_activated_poison",
+	"arcane": &"hero_skill_activated_arcane",
+}
+const CAST_BY_SCHOOL: Dictionary[String, StringName] = {
+	"phys_": &"hero_skill_activated_earth_slam", "rng_": &"hero_bolt_shot", "sup_": &"hero_skill_activated_blessing",
+}
+
+
+const DARE_CUES: Dictionary[int, StringName] = {
+	WaveDares.State.TAKEN: &"dare_taken", WaveDares.State.WON: &"dare_won", WaveDares.State.LOST: &"dare_lost",
+}
+
+
+func _dispatch_aura(tower_id: int) -> void:
+	var now: int = Time.get_ticks_msec()
+	if now - _last_aura_msec < AURA_MIN_GAP_MSEC:
+		return
+	_last_aura_msec = now
+	_dispatch_spatial(&"tower_aura_pulse", _tower_cells.get(tower_id, _hero_cell))
+
+
 func _dispatch_denied_event() -> void:
 	var now: int = Time.get_ticks_msec()
 	if now - _last_denied_event_msec < DENIED_EVENT_MIN_GAP_MSEC:
@@ -550,7 +596,13 @@ func _connect_all_events() -> void:
 			_dispatch_with_variant(StringName("mission_phase_changed_%s" % new_phase), &"mission_phase_changed"))
 	_wire(GEventBus.wave_countdown_warning, func(_a: int) -> void: dispatch_cue(&"wave_countdown_warning"))
 	_wire(GEventBus.hero_skill_activated, func(skill_id: String, _b: Vector2) -> void:
-			_dispatch_with_variant(StringName("hero_skill_activated_%s" % skill_id), &"hero_skill_activated"))
+			var own := StringName("hero_skill_activated_%s" % skill_id)
+			dispatch_cue(own if _lookup.has(own) else _skill_cue(StringName(skill_id))))
+	_wire(GEventBus.hero_stepped, func(wading: bool) -> void: dispatch_cue(&"hero_step_wade" if wading else &"hero_step"))
+	_wire(GEventBus.cue_requested, dispatch_cue)
+	_wire(GEventBus.hero_emoted, func(emote: StringName) -> void: dispatch_cue(StringName("hero_emoted_%s" % emote)))
+	_wire(GEventBus.tower_aura_pulse, func(pulse: TowerAuraPulseEvent) -> void:
+			_dispatch_aura(pulse.tower_id))
 	_wire(GEventBus.hero_class_unlocked, func(_a: StringName, _b: bool) -> void: dispatch_cue(&"hero_class_unlocked"))
 	_wire(GEventBus.mission_launched, _on_mission_launched)
 	_wire(GEventBus.hero_position_changed, func(cell: Vector2i) -> void: _hero_cell = cell)
@@ -636,9 +688,7 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.hero_taunt_out_of_reach, _dispatch_denied_event)
 	_wire(GEventBus.lane_switch_denied, func(_a: float) -> void: _dispatch_denied_event())
 	_wire(GEventBus.gate_heartbeat, func() -> void: dispatch_cue(&"gate_heartbeat"))
-	_wire(GEventBus.wave_dare_changed, func(_a: StringName, state: int) -> void:
-		if state == WaveDares.State.WON:
-			dispatch_cue(&"supply_cache_opened"))
+	_wire(GEventBus.wave_dare_changed, func(_a: StringName, state: int) -> void: dispatch_cue(DARE_CUES.get(state, &"")))
 	_wire(GEventBus.gate_lost, func(_a: Vector2i) -> void: dispatch_cue(&"gate_lost"))
 	_wire(GEventBus.lane_switched, func(fork: Vector2i, _b: int) -> void: _dispatch_spatial(&"lane_switched", fork))
 	# Ambush burrowers (2026-12-19) burst out with the ambush cue.
@@ -656,8 +706,7 @@ func _connect_all_events() -> void:
 	# recovered gold like a pickup.
 	_wire(GEventBus.gold_stolen, func(_a: int, _b: int, _c: Vector2) -> void: dispatch_cue(&"monster_breached"))
 	_wire(GEventBus.stolen_gold_recovered, func(_a: int, _b: int, _c: Vector2) -> void: dispatch_cue(&"loot_picked_up"))
-	# Necromancer (2026-12-16) reuses the ambush warning cue for a raise.
-	_wire(GEventBus.monsters_raised, func(_a: int, _b: int, _c: Vector2) -> void: dispatch_cue(&"ambush_announced"))
+	_wire(GEventBus.monsters_raised, func(_a: int, _b: int, _c: Vector2) -> void: dispatch_cue(&"monster_feat_raise"))
 	# Flying carrier (2026-12-18): its cargo lands with the tower-piece thud.
 	_wire(GEventBus.carrier_dropped, func(_a: int, _b: int, _c: Vector2) -> void: dispatch_cue(&"tower_piece_landed"))
 	_wire(GEventBus.boss_chest_landed, func(_a: Vector2) -> void: dispatch_cue(&"boss_chest_landed"))
@@ -847,7 +896,7 @@ func dispatch_cue(event_name: StringName, distance: float = 0.0) -> void:
 		effective_volume = VoiceLimiter.compute_ducked_volume(effective_volume, total_active_voices)
 
 	var audible: bool = player != null or entry.stream == null or _players.is_empty()
-	if audible and entry.bus == &"SFX":
+	if audible and entry.bus == &"SFX" and event_name not in BACKGROUND_CUES:
 		voice_limiter.trigger_sidechain(VoiceLimiter.SFX_TO_AMBIENT)
 	elif audible and entry.bus == &"UI" and event_name != UiAudioBinder.CUE_HOVER and not get_tree().paused:
 		# A hover tick must not dip the music each time the pointer crosses a button.
@@ -881,8 +930,10 @@ func _release_player(player: AudioStreamPlayer) -> void:
 const URGENT_CUES: Array[StringName] = [&"hero_died", &"monster_windup_warning", &"wave_countdown_warning",
 		&"boss_phase_changed", &"boss_wrath_started", &"monster_breached", &"gate_struck", &"gate_lost", &"gate_heartbeat",
 		&"lava_vents_warned", &"flood_warned"]
+## Heard all the time: they never dip the ambience, which would pump with every step.
+const BACKGROUND_CUES: Array[StringName] = [&"hero_step", &"hero_step_wade", &"tower_aura_pulse", &"gold_tick"]
 ## Crowd noise: many a second in a big wave, so any of them may be dropped.
-const CROWD_PREFIXES: Array[String] = ["tower_attacked", "tower_fired", "monster_died", "monster_hurt", "monster_grunt", "monster_footstep"]
+const CROWD_PREFIXES: Array[String] = ["tower_attacked", "tower_fired", "monster_died", "monster_hurt", "monster_grunt", "monster_footstep", "hero_step", "tower_aura", "gold_tick"]
 
 
 ## 2 = always heard, 1 = normal, 0 = first to give up its player in a crowd.

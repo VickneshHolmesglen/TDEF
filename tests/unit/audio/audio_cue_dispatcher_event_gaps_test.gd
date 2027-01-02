@@ -78,3 +78,43 @@ func test_each_earned_star_lands_once_in_order() -> void:
 	for i: int in 40:
 		row._set_pop_time(-0.5 + 0.03 * i)
 	assert_array(landed).is_equal([1, 2])
+
+
+func test_small_events_play_their_cue() -> void:
+	assert_str(String(_heard(GEventBus.hero_stepped.emit.bind(false)))).is_equal("hero_step")
+	assert_str(String(_heard(GEventBus.hero_stepped.emit.bind(true)))).is_equal("hero_step_wade")
+	for emote: StringName in Hero.EMOTES:
+		assert_str(String(_heard(GEventBus.hero_emoted.emit.bind(emote)))).is_equal("hero_emoted_%s" % emote)
+	for cue: StringName in [&"gold_tick", &"campaign_road_laid", &"boss_chest_rattled", &"villager_chat", &"merchant_greeting"]:
+		assert_str(String(_heard(GEventBus.cue_requested.emit.bind(cue)))).is_equal(String(cue))
+	for feat: StringName in [&"raise", &"bond"]:
+		assert_str(String(_heard(GEventBus.monster_feat.emit.bind(feat, Vector2.ZERO)))).is_equal("monster_feat_%s" % feat)
+
+
+func test_a_dare_sounds_when_taken_won_and_lost() -> void:
+	assert_str(String(_heard(GEventBus.wave_dare_changed.emit.bind(&"x", WaveDares.State.OFFERED)))).is_empty()
+	assert_str(String(_heard(GEventBus.wave_dare_changed.emit.bind(&"x", WaveDares.State.TAKEN)))).is_equal("dare_taken")
+	assert_str(String(_heard(GEventBus.wave_dare_changed.emit.bind(&"x", WaveDares.State.WON)))).is_equal("dare_won")
+	assert_str(String(_heard(GEventBus.wave_dare_changed.emit.bind(&"x", WaveDares.State.LOST)))).is_equal("dare_lost")
+
+
+func test_every_skill_casts_with_the_sound_of_its_element_or_school() -> void:
+	assert_str(String(AudioCueDispatcher._skill_cue(&"elem_frostbolt"))).is_equal("hero_skill_activated_frost_nova")
+	assert_str(String(AudioCueDispatcher._skill_cue(&"elem_poison_nova"))).is_equal("hero_skill_activated_poison")
+	assert_str(String(AudioCueDispatcher._skill_cue(&"rng_volley"))).is_equal("hero_bolt_shot")
+	assert_str(String(AudioCueDispatcher._skill_cue(&"sup_rally"))).is_equal("hero_skill_activated_blessing")
+	for cue: StringName in AudioCueDispatcher.CAST_BY_ELEMENT.values() + AudioCueDispatcher.CAST_BY_SCHOOL.values():
+		assert_bool(_dispatcher._lookup.has(cue)).is_true()
+
+
+func test_support_towers_hum_together_not_one_by_one() -> void:
+	var pulse := TowerAuraPulseEvent.new()
+	pulse.tower_id = 1
+	assert_str(String(_heard(GEventBus.tower_aura_pulse.emit.bind(pulse)))).is_equal("tower_aura_pulse")
+	assert_str(String(_heard(GEventBus.tower_aura_pulse.emit.bind(pulse)))).is_empty()
+
+
+func test_only_heavy_walking_bosses_shake_the_ground() -> void:
+	assert_bool(AudioCueDispatcher.is_heavy_boss(&"cairn_ogre_boss")).is_true()
+	assert_bool(AudioCueDispatcher.is_heavy_boss(&"iron_colossus_elite")).is_false()
+	assert_bool(AudioCueDispatcher.is_heavy_boss(&"goblin_runner")).is_false()

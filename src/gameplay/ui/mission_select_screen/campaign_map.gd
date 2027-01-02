@@ -97,6 +97,7 @@ func arrive() -> void:
 		_set_arrival(1.0)
 		return
 	_set_arrival(0.0)
+	GEventBus.cue_requested.emit(&"campaign_road_laid")
 	_arrive_tween = create_tween()
 	_arrive_tween.tween_method(_set_arrival, 0.0, 1.0, ARRIVE_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 

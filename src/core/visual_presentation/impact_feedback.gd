@@ -68,6 +68,10 @@ const WRATH_LAND_TRAUMA: float = 1.0
 const WRATH_BREAK_TRAUMA: float = 0.6
 const WRATH_END_HIT_STOP: float = 0.12
 
+## A boss putting a foot down: barely felt.
+const BOSS_STEP_TRAUMA: float = 0.26
+
+var _boss_ids: Dictionary[int, bool] = {}
 var _camera: Camera2D = null
 var _max_hp_provider: Callable = Callable()
 var _trauma: float = 0.0
@@ -118,6 +122,8 @@ func _ready() -> void:
 	_last_usec = Time.get_ticks_usec()
 	GEventBus.monster_damage_number_requested.connect(_on_monster_damage_number_requested)
 	GEventBus.monster_died.connect(_on_monster_died)
+	GEventBus.monster_spawned.connect(_on_monster_spawned)
+	GEventBus.monster_cell_entered.connect(_on_monster_cell_entered)
 	GEventBus.monsters_died_batch.connect(_on_monsters_died_batch)
 	GEventBus.boss_phase_changed.connect(_on_boss_phase_changed)
 	GEventBus.captain_second_wind.connect(_on_captain_second_wind)
@@ -128,6 +134,9 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if GEventBus.monster_damage_number_requested.is_connected(_on_monster_damage_number_requested):
 		GEventBus.monster_damage_number_requested.disconnect(_on_monster_damage_number_requested)
+	if GEventBus.monster_spawned.is_connected(_on_monster_spawned):
+		GEventBus.monster_spawned.disconnect(_on_monster_spawned)
+		GEventBus.monster_cell_entered.disconnect(_on_monster_cell_entered)
 	if GEventBus.monster_died.is_connected(_on_monster_died):
 		GEventBus.monster_died.disconnect(_on_monster_died)
 	if GEventBus.monsters_died_batch.is_connected(_on_monsters_died_batch):
@@ -247,6 +256,16 @@ func _on_monster_damage_number_requested(payload: DamageNumberEvent) -> void:
 	if _since_heavy_stop >= HEAVY_HIT_STOP_GAP:
 		_since_heavy_stop = 0.0
 		hit_stop(HEAVY_HIT_STOP)
+
+
+func _on_monster_spawned(payload: MonsterSpawnedEvent) -> void:
+	if payload != null and AudioCueDispatcher.is_heavy_boss(payload.monster_id):
+		_boss_ids[payload.entity_id] = true
+
+
+func _on_monster_cell_entered(entity_id: int, _grid_cell: Vector2i, _path_step_index: int) -> void:
+	if _boss_ids.has(entity_id):
+		shake(maxf(0.0, BOSS_STEP_TRAUMA - _trauma))
 
 
 func _on_monster_died(payload: MonsterDiedEvent) -> void:

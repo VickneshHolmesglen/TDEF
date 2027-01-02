@@ -265,6 +265,13 @@ signal hero_taunt_out_of_reach()
 ## Emitted by: Hero System, synchronously.
 ## Key subscribers: MissionScene (speech bubble), CompanionView (hops along).
 signal hero_emoted(emote: StringName)
+## The hero's foot came down; `wading` in a river or a flood.
+## Emitted by: HeroFeedback, synchronously. Key subscriber: Audio.
+signal hero_stepped(wading: bool)
+## A screen or effect wants a sound no game event stands for (a coin tick, a villager's
+## word). `cue` is an entry of audio_cue_map.tres.
+## Key subscriber: Audio.
+signal cue_requested(cue: StringName)
 
 ## Dodge roll (2026-12-23): the hero started a roll along `direction` (unit
 ## vector) lasting `duration` seconds; the next one is ready in `cooldown`.

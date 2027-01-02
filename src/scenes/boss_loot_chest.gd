@@ -62,6 +62,7 @@ var _still: bool = false
 var _time: float = 0.0
 var _landed: bool = false
 var _opened: bool = false
+var _rattled: bool = false
 
 
 ## Seconds until every chest in the tree may be covered by the victory panel
@@ -136,6 +137,9 @@ func _process(delta: float) -> void:
 		_landed = true
 		_shake(LAND_TRAUMA)
 		GEventBus.boss_chest_landed.emit(_flat_position)
+	if _landed and not _rattled and _time >= (LAND_AT + OPEN_AT) * 0.5:
+		_rattled = true
+		GEventBus.cue_requested.emit(&"boss_chest_rattled")
 	if not _opened and _time >= OPEN_AT:
 		_opened = true
 		_shake(OPEN_TRAUMA)

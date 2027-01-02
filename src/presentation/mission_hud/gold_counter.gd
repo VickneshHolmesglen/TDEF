@@ -21,6 +21,10 @@ const HOPS: float = 2.0
 const HOP_HEIGHT: float = 5.0
 const HOP_GROWTH: float = 0.35
 
+## The number ticks at most this often while it rolls.
+const TICK_MIN_GAP_MSEC: int = 90
+
+var _last_tick_msec: int = -TICK_MIN_GAP_MSEC
 var _label: Label
 var _icon: Control
 var _balance: int = 0
@@ -87,7 +91,11 @@ func _on_row_sorted() -> void:
 
 
 func _pose() -> void:
+	var before: int = _shown
 	_shown = value_at(_roll_from, _balance, progress)
+	if _shown > before and progress < 1.0 and Time.get_ticks_msec() - _last_tick_msec >= TICK_MIN_GAP_MSEC:
+		_last_tick_msec = Time.get_ticks_msec()
+		GEventBus.cue_requested.emit(&"gold_tick")
 	_label.text = str(_shown)
 	if _icon == null:
 		return

@@ -369,9 +369,14 @@ func _update_walk(delta: float) -> void:
 		_walking = false
 		_reset_walk_pose()
 		start_idle()
-	if not _walking or ReduceMotion.enabled():
+	if not _walking:
 		return
+	var steps: int = int(_walk_time * WALK_STEPS_PER_SECOND)
 	_walk_time += delta
+	if int(_walk_time * WALK_STEPS_PER_SECOND) > steps:
+		GEventBus.hero_stepped.emit(GGrid.is_wading(GGrid.world_to_cell(_hero.global_position)))
+	if ReduceMotion.enabled():
+		return
 	# One full sine half-cycle per footstep: |sin| peaks mid-stride, touches 0 at each footfall.
 	var phase: float = _walk_time * WALK_STEPS_PER_SECOND * PI
 	var lift: float = absf(sin(phase))
