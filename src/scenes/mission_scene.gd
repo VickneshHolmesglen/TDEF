@@ -997,6 +997,10 @@ func _on_tower_projectile_fired(tower_id: int, target_monster_id: int, is_armore
 	tower_vis.play_attack_punch(tower_color)
 
 
+## Height of the middle of an ordinary 3D monster's body above its feet.
+const BODY_MIDDLE_PX: float = 15.0
+
+
 ## Chain lightning (backlog 2026-12-13): crackling arcs from the first
 ## target through every monster the shot jumped to. Monsters that are gone
 ## already are skipped; nothing shows with fewer than two left.
@@ -1011,8 +1015,20 @@ func _on_tower_chain_arced(tower_id: int, entity_ids: PackedInt32Array) -> void:
 	for entity_id: int in entity_ids:
 		var monster: MonsterEntity = _monster_manager._entity_lookup.get(entity_id) as MonsterEntity
 		if monster != null and is_instance_valid(monster):
-			points.append(fx.to_local(monster.global_position))
+			points.append(fx.to_local(_body_middle(monster)))
 	fx.setup(points, _resolve_tower_color(state.foundation.archetype, state.weapon.element))
+
+
+## The middle of a monster's body: a 3D body stands on its position, a flat one is
+## centred on it.
+static func _body_middle(monster: MonsterEntity) -> Vector2:
+	var body: MonsterInstance = monster.monster_instance
+	if not is_instance_valid(body) or body.get_model_3d() == null:
+		return monster.global_position
+	var up: float = BODY_MIDDLE_PX * body.get_body_scale()
+	if monster.resource.is_flying():
+		up += MonsterInstance.FLY_HEIGHT_PX
+	return monster.global_position - Vector2(0.0, up)
 
 
 ## Boss towers (2026-12-27): the maul drops and the ground cracks open around it.
@@ -2606,8 +2622,21 @@ func _on_trap_placed(trap_id: int, trap_kind: StringName, world_position: Vector
 	_dynamic_visuals_root.add_child(vis)
 	vis.global_position = world_position - Vector2(0.0, _terrain_lift(world_position))
 	vis.configure(trap_kind, res.charges if res != null else 1)
-	vis.set_lane_horizontal(_path_traps.lane_runs_horizontal(GGrid.world_to_cell(world_position)))
+	vis.set_lane_horizontal(_lane_comes_sideways(GGrid.world_to_cell(world_position)))
 	_trap_visuals[trap_id] = vis
+
+
+## True when monsters walk into `cell` from its left or right; on a corner that is the
+## stretch before the turn.
+func _lane_comes_sideways(cell: Vector2i) -> bool:
+	for spawn: Vector2i in GGrid.get_spawn_cells():
+		for goal: Vector2i in GGrid.get_goal_cells():
+			var lane: Array[Vector2i] = [spawn]
+			lane.append_array(GPathfindingSystem.find_path_to(spawn, goal))
+			var at: int = lane.find(cell)
+			if at > 0:
+				return lane[at].y == lane[at - 1].y
+	return _path_traps.lane_runs_horizontal(cell)
 
 
 func _on_trap_triggered(trap_id: int, hit_count: int, charges_left: int) -> void:

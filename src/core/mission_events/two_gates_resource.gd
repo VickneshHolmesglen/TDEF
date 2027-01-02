@@ -11,6 +11,8 @@ extends Resource
 @export var strength: int = 15
 ## Strength lost per monster that gets through, by tier (standard, elite, boss).
 @export var leak_costs: Array[int] = [1, 3, 10]
+## Swarm members count for less: this many through a gate cost one leak (as in EndlessTuning).
+@export var swarmlings_per_point: int = 3
 ## Strength each gate gets back after a wave.
 @export var mend_points: int = 2
 ## One monster in this many goes for the gate that is not marked.

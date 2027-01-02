@@ -32,6 +32,8 @@ var numbers: TwoGatesResource = null
 ## The gate at the end of the main lane first. Empty in every other mission.
 var _gates: Array[Vector2i] = []
 var _strengths: Dictionary[Vector2i, int] = {}
+## Swarm members through each gate.
+var _swarm_leaks: Dictionary[Vector2i, int] = {}
 var _marked: Vector2i = NO_GATE
 var _same_in_a_row: int = 0
 ## Unmarked-by-rank monsters sent out this wave.
@@ -123,6 +125,7 @@ func _mark(gate: Vector2i, wave_number: int) -> void:
 func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, _difficulty_tier: int) -> void:
 	_gates.clear()
 	_strengths.clear()
+	_swarm_leaks.clear()
 	_marked = NO_GATE
 	_same_in_a_row = 0
 	_sent = 0
@@ -141,9 +144,13 @@ func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, _di
 		_mark(_gates[0], 1)
 
 
-func _on_gate_reached(gate: Vector2i, tier: int, _swarmling: bool) -> void:
+func _on_gate_reached(gate: Vector2i, tier: int, swarmling: bool) -> void:
 	if get_strength(gate) <= 0:
 		return
+	if swarmling:
+		_swarm_leaks[gate] = _swarm_leaks.get(gate, 0) + 1
+		if _swarm_leaks[gate] % numbers.swarmlings_per_point != 0:
+			return
 	_change_strength(gate, -numbers.leak_cost(tier))
 	if get_strength(gate) == 0:
 		GEventBus.gate_lost.emit(gate)

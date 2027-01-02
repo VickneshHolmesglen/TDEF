@@ -283,3 +283,9 @@ func test_exposed_overcharge_draws_sabotage_even_behind_near_tower() -> void:
 	boosted.overcharge_remaining = 3.0
 	assert_int(ts.sabotage_nearest_tower(Vector2.ZERO, 2.0, 1.0)).is_equal(2)
 	ts.free()
+
+
+func test_jam_icon_stays_on_the_screen_over_a_tower_on_the_top_row() -> void:
+	assert_float(SabotageEffect.icon_height(Transform2D(0.0, Vector2(300, 400)), -90.0)).is_equal(-90.0)
+	assert_float(SabotageEffect.icon_height(Transform2D(0.0, Vector2(300, 60)), -90.0)) \
+			.is_equal(SabotageEffect.ICON_SCREEN_MARGIN - 60.0)

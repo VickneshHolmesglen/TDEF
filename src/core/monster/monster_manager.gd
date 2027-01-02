@@ -106,6 +106,8 @@ const RECOGNIZED_SLOW_EFFECTS: Array[String] = ["slow"]
 const SPEED_MULTIPLIER_FLOOR := 0.05
 ## World units a split child is offset from its parent's death point.
 const SPLIT_SPREAD_PX := 10.0
+## Phase 2 adds start this far out instead, clear of the boss's big body.
+const SUMMON_SPREAD_PX := 32.0
 
 const MONSTER_INSTANCE_SCENE: PackedScene = preload("res://src/core/monster/MonsterInstance.tscn")
 
@@ -1400,6 +1402,7 @@ func _check_boss_phase(entity: MonsterEntity) -> void:
 	if res.phase2_summon_id != &"" and res.phase2_summon_count > 0:
 		_queue_split(entity, res.phase2_summon_id, res.phase2_summon_count, {
 			"reward_scalar": entity.spawn_wave_reward_scalar * PHASE_SUMMON_REWARD_MULT,
+			"spread": SUMMON_SPREAD_PX,
 		})
 	GEventBus.boss_phase_changed.emit(entity.entity_id, res.monster_id, 2, entity.global_position)
 
@@ -2625,13 +2628,21 @@ func _on_wave_started(wave_number: int, _total_waves: int, _wave_difficulty: flo
 ## every argument a signal emits (arity must match exactly, extra args are
 ## NOT silently dropped) — this handler ignores the new field but must
 ## declare it to avoid a runtime "Method expected 2 argument(s)" error.
+## Kills of the tick that ended the wave stay in _pending_deaths, so they still pay;
+## whoever is dead or through the gate already is not swept (announced) again.
 func _on_wave_completed(_wave_number: int, _enemies_remaining: int, _was_boss_breached: bool) -> void:
 	_is_wave_active = false
 	_pending_absorbed.clear()
 	_pending_damage.clear()
-	_pending_deaths.clear()
 	_pending_splits.clear()
 	for entity in active_monsters:
+		if not is_instance_valid(entity) or entity.lifecycle_state == MonsterEntity.State.DEAD:
+			continue
+		if entity.lifecycle_state == MonsterEntity.State.BREACHED:
+			if entity.resource.tier == 2:
+				GEventBus.boss_died.emit(entity.entity_id, entity.resource.monster_id,
+						_current_wave_index, &"breached")
+			continue
 		if entity.resource.tier == 2:
 			GEventBus.boss_died.emit(entity.entity_id, entity.resource.monster_id,
 					_current_wave_index, &"force_removed")
@@ -3524,7 +3535,7 @@ func _spawn_pending_splits() -> void:
 				return
 			var angle: float = TAU * float(i) / float(maxi(count, 1))
 			var origin: Dictionary = split.duplicate()
-			origin["position"] = (split["position"] as Vector2) + Vector2.from_angle(angle) * SPLIT_SPREAD_PX
+			origin["position"] = (split["position"] as Vector2) + Vector2.from_angle(angle) * float(split.get("spread", SPLIT_SPREAD_PX))
 			_spawn_entity(res, path[0], split["wave_index"] as int, _current_difficulty_tier,
 					split["reward_scalar"] as float, origin)
 

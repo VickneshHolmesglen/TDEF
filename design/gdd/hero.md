@@ -171,7 +171,7 @@ And sometimes the plan breaks. The boss is immune to fire and your entire kill c
 
 30. XP sources: a monster kill within the Hero's current Attack Range grants full tier-based XP (STANDARD 5 / ELITE 15 / BOSS 100); a kill within 2x Attack Range but outside that inner band grants half that amount, floored; beyond 2x Attack Range grants none; a monster force-removed at wave-end (not a real kill) grants none. Wave completion grants a flat 25 XP; mission completion grants a flat 150 XP (withheld on DEFEAT).
 
-31. The level curve is `xp_required(level) = floor(100 x 1.15^(level-1))` (see Formulas), capped at level 50. A single large XP grant may cross multiple level thresholds in one resolution; every crossed level's rewards apply independently, never just the first.
+31. The level curve is `xp_required(level) = floor(100 x 1.067^(level-1))` (see Formulas), capped at level 50. A single large XP grant may cross multiple level thresholds in one resolution; every crossed level's rewards apply independently, never just the first.
 
 32. Every level grants +10 Max HP, +2 Physical Attack, +2 Magic Attack. Every 5th level additionally grants 1 Skill Tree point (credited to the archetype pool matching the Hero's current Primary class) and a small class-specific stat bonus, per Rule 33 — both skipped, not banked, for a qualifying level reached with no Primary class designated. Both the universal growth and the class bonus persist across missions, re-derived/re-applied from the persisted level and the persisted accumulated class-bonus total on every mission entry — never re-rolled or lost.
 
@@ -422,7 +422,7 @@ Luck also contributes a secondary Crit Chance source: `effective_crit_chance = m
 ### Formula 8: XP Required Per Level
 
 ```
-xp_required(level) = floor(100 x 1.15^(level - 1))
+xp_required(level) = floor(100 x 1.067^(level - 1))
 ```
 
 | Variable | Range | Description |
@@ -430,7 +430,7 @@ xp_required(level) = floor(100 x 1.15^(level - 1))
 | `level` | 2-50 | The level being leveled up TO |
 | Result | int >= 100 | XP needed, accumulated from 0, to complete this level |
 
-**Example:** `xp_required(10) = floor(100 x 1.15^9) = 351` (computed with double-precision `pow()`/`floor()`, matching this project's own runtime semantics — do not hand-round the intermediate `1.15^9`, since floor-boundary calculations like this one can differ by 1 from hand arithmetic due to floating-point representation)
+**Example:** `xp_required(10) = floor(100 x 1.067^9) = 179` (computed with double-precision `pow()`/`floor()`, matching this project's own runtime semantics — do not hand-round the intermediate `1.067^9`, since floor-boundary calculations like this one can differ by 1 from hand arithmetic due to floating-point representation)
 
 ---
 
@@ -548,7 +548,7 @@ Where `tier_base_xp = {STANDARD: 5, ELITE: 15, BOSS: 100}`.
 | Wave completion XP | 25 | 10–50 | Flat wave bonus feels negligible vs kill XP | Wave bonus trivializes kill-based progression; encourages tower-only play |
 | Mission completion XP | 150 | 75–250 | Mission completion barely registers in level progression | Mission completion XP dominates; grinds out level too fast |
 | Level curve base | 100 | 80–120 | Steep early curve; mid-game levels take forever | Early levels too cheap; endgame reached immediately |
-| Level curve growth rate | 1.15× | 1.05–1.25 | Shallow scaling; levels never feel progressively harder | Exponential scaling makes late levels unreachable |
+| Level curve growth rate | 1.067× (1.15 until 2026-11-02, see progression-targets.md) | 1.05–1.25 | Shallow scaling; levels never feel progressively harder | Exponential scaling makes late levels unreachable |
 | Level cap | 50 | 25–100 | Level 50 reached trivially; endgame undefined | Level cap so high it's never reached; progression feels infinite |
 | Per-level HP gain | +10 | +5–+20 | Hero never gains meaningful durability per level | Leveling trivializes early content due to survivability scaling |
 | Per-level Physical Attack gain | +2 | +1–+5 | Physical builds scale weakly; damage per level feels irrelevant | Physical damage scales too fast; overshadows all other stats |

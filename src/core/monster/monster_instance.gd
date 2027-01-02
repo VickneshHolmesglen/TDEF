@@ -313,6 +313,10 @@ var _affix: StringName = &""
 ## Captains: the mini-boss's own name ("" = not a captain) and the affix its
 ## second wind added.
 var _captain_name: String = ""
+## Height of the name tag over the body where there is room for it.
+var _tag_y: float = 0.0
+## Names of bosses and captains stay below this screen height, clear of the boss bar.
+const TAG_SCREEN_TOP: float = 80.0
 var _second_affix: StringName = &""
 ## Golden monster: seconds since spawn, drives the circling glints.
 var _golden_time: float = 0.0
@@ -1387,10 +1391,24 @@ func _configure_nameplate(display_name: String) -> void:
 		_nameplate.position = Vector2(-label_size.x * 0.5,
 				-_sprite_half_size.y - NAMEPLATE_Y_OFFSET - label_size.y
 				- (CAPTAIN_TAG_LIFT if _captain_name != "" else 0.0))
+		_tag_y = _nameplate.position.y
 	else:
 		_nameplate.visible = false
 
 	queue_redraw()
+
+
+## Near the top of the screen the name of a boss or captain slides down over its body
+## instead of hiding under the boss bar.
+func _keep_tag_on_screen() -> void:
+	if not _nameplate.visible or (_tier != 2 and _captain_name == ""):
+		return
+	var on_screen: Transform2D = get_global_transform_with_canvas()
+	var top: float = (on_screen * Vector2(0.0, _tag_y)).y
+	var y: float = _tag_y + maxf(0.0, TAG_SCREEN_TOP - top) / on_screen.get_scale().y
+	if not is_equal_approx(y, _nameplate.position.y):
+		_nameplate.position.y = y
+		queue_redraw()
 
 
 ## Uses the monster's sprite sheet (CreatureAtlasMapping) when it has a walk
@@ -1441,6 +1459,7 @@ func look_toward(direction: Vector2) -> void:
 ## moved since the last call; `preparing` (an attack wind-up) shows the
 ## sheet's attack_prepare clip when it has one.
 func advance_animation(delta: float, preparing: bool = false) -> void:
+	_keep_tag_on_screen()
 	var moved: Vector2 = global_position - _last_position if _has_last_position else Vector2.ZERO
 	_last_position = global_position
 	_has_last_position = true

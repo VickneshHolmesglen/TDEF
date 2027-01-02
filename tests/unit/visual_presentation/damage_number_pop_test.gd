@@ -146,3 +146,16 @@ func test_reduce_motion_skips_the_bounce() -> void:
 	await get_tree().create_timer(DamageNumberPop.POP_IN_DURATION).timeout
 	assert_float(number.scale.x).is_equal_approx(1.0, 0.001)
 	assert_int(number.get_child_count()).is_equal(0)
+
+
+func test_a_number_stays_on_its_spot_of_the_map_when_the_camera_moves() -> void:
+	ProjectSettings.set_setting(ReduceMotion.SETTING_KEY, true)
+	var number: DamageNumberPop.Number = DamageNumberPop.spawn(_host, Vector2(200.0, 300.0), 42, false)
+	var view: Viewport = number.get_viewport()
+	var before: Transform2D = view.canvas_transform
+	var start: Vector2 = number.position - number.travelled
+	view.canvas_transform = before.translated(Vector2(-60.0, 25.0))
+	number._process(0.0)
+	var moved: Vector2 = number.position - number.travelled - start
+	view.canvas_transform = before
+	assert_vector(moved).is_equal_approx(Vector2(-60.0, 25.0), Vector2(0.01, 0.01))

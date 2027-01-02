@@ -331,3 +331,13 @@ func test_gate_visual_mends_with_its_strength() -> void:
 	assert_float(visual.get_damage()).is_equal_approx(0.6, 0.001)
 	visual.show_strength(8, 15, 2)
 	assert_float(visual.get_damage()).is_equal_approx(7.0 / 15.0, 0.001)
+
+
+func test_two_gates_three_swarm_members_cost_a_gate_one_leak() -> void:
+	_launch()
+	var before: int = _gates.get_strength(EAST)
+	for i: int in 7:
+		GEventBus.gate_reached.emit(EAST, 0, true)
+	GEventBus.gate_reached.emit(NORTH, 0, true)
+	assert_int(_gates.get_strength(EAST)).is_equal(before - 2)
+	assert_int(_gates.get_strength(NORTH)).is_equal(before)

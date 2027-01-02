@@ -236,3 +236,46 @@ func test_pass1_damage_non_boss_non_lethal_hit_does_not_emit_boss_hp_changed() -
 	_mm._pass1_damage()
 
 	assert_int(_spy.count("boss_hp_changed")).is_equal(0)
+
+
+## Fixed 2027-01-02: the wave ends inside the boss's own death, and the sweep found
+## the body and announced it again as "force_removed" and "wave_end".
+func test_boss_kill_that_ends_the_wave_is_announced_once_and_keeps_the_other_kills() -> void:
+	var boss_res := _make_resource(&"boss_test", 500.0, 2)
+	var res := _make_resource(&"goblin", 100.0)
+	_mm._resource_table[boss_res.monster_id] = boss_res
+	_mm._resource_table[res.monster_id] = res
+	var grunt := _mm.spawn_monster(res.monster_id, SPAWN_CELL, 1, 1)
+	var boss := _mm.spawn_monster(boss_res.monster_id, SPAWN_CELL, 1, 1)
+	var bystander := _mm.spawn_monster(res.monster_id, SPAWN_CELL, 1, 1)
+	_mm._is_wave_active = true
+	var end_wave := func(_id: int, _monster: StringName, _wave: int, _cause: String) -> void:
+		_mm._on_wave_completed(1, 0, false)
+	GEventBus.boss_died.connect(end_wave, CONNECT_ONE_SHOT)
+	_spy = EventBusSpy.new()
+	_spy.watch(GEventBus.boss_died)
+	_spy.watch(GEventBus.monster_died)
+
+	_mm._emit_death(grunt, &"tower")
+	_mm._emit_death(boss, &"hero")
+
+	assert_int(_spy.count("boss_died")).is_equal(1)
+	var sources: Dictionary[int, String] = {}
+	for args: Array in _spy.emissions["monster_died"]:
+		var ev := args[0] as MonsterDiedEvent
+		assert_bool(sources.has(ev.entity_id)).is_false()
+		sources[ev.entity_id] = ev.kill_source
+	assert_dict(sources).is_equal({bystander.entity_id: "wave_end", grunt.entity_id: "tower", boss.entity_id: "hero"})
+
+
+func test_boss_through_the_gate_is_reported_as_breached_not_killed() -> void:
+	var res := _make_resource(&"boss_test", 500.0, 2)
+	_mm._resource_table[res.monster_id] = res
+	var boss := _mm.spawn_monster(res.monster_id, SPAWN_CELL, 1, 1)
+	boss.lifecycle_state = MonsterEntity.State.BREACHED
+	_spy = EventBusSpy.new()
+	_spy.watch(GEventBus.boss_died)
+	_spy.watch(GEventBus.monster_died)
+	_mm._on_wave_completed(1, 0, true)
+	assert_str((_spy.emissions["boss_died"] as Array)[0][3]).is_equal("breached")
+	assert_int(_spy.count("monster_died")).is_equal(0)

@@ -531,7 +531,9 @@ func _connect_all_events() -> void:
 			var variant: StringName = StringName("tower_attacked_%s" % effect_type) if not effect_type.is_empty() else &""
 			_dispatch_with_variant(variant, &"tower_attacked", distance))
 	_wire(GEventBus.pre_placement_perk_activated, func(_a: int, _b: String) -> void: dispatch_cue(&"pre_placement_perk_activated"))
-	_wire(GEventBus.boss_died, func(_a: int, _b: StringName, _c: int, _d: String) -> void: dispatch_cue(&"boss_died"))
+	_wire(GEventBus.boss_died, func(_a: int, _b: StringName, _c: int, cause: String) -> void:
+		if cause == "killed":
+			dispatch_cue(&"boss_died"))
 	_wire(GEventBus.tower_sabotaged, func(tower_id: int, _b: float, _c: Vector2) -> void:
 			_dispatch_spatial(&"tower_sabotaged", _tower_cells.get(tower_id, _hero_cell)))
 	_wire(GEventBus.supply_cache_dropped, func(_a: int, _b: Vector2, _c: float) -> void: dispatch_cue(&"supply_cache_dropped"))

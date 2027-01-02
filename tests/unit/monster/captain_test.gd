@@ -170,3 +170,17 @@ func test_every_map_has_one_captain_in_a_mid_wave_without_a_boss() -> void:
 				for other: WaveSpawnEntry in wave.entries:
 					assert_int(GGameDataRegistry.get_monster_resource(other.monster_id).tier).is_less(2)
 		assert_int(captains).override_failure_message(file).is_equal(1)
+
+
+func test_captain_name_stays_below_the_boss_bar_at_the_top_of_the_screen() -> void:
+	var body: MonsterInstance = _captain().monster_instance
+	body.global_position = Vector2(300.0, 400.0)
+	body.advance_animation(0.0)
+	var usual: float = body._nameplate.position.y
+	body.global_position = Vector2(300.0, 20.0)
+	body.advance_animation(0.0)
+	assert_float((body.get_global_transform_with_canvas() * body._nameplate.position).y) \
+			.is_equal_approx(MonsterInstance.TAG_SCREEN_TOP, 0.1)
+	body.global_position = Vector2(300.0, 400.0)
+	body.advance_animation(0.0)
+	assert_float(body._nameplate.position.y).is_equal_approx(usual, 0.01)

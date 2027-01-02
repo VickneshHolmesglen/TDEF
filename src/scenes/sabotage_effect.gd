@@ -26,6 +26,8 @@ const CROWN_Y: float = -40.0
 const ICON_RISE: float = 34.0
 ## Radius of the jam cog's backing badge (the cog and slash scale with it).
 const ICON_RADIUS: float = 19.0
+## The icon's centre stays at least this far below the top of the screen.
+const ICON_SCREEN_MARGIN: float = 26.0
 ## The pulsing ring on the ground around a jammed tower's foot.
 const GROUND_RING_RADIUS: float = 30.0
 const GROUND_RING_SQUASH: float = 0.5
@@ -161,7 +163,16 @@ func _draw() -> void:
 		draw_polyline(pts, Color(JINX_COLOR, alpha), 2.2, true)
 	var icon_bob: float = 0.0 if _still else sin(since * 3.0) * 2.5
 	var left: float = clampf((_duration - _time) / maxf(_duration - FLIGHT_SECONDS, 0.001), 0.0, 1.0)
-	_draw_jam_icon(Vector2(0.0, _crown_y - ICON_RISE + icon_bob), alpha * grow, left)
+	_draw_jam_icon(Vector2(0.0, icon_height(get_global_transform_with_canvas(), _crown_y - ICON_RISE) + icon_bob),
+			alpha * grow, left)
+
+
+## Height of the jam icon over the tower's foot: `wanted`, or lower where that would
+## leave the top of the screen.
+## Example: icon_height(Transform2D(0.0, Vector2(300, 60)), -90.0) == -34.0
+static func icon_height(on_screen: Transform2D, wanted: float) -> float:
+	var top: float = (on_screen * Vector2(0.0, wanted)).y
+	return wanted + maxf(0.0, ICON_SCREEN_MARGIN - top) / on_screen.get_scale().y
 
 
 ## A pulsing jinx-green ring at the tower's foot: readable even when the

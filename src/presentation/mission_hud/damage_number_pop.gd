@@ -173,7 +173,8 @@ static func _spawn_label(host: Control, screen_pos: Vector2, text: String, color
 		var burst := CritBurst.new()
 		burst.position = number.pivot_offset
 		number.add_child(burst)
-	_animate(number, number.position + travel, is_crit)
+	number.hold_to_map()
+	_animate(number, travel, is_crit)
 	return number
 
 
@@ -202,7 +203,7 @@ static func _free_shift(host: Control, number: Number) -> Vector2:
 	return best
 
 
-static func _animate(number: Number, goal: Vector2, is_crit: bool) -> void:
+static func _animate(number: Number, travel: Vector2, is_crit: bool) -> void:
 	var reduce: bool = ReduceMotion.enabled()
 	number.scale = Vector2.ONE * (1.0 if reduce else START_SCALE)
 
@@ -215,9 +216,9 @@ static func _animate(number: Number, goal: Vector2, is_crit: bool) -> void:
 				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tween.tween_property(number, "scale", Vector2.ONE, SETTLE_DURATION) \
 				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).set_delay(POP_IN_DURATION)
-		tween.tween_property(number, "position:x", goal.x, LIFETIME) \
+		tween.tween_property(number, "travelled:x", travel.x, LIFETIME) \
 				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(number, "position:y", goal.y, LIFETIME) \
+	tween.tween_property(number, "travelled:y", travel.y, LIFETIME) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(number, "modulate:a", 0.0, FADE_DURATION) \
 			.set_delay(LIFETIME - FADE_DURATION)
@@ -233,6 +234,31 @@ class Number extends Label:
 	## Where it comes to rest, in the host's space.
 	var rest: Rect2
 	var tween: Tween
+	## How far it has risen and drifted from `_start`.
+	var travelled: Vector2 = Vector2.ZERO:
+		set(value):
+			travelled = value
+			position = _start + value
+	var _start: Vector2
+	## The spot of the map it belongs to, and where that was on the screen last.
+	var _on_map: Vector2
+	var _seen_at: Vector2
+
+	## Call once it stands where it appears: from then on it moves with the map
+	## when the camera does.
+	func hold_to_map() -> void:
+		_start = position
+		_seen_at = _start
+		_on_map = get_viewport().get_canvas_transform().affine_inverse() * _start
+
+	func _process(_delta: float) -> void:
+		var at: Vector2 = get_viewport().get_canvas_transform() * _on_map
+		if at == _seen_at:
+			return
+		_start += at - _seen_at
+		rest.position += at - _seen_at
+		_seen_at = at
+		position = _start + travelled
 
 	## Seconds since it appeared, in game time.
 	func age() -> float:

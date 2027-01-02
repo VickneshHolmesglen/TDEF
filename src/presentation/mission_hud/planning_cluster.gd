@@ -196,6 +196,8 @@ func _screen_cell_size() -> Vector2:
 ## The canvas transform each map overlay (route, blocked cells, boss lane) was
 ## last laid out with.
 var _overlay_canvas: Dictionary[Node2D, Transform2D] = {}
+## The routes render_route() showed last.
+var _routes: Array = []
 
 
 ## Keeps the map overlays on their cells while the camera moves under them (a
@@ -310,6 +312,7 @@ func _ready() -> void:
 	GEventBus.countdown_hold_changed.connect(_on_countdown_hold_changed)
 	GEventBus.tower_placement_preview_updated.connect(_on_tower_placement_preview_updated)
 	GEventBus.trap_selected.connect(_on_trap_selected)
+	GEventBus.trap_placed.connect(_on_trap_placed)
 	_cover_cell_host = Control.new()
 	_cover_cell_host.name = "PlacementCoverHost"
 	_cover_cell_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -369,6 +372,8 @@ func _exit_tree() -> void:
 		GEventBus.countdown_hold_changed.disconnect(_on_countdown_hold_changed)
 	if GEventBus.phase_timer_tick.is_connected(_on_phase_timer_tick):
 		GEventBus.phase_timer_tick.disconnect(_on_phase_timer_tick)
+	if GEventBus.trap_placed.is_connected(_on_trap_placed):
+		GEventBus.trap_placed.disconnect(_on_trap_placed)
 	if GEventBus.trap_selected.is_connected(_on_trap_selected):
 		GEventBus.trap_selected.disconnect(_on_trap_selected)
 	_exit_tree_fired = true
@@ -499,6 +504,7 @@ func _on_path_invalidated(_affected_cells: Array) -> void:
 ## immediately followed by a path_invalidated) would see the old, not-yet-
 ## freed children still present.
 func render_route(routes: Array) -> void:
+	_routes = routes
 	for child: Node in _route_overlay_host.get_children():
 		_route_overlay_host.remove_child(child)
 		child.queue_free()
@@ -518,8 +524,28 @@ func render_route(routes: Array) -> void:
 		for cell: Vector2i in route:
 			var world_pos: Vector2 = GGrid.cell_to_world(cell)
 			line.add_point(_world_to_screen(world_pos))
+		_fade_at_traps(line, route)
 		_add_route_chevrons(line, cell_px)
 		_route_overlay_host.add_child(line)
+
+
+func _on_trap_placed(_trap_id: int, _kind: StringName, _world_position: Vector2) -> void:
+	render_route(_routes)
+
+
+## The route line lies over the map, so it fades out at a trap instead of crossing it.
+func _fade_at_traps(line: Line2D, route: Array) -> void:
+	var traps := get_tree().get_first_node_in_group(PathTraps.GROUP_NAME) as PathTraps
+	if traps == null or route.size() < 2 or not route.any(func(cell: Vector2i) -> bool: return traps.trap_at(cell) >= 0):
+		return
+	var offsets := PackedFloat32Array()
+	var colors := PackedColorArray()
+	for i: int in route.size():
+		offsets.append(float(i) / float(route.size() - 1))
+		colors.append(Color(ROUTE_DASH_COLOR, 0.0) if traps.trap_at(route[i]) >= 0 else ROUTE_DASH_COLOR)
+	line.gradient = Gradient.new()
+	line.gradient.offsets = offsets
+	line.gradient.colors = colors
 
 
 ## One dash-and-gap repeat for the route line. Line2D tiles it along the
@@ -545,6 +571,8 @@ func _add_route_chevrons(line: Line2D, cell_px: float) -> void:
 		var to: Vector2 = line.get_point_position(i)
 		if from.is_equal_approx(to):
 			continue
+		if line.gradient != null and minf(line.gradient.colors[i - 1].a, line.gradient.colors[i].a) == 0.0:
+			continue  # beside a trap
 		var dir: Vector2 = (to - from).normalized()
 		var side: Vector2 = dir.orthogonal()
 		var tip: Vector2 = (from + to) * 0.5 + dir * half
@@ -891,9 +919,9 @@ func _on_tower_targeting_mode_changed(tower_id: int, targeting_mode: String) -> 
 # ---------------------------------------------------------------------------
 
 ## Top-left corners of the two branch buttons: a column left of Target/Ready.
-const SPEC_BUTTON_POSITIONS: Array[Vector2] = [Vector2(824, 612), Vector2(824, 664)]
-const SPEC_BUTTON_SIZE: Vector2 = Vector2(144, 48)
-const SPEC_BUTTON_FONT_SIZE: int = 12
+const SPEC_BUTTON_POSITIONS: Array[Vector2] = [Vector2(824, 600), Vector2(824, 660)]
+const SPEC_BUTTON_SIZE: Vector2 = Vector2(144, 56)
+const SPEC_BUTTON_FONT_SIZE: int = 11
 
 
 func _build_spec_buttons() -> void:
@@ -903,7 +931,7 @@ func _build_spec_buttons() -> void:
 		button.position = SPEC_BUTTON_POSITIONS[i]
 		button.size = SPEC_BUTTON_SIZE
 		button.visible = false
-		button.clip_text = true
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.add_theme_font_size_override("font_size", SPEC_BUTTON_FONT_SIZE)
 		button.add_theme_stylebox_override("normal", ShellChromeStyle.skin_button_for(false))
 		button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CONFIRM)
