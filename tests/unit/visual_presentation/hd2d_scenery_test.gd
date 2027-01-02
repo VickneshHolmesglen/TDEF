@@ -159,8 +159,10 @@ func test_one_gate_cracks_alone_and_each_part_is_one_mesh() -> void:
 	for i: int in 2:
 		var shown: Array[MeshInstance3D] = []
 		for node: Node in gates[i].get_model().find_children("*", "MeshInstance3D", true, false):
-			if (node as MeshInstance3D).is_visible_in_tree():
+			if (node as MeshInstance3D).is_visible_in_tree() and not String(node.name).begins_with("flags_"):
 				shown.append(node as MeshInstance3D)
+		assert_object(gates[i].get_model().find_child("flags_second" if i == 1 else "flags_main", true, false)).is_not_null()
+		assert_object(gates[i].get_model().find_child("flags_main" if i == 1 else "flags_second", true, false)).is_null()
 		assert_int(shown.size()).is_equal(3)  # body with banner, two door leaves
 		for mesh: MeshInstance3D in shown:
 			assert_str(String(mesh.name)).is_equal(TowerMeshMerger.NODE_NAME)

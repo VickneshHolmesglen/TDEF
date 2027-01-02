@@ -166,7 +166,8 @@ func _build_model(at: Vector2, gate: Vector2i, second: bool, grid: Grid) -> void
 		(mesh as VisualInstance3D).layers = Hd2dScenery.RENDER_LAYER
 	for leaf: Node in _model.find_children("leaf_*", "Node3D", true, false):
 		_leaves.append(_pivot_for(leaf as Node3D))
-	_model.find_child("banner_second" if not second else "banner_main", true, false).free()
+	for part: String in ["banner", "flags"]:
+		_model.find_child(part + ("_main" if second else "_second"), true, false).free()
 	if _scenery.profile != null and _scenery.profile.art_style == "painted":
 		TowerModel3D.repaint(_model)
 		# The second gate is another mesh: it flies the other banner.

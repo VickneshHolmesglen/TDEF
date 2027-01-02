@@ -10,8 +10,8 @@ wide along Y, the road running through along X; monsters arrive from -X. It
 stands on z = 0. Nodes of their own, for the game to move or hide:
 
 - "leaf_l", "leaf_r": the door leaves, origin on the hinge.
-- "banner_main", "banner_second": cloths, flags and roofs; the game shows one of them, so the
-  two gates of a map can be told apart.
+- "banner_main", "banner_second": roofs and trim; "flags_main", "flags_second": the cloth that
+  moves in the wind. The game shows one of each, so the two gates of a map can be told apart.
 - "gatehouse_body": everything else.
 """
 import json
@@ -22,6 +22,7 @@ import sys
 import tempfile
 
 import bpy
+from mathutils import Matrix
 
 ROOT = os.getcwd().replace("\\", "/")
 OUT_DIR = f"{ROOT}/assets/art/props3d"
@@ -75,6 +76,7 @@ def build_tower(side):
     # A short lantern room; its roof is part of the banner nodes.
     b.append(cylinder("room", 0.14, 0.2, (0, y, WALL_H + 0.16), (0, 0, 0), "wood", None, verts=10))
     b.append(cylinder("ball", 0.035, 0.07, (0, y, WALL_H + 0.61), (0, 0, 0), "gold", None, verts=8))
+    b.append(cylinder("staff", 0.014, 0.34, (0, y, WALL_H + 0.76), (0, 0, 0), "wood", None, verts=6, bevel=0.0))
     for x in (-1, 1):  # slits with light behind them, on both faces of the gate
         b.append(box("slit", (0.02, 0.05, 0.15), (x * (TOWER_R + 0.002), y, 0.74), 0, "flame", None, bevel=0.0))
     return b
@@ -96,25 +98,36 @@ def build_leaf(side):
 
 
 def build_banner(name, mat):
-    """A cloth over the arch on both faces, so it reads from either side of the gate."""
+    """Trim over the arch on both faces and a coloured roof on each tower."""
     b = []
     for x in (-0.175, 0.175):
-        b.append(box("cloth", (0.015, 0.3, 0.3), (x, 0, 0.83), 0, mat, None, bevel=0.0))
-        for side in (-1, 1):  # swallow tail
-            b.append(box("tail", (0.015, 0.11, 0.1), (x, side * 0.095, 0.64), 0, mat, None, bevel=0.0))
         b.append(box("trim", (0.02, 0.32, 0.03), (x, 0, 0.97), 0, "gold", None, bevel=0.0))
-        gem = box("sign", (0.02, 0.1, 0.1), (x * 1.03, 0, 0.83), 0, "gold", None, bevel=0.0)
-        gem.rotation_euler.x = math.pi / 4
-        b.append(gem)
-    # A coloured roof and a flag on each tower: they read from the side too.
+    # They read from the side too.
     for side in (-1, 1):
         y = side * TOWER_Y
         roof = prism("roof", 10, 0.25, WALL_H + 0.25, 0.34, mat, None, top_radius=0.02)
         roof.location.y = y
         b.append(roof)
-        b.append(cylinder("staff", 0.014, 0.34, (0, y, WALL_H + 0.76), (0, 0, 0), "wood", None, verts=6, bevel=0.0))
-        b.append(box("flag", (0.24, 0.015, 0.12), (0.13, y, WALL_H + 0.85), 0.35, mat, None, bevel=0.0))
     return join(b, name)
+
+
+def build_flags(name, mat):
+    """The cloths over the arch, on both faces, and a flag on each tower. The cloth shader moves
+    a mesh along one axis only, so this one stands turned by 45 degrees: that bends the cloths
+    (facing X) and the flags (facing Y) alike, in one draw."""
+    b = []
+    for x in (-1, 1):
+        sheet = cloth("cloth", [(-0.15, -z, 0.15, -z) for z in (0, 0.07, 0.14, 0.21, 0.28)] + [(-0.09, -0.37, 0.09, -0.37)],
+                      mat, None, (x * 0.185, 0, 0.96), x * math.pi / 2)
+        b.append(flutter(sheet, (0, 0, 0), (0, 0, -1), 0.37, 0.045, 0.8))
+    for side in (-1, 1):
+        flag = cloth("flag", [(k * 0.065, -0.06 + 0.008 * k, k * 0.065, 0.06 - 0.008 * k) for k in range(5)], mat, None,
+                     (0.01, side * TOWER_Y, WALL_H + 0.85))
+        b.append(flutter(flag, (0, 0, 0), (1, 0, 0), 0.26, 0.05, 0.9))
+    flags = join(b, name)
+    flags.data.transform(Matrix.Rotation(-math.pi / 4, 4, "Z"))
+    flags.rotation_euler.z = math.pi / 4
+    return flags
 
 
 def build_gatehouse():
@@ -136,7 +149,8 @@ def build_gatehouse():
         b.append(cylinder("torch", 0.022, 0.13, (-0.26, side * 0.38, 0.52), (0, 0, 0), "wood", None, verts=6, bevel=0.0))
         b.append(cylinder("fire", 0.035, 0.07, (-0.26, side * 0.38, 0.62), (0, 0, 0), "flame", None, verts=6, bevel=0.0))
     for piece in [join(b, "gatehouse_body"), build_leaf(-1), build_leaf(1),
-                  build_banner("banner_main", "pennant"), build_banner("banner_second", "pennant_red")]:
+                  build_banner("banner_main", "pennant"), build_banner("banner_second", "pennant_red"),
+                  build_flags("flags_main", "pennant"), build_flags("flags_second", "pennant_red")]:
         piece.parent = root
     return root
 
@@ -161,7 +175,8 @@ def export(root):
 if "Cube" in bpy.data.objects:
     bpy.data.objects.remove(bpy.data.objects["Cube"], do_unlink=True)
 gatehouse = build_gatehouse()
-bpy.data.objects["banner_second"].hide_render = True
+for name in ("banner_second", "flags_second"):
+    bpy.data.objects[name].hide_render = True
 render_piece(gatehouse, f"{PREVIEW_DIR}/gatehouse_a.png", 2.6, CAMERA_PITCH_DEG, 60.0)
 render_piece(gatehouse, f"{PREVIEW_DIR}/gatehouse_b.png", 2.6, CAMERA_PITCH_DEG, 0.0)
 export(gatehouse)

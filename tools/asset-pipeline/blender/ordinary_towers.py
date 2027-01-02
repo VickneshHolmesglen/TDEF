@@ -140,7 +140,7 @@ def fire(prefix, loc, size, parent, tongues=5):
 
 
 def pennon(name, foot, tall, mat, parent, side=1, size=0.2):
-    """A small stiff flag on a pole."""
+    """A small flag on a pole, flying sideways."""
     x, y, z = foot
     tube(f"{name}_pole", [(x, y, z), (x, y, z + tall)], 0.012, "wood", parent, 5)
     ball(f"{name}_knob", (x, y, z + tall), 0.022, "gold", parent, detail=0)
@@ -159,6 +159,7 @@ def pennon(name, foot, tall, mat, parent, side=1, size=0.2):
     bpy.context.collection.objects.link(obj)
     obj.modifiers.new("thick", "SOLIDIFY").thickness = 0.012
     _finish(obj, mat, 0, parent)
+    flutter(obj, (x, y, top), (side, 0, 0), size, 0.035, 0.9)
 
 
 def barrel(name, foot, tall, wide, mat, parent):

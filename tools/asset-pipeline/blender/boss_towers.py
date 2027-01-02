@@ -128,8 +128,7 @@ def build_weapon_headsman(x=0.0):
         horn(f"horn{side}", side, (side * 0.3, -0.1, 0.07), "stone_lite", crown)
     cylinder("socket", 0.06, 0.16, tuple(head), (-lean, 0, 0), "brass", crown, verts=8)
     # The warlord's colours hang over the front of the block.
-    plate("cloth", [(-0.09, 0.1), (0.09, 0.1), (0.09, -0.06), (0.0, -0.13), (-0.09, -0.06)], 0.02, "pennant", crown,
-          (0, -0.2, 0.18), 0.12)
+    banner("cloth", 0.18, 0.2, "pennant", crown, (0, -0.215, 0.285), swing=0.03)
     _weapon_tiers(crown, n, r, 0.09)
     root.location.x = x
     return root

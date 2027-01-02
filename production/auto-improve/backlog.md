@@ -206,7 +206,7 @@ The entries below this list were closed on 2027-01-02: what they asked for is bu
 
 - [ ] `needs-user` Play-test: how hard it all is has only been estimated (gate strength, Hard and Nightmare rules, run modifiers, dares, constellations, runes, modifiers, hero skills, boss towers, hazards, night, escort, two gates, stars, bounties, medals, the merchant).
 - [ ] `needs-user` Listen: nobody has heard the sounds and music added since 2026-12 (level, taste, whether any tires).
-- [ ] Towers and gate: the storm sail, the Headsman cloth and the gatehouse flags hang still; lantern and brazier flames do not flicker; what a tower throws or keeps ignores its look's colours.
+- [ ] Towers and gate: what a tower throws or keeps ignores its look's colours. (Gate flags, Headsman cloth and small flags wave and flames flicker since 2027-01-02; the storm sail went with its old crown.)
 - [ ] Water and weather: rain only on The Coilmarsh. (Fleeing frogs splash into the river and a flood surges in with rings since 2027-01-02; the maps have no ducks.)
 - [ ] Night: brambles are dim outside the light.
 - [ ] Monsters: monsters walk over glowing vents.

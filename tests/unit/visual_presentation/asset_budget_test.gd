@@ -6,7 +6,8 @@ extends GdUnitTestSuite
 const ART: String = "res://assets/art/"
 ## Models with a flag: a simplified level of detail would make the cloth a stiff board.
 const CLOTH_MODELS: Array[String] = ["towers3d/rank_1.gltf", "towers3d/top_stump.gltf",
-	"towers3d/weapon_standard.gltf", "towers3d/weapon_grandrally.gltf"]
+	"towers3d/weapon_standard.gltf", "towers3d/weapon_grandrally.gltf", "towers3d/weapon_headsman.gltf",
+	"towers3d/top_round.gltf", "towers3d/top_triangle.gltf", "props3d/gatehouse.gltf"]
 ## Folder -> [most triangles in one model, most surfaces (each is a draw call), needs LODs].
 ## The town is seen from one fixed distance, so its buildings carry no LODs (ADR-0047).
 const MODEL_BUDGETS: Dictionary[String, Array] = {

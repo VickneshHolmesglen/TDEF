@@ -17,7 +17,7 @@ uniform sampler2DArray kit_tex : source_color, filter_linear_mipmap, repeat_enab
 uniform vec4 part_color[MAX_PARTS] : source_color;
 uniform vec4 part_glow[MAX_PARTS] : source_color;
 uniform vec4 part_tint[MAX_PARTS] : source_color; // alpha: how much of the old colour goes
-uniform vec4 part_surface[MAX_PARTS]; // metal, roughness, relief, surface (0 none, 1 metal, 2 rock, 3 wood, 4 crystal facets)
+uniform vec4 part_surface[MAX_PARTS]; // metal, roughness, relief, surface (0 none, 1 metal, 2 rock, 3 wood, 4 crystal facets, 5 fire)
 uniform vec4 part_layers[MAX_PARTS]; // albedo layer, emission layer, emission energy, glint
 varying flat int part;
 #else
@@ -44,6 +44,8 @@ uniform vec4 skin_tint : source_color = vec4(0.0); // alpha: how much of the old
 uniform float skin_glint = 0.0;
 // Crystals that turn, see FACET_GLOW.
 uniform bool facets = false;
+// Flames, see firelight().
+uniform bool fire = false;
 #endif
 // Battered stone and wood (GateVisual), set per object: 0 whole, 1 cracked all over.
 instance uniform float cracks = 0.0;
@@ -80,6 +82,14 @@ vec3 crack_seed(vec3 cell) {
 	vec3 p = fract(cell * vec3(0.1031, 0.1030, 0.0973));
 	p += dot(p, p.yxz + 33.33);
 	return fract((p.xxy + p.yxx) * p.zyx);
+}
+
+// How bright a flame burns now, and how orange it turns when it sinks. Every flame of a
+// tower keeps its own time.
+vec3 firelight(vec3 p) {
+	float own = dot(p, vec3(0.11, 0.03, 0.14)) + world_height * 0.02;
+	float f = sin(TIME * 7.0 + own * 3.0) + 0.7 * sin(TIME * 12.7 + own * 5.1) + 0.5 * sin(TIME * 21.0 + own * 2.3);
+	return mix(vec3(0.42, 0.25, 0.14), vec3(1.0), clamp(0.62 + 0.3 * f, 0.0, 1.0));
 }
 
 // Distance (px, roughly) from `p` to the nearest edge between two pieces.
@@ -127,6 +137,7 @@ void fragment() {
 	float relief = part_surface[part].z;
 	int kind = int(part_surface[part].w + 0.5);
 	bool facets = kind == 4;
+	bool fire = kind == 5;
 	vec4 skin_tint = part_tint[part];
 	float skin_glint = part_layers[part].w;
 	vec3 c = texture(kit_tex, vec3(UV, part_layers[part].x)).rgb * part_color[part].rgb;
@@ -135,6 +146,10 @@ void fragment() {
 	vec3 c = texture(albedo_tex, UV).rgb * albedo_color.rgb;
 	vec3 glow = emission_color * texture(emission_tex, UV).rgb * emission_energy;
 #endif
+	if (fire) {
+		glow *= firelight(part_pos);
+		c *= 0.6;
+	}
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
 	c = mix(vec3(l), c, saturation) * brighten;
 	c = mix(c, skin_tint.rgb * clamp(l / SKIN_MID, 0.35, 1.7), skin_tint.a);

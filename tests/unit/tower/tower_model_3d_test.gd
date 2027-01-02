@@ -514,3 +514,22 @@ func test_support_crowns_hold_still() -> void:
 		var motion: TowerCrownMotion = TowerCrownMotion.for_crown(crown)
 		assert_int(motion.idle_mode).override_failure_message(String(crown)).is_equal(TowerCrownMotion.IdleMode.NONE)
 		assert_bool(motion.aims).is_false()
+
+
+func test_gatehouse_and_headsman_cloth_moves_in_the_wind() -> void:
+	for path: String in [GateVisual.MODEL_PATH, "res://assets/art/towers3d/weapon_headsman.gltf",
+			"res://assets/art/towers3d/top_round.gltf"]:
+		var model: Node = auto_free((load(path) as PackedScene).instantiate())
+		var cloths: Array[Node] = model.find_children("*", "MeshInstance3D", true, false).filter(
+				func(mesh: Node) -> bool: return TowerModel3D.flutters((mesh as MeshInstance3D).mesh, 0))
+		assert_bool(cloths.is_empty()).override_failure_message("no moving cloth in %s" % path).is_false()
+
+
+func test_only_glowing_flame_materials_flicker() -> void:
+	var flame := StandardMaterial3D.new()
+	flame.resource_name = "flame"
+	assert_bool(TowerModel3D.is_fire(flame)).is_false()
+	flame.emission_enabled = true
+	assert_bool(TowerModel3D.is_fire(flame)).is_true()
+	flame.resource_name = "rune"
+	assert_bool(TowerModel3D.is_fire(flame)).is_false()

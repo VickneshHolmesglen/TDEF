@@ -24,6 +24,8 @@ const MAX_PARTS: int = 64
 const SURFACE_KINDS: Array[String] = ["", "metal", "rock", "wood"]
 ## Surface number of a turning crystal (painted_tower_body.gdshaderinc).
 const CRYSTAL_KIND: int = 4
+## Surface number of a flame, which flickers.
+const FIRE_KIND: int = 5
 ## Meta on a piece: the [path, tier, look] it wants to be merged as.
 const WISH: StringName = &"merge_wish"
 ## Time per frame for reading kit meshes and textures back, and the mark of a key in
@@ -301,8 +303,12 @@ static func _fill(material: ShaderMaterial, look: TowerSkinResource, still: bool
 		elif look != null:
 			tints[row] = look.tint_for("cloth" if source.resource_name.contains("pennant") else surface)
 			glint = look.glint if surface == "metal" and not still else 0.0
-		surfaces[row] = Vector4(source.metallic, source.roughness, 1.0 if surface != "" else 0.0,
-				CRYSTAL_KIND if _crystals.has(row) else SURFACE_KINDS.find(surface))
+		var kind: int = SURFACE_KINDS.find(surface)
+		if _crystals.has(row):
+			kind = CRYSTAL_KIND
+		elif TowerModel3D.is_fire(source) and not still:
+			kind = FIRE_KIND
+		surfaces[row] = Vector4(source.metallic, source.roughness, 1.0 if surface != "" else 0.0, kind)
 		layers[row] = Vector4(_layers.get(_path_of(source.albedo_texture), 0), _layers.get(_path_of(source.emission_texture), 0),
 				source.emission_energy_multiplier if source.emission_enabled else 0.0, glint)
 	material.set_shader_parameter(&"part_color", colors)

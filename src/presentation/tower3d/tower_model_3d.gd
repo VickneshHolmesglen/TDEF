@@ -525,6 +525,11 @@ static func is_turning_crystal(mesh: MeshInstance3D) -> bool:
 	return pivot.begins_with("Gem") or pivot == "Star" or pivot == "Crystal"
 
 
+## True for the kit's flames, which flicker (painted_tower_body.gdshaderinc).
+static func is_fire(src: BaseMaterial3D) -> bool:
+	return src.emission_enabled and src.resource_name.contains("flame")
+
+
 ## The PBR surface (Hd2dScenery.surface_texture) a kit material gets, "" for none:
 ## glowing and soft parts stay smooth.
 static func surface_for(src: BaseMaterial3D) -> String:
@@ -558,6 +563,7 @@ static func _painted_for(src: BaseMaterial3D, look: TowerSkinResource = null, fl
 		m.set_shader_parameter(&"emission_energy", src.emission_energy_multiplier)
 		m.set_shader_parameter(&"emission_tex", src.emission_texture)
 		m.set_shader_parameter(&"facets", crystal)
+		m.set_shader_parameter(&"fire", is_fire(src) and not crystal and not still)
 	elif look != null:
 		m.set_shader_parameter(&"skin_tint", look.tint_for("cloth" if src.resource_name.contains("pennant") else surface))
 		m.set_shader_parameter(&"skin_cover", look.cover)
