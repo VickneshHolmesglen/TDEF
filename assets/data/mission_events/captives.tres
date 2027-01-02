@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CaptiveResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/mission_events/captive_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+first_wave = 3
+wave_step = 2
+captor_hp_mult = 1.6
+captor_speed_mult = 0.85
+rope_cells = 0.8
+run_speed_cells = 3.0
+crew_haste = 0.25

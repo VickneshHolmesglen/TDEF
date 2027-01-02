@@ -20,3 +20,4 @@ base_attack_interval = 0.0
 heal_radius_cells = 2
 heal_fraction = 0.08
 heal_interval_seconds = 3.0
+takes_captives = true

@@ -2524,12 +2524,14 @@ func _spawn_entity(res: MonsterResource, spawn_cell: Vector2i, wave_index: int,
 	combat_registry.invalidate_positions()
 	_entity_lookup[entity.entity_id] = entity
 
+	if captor_source.is_valid():
+		captor_source.call(entity)
 	var ev := MonsterSpawnedEvent.new()
 	ev.entity_id = entity.entity_id
 	ev.monster_id = res.monster_id
 	ev.wave_index = wave_index
 	ev.grid_position = spawn_cell if split_origin.is_empty() else _grid.world_to_cell(entity.global_position)
-	ev.hp_max = scaled_hp
+	ev.hp_max = entity.scaled_hp
 	GEventBus.monster_spawned.emit(ev)
 	if is_captain:
 		GEventBus.captain_spawned.emit(entity.entity_id, captain_name_key, affix, scaled_hp)
@@ -3550,6 +3552,24 @@ func _hasten(entity: MonsterEntity, multiplier: float, seconds: float) -> void:
 	var current: float = entity.haste_multiplier if entity.haste_remaining > 0.0 else 1.0
 	entity.haste_multiplier = maxf(current, multiplier)
 	entity.haste_remaining = maxf(entity.haste_remaining, seconds)
+
+
+## Captives (captives spec 2027-01-03): called with every MonsterEntity that walks in, before
+## monster_spawned reports its health. Set by Captives.
+var captor_source: Callable
+
+
+## The live `entity` drags a villager, with its health and speed multiplied. Returns false, changing nothing, for one that can't
+## keep a captive on a rope (MonsterResource.takes_captives) or is golden, risen or one of a
+## swarm or brood.
+## Example: make_captor(entity, 1.6, 0.85)
+func make_captor(entity: MonsterEntity, hp_mult: float, speed_mult: float) -> bool:
+	if not entity.resource.takes_captives or entity.affix in [AFFIX_GOLDEN, AFFIX_SWARMLING, AFFIX_SPLITLING, AFFIX_RISEN]:
+		return false
+	entity.scaled_hp *= hp_mult
+	entity.current_hp *= hp_mult
+	entity.scaled_speed *= speed_mult
+	return true
 
 
 ## What a war totem reaches: every live monster within `reach` world units but bosses

@@ -17,3 +17,4 @@ menagerie_attraction_drop_chance = 0.05
 boss_attack_range_cells = 0
 base_damage = 0.0
 base_attack_interval = 0.0
+takes_captives = true

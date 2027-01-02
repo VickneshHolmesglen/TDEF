@@ -20,3 +20,4 @@ base_attack_interval = 0.0
 sabotage_interval_seconds = 7.0
 sabotage_duration_seconds = 3.5
 sabotage_range_cells = 2.0
+takes_captives = true

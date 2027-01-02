@@ -112,6 +112,8 @@ const MIN_ELEMENTAL_RESISTANCE: float = -0.5
 @export var split_into_monster_id: StringName = &""
 @export var split_count: int = 0
 @export var stealthed: bool = false
+## Captives (2027-01-03): this kind can drag a roped villager in (it has hands and walks).
+@export var takes_captives: bool = false
 @export var stealth_reveal_radius_cells: int = 0
 @export var dash_speed_multiplier: float = 1.0
 @export var dash_duration_seconds: float = 0.0

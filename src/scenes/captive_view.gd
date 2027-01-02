@@ -1,0 +1,173 @@
+class_name CaptiveView
+extends Node2D
+
+## Draws the Captives (captives spec 2027-01-03): each villager's rigged 3D model in
+## the mission scenery, the rope to the captor with a marker over the captive, and the
+## notes when they are freed and when they man a tower. Without a scenery (no 3D
+## backdrop) a plain figure stands in. Reduce Motion: marker and rope hang still.
+
+## Model size next to ordinary monsters.
+const MODEL_SIZE: float = 0.85
+const ROPE: Color = Color(0.87, 0.7, 0.42)
+const ROPE_EDGE: Color = Color(0.2, 0.12, 0.05, 0.85)
+const MARK: Color = Color(1.0, 0.84, 0.3)
+const FREE_COLOR: Color = Color(0.75, 1.0, 0.6)
+const ROPE_POINTS: int = 10
+const ROPE_SAG_PX: float = 9.0
+## Height of the hands that hold the rope, and of the marker over the captive.
+const HAND_RISE: float = 20.0
+const MARK_RISE: float = 66.0
+## Villagers man their tower by this much of a warm ring at their feet.
+const CREW_RING_RADIUS: float = 15.0
+
+var _captives: Captives = null
+var _monster_manager: MonsterManager = null
+var _scenery: Hd2dScenery = null
+var _models: Dictionary[Captives.Captive, UnitModel3D] = {}
+var _last: Dictionary[Captives.Captive, Vector2] = {}
+var _age: float = 0.0
+
+
+## Example: view.setup(captives, monster_manager)
+func setup(captives: Captives, monster_manager: MonsterManager) -> void:
+	_captives = captives
+	_monster_manager = monster_manager
+
+
+func _ready() -> void:
+	GEventBus.captive_freed.connect(_on_freed)
+	GEventBus.captive_manned_tower.connect(_on_manned_tower)
+	GEventBus.wave_completed.connect(_on_wave_completed)
+
+
+func _exit_tree() -> void:
+	GEventBus.captive_freed.disconnect(_on_freed)
+	GEventBus.captive_manned_tower.disconnect(_on_manned_tower)
+	GEventBus.wave_completed.disconnect(_on_wave_completed)
+
+
+## The scenery the models stand in; null hides them. Call again when it changes.
+## Example: view.set_scenery(scenery)  # after scenery.build()
+func set_scenery(scenery: Hd2dScenery) -> void:
+	_free_models()
+	_scenery = scenery
+
+
+## The villager's model, or null without a scenery.
+func get_model_3d(captive: Captives.Captive) -> UnitModel3D:
+	return _models.get(captive)
+
+
+func _process(delta: float) -> void:
+	_age += delta
+	var here: Array[Captives.Captive] = _captives.get_captives()
+	for captive: Captives.Captive in _last.keys():
+		if captive not in here:
+			_forget(captive)
+	for captive: Captives.Captive in here:
+		var moved: Vector2 = captive.position - _last.get(captive, captive.position)
+		_last[captive] = captive.position
+		if not is_instance_valid(_scenery):
+			continue
+		if not _models.has(captive):
+			_models[captive] = _build_model(captive.villager)
+		_models[captive].advance(_scenery.to_world(captive.position, _scenery.ground_height(captive.position)),
+				moved, delta, _scenery.get_z_stretch())
+	queue_redraw()
+
+
+func _build_model(villager: StringName) -> UnitModel3D:
+	var model := UnitModel3D.new()
+	model.name = "CaptiveModel3D"
+	_scenery.get_dynamic_root().add_child(model)
+	model.build(villager, MODEL_SIZE)
+	return model
+
+
+func _draw() -> void:
+	for captive: Captives.Captive in _captives.get_captives():
+		var foot: Vector2 = _on_screen(captive.position)
+		if not is_instance_valid(_scenery):
+			draw_circle(foot - Vector2(0.0, 12.0), 9.0, MARK)
+		match captive.state:
+			Captives.State.ROPED:
+				_draw_rope(captive, foot)
+				_draw_mark(foot)
+			Captives.State.CREW:
+				draw_set_transform(foot, 0.0, Vector2(1.0, 0.5))
+				draw_arc(Vector2.ZERO, CREW_RING_RADIUS, 0.0, TAU, 28, Color(MARK, 0.75), 2.5, true)
+				draw_set_transform(Vector2.ZERO)
+
+
+func _draw_rope(captive: Captives.Captive, foot: Vector2) -> void:
+	var captor: Vector2 = _monster_manager.get_monster_world_position(captive.captor_id)
+	if captor == Vector2.INF:
+		return
+	var from: Vector2 = foot - Vector2(0.0, HAND_RISE)
+	var to: Vector2 = _on_screen(captor) - Vector2(0.0, HAND_RISE)
+	var sway: float = 0.0 if ReduceMotion.enabled() else 2.0 * sin(_age * 7.0)
+	var line := PackedVector2Array()
+	for i: int in ROPE_POINTS + 1:
+		var t: float = float(i) / ROPE_POINTS
+		line.append(from.lerp(to, t) + Vector2(0.0, sin(PI * t) * (ROPE_SAG_PX + sway)))
+	draw_polyline(line, ROPE_EDGE, 5.5, true)
+	draw_polyline(line, ROPE, 3.0, true)
+
+
+## A bound-hands badge over the captive: two rope loops on a dark disc.
+func _draw_mark(foot: Vector2) -> void:
+	var bob: float = 0.0 if ReduceMotion.enabled() else 3.0 * sin(_age * 4.0)
+	var at: Vector2 = foot - Vector2(0.0, MARK_RISE + bob)
+	draw_circle(at, 13.0, Color(0.12, 0.08, 0.05, 0.85))
+	draw_arc(at, 13.0, 0.0, TAU, 28, MARK, 2.0, true)
+	draw_arc(at - Vector2(4.0, 0.0), 4.5, 0.0, TAU, 16, MARK, 2.5, true)
+	draw_arc(at + Vector2(4.0, 0.0), 4.5, 0.0, TAU, 16, MARK, 2.5, true)
+
+
+func _on_screen(at: Vector2) -> Vector2:
+	var terrain: bool = is_instance_valid(_scenery) and _scenery.get_terrain() != null
+	return at - Vector2(0.0, _scenery.screen_lift(at) if terrain else 0.0)
+
+
+func _on_freed(at: Vector2) -> void:
+	_note(at, tr("CAPTIVE_FREED"))
+	_hop_at(at)
+
+
+func _on_manned_tower(_tower_id: int, at: Vector2, haste: float) -> void:
+	_note(at, tr("CAPTIVE_MANS_TOWER") % roundi(haste * 100.0))
+	_hop_at(at)
+
+
+func _on_wave_completed(_wave_number: int, _enemies_remaining: int, _was_boss_breached: bool) -> void:
+	for model: UnitModel3D in _models.values():
+		model.play_hop()
+
+
+func _note(at: Vector2, text: String) -> void:
+	TowerOverchargeGlow.spawn_note(self, _on_screen(at) - Vector2(0.0, MARK_RISE), text, FREE_COLOR)
+
+
+func _hop_at(at: Vector2) -> void:
+	for captive: Captives.Captive in _models:
+		if captive.position == at:
+			_models[captive].play_hop()
+
+
+func _forget(captive: Captives.Captive) -> void:
+	_last.erase(captive)
+	if _models.has(captive):
+		if is_instance_valid(_models[captive]):
+			_models[captive].queue_free()
+		_models.erase(captive)
+
+
+func _free_models() -> void:
+	for captive: Captives.Captive in _last.keys():
+		_forget(captive)
+
+
+# The models live in the scenery, outside this subtree: free them with the view.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_free_models()

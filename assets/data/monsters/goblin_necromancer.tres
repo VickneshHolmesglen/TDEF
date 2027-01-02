@@ -21,3 +21,4 @@ raise_interval_seconds = 7.0
 raise_radius_cells = 3
 raise_count = 2
 raise_hp_fraction = 0.5
+takes_captives = true

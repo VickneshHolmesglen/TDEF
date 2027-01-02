@@ -1455,3 +1455,10 @@ WAR_TOTEM_FELL,Now its twin!
 TIP_TOTEM_TITLE,A war totem
 TIP_TOTEM_BODY,"It helps the monsters inside its ring, or hurts your towers there, until the wave ends. Towers can't hit it: stand next to it and hold E to break it, or throw a bomb. It pays gold."
 TIP_TOTEM_BODY_PAD,"It helps the monsters inside its ring, or hurts your towers there, until the wave ends. Towers can't hit it: stand next to it and hold D-pad up to break it, or throw a bomb. It pays gold."
+HUD_TOAST_CAPTIVE_TAKEN,A captive! Kill the monster on the rope to free them.
+HUD_TOAST_CAPTIVE_LOST,The captive was dragged away.
+HUD_HOLDS_CREW,Crew: +%d%% speed
+CAPTIVE_FREED,Free!
+CAPTIVE_MANS_TOWER,Tower manned! +%d%% speed
+TIP_CAPTIVE_TITLE,A captive on a rope
+TIP_CAPTIVE_BODY,"Kill the monster that drags the villager before it reaches the gate. Once free, they run to the nearest tower and man it for the rest of the mission: it fires 25% faster. Where you kill the captor decides which tower that is."

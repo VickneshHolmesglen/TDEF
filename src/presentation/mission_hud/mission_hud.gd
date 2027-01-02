@@ -330,6 +330,8 @@ func _ready() -> void:
 	GEventBus.war_totem_rose.connect(_on_war_totem_rose)
 	GEventBus.war_totems_bound.connect(_on_war_totems_bound)
 	GEventBus.war_totem_stood_up.connect(_on_war_totem_stood_up)
+	GEventBus.captive_taken.connect(_on_captive_taken)
+	GEventBus.captive_lost.connect(_on_captive_lost)
 	GEventBus.lane_fork_placed.connect(_on_lane_fork_placed)
 	GEventBus.swarm_released.connect(_on_swarm_released)
 	GEventBus.gate_reached.connect(_on_gate_reached)
@@ -472,6 +474,8 @@ func _exit_tree() -> void:
 	GEventBus.war_totem_rose.disconnect(_on_war_totem_rose)
 	GEventBus.war_totems_bound.disconnect(_on_war_totems_bound)
 	GEventBus.war_totem_stood_up.disconnect(_on_war_totem_stood_up)
+	GEventBus.captive_taken.disconnect(_on_captive_taken)
+	GEventBus.captive_lost.disconnect(_on_captive_lost)
 	GEventBus.lane_fork_placed.disconnect(_on_lane_fork_placed)
 	if GEventBus.swarm_released.is_connected(_on_swarm_released):
 		GEventBus.swarm_released.disconnect(_on_swarm_released)
@@ -2012,6 +2016,15 @@ func _on_war_totems_bound(_first: Vector2, _second: Vector2, window_seconds: flo
 
 func _on_war_totem_stood_up(_at: Vector2, _rise_seconds: float) -> void:
 	_show_toast(tr("HUD_TOAST_WAR_TOTEM_STOOD_UP"), true)
+
+
+## Captives (2027-01-03): somebody to save walks in, or is gone for good.
+func _on_captive_taken(_captor_id: int) -> void:
+	_show_toast(tr("HUD_TOAST_CAPTIVE_TAKEN"), true)
+
+
+func _on_captive_lost(_at: Vector2) -> void:
+	_show_toast(tr("HUD_TOAST_CAPTIVE_LOST"), true)
 
 
 ## Forked lanes (2026-12-25): say how to flip the switch as the mission opens.

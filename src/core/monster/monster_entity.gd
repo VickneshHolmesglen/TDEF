@@ -23,7 +23,7 @@ var entity_id: int = -1
 ## Current HP — starts at scaled_hp; decremented by damage pass.
 var current_hp: float = 0.0
 
-## Immutable after spawn. Calculated by MonsterManager at spawn time.
+## Immutable after spawn. Calculated by MonsterManager at spawn time (make_captor included).
 var scaled_hp: float = 0.0
 
 ## Immutable after spawn (cells/sec). Calculated by MonsterManager at spawn time.

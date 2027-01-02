@@ -21,3 +21,4 @@ haste_radius_cells = 2
 haste_speed_multiplier = 1.35
 haste_duration_seconds = 3.5
 haste_interval_seconds = 3.0
+takes_captives = true

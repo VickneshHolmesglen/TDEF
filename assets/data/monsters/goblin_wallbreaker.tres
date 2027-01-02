@@ -20,3 +20,4 @@ base_attack_interval = 0.0
 siege_damage = 25.0
 siege_interval_seconds = 3.0
 siege_range_cells = 1.5
+takes_captives = true

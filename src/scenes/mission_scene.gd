@@ -178,6 +178,7 @@ var _gate_visuals: Dictionary[Vector2i, GateVisual] = {}
 var _gates_have_strength: bool = false
 var _emote_bubble: HeroEmoteBubble = null
 var _companion_view: CompanionView = null
+var _captive_view: CaptiveView = null
 ## Repairing towers (2026-12-24): the damaged tower in the hero's reach, or -1.
 var _repair_target_id: int = -1
 const FROG_SPLASH_PX: float = 22.0
@@ -393,6 +394,16 @@ func _ready() -> void:
 	war_totems.monster_manager = _monster_manager
 	war_totems.tower_system = _tower_system
 	_gameplay_root.add_child(war_totems)
+	# Captives (2027-01-03): kill the monster that drags a villager and they man a tower.
+	var captives := Captives.new()
+	captives.name = "Captives"
+	captives.monster_manager = _monster_manager
+	captives.tower_system = _tower_system
+	_gameplay_root.add_child(captives)
+	_captive_view = CaptiveView.new()
+	_captive_view.name = "CaptiveView"
+	_captive_view.setup(captives, _monster_manager)
+	_dynamic_visuals_root.add_child(_captive_view)
 	# Repairing towers (2026-12-24): hold the key beside a damaged tower.
 	var hero_repair := HeroRepair.new()
 	hero_repair.name = "HeroRepair"
@@ -767,6 +778,7 @@ func _build_scenery(cols: int, rows: int, cell_size: float) -> void:
 		_monster_manager.scenery = null
 		_hero.set_scenery(null)
 		_companion_view.set_scenery(null)
+		_captive_view.set_scenery(null)
 		Hd2dScenery.apply_unit_light(_gameplay_root, Color.WHITE)
 		return
 	if _scenery == null:
@@ -799,6 +811,7 @@ func _build_scenery(cols: int, rows: int, cell_size: float) -> void:
 	_monster_manager.scenery = _scenery  # 3D creatures (ADR-0045)
 	_hero.set_scenery(_scenery)
 	_companion_view.set_scenery(_scenery)
+	_captive_view.set_scenery(_scenery)
 	if _monster_dust == null:
 		_monster_dust = MonsterDustTrails.new()
 		_monster_dust.name = "MonsterDustTrails"
@@ -828,6 +841,8 @@ func _on_mission_launched(_mission_id: String, modifiers: PackedStringArray, dif
 	_mission_select_screen.visible = false
 	_mission_select_screen.set_process_unhandled_input(false)
 	_pad_cursor.reset()
+	# Who is to be saved must be seen from afar, also in the dark.
+	_captive_view.z_index = NightOverlay.OVERLAY_Z + 1 if modifiers.has(NightLights.MODIFIER_ID) else 1
 
 	_gameplay_root.visible = true
 	_hud.visible = true

@@ -359,6 +359,7 @@ func _haste_of(state: TowerMissionState) -> float:
 	return _boon_attack_speed_mult() * _overcharge_mult(state) \
 			* (1.0 + _constellation_bonus(state, Constellation.HASTE)) \
 			* (1.0 + state.haste_buff_fraction + _rally_haste(state)) * veterancy_attack_speed_multiplier(state.rank) \
+			* (1.0 + state.crew_haste) \
 			* (1.0 - state.chill_slow if state.chill_remaining > 0.0 else 1.0)
 
 
@@ -587,6 +588,8 @@ const OVERCHARGE_MIN_COST: int = 3
 const OVERCHARGE_OK: StringName = &"ok"
 const OVERCHARGE_NOT_IN_WAVE: StringName = &"not_in_wave"
 const OVERCHARGE_COOLING: StringName = &"cooling"
+## Where the crew stands, as a share of the footprint from the centre.
+const CREW_SPOT: Vector2 = Vector2(0.42, 0.46)
 const OVERCHARGE_NO_GOLD: StringName = &"no_gold"
 const OVERCHARGE_UNKNOWN: StringName = &"unknown"
 const OVERCHARGE_NO_EFFECT: StringName = &"no_effect"
@@ -634,6 +637,41 @@ func nearest_tower(center: Vector2, radius: float) -> int:
 			best_id = id
 			best_distance = distance
 	return best_id
+
+
+## Captives (captives spec 2027-01-03): the tower nearest to `center` that a villager can
+## man, or -1. Skips `taken` ids and towers that attack speed does nothing for: Support
+## towers and those whose moths, hatchlings or wall do the work.
+## Example: nearest_crewable_tower(captive_position, [3])
+func nearest_crewable_tower(center: Vector2, taken: Array[int]) -> int:
+	var best_id: int = -1
+	var best_distance: float = INF
+	for id: int in placed_towers:
+		var state: TowerMissionState = placed_towers[id] as TowerMissionState
+		if id in taken or state.weapon == null or state.weapon.projectile_type in ["AURA", "HUNT", "BROOD", "WALL"]:
+			continue
+		var distance: float = center.distance_squared_to(_tower_center(state))
+		if distance < best_distance:
+			best_id = id
+			best_distance = distance
+	return best_id
+
+
+## A villager mans the tower: it fires `haste` (a share) faster while it stands.
+## Example: crew_tower(tower_id, 0.25)
+func crew_tower(tower_id: int, haste: float) -> void:
+	(placed_towers[tower_id] as TowerMissionState).crew_haste = haste
+
+
+## Where a villager stands to man the tower (world units): at its front right corner, or
+## the left one when there is water or road on the right.
+func get_crew_spot(tower_id: int) -> Vector2:
+	var state: TowerMissionState = placed_towers[tower_id] as TowerMissionState
+	var center: Vector2 = _tower_center(state)
+	var size: Vector2 = Vector2(state.foundation.footprint) * _grid.get_cell_size()
+	var beside: Vector2i = _grid.world_to_cell(center + Vector2(size.x * 0.5 + _grid.get_cell_size() * 0.25, 0.0))
+	var side: float = -1.0 if _grid.is_water(beside) or _grid.get_cell_type(beside) == Grid.CellType.PATH else 1.0
+	return center + size * CREW_SPOT * Vector2(side, 1.0)
 
 
 ## A placed tower's full health, 0 for an unknown id.
@@ -1749,7 +1787,8 @@ func _drop_ray(ray: PrismRay, state: TowerMissionState) -> void:
 
 
 ## What a tower holds now, as one line for its card: eggs, spirits, the ray's heat, or what
-## its spot is worth to a rift weapon (its damage at the farthest entrance). "" = nothing.
+## its spot is worth to a rift weapon (its damage at the farthest entrance), else who mans
+## it. "" = nothing.
 ## Example: holds_line(nest_id) -> "Eggs: 2 of 4"
 func holds_line(tower_id: int) -> String:
 	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
@@ -1767,6 +1806,8 @@ func holds_line(tower_id: int) -> String:
 		for spawn: Vector2i in _grid.get_spawn_cells():
 			cells = maxf(cells, _grid.cell_to_world(spawn).distance_to(_tower_center(state)) / _grid.get_cell_size())
 		return TranslationServer.translate(&"HUD_HOLDS_SPOT") % roundi(state.weapon.distance_step * minf(cells, RIFT_FAR_CELLS) * 100.0)
+	if state.crew_haste > 0.0:
+		return TranslationServer.translate(&"HUD_HOLDS_CREW") % roundi(state.crew_haste * 100.0)
 	return ""
 
 

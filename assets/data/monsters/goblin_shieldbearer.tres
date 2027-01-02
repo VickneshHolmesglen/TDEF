@@ -20,3 +20,4 @@ base_damage = 0.0
 base_attack_interval = 0.0
 guard_radius_cells = 1.5
 guard_damage_reduction = 0.5
+takes_captives = true
