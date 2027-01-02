@@ -41,6 +41,8 @@ var _levels_gained: int = 0
 var _skill_points: int = 0
 ## False for a hero without a class yet: such a level-up earns no skill point.
 var earns_skill_points: bool = true
+## Once the words are under the feet they stay there.
+var _below: bool = false
 var _title: Label = null
 var _gains: Label = null
 
@@ -114,7 +116,8 @@ func _advance(delta: float) -> void:
 	var pop: float = 1.0 if _still else _pop_scale(_time / 0.28)
 	var alpha: float = clampf((1.0 - t) * 4.0, 0.0, 1.0)
 	var top: float = -TEXT_START_PX - rise
-	if _near_top():
+	_below = _below or _near_top()
+	if _below:
 		top = TEXT_BELOW_PX - rise * 0.5
 	_place(_title, top, pop, alpha)
 	_place(_gains, top + TITLE_SIZE + 10.0, 1.0,
@@ -122,10 +125,12 @@ func _advance(delta: float) -> void:
 	queue_redraw()
 
 
-## True where words above the hero would leave the screen.
+## True where words above the hero would leave the screen or lie under a wave banner.
 func _near_top() -> bool:
 	var on_screen: Transform2D = get_global_transform_with_canvas()
-	return on_screen.origin.y < TOP_ROOM_PX * on_screen.get_scale().y
+	var feet: float = on_screen.origin.y
+	var zoom: float = on_screen.get_scale().y
+	return feet < TOP_ROOM_PX * zoom or WaveCallout.covers(get_tree(), feet - TOP_ROOM_PX * zoom, feet - 60.0 * zoom)
 
 
 ## Overshoots to about 1.25 and settles at 1.

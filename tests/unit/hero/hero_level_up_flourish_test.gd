@@ -85,3 +85,14 @@ func test_hero_model_cheer_raises_the_body_and_ends() -> void:
 		top = maxf(top, model.get_swing().apply(0.05))
 	assert_float(top).is_greater(0.2)
 	assert_bool(model.get_swing().is_active()).is_false()
+
+
+func test_a_wave_banner_covers_only_its_own_rows() -> void:
+	assert_bool(WaveCallout.covers(get_tree(), 0.0, 2000.0)).is_false()
+	var callout: WaveCallout = auto_free(WaveCallout.new())
+	add_child(callout)
+	callout.show_callout("Wave 1", "")
+	callout.size = Vector2(1280.0, 720.0)
+	var middle: float = 720.0 * WaveCallout.RIBBON_CENTER_Y
+	assert_bool(WaveCallout.covers(get_tree(), middle - 5.0, middle + 5.0)).is_true()
+	assert_bool(WaveCallout.covers(get_tree(), middle + 80.0, middle + 120.0)).is_false()

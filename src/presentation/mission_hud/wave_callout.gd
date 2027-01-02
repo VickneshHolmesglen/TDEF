@@ -14,6 +14,7 @@ extends Control
 ##
 ## Usage: `var callout := WaveCallout.new(); hud.add_child(callout)`
 
+const GROUP_NAME: StringName = &"wave_callout"
 const HOLD_SECONDS: float = 1.5
 const IN_SECONDS: float = 0.22
 const OUT_SECONDS: float = 0.35
@@ -55,6 +56,7 @@ var _flash_tween: Tween = null
 
 func _ready() -> void:
 	name = &"WaveCallout"
+	add_to_group(GROUP_NAME)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	focus_mode = Control.FOCUS_NONE
@@ -238,6 +240,16 @@ func _play_next() -> void:
 			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		_tween.set_parallel(false)
 	_tween.tween_callback(_play_next)
+
+
+## True while a banner's ribbon covers any of the screen rows `top` to `bottom`.
+## Example: WaveCallout.covers(get_tree(), 200.0, 260.0)
+static func covers(tree: SceneTree, top: float, bottom: float) -> bool:
+	var callout := tree.get_first_node_in_group(GROUP_NAME) as WaveCallout
+	if callout == null or not callout.is_visible_in_tree():
+		return false
+	var ribbon: float = callout.size.y * RIBBON_CENTER_Y - RIBBON_HEIGHT * 0.5
+	return bottom > ribbon and top < ribbon + RIBBON_HEIGHT
 
 
 func _clear() -> void:

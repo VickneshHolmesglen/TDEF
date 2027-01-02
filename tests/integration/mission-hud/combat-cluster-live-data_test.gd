@@ -580,3 +580,12 @@ func test_breach_under_reduce_motion_is_faint_and_does_not_pop() -> void:
 
 	assert_float(_hud._breach_flash_top.color.a).is_equal_approx(MissionHud.BREACH_CALM_ALPHA, 0.001)
 	assert_object(_hud._breach_counter_pulse_tween).is_null()
+
+
+func test_toasts_stand_on_the_dare_card_while_it_is_up() -> void:
+	_hud._dare_card.size = Vector2(180.0, 150.0)
+	_hud._dare_card.visible = true
+	_hud._stack_toasts()
+	assert_float(-_hud._toast_host.offset_bottom).is_greater_equal(DareCard.BOTTOM + _hud._dare_card.size.y)
+	_hud._dare_card.visible = false
+	assert_float(_hud._toast_host.offset_bottom).is_equal(-MissionHud.TOAST_BOTTOM)

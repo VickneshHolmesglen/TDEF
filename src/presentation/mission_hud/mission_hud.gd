@@ -403,7 +403,10 @@ func _ready() -> void:
 	_pad_prompts = PadPrompts.new()
 	_pad_prompts.boon_panel = _boon_panel
 	add_child(_pad_prompts)
-	add_child(DareCard.new())  # self-subscribing
+	_dare_card = DareCard.new()  # self-subscribing
+	add_child(_dare_card)
+	_dare_card.visibility_changed.connect(_stack_toasts)
+	_dare_card.resized.connect(_stack_toasts)
 	# Boons taken so far, as chips in the same spot while no offer is open.
 	add_child(ActiveBoonsStrip.new())
 	# First-mission coaching card and one-time tips; self-subscribing, once per install.
@@ -2186,7 +2189,9 @@ func _show_toast(text: String, danger: bool = false) -> void:
 
 
 const TOAST_MAX_WIDTH: float = 480.0  ## ToastHost's width in both mission scenes
+const TOAST_BOTTOM: float = 112.0  ## ToastHost's rest height over the lower edge, as in both mission scenes
 const DANGER_META: StringName = &"danger"
+var _dare_card: DareCard = null
 const SKILL_PRESS_SCALE: float = 0.86
 const MESSAGE_BG: Color = Color(ShellChromeStyle.UI_CHROME, 0.92)
 const WARNING_SIGN_ROOM: float = 28.0
@@ -2198,6 +2203,16 @@ func _toast_to_evict() -> Label:
 		if not child.has_meta(DANGER_META):
 			return child as Label
 	return _toast_host.get_child(0) as Label
+
+
+## Keeps the toast log above the dare card while that is up.
+func _stack_toasts() -> void:
+	var height: float = _toast_host.offset_bottom - _toast_host.offset_top
+	var room: float = TOAST_BOTTOM
+	if _dare_card.visible:
+		room = maxf(room, DareCard.BOTTOM + _dare_card.size.y + 6.0)
+	_toast_host.offset_bottom = -room
+	_toast_host.offset_top = -room - height
 
 
 ## Moves the toast log sideways, keeping its width.

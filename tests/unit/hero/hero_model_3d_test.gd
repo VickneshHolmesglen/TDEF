@@ -108,3 +108,15 @@ func test_every_worn_overlay_item_has_a_gear_model() -> void:
 			if not UnitModel3D.has_attachment(StringName(item_id)):
 				missing.append(item_id)
 	assert_array(missing).is_empty()
+
+
+func test_a_fallen_hero_lies_down_and_stands_up_with_new_health() -> void:
+	_hero.set_scenery(_scenery)
+	var model: UnitModel3D = _hero.get_model_3d()
+	_hero._current_hp = 0.0
+	_hero._advance_model(0.016)
+	await get_tree().create_timer(UnitModel3D.DOWNED_SECONDS + 0.2).timeout
+	assert_float(model._rig.rotation.x).is_equal_approx(deg_to_rad(UnitModel3D.TOPPLE_DEGREES), 0.01)
+	_hero._current_hp = 100.0
+	_hero._advance_model(0.016)
+	assert_float(model._rig.rotation.x).is_equal(0.0)

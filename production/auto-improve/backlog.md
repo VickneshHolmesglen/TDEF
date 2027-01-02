@@ -211,9 +211,9 @@ The entries below this list were closed on 2027-01-02: what they asked for is bu
 - [ ] Night: brambles are dim outside the light.
 - [ ] Monsters: the Twinhead Warden's nameplate crosses its chest; monsters walk over glowing vents.
 - [ ] Escort: hazards roll through the wagon.
-- [ ] Hero and companion: the companion cuts across towers; the salute is covered by the wave banner; a defeated hero still stands.
-- [ ] HUD: five loot messages cover the dare card for 2 s; level-up words and the wave banner can overlap; the boon picker covers a gate on the bottom edge.
-- [ ] Town: the Sanctuary's gold and materials jump when spent; a building that grows a tier only pops; the aurora stag has no idle; a treat's happiness counts from the next mission only.
+- [x] Hero and companion: the companion steps round towers, a salute waits for the wave banner to go, a defeated hero lies down (2027-01-02).
+- [ ] HUD: the boon picker covers a gate on the bottom edge. (Loot messages stand on the dare card and level-up words avoid the wave banner since 2027-01-02.)
+- [ ] Town: materials jump when spent (gold rolls and a growing building plays its show since 2027-01-02); the aurora stag has no idle; a treat's happiness counts from the next mission only.
 - [ ] Records: an older save is not told that its counts start at 0; the hero has no favourite skill or stance.
 - [ ] Sounds still borrowed: medals and bounties; the prism ray has no hum.
 - [ ] Balance sim: the greedy shopper swings with tiny income changes; the merchant is not in it.

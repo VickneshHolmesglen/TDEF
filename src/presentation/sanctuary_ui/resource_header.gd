@@ -199,8 +199,16 @@ func _refresh_label() -> void:
 		_materials_row.add_child(_build_chip(material_type, int(_materials[material_type])))
 
 
-func _on_sanctuary_gold_changed(_balance: int, _delta: int, _source: StringName) -> void:
+## The number rolls from the old balance to the new one, up or down.
+func _on_sanctuary_gold_changed(balance: int, delta: int, _source: StringName) -> void:
 	_refresh_label()
+	if ReduceMotion.enabled() or not is_inside_tree():
+		return
+	var count: Label = _materials_row.get_node(^"Chip_SanctuaryGold").find_child("Count", true, false)
+	var show_at: Callable = func(at: float) -> void:
+		count.text = str(GoldCounter.value_at(balance - delta, balance, at))
+	show_at.call(0.0)
+	count.create_tween().tween_method(show_at, 0.0, 1.0, GoldCounter.ROLL_SECONDS)
 
 
 ## The Sanctuary gold chip: same frame as a material chip, coin icon.

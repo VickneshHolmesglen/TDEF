@@ -232,3 +232,15 @@ func test_companion_stag_heals_hero_and_hastens_towers() -> void:
 	_run(0.1)
 	assert_array(_healed).contains_exactly([16])
 	assert_array(_rallies).contains_exactly([[3.5 * CELL, 0.2, 0.0, 5.0]])
+
+
+func test_companion_steps_round_a_tower_but_never_gets_stuck() -> void:
+	var companion: MissionCompanion = auto_free(MissionCompanion.new())
+	var tower := Rect2(100.0, 100.0, 64.0, 64.0)
+	companion.tower_at_source = func(at: Vector2) -> bool: return tower.has_point(at)
+	companion._position = Vector2(98.0, 140.0)
+	var past: Vector2 = companion._step_past_towers(Vector2(104.0, 142.0))
+	assert_bool(tower.has_point(past)).is_false()
+	assert_float(past.y).is_greater(140.0)
+	companion._position = Vector2(120.0, 120.0)
+	assert_vector(companion._step_past_towers(Vector2(124.0, 120.0))).is_equal(Vector2(124.0, 120.0))

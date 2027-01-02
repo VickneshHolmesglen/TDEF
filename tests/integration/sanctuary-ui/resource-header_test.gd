@@ -102,3 +102,10 @@ func test_real_material_earned_matches_inventory_not_double_counted() -> void:
 	assert_int(_header.get_material_quantity("goblin_hide")).is_equal(5)
 	GInventory.reset_to_defaults()
 
+
+func test_sanctuary_gold_rolls_from_the_old_balance_to_the_new() -> void:
+	_header._on_sanctuary_gold_changed(40, -60, &"test")
+	var count: Label = _header.find_child("Chip_SanctuaryGold", true, false).find_child("Count", true, false)
+	assert_str(count.text).is_equal("100")
+	await get_tree().create_timer(GoldCounter.ROLL_SECONDS + 0.3).timeout
+	assert_str(count.text).is_equal("40")

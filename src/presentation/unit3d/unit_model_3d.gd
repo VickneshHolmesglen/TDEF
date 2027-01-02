@@ -111,6 +111,8 @@ const DEATH_FADE_SHARE: float = 0.4
 const DEATH_SECONDS_REDUCED: float = 0.25
 ## Topple: sideways tilt (degrees) and how far the body sinks (metres).
 const TOPPLE_DEGREES: float = 88.0
+## Fall of a body that stays (set_downed).
+const DOWNED_SECONDS: float = 0.8
 const TOPPLE_SINK_M: float = 0.35
 ## Flip: hop height (metres) and roll (degrees, belly-up).
 const FLIP_HOP_M: float = 0.45
@@ -1028,6 +1030,28 @@ func get_swing() -> HeroSwing:
 ## True while rolled up (set_curled).
 func is_curled() -> bool:
 	return _curled
+
+
+var _downed: bool = false
+
+
+## Lays the body on its side and lets it lie, or stands it up again at once. Unlike
+## play_death() the model stays. Call it every frame if you like; only a change acts.
+func set_downed(downed: bool) -> void:
+	if downed == _downed or _rig == null:
+		return
+	_downed = downed
+	for running: Tween in [_flinch_tween, _attack_tween]:
+		if running != null and running.is_valid():
+			running.kill()
+	if _death_tween != null and _death_tween.is_valid():
+		_death_tween.kill()
+	if not downed or ReduceMotion.enabled():
+		_rig.rotation.x = deg_to_rad(TOPPLE_DEGREES) if downed else 0.0
+		return
+	_death_tween = create_tween()
+	_death_tween.tween_property(_rig, "rotation:x", deg_to_rad(TOPPLE_DEGREES), DOWNED_SECONDS) \
+			.set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
 ## True once play_death() has started.

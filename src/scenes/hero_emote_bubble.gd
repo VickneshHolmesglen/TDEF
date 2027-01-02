@@ -76,6 +76,12 @@ func _advance(delta: float) -> void:
 		queue_free()
 		return
 	global_position = (_feet.call() as Vector2) - Vector2(0.0, _tip_px)
+	# Under a wave banner nobody could read it: it waits until the banner has gone.
+	var on_screen: Transform2D = get_global_transform_with_canvas()
+	visible = not WaveCallout.covers(get_tree(), on_screen.origin.y - 50.0, on_screen.origin.y)
+	if not visible:
+		_time = 0.0
+		return
 	var words: Vector2 = _label.get_minimum_size()
 	_label.position = Vector2(-words.x * 0.5, -TAIL_PX - PADDING.y - words.y)
 	var pop: float = 1.0 if ReduceMotion.enabled() else clampf(_time / POP_SECONDS, 0.0, 1.0)

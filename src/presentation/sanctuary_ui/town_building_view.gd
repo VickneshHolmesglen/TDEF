@@ -218,6 +218,7 @@ func play_tier_up() -> void:
 	_restart_pop_tween()
 	_pop_tween.tween_property(self, "scale", Vector2.ONE * POP_SCALE, POP_SECONDS * 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_pop_tween.tween_property(self, "scale", Vector2.ONE, POP_SECONDS * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_reaction.play(building.building_id, _body_rect())
 
 
 ## The answer to a press: a squashy bounce and the building's own little show

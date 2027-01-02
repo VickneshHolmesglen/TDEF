@@ -39,6 +39,8 @@ var companion_source: Callable = func() -> CreatureInstance: return GMenagerie.g
 ## func(amount: int): heals the hero.
 var hero_heal_sink: Callable
 var hero_max_hp_source: Callable
+## (point: Vector2) -> bool, whether a tower stands there. Optional.
+var tower_at_source: Callable = Callable()
 ## TowerSystem.rally_towers.
 var tower_rally_sink: Callable
 ## Cell size in world units; <= 0 reads the GGrid autoload.
@@ -113,7 +115,7 @@ func tick(delta: float) -> void:
 		return
 	var gap: float = _position.distance_to(hero) - HEEL_CELLS * _cell()
 	if gap > 0.0:
-		_position = _position.move_toward(hero, gap * minf(1.0, FOLLOW_RATE * delta))
+		_position = _step_past_towers(_position.move_toward(hero, gap * minf(1.0, FOLLOW_RATE * delta)))
 	if not fighting or _cooldown_left > 0.0:
 		return
 	var target: MonsterEntity = _nearest_monster()
@@ -203,6 +205,24 @@ func _only_stuns() -> bool:
 func _can_hit(entity: MonsterEntity) -> bool:
 	return is_instance_valid(entity) and entity.lifecycle_state == MonsterEntity.State.ACTIVE \
 			and monster_manager.is_monster_targetable(entity.entity_id)
+
+
+## `to`, or a step along one axis only where a tower stands in the way. A companion that
+## is boxed in, or already on a tower's spot, walks straight on so it never gets stuck.
+func _step_past_towers(to: Vector2) -> Vector2:
+	if not _tower_at(to) or _tower_at(_position):
+		return to
+	var step: Vector2 = to - _position
+	var along := Vector2(signf(step.x) * step.length(), 0.0)
+	var across := Vector2(0.0, signf(step.y) * step.length())
+	for detour: Vector2 in ([along, across] if absf(step.x) > absf(step.y) else [across, along]):
+		if detour != Vector2.ZERO and not _tower_at(_position + detour):
+			return _position + detour
+	return to
+
+
+func _tower_at(point: Vector2) -> bool:
+	return tower_at_source.is_valid() and bool(tower_at_source.call(point))
 
 
 func _cell() -> float:

@@ -399,6 +399,7 @@ func _ready() -> void:
 	companion.name = "MissionCompanion"
 	companion.monster_manager = _monster_manager
 	companion.hero_position_source = _living_hero_position
+	companion.tower_at_source = func(at: Vector2) -> bool: return GGrid.get_occupant(GGrid.world_to_cell(at)) != -1
 	companion.hero_heal_sink = _hero.apply_heal
 	companion.hero_max_hp_source = _hero.get_max_hp
 	companion.tower_rally_sink = _tower_system.rally_towers

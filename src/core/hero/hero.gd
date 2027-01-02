@@ -736,6 +736,8 @@ func _advance_model(delta: float) -> void:
 		return
 	var moved: Vector2 = global_position - _model_last_position
 	_model_last_position = global_position
+	# Lies where it fell until a new mission gives the health back.
+	_model.set_downed(_current_hp <= 0.0)
 	_model.set_relaxed(can_emote() and _select_target() == -1)
 	_model.advance(_scenery.to_world(global_position, _scenery.ground_height(global_position)),
 			moved, delta, _scenery.get_z_stretch())

@@ -554,7 +554,13 @@ func test_dragging_the_ui_scale_slider_scales_content_groups_and_persists() -> v
 
 	var scalable: Array = _menu.get("_scalable_controls")
 	for control: Control in scalable:
-		assert_bool(control.scale.is_equal_approx(Vector2(1.5, 1.5))).is_true()
+		if control.name != &"SettingsContent":
+			assert_bool(control.scale.is_equal_approx(Vector2(1.5, 1.5))).is_true()
+	# The open card grows too, but never past the window's edges.
+	var content: Control = _menu.get_node("SettingsPanel/SettingsContent")
+	var card: Control = content.get_node("OverlayCard")
+	assert_float(content.scale.x).is_between(1.0, 1.5)
+	assert_bool((card.size * content.scale).y <= _menu.get_viewport_rect().size.y + 0.5).is_true()
 	assert_str(_ui_scale_value_label().text).is_equal("150%")
 
 	var config := ConfigFile.new()
