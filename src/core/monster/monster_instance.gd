@@ -453,6 +453,8 @@ func play_hit_flash() -> void:
 
 ## Height (world units) a flyer's sprite floats above its ground shadow.
 const FLY_HEIGHT_PX: float = 14.0
+## flyer_top() of the model, used while _flying; 0 without a 3D model.
+var _flyer_top: float = 0.0
 ## Node alpha while a stealthed monster is hidden from towers.
 const STEALTH_HIDDEN_ALPHA: float = 0.35
 const HEAL_GLOW_COLOR: Color = Color(0.55, 1.0, 0.55)
@@ -1388,6 +1390,16 @@ func _configure_model(monster_id: StringName, tier: int) -> void:
 	_scenery.get_dynamic_root().add_child(_model)
 	_model.build(monster_id, TARGET_LONG_EDGE_BY_TIER.get(tier, 64.0) / TARGET_LONG_EDGE_BY_TIER[0])
 	_model.set_flying(_flying)
+	_flyer_top = flyer_top(_model.bounds(), _scenery.get_z_stretch())
+
+
+## How far up the screen from its ground point a 3D flyer reaches: its back, or its
+## far wing, which a camera looking down draws higher. `box` faces +X, wings along Z.
+static func flyer_top(box: AABB, z_stretch: float) -> float:
+	var sin_pitch: float = 1.0 / maxf(z_stretch, 1.0)
+	var cos_pitch: float = sqrt(1.0 - sin_pitch * sin_pitch)
+	return maxf((FLY_HEIGHT_PX + box.end.y) * cos_pitch,
+			(FLY_HEIGHT_PX + box.get_center().y) * cos_pitch + box.size.z * 0.5 * sin_pitch)
 
 
 ## With a 3D model the sprite and its 2D contact shadow give way (the model
@@ -1405,6 +1417,7 @@ func _free_model() -> void:
 	if _model != null and is_instance_valid(_model):
 		_model.queue_free()
 	_model = null
+	_flyer_top = 0.0
 
 
 ## Nameplate above the sprite: the BOSS's name, or an affixed ELITE's or
@@ -2144,7 +2157,8 @@ func _draw_loot_sack() -> void:
 
 func _draw_status_pips() -> void:
 	var step: float = STATUS_PIP_SIZE + STATUS_PIP_GAP
-	var origin: Vector2 = status_row_origin(_statuses.size(), _sprite_half_size, _flying,
+	var half := Vector2(_sprite_half_size.x, maxf(_sprite_half_size.y, _flyer_top - FLY_HEIGHT_PX) if _flying else _sprite_half_size.y)
+	var origin: Vector2 = status_row_origin(_statuses.size(), half, _flying,
 			_heal_radius_cells > 0 or _carried_gold > 0)
 	for i: int in range(_statuses.size()):
 		_draw_status_glyph(_statuses[i], origin + Vector2(step * i, 0.0))

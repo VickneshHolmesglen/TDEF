@@ -351,9 +351,23 @@ func test_focus_ticks_when_moved_by_key_but_not_by_code() -> void:
 
 
 func test_focus_moved_from_a_slider_ticks() -> void:
-	# The slider isn't hooked; the key is seen through the tree-wide input pass.
+	# The key reaches the slider, not the button, and is seen through the tree-wide input pass.
 	_make_binder()
 	var pair: Array[Button] = _pair()
 	_binder._input(_key(KEY_TAB))
 	pair[0].grab_focus()
+	assert_array(played).is_equal([&"ui_hover"])
+
+
+func test_a_slider_ticks_only_while_it_can_be_moved() -> void:
+	_make_binder()
+	var slider: HSlider = auto_free(HSlider.new())
+	add_child(slider)
+	_binder._input(_key(KEY_TAB))
+	slider.focus_entered.emit()
+	assert_array(played).is_equal([&"ui_hover"])
+	_forget_last_cue()
+	slider.editable = false
+	slider.focus_entered.emit()
+	slider.gui_input.emit(_mouse(MOUSE_BUTTON_LEFT, true))
 	assert_array(played).is_equal([&"ui_hover"])

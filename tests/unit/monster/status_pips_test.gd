@@ -85,3 +85,12 @@ func test_set_statuses_stores_a_copy_and_ignores_repeats() -> void:
 	list.append(&"stun")  # caller's array changing later must not leak in
 	assert_array(instance.get_statuses()).contains_exactly([&"slow"])
 	instance.free()
+
+
+func test_flyer_top_clears_the_far_wing() -> void:
+	var z_stretch: float = 1.0 / sin(deg_to_rad(50.0))
+	var narrow: float = MonsterInstance.flyer_top(AABB(Vector3(-10, 0, -2), Vector3(20, 20, 4)), z_stretch)
+	var wide: float = MonsterInstance.flyer_top(AABB(Vector3(-10, 0, -40), Vector3(20, 20, 80)), z_stretch)
+
+	assert_float(narrow).is_equal_approx(34.0 * cos(deg_to_rad(50.0)), 0.01)
+	assert_float(wide).is_greater(narrow + 20.0)

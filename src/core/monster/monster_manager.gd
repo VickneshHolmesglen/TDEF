@@ -105,7 +105,7 @@ const RECOGNIZED_SLOW_EFFECTS: Array[String] = ["slow"]
 ## entirely (0 speed is a stuck-forever state, not a strong slow).
 const SPEED_MULTIPLIER_FLOOR := 0.05
 ## World units a split child is offset from its parent's death point.
-const SPLIT_SPREAD_PX := 10.0
+const SPLIT_SPREAD_PX := 18.0
 ## Name tags are checked for overlap this often; they may touch by this much.
 const TAG_CHECK_SECONDS := 0.1
 const TAG_ROOM_PX := 2.0

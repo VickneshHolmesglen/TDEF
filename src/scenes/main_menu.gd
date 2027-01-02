@@ -790,7 +790,10 @@ func _center_overlay_content(content: Control) -> void:
 	card.position = bounds.position
 	card.size = bounds.size
 
-	var screen_center: Vector2 = get_viewport_rect().size / 2.0
+	# A large UI scale must not push the card's edges out of a small window.
+	var view: Vector2 = get_viewport_rect().size
+	content.scale = Vector2.ONE * minf(content.scale.x, minf(view.x / bounds.size.x, view.y / bounds.size.y))
+	var screen_center: Vector2 = view / 2.0
 	content.position = screen_center - bounds.get_center() * content.scale
 	_play_overlay_entrance(content.get_parent() as Control, content)
 

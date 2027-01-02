@@ -1,7 +1,7 @@
 class_name UiAudioBinder
 extends Node
 
-## Auto-hooks every `BaseButton` in the tree and dispatches UI audio cues
+## Auto-hooks every `BaseButton` and `Slider` (hover tick only) in the tree and dispatches UI audio cues
 ## (hover / click / confirm / cancel / denial) through an injected dispatch callable.
 ##
 ## Spec: docs/superpowers/specs/2026-09-27-ui-audio-cues-design.md §3-§4.
@@ -97,22 +97,22 @@ func hooked_count() -> int:
 
 
 func _hook_existing(node: Node) -> void:
-	if node is BaseButton:
-		_hook(node as BaseButton)
+	_on_node_added(node)
 	for child: Node in node.get_children(true):
 		_hook_existing(child)
 
 
-func _hook(button: BaseButton) -> void:
+func _hook(button: Control) -> void:
 	if button.has_meta(_HOOKED_META):
 		return
 	button.set_meta(_HOOKED_META, true)
 	var links: Array = [
-		[&"pressed", _on_pressed.bind(button)],
 		[&"gui_input", _on_gui_input.bind(button)],
 		[&"mouse_entered", _on_mouse_entered.bind(button)],
 		[&"focus_entered", _on_focus_entered.bind(button)],
 	]
+	if button is BaseButton:
+		links.append([&"pressed", _on_pressed.bind(button)])
 	for link: Array in links:
 		button.connect(link[0], link[1])
 	_hooks[button.get_instance_id()] = links
@@ -136,7 +136,7 @@ func _on_pressed(button: BaseButton) -> void:
 		_play(cue)
 
 
-func _on_gui_input(event: InputEvent, button: BaseButton) -> void:
+func _on_gui_input(event: InputEvent, button: Control) -> void:
 	_note_navigation(event)
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
 	if motion != null:
@@ -146,21 +146,21 @@ func _on_gui_input(event: InputEvent, button: BaseButton) -> void:
 			_entered_id = 0
 			if _entered_frame == Engine.get_process_frames() and motion.relative != Vector2.ZERO:
 				_play_hover(button)
-	elif button.disabled and is_press(event):
+	elif button is BaseButton and not _is_usable(button) and is_press(event):
 		_play(CUE_DENIED)
 
 
-func _on_mouse_entered(button: BaseButton) -> void:
+func _on_mouse_entered(button: Control) -> void:
 	_entered_id = button.get_instance_id()
 	_entered_frame = Engine.get_process_frames()
 
 
-func _on_focus_entered(button: BaseButton) -> void:
+func _on_focus_entered(button: Control) -> void:
 	if _navigated_frame == Engine.get_process_frames():
 		_play_hover(button)
 
 
-## Also sees keys whose focus owner is not a hooked button (a slider, a list). Dialogs are windows
+## Also sees keys whose focus owner is not hooked (a list). Dialogs are windows
 ## of their own and don't pass by here; their buttons report through `_on_gui_input`.
 func _input(event: InputEvent) -> void:
 	_note_navigation(event)
@@ -175,8 +175,12 @@ func _note_navigation(event: InputEvent) -> void:
 			return
 
 
-func _play_hover(button: BaseButton) -> void:
-	if not button.disabled and Time.get_ticks_msec() - _last_cue_msec >= HOVER_MIN_GAP_MSEC:
+static func _is_usable(control: Control) -> bool:
+	return (control as Slider).editable if control is Slider else not (control as BaseButton).disabled
+
+
+func _play_hover(button: Control) -> void:
+	if _is_usable(button) and Time.get_ticks_msec() - _last_cue_msec >= HOVER_MIN_GAP_MSEC:
 		_play(CUE_HOVER)
 
 
@@ -187,8 +191,8 @@ func _play(cue: StringName) -> void:
 
 
 func _on_node_added(node: Node) -> void:
-	if node is BaseButton:
-		_hook(node as BaseButton)
+	if node is BaseButton or node is Slider:
+		_hook(node as Control)
 
 
 func _exit_tree() -> void:
@@ -207,7 +211,7 @@ func _cleanup() -> void:
 		var obj: Object = instance_from_id(id)
 		if obj == null or not is_instance_valid(obj):
 			continue
-		var button: BaseButton = obj as BaseButton
+		var button: Control = obj as Control
 		if button == null:
 			continue
 		for link: Array in _hooks[id]:
