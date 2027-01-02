@@ -413,11 +413,11 @@ The entries below this list were closed on 2027-01-02: what they asked for is bu
   - [x] 3. Totems of the land: Ember (burns down the nearest tower), Frost (towers 30% slower) and Mire (the fallen leave two slimelets), three maps each. Done 2027-01-03.
   - [x] 4. Totems broken in the Records, an achievement (Totem Breaker) and a bounty (Down with the Idols). Done 2027-01-03.
 
-- [ ] Captives: a monster drags a villager along the lane; kill it and they man the nearest tower for the rest of the mission. Spec and sources: design/quick-specs/captives-2027-01-03.md. Why: where a monster died never mattered, and the townsfolk never took part in the fight. Slices:
+- [x] Captives: a monster drags a villager along the lane; kill it and they man the nearest tower for the rest of the mission. Spec and sources: design/quick-specs/captives-2027-01-03.md. Why: where a monster died never mattered, and the townsfolk never took part in the fight. Slices:
   - [x] 1. The mechanic: captor +60% health, 15% slower; the freed villager gives the tower +25% attack speed; rope, marker, tip and tower card line. Done 2027-01-03.
   - [x] 2. Trades: the smith mends the tower and gives +15% damage, the elder +1 range, farmers and goodwives keep the speed. Done 2027-01-03.
   - [x] 3. Send a villager to another tower from the tower card between waves. Done 2027-01-03.
-  - [ ] 4. Freed captives in the Records, an achievement, a bounty, and thanks in the town.
+  - [x] 4. Freed captives in the Records, an achievement (Nobody Left Behind), a bounty (Cut the Ropes), and thanks in the town. Done 2027-01-03.
 
 ## Decisions
 
