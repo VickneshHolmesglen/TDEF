@@ -2427,8 +2427,11 @@ func damage_tower(tower_id: int, amount: float) -> bool:
 ## Gives a damaged tower back `share` of its max HP, up to full, and emits
 ## tower_repaired. Returns the HP restored (0 for unknown or whole towers).
 ## Example: `repair_tower(tower_id, 0.06)`
-func repair_tower(tower_id: int, share: float) -> float:
+func repair_tower(tower_id: int, share: float, jam_cut: float = 0.0) -> float:
 	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	if state != null and state.sabotaged_remaining > 0.0 and jam_cut > 0.0:
+		state.sabotaged_remaining = maxf(0.0, state.sabotaged_remaining - jam_cut)
+		GEventBus.tower_jam_shortened.emit(tower_id, state.sabotaged_remaining)
 	if state == null or share <= 0.0 or state.current_hp >= state.max_hp:
 		return 0.0
 	var before: float = state.current_hp
@@ -2437,14 +2440,14 @@ func repair_tower(tower_id: int, share: float) -> float:
 	return state.current_hp - before
 
 
-## True when `tower_id` is standing, damaged and within `range_cells` of `source`.
+## True when `tower_id` is standing, damaged or jammed, and within `range_cells` of `source`.
 func is_repairable_from(tower_id: int, source: Vector2, range_cells: float) -> bool:
 	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
-	return state != null and state.current_hp < state.max_hp \
+	return state != null and (state.current_hp < state.max_hp or state.sabotaged_remaining > 0.0) \
 			and WorldRange.within(source, _tower_center(state), range_cells)
 
 
-## The damaged tower nearest to `source` within `range_cells`, or -1.
+## The damaged or jammed tower nearest to `source` within `range_cells`, or -1.
 ## Example: `nearest_damaged_tower(hero.global_position, 1.0)`
 func nearest_damaged_tower(source: Vector2, range_cells: float) -> int:
 	var best_id: int = -1

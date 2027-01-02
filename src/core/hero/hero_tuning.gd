@@ -71,6 +71,8 @@ const DEFAULT_PATH: String = "res://assets/data/hero/hero_tuning.tres"
 @export var repair_blow_s: float = 0.6
 @export_range(0.0, 1.0) var repair_share_per_blow: float = 0.06
 @export var repair_range_cells: float = 1.0
+## Seconds each blow takes off a jam (saboteur or Wrath).
+@export var repair_jam_cut_s: float = 0.8
 @export var repair_interrupt_s: float = 1.0
 ## Taunt (2026-12-24): its reach in cells, how long monsters stay on the hero
 ## and the wait for the next one, counted from the start of the last. Ordinary

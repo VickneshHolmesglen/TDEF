@@ -90,6 +90,12 @@ func is_jammed_phase() -> bool:
 	return _time >= FLIGHT_SECONDS
 
 
+## Brings the end forward: the tower works again in `seconds_left` s.
+## Example: fx.shorten_to(1.2)
+func shorten_to(seconds_left: float) -> void:
+	_duration = minf(_duration, _time + maxf(seconds_left, 0.01))
+
+
 ## Ends the effect at once (the tower was sold or destroyed).
 func stop() -> void:
 	_release_tower()

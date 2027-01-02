@@ -176,6 +176,7 @@ func _affect(entity: MonsterEntity) -> void:
 		ev.amount = roundi(_ability.damage * _strength
 				* (1.0 + _ability.damage_growth_per_wave * float(maxi(_wave_number - 1, 0))))
 		ev.source_type = DAMAGE_SOURCE_TYPE
+		ev.number_type = &"arcane"  # the same violet as its strike
 		GEventBus.monster_damage_taken.emit(ev)
 
 

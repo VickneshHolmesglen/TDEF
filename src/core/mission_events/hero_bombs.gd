@@ -140,6 +140,7 @@ func _explode(at: Vector2) -> void:
 			ev.entity_id = entity.entity_id
 			ev.amount = amount
 			ev.source_type = DAMAGE_SOURCE_TYPE
+			ev.number_type = &"fire"
 			GEventBus.monster_damage_taken.emit(ev)
 	GEventBus.hero_bomb_exploded.emit(at, radius, hits)
 

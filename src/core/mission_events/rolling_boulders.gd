@@ -224,7 +224,25 @@ func _strike_hero(at: Vector2) -> void:
 
 
 func _default_lane() -> Array[Vector2i]:
-	return GPathfindingSystem.random_lane(_rng)
+	return lane_in_use(monster_manager.active_monsters if monster_manager != null else [],
+			GPathfindingSystem.random_lane(_rng))
+
+
+## The lane of the walker nearest its gate, `fallback` with none: where two lanes
+## lead to the gate, the boulder takes one that has monsters on it.
+## Example: RollingBoulders.lane_in_use(manager.active_monsters, some_lane)
+static func lane_in_use(monsters: Array[MonsterEntity], fallback: Array[Vector2i]) -> Array[Vector2i]:
+	var lane: Array[Vector2i] = fallback
+	var fewest: int = 0
+	for entity: MonsterEntity in monsters:
+		if not is_instance_valid(entity) or entity.lifecycle_state != MonsterEntity.State.ACTIVE \
+				or entity.resource.is_flying() or entity.current_path.size() <= LANE_END_MARGIN * 2:
+			continue
+		var left: int = entity.current_path.size() - entity.path_step_index
+		if fewest == 0 or left < fewest:
+			fewest = left
+			lane = entity.current_path
+	return lane
 
 
 func _on_mission_launched(mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:

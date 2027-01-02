@@ -38,6 +38,9 @@ var _still: bool = false
 var _painted: bool = false
 var _level: int = 0
 var _levels_gained: int = 0
+var _skill_points: int = 0
+## False for a hero without a class yet: such a level-up earns no skill point.
+var earns_skill_points: bool = true
 var _title: Label = null
 var _gains: Label = null
 
@@ -62,6 +65,11 @@ func add_level(level: int) -> void:
 	_title.text = tr("HERO_LEVEL_UP") % level
 	var attack: int = roundi(Hero.LEVEL_ATTACK_GROWTH) * _levels_gained
 	_gains.text = tr("HERO_LEVEL_UP_GAINS") % [roundi(Hero.LEVEL_MAX_HP_GROWTH) * _levels_gained, attack, attack]
+	if earns_skill_points and level % Hero.SKILL_POINT_LEVEL_INTERVAL == 0:
+		_skill_points += 1
+	if _skill_points > 0:
+		_gains.text += "\n" + (tr("HERO_LEVEL_UP_SKILL_POINT") if _skill_points == 1
+				else tr("HERO_LEVEL_UP_SKILL_POINTS") % _skill_points)
 
 
 ## True while further levels still belong to this effect.
@@ -82,6 +90,7 @@ func get_gains_text() -> String:
 func _make_label(font_size: int, color: Color, outline: int) -> Label:
 	var label := Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", OUTLINE)

@@ -398,7 +398,8 @@ func _pass1_damage() -> void:
 		# still resolves to a live entity with a real global_position, so the
 		# HUD-facing position is sourced from here instead.
 		if not ward_swallowed:  # the ward pop and "Warded!" stand in for the number
-			_show_damage_number(entity, dealt, dmg.is_crit, dmg.element, dmg.hero_bonus_tier)
+			_show_damage_number(entity, dealt, dmg.is_crit,
+					dmg.element if dmg.number_type == &"" else dmg.number_type, dmg.hero_bonus_tier)
 		# Art & Animation Pipeline Upgrade, vertical slice (design/art/
 		# animation-pipeline.md §2 "Monsters: procedural first") -- monster_
 		# instance.gd previously had zero Tween usage at all despite being

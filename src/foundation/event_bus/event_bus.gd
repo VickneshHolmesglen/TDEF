@@ -257,6 +257,9 @@ signal hero_stance_changed(longshot: bool, reach: float, switched: bool)
 ## Emitted by: HeroTaunt, synchronously.
 ## Key subscribers: MissionScene (roar, ring), Mission HUD (taunt line), Audio.
 signal hero_taunted(world_position: Vector2, radius: float, seconds: float, cooldown: float)
+## The Taunt was ready but no monster is in reach; it stays ready.
+## Emitted by: HeroTaunt, synchronously. Key subscribers: Mission HUD (taunt line), Audio.
+signal hero_taunt_out_of_reach()
 
 ## The hero plays `emote` (Hero.EMOTES); a pastime with no effect on the fight.
 ## Emitted by: Hero System, synchronously.
@@ -761,6 +764,9 @@ signal tower_damaged(tower_id: int, damage_dealt: float, current_hp: float, max_
 ## A source_position of Vector2.INF means nothing was thrown (a boss's Wrath
 ## shook the tower): the jam shows at once.
 signal tower_sabotaged(tower_id: int, duration: float, source_position: Vector2)
+## A repair blow on a jammed tower cut its jam to `seconds_left` (0 = it works again).
+## Emitted by: TowerSystem.repair_tower, synchronously. Key subscribers: MissionScene, Audio.
+signal tower_jam_shortened(tower_id: int, seconds_left: float)
 ## Siege breakers (2026-12-18): a monster at source_position slams tower_id
 ## for damage HP. Emitted by TowerSystem.siege_tower just before the
 ## damage lands (tower_damaged / tower_destroyed follow); MissionScene plays

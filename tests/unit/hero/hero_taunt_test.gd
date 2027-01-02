@@ -119,6 +119,16 @@ func test_hero_taunt_refused_and_kept_with_nothing_in_reach() -> void:
 	assert_float(_taunt.get_cooldown_remaining()).is_equal(0.0)
 
 
+func test_taunt_line_says_when_no_monster_is_near() -> void:
+	var line: TauntLine = auto_free(TauntLine.new())
+	add_child(line)
+	_taunt.try_taunt()
+	assert_str(line.text).is_equal(tr(&"HUD_TAUNT_NO_ONE"))
+	line._process(TauntLine.REFUSED_SECONDS + 0.1)
+	assert_str(line.text).is_equal(tr(&"HUD_TAUNT"))
+	remove_child(line)
+
+
 func test_hero_taunt_leaves_a_burrowed_monster_alone() -> void:
 	_spawn("goblin_runner", 2.0).burrowed = true
 	assert_bool(_taunt.try_taunt()).is_false()

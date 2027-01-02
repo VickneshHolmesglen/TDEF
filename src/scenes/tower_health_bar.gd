@@ -45,7 +45,7 @@ func set_health(current: float, maximum: float) -> void:
 	_share = clampf(current / maxf(maximum, 0.001), 0.0, 1.0)
 	_fade_left = FADE_SECONDS if _share >= 1.0 else -1.0
 	modulate.a = 1.0
-	if _share >= 1.0:
+	if _share >= 1.0 and is_hint_shown():
 		show_hint(false)
 	queue_redraw()
 
@@ -57,6 +57,9 @@ func show_hint(shown: bool) -> void:
 			return
 		_hint = _build_hint()
 	_hint.visible = shown
+	if _share >= 1.0:  # a whole but jammed tower: the bar only carries the hint
+		_fade_left = -1.0 if shown else FADE_SECONDS
+		modulate.a = 1.0
 
 
 ## Share of max HP shown (0-1).

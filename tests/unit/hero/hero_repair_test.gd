@@ -205,3 +205,14 @@ func test_hero_repair_hammers_a_damaged_caravan_before_a_tower() -> void:
 	assert_bool(_repair.is_at_caravan()).is_false()
 	assert_int(_repair.get_target()).is_equal(1)
 	caravan.free()
+
+
+func test_hero_repair_blows_cut_a_jam_even_on_a_whole_tower() -> void:
+	var tower := _tower(1, Vector2(64.0, 0.0), 200.0)
+	tower.sabotaged_remaining = 2.0
+	_work(1)
+	assert_float(tower.sabotaged_remaining).is_equal_approx(2.0 - _tuning.repair_jam_cut_s, 0.001)
+	assert_int(_spy.count("tower_repaired")).is_equal(0)
+	_work(5)
+	assert_float(tower.sabotaged_remaining).is_equal(0.0)
+	assert_bool(_repair.is_working()).is_false()

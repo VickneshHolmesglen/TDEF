@@ -65,7 +65,7 @@ func test_level_up_effect_totals_the_gains_of_a_multi_level_grant() -> void:
 	assert_bool(fx.is_fresh()).is_true()
 	fx.add_level(5)
 	assert_int(fx.get_level()).is_equal(5)
-	assert_str(fx.get_gains_text()).contains("20").contains("4")
+	assert_str(fx.get_gains_text()).contains("20").contains("4").contains(tr("HERO_LEVEL_UP_SKILL_POINT"))
 	assert_vector(fx.global_position).is_equal(Vector2(50.0, 60.0))
 	fx._advance(HeroLevelUpEffect.FRESH_SECONDS)
 	assert_bool(fx.is_fresh()).is_false()

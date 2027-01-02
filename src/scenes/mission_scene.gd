@@ -137,6 +137,8 @@ var _sprint_dust: HeroSprintDust = null
 var _hero_bombs: HeroBombs = null
 var _hero_taunt: HeroTaunt = null
 var _rolling_boulders: RollingBoulders = null
+## The canvas the placement ghost was last placed for.
+var _ghost_canvas: Transform2D = Transform2D.IDENTITY
 var _boulder_visual: RollingBoulderVisual = null
 var _lava_vents: LavaVents = null
 ## One per vent, in LavaVents' order.
@@ -481,6 +483,7 @@ func _ready() -> void:
 	GEventBus.elemental_reaction.connect(_on_elemental_reaction)
 	GEventBus.tower_damaged.connect(_on_tower_damaged)
 	GEventBus.tower_repaired.connect(_on_tower_repaired)
+	GEventBus.tower_jam_shortened.connect(_on_tower_jam_shortened)
 	GEventBus.hero_repair_target_changed.connect(_on_hero_repair_target_changed)
 	GEventBus.tower_wave_summary.connect(_on_tower_wave_summary)
 	GEventBus.tower_sabotaged.connect(_on_tower_sabotaged)
@@ -589,6 +592,7 @@ func _exit_tree() -> void:
 	GEventBus.elemental_reaction.disconnect(_on_elemental_reaction)
 	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
 	GEventBus.tower_repaired.disconnect(_on_tower_repaired)
+	GEventBus.tower_jam_shortened.disconnect(_on_tower_jam_shortened)
 	GEventBus.hero_repair_target_changed.disconnect(_on_hero_repair_target_changed)
 	GEventBus.tower_wave_summary.disconnect(_on_tower_wave_summary)
 	GEventBus.tower_sabotaged.disconnect(_on_tower_sabotaged)
@@ -1329,6 +1333,8 @@ func _on_tower_repaired(tower_id: int, _amount: float, current_hp: float, max_hp
 	var bar: TowerHealthBar = _tower_health_bar(tower_id)
 	if bar != null:
 		bar.set_health(current_hp, max_hp)
+		if tower_id == _repair_target_id and _tower_system.is_tower_sabotaged(tower_id):
+			bar.show_hint(true)
 	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
 	if tower_vis == null:
 		return
@@ -1344,12 +1350,30 @@ func _on_tower_repaired(tower_id: int, _amount: float, current_hp: float, max_hp
 
 
 ## Moves the repair key hint to the tower the hero can work on now.
+## Hammering a jammed tower shakes the jinx loose: its smoke ends sooner.
+func _on_tower_jam_shortened(tower_id: int, seconds_left: float) -> void:
+	var tower_vis: TowerInstance = _tower_visuals.get(tower_id) as TowerInstance
+	if tower_vis == null:
+		return
+	for child: Node in tower_vis.get_children():
+		if child is SabotageEffect:
+			(child as SabotageEffect).shorten_to(seconds_left)
+	var fx := TowerRepairSparks.new()
+	fx.name = "TowerRepairSparks"
+	_dynamic_visuals_root.add_child(fx)
+	fx.position = tower_vis.position
+	fx.setup(_hero_feet_on_screen() - fx.global_position, false)
+
+
 func _on_hero_repair_target_changed(tower_id: int) -> void:
 	var previous: TowerHealthBar = _tower_health_bar(_repair_target_id)
 	if previous != null:
 		previous.show_hint(false)
 	_repair_target_id = tower_id
 	var bar: TowerHealthBar = _tower_health_bar(tower_id)
+	if bar == null and _tower_system.is_tower_sabotaged(tower_id) and _tower_visuals.get(tower_id) != null:
+		bar = TowerHealthBar.new()
+		(_tower_visuals[tower_id] as TowerInstance).add_child(bar)
 	if bar != null:
 		bar.show_hint(true)
 
@@ -1554,6 +1578,7 @@ func _on_hero_leveled_up(new_level: int) -> void:
 		return
 	_level_up_effect = HeroLevelUpEffect.new()
 	_level_up_effect.name = "HeroLevelUpEffect"
+	_level_up_effect.earns_skill_points = _hero.get_primary_class() != &""
 	_dynamic_visuals_root.add_child(_level_up_effect)
 	_level_up_effect.setup(new_level, _hero_feet_on_screen)
 	var impact: ImpactFeedback = ImpactFeedback.find(get_tree())
@@ -2066,12 +2091,23 @@ func _on_tower_blueprint_selected(blueprint_id: StringName) -> void:
 func _process(_delta: float) -> void:
 	_refresh_pad_target()
 	_refresh_pad_prompts()
+	_follow_camera_with_ghost()
 	_update_tower_reach(_hovered_tower_id())
 	if not is_instance_valid(_hero):
 		return
 	_hero.set_visual_lift(_terrain_lift(_hero.global_position))
 	if _scenery != null and _scenery.visible:
 		_scenery.set_grass_benders(_scenery_pusher_positions())
+
+
+## The placement ghost stays under the pointer while the camera moves.
+func _follow_camera_with_ghost() -> void:
+	var canvas: Transform2D = get_canvas_transform()
+	if canvas == _ghost_canvas:
+		return
+	_ghost_canvas = canvas
+	if _selected_blueprint_id != &"" or _selected_trap_kind != &"":
+		_update_placement_preview()
 
 
 ## Screen lift of the terrain at flat-map point `p` (ADR-0044); 0 when no

@@ -49,6 +49,7 @@ func try_taunt() -> bool:
 		return false
 	var radius: float = _cells(_tuning.taunt_radius_cells)
 	if monster_manager.taunt_around(hero.global_position, radius, _tuning.taunt_duration_s) == 0:
+		GEventBus.hero_taunt_out_of_reach.emit()
 		return false
 	_cooldown_remaining = _tuning.taunt_cooldown_s
 	_active_remaining = _tuning.taunt_duration_s

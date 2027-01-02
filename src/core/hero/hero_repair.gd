@@ -112,7 +112,7 @@ func tick(delta: float, held: bool) -> void:
 		if _at_caravan:
 			caravan.repair_blow()
 		elif _target_id != -1:
-			tower_system.repair_tower(_target_id, _tuning.repair_share_per_blow)
+			tower_system.repair_tower(_target_id, _tuning.repair_share_per_blow, _tuning.repair_jam_cut_s)
 		else:
 			rubble.strike(_rubble_cell)
 

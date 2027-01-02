@@ -213,3 +213,17 @@ func test_boulder_hazard_maps_are_named_on_mission_select() -> void:
 		assert_str(String(entry.hazard)).is_equal(String(RollingBoulders.HAZARD_ID))
 		var key: String = MissionEntry.hazard_key(entry.hazard)
 		assert_str(tr(key)).is_not_equal(key)
+
+
+func test_boulder_takes_the_lane_the_monsters_are_on() -> void:
+	var idle: Array[Vector2i] = _straight_lane()
+	var used: Array[Vector2i] = []
+	for x: int in 12:
+		used.append(Vector2i(x, 2))
+	assert_array(RollingBoulders.lane_in_use([], idle)).is_equal(idle)
+	var walker: MonsterEntity = auto_free(MonsterEntity.new())
+	walker.resource = MonsterResource.new()
+	walker.lifecycle_state = MonsterEntity.State.ACTIVE
+	walker.current_path = used
+	var walkers: Array[MonsterEntity] = [walker]
+	assert_array(RollingBoulders.lane_in_use(walkers, idle)).is_equal(used)

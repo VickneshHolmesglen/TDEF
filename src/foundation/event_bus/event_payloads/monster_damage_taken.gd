@@ -39,3 +39,6 @@ enum Source { TOWER, HERO, TRAP }
 
 ## Element of the resolved hit. Empty for untyped physical and trap damage.
 var element: StringName = &""
+## Colour of the damage number when it is not the element's: a look only, no
+## water reaction or resistance comes from it.
+var number_type: StringName = &""

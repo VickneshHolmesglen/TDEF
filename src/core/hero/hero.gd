@@ -1341,6 +1341,11 @@ func set_repairing(active: bool) -> void:
 		refresh_model_gear()
 
 
+## The class the hero settled on, or &"" before the first weapon choice.
+func get_primary_class() -> StringName:
+	return _primary_class
+
+
 func is_repairing() -> bool:
 	return _repairing
 

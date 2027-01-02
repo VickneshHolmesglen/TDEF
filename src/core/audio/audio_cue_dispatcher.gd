@@ -633,6 +633,7 @@ func _connect_all_events() -> void:
 			_dispatch_event_at(own if _lookup.has(own) else &"hero_skill_landed", at))
 	_wire(GEventBus.hero_skill_out_of_reach, func(_a: int) -> void: _dispatch_denied_event())
 	_wire(GEventBus.hero_ultimate_out_of_reach, _dispatch_denied_event)
+	_wire(GEventBus.hero_taunt_out_of_reach, _dispatch_denied_event)
 	_wire(GEventBus.lane_switch_denied, func(_a: float) -> void: _dispatch_denied_event())
 	_wire(GEventBus.gate_heartbeat, func() -> void: dispatch_cue(&"gate_heartbeat"))
 	_wire(GEventBus.wave_dare_changed, func(_a: StringName, state: int) -> void:
@@ -686,6 +687,8 @@ func _connect_all_events() -> void:
 	_wire(GEventBus.tower_repaired, func(tower_id: int, _b: float, current_hp: float, max_hp: float) -> void:
 			_dispatch_spatial(&"tower_repair_done" if current_hp >= max_hp else &"tower_repair_blow",
 					_tower_cells.get(tower_id, _hero_cell)))
+	_wire(GEventBus.tower_jam_shortened, func(tower_id: int, _b: float) -> void:
+			_dispatch_spatial(&"tower_repair_blow", _tower_cells.get(tower_id, _hero_cell)))
 	_wire(GEventBus.tower_ranked_up, func(tower_id: int, _b: int) -> void:
 			_dispatch_spatial(&"tower_ranked_up", _tower_cells.get(tower_id, _hero_cell)))
 	_wire(GEventBus.tower_overcharged, func(tower_id: int, _b: float) -> void:
