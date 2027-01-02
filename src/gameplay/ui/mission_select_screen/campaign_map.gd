@@ -30,6 +30,10 @@ const ROAD_PX: float = 6.0
 const BEND: float = 0.13
 const PENNANT_BOB_PX: float = 3.0
 
+## Maps the road had reached when it was last shown; kept while the game runs, so the
+## road grows on the first look and after a new map opens.
+static var _seen_open_count: int = -1
+
 var _stops: Array[CampaignStop] = []
 var _positions: PackedVector2Array = []
 ## Stops the road reaches, counted from the Sanctuary.
@@ -89,11 +93,13 @@ func add_stop(stop: CampaignStop, at: Vector2, open: bool, cleared: bool) -> voi
 
 
 ## The road runs on to the newest open map and the mist draws back from it; at
-## once with Reduce Motion.
+## once with Reduce Motion, or when the player has seen it get that far before.
 func arrive() -> void:
 	if _arrive_tween != null:
 		_arrive_tween.kill()
-	if ReduceMotion.enabled() or not is_inside_tree():
+	var news: bool = _open_count != _seen_open_count
+	_seen_open_count = _open_count
+	if not news or ReduceMotion.enabled() or not is_inside_tree():
 		_set_arrival(1.0)
 		return
 	_set_arrival(0.0)

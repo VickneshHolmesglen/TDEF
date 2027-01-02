@@ -19,6 +19,8 @@ const BUS: StringName = &"Ambient"
 const TURN_S: float = TownDaylight.TRAVEL_S
 ## Opening the town, or a room over it.
 const MUFFLE_S: float = 0.8
+## The town's loop after the town is left.
+const LEAVE_S: float = 1.2
 ## What is left of the town's sound inside a room.
 const INDOORS: float = 0.3
 ## The work recordings are mastered hotter than the loops they lie over.
@@ -111,6 +113,28 @@ static func wait_for(tier: int) -> float:
 ## The loop of the time the town is at (for tests and live checks).
 func get_loop() -> AudioStreamPlayer:
 	return _loop
+
+
+## Leaving for a mission frees the town at once: its loop fades out on the window instead
+## of being cut off.
+func _exit_tree() -> void:
+	if _loop == null or not _loop.playing or _loop.volume_linear <= 0.01:
+		return
+	var tree: SceneTree = get_tree()
+	var tail := AudioStreamPlayer.new()
+	tail.name = "TownLoopTail"
+	tail.bus = BUS
+	tail.stream = _loop.stream
+	tail.volume_linear = _loop.volume_linear
+	_play_out.call_deferred(tree, tail, _loop.get_playback_position())
+
+
+static func _play_out(tree: SceneTree, tail: AudioStreamPlayer, from: float) -> void:
+	tree.root.add_child(tail)
+	tail.play(from)
+	var fade: Tween = tail.create_tween().set_ignore_time_scale(true)
+	fade.tween_property(tail, "volume_linear", 0.0, LEAVE_S)
+	fade.tween_callback(tail.queue_free)
 
 
 func _process(delta: float) -> void:

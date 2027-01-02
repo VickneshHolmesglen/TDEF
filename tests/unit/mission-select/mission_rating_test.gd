@@ -122,3 +122,14 @@ func test_losing_a_star_is_announced_once_and_never_in_endless() -> void:
 	select._on_gate_reached(Vector2i.ZERO, 0, false)
 	assert_array(heard).is_equal([2])
 	GEventBus.stars_at_stake_changed.disconnect(listen)
+
+
+func test_won_modes_are_kept_in_the_save_and_unknown_ones_dropped() -> void:
+	var select: MissionSelect = auto_free(MissionSelect.new())
+	select.record_completion("the_gap", 1, 60.0, 3)
+	select.get_completion_record("the_gap", 1).won_modes.append(&"night")
+	var data: Dictionary = select.get_save_data()
+	data["completion_ledger"]["the_gap"]["1"]["won_modes"].append("made_up")
+	var loaded: MissionSelect = auto_free(MissionSelect.new())
+	loaded.restore_save_data(data)
+	assert_array(loaded.get_completion_record("the_gap", 1).won_modes).is_equal([&"night"])

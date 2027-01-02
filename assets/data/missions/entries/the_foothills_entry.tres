@@ -214,4 +214,4 @@ wave_config_path = "res://assets/data/waves/the_foothills_waves.tres"
 base_wave_count = 8
 recommended_difficulty_tier = 1
 hazard = &"boulders"
-icon_path = "res://assets/art/ui/mission_card_the_foothills.png"
+icon_path = "res://assets/art/campaign_map/medallion_the_foothills.png"

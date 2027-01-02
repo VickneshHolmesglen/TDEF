@@ -43,7 +43,7 @@ func test_campaign_locked_map_card_is_disabled_and_names_its_prerequisite() -> v
 
 	var foothills: Button = _screen.call("get_mission_button", "the_foothills")
 	assert_bool(foothills.disabled).is_true()
-	assert_str(foothills.text).contains(tr("MISSION_SELECT_LOCKED_SHORT"))
+	assert_str(foothills.text).contains(tr("MISSION_SELECT_LOCKED_WIN") % "The Gap")
 	assert_str(foothills.tooltip_text).is_equal(tr("MISSION_SELECT_LOCKED") % "The Gap")
 	assert_bool((_screen.call("get_mission_button", "the_gap") as Button).disabled).is_false()
 
@@ -392,3 +392,26 @@ func test_run_modifiers_say_what_they_do() -> void:
 	assert_str((_screen.find_child("IntelWaves", true, false) as Label).text).is_equal(tr("MISSION_SELECT_INTEL_WAVES") % 9)
 	assert_str((_screen.find_child("Modifier_difficulty_growth_boost", true, false) as Button).text) \
 			.contains(tr("RUN_MODIFIER_GROWTH_EFFECT") % 3)
+
+
+func test_the_next_closed_map_says_what_opens_it_and_later_ones_only_that_they_are_locked() -> void:
+	_rebuild_with_locks([])
+	var texts: Array[String] = []
+	for entry: MissionEntry in MapLore.maps():
+		texts.append((_screen.call("get_mission_button", entry.mission_id) as Button).text)
+	assert_str(texts[1]).contains(tr("MISSION_SELECT_LOCKED_WIN") % "The Gap")
+	assert_str(texts[3]).contains(tr("MISSION_SELECT_LOCKED_SHORT"))
+
+
+func test_map_finds_name_the_stories_still_missing() -> void:
+	var entry: MissionEntry = GGameDataRegistry.get_mission_entry(MISSION_THE_GAP)
+	var lines: String = "\n".join(_screen.call("map_finds", entry))
+	assert_str(lines).contains(MapLore.how(entry, MapLore.Page.PLACE))
+
+
+func test_every_map_has_a_medallion_of_its_own() -> void:
+	var seen: Dictionary = {}
+	for entry: MissionEntry in MapLore.maps():
+		assert_object(entry.icon).is_not_null()
+		seen[entry.icon] = true
+	assert_int(seen.size()).is_equal(MapLore.maps().size())

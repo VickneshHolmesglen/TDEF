@@ -221,4 +221,4 @@ rubble_piles = 3
 lane_fork = true
 spawn_count = 1
 path_winding = 1.0
-icon_path = "res://assets/art/ui/mission_card_the_coilmarsh.png"
+icon_path = "res://assets/art/campaign_map/medallion_the_coilmarsh.png"

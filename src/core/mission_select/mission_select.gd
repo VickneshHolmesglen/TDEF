@@ -254,6 +254,10 @@ func _record_runtime_completion() -> void:
 	var first_clear: bool = not get_completion_record(_runtime_mission_id, _runtime_difficulty_tier).completed
 	_last_stars = _rating.stars_for(_runtime_leaks, _runtime_boss_leaked)
 	record_completion(_runtime_mission_id, _runtime_difficulty_tier, elapsed, _last_stars)
+	var record: MissionCompletionRecord = get_completion_record(_runtime_mission_id, _runtime_difficulty_tier)
+	for mode: StringName in MissionCompletionRecord.MODES:
+		if _runtime_modifiers.has(mode) and not record.won_modes.has(mode):
+			record.won_modes.append(mode)
 	_award_ascension_shards(_runtime_difficulty_tier, first_clear)
 	GEventBus.mission_completion_recorded.emit(_runtime_mission_id, _runtime_difficulty_tier)
 
@@ -832,6 +836,7 @@ func get_save_data() -> Dictionary:
 				"completed": record.completed,
 				"best_time_seconds": record.best_time_seconds,
 				"best_stars": record.best_stars,
+				"won_modes": record.won_modes.duplicate(),
 			}
 		ledger_data[mission_id] = tier_data
 	var endless_data: Dictionary = {}
@@ -868,6 +873,12 @@ func _parse_completion_record(record_raw: Variant) -> MissionCompletionRecord:
 	# Optional (added 2026-12-26): older saves have no ratings.
 	var stars_raw: Variant = record_dict.get("best_stars", 0)
 	record.best_stars = clampi(int(stars_raw), 0, MissionRating.MAX_STARS) if (stars_raw is int or stars_raw is float) else 0
+	# Optional (added 2027-01-02).
+	var modes_raw: Variant = record_dict.get("won_modes", [])
+	if modes_raw is Array:
+		for mode: StringName in MissionCompletionRecord.MODES:
+			if (modes_raw as Array).any(func(raw: Variant) -> bool: return (raw is String or raw is StringName) and StringName(raw) == mode):
+				record.won_modes.append(mode)
 	return record
 
 

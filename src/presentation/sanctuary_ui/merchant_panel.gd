@@ -62,6 +62,7 @@ func open() -> void:
 	_greeting = _greeting % GREETINGS + 1
 	_say(tr("MERCHANT_SAY_HELLO_%d" % _greeting))
 	merchant.mark_seen()
+	GEventBus.cue_requested.emit(&"merchant_greeting")
 
 
 # ---------------------------------------------------------------------------

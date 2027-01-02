@@ -1377,3 +1377,28 @@ OUTCOME_TWISTS,Daily twists: %s
 OUTCOME_DAILY_STREAK,Daily streak: %d days
 OUTCOME_LEFT_BEHIND,Bag full: items left behind: %d
 OUTCOME_STATUE,A new boss statue waits in the Sanctuary
+MISSION_SELECT_MODE_WON,"  (won)"
+MISSION_SELECT_LOCKED_WIN,Win %s
+MISSION_SELECT_VISITORS,+ visiting bosses
+MISSION_SELECT_WANTED,"Wanted notice: %s is on this map."
+MISSION_SELECT_BLUEPRINT,The boss guards a tower blueprint.
+MISSION_SELECT_STORIES,"Stories found: %d of %d. %s"
+MISSION_SELECT_COMPANION,Coming along: %s
+VILLAGER_SAY_FARMER_1,The beans are up. That is more than last year.
+VILLAGER_SAY_FARMER_2,Goblins trampled my fence. Again.
+VILLAGER_SAY_FARMER_3,Sleep well? I did. First time in a while.
+VILLAGER_SAY_GOODWIFE_1,There is soup if you want some.
+VILLAGER_SAY_GOODWIFE_2,Wipe your boots before you go in the Keep.
+VILLAGER_SAY_GOODWIFE_3,We leave a candle out when you are on the road.
+VILLAGER_SAY_BOY_1,Can I hold the hammer? Just once?
+VILLAGER_SAY_BOY_2,I saw a toad as big as a barrel!
+VILLAGER_SAY_BOY_3,When I grow up I will build a tower too.
+VILLAGER_SAY_ELDER_1,I remember when the gate had no cracks.
+VILLAGER_SAY_ELDER_2,The Wardens walked this lane before you.
+VILLAGER_SAY_ELDER_3,My knees say rain. My knees are never wrong.
+VILLAGER_SAY_SMITH_1,Bring ore and I will bring the noise.
+VILLAGER_SAY_SMITH_2,A dull axe is a slow death. Keep it sharp.
+VILLAGER_SAY_SMITH_3,That dent was not there when I made it.
+VILLAGER_SAY_GIRL_1,The hare let me pet it!
+VILLAGER_SAY_GIRL_2,I counted all the flags. There are never enough.
+VILLAGER_SAY_GIRL_3,Did you see a dragon? You can tell me.

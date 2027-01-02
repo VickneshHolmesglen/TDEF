@@ -477,6 +477,10 @@ static func _daily_stylebox(selected: bool) -> StyleBox:
 ## show in the config panel for the selected difficulty (_best_time_label).
 func _mission_entry_text(entry: MissionEntry) -> String:
 	if not mission_select.is_mission_unlocked(entry.mission_id):
+		var before: MissionEntry = GGameDataRegistry.get_mission_entry(mission_select.get_unlock_prerequisite(entry.mission_id))
+		# Only the next closed map says what opens it; further ones would repeat the road.
+		if before != null and mission_select.is_mission_unlocked(before.mission_id):
+			return "%s\n%s" % [entry.display_name, tr("MISSION_SELECT_LOCKED_WIN") % before.display_name]
 		return "%s\n%s" % [entry.display_name, tr("MISSION_SELECT_LOCKED_SHORT")]
 	var highest: int = mission_select.get_highest_completed_tier(entry.mission_id)
 	# Non-breaking spaces inside the tier name: the narrow card wrapped
@@ -604,6 +608,7 @@ func _refresh_config_panel() -> void:
 	_refresh_objective_label()
 	_refresh_twists_label()
 	_refresh_hazard_label(entry)
+	_refresh_finds_label(entry)
 	_refresh_intel(entry)
 	_refresh_tier_button_labels()
 	_refresh_modifier_button_labels()
@@ -640,6 +645,7 @@ const WORLD_BACKDROP_TEXTURE: Texture2D = preload("res://assets/art/main_menu/ba
 const BOSS_TIER: int = 2  ## MonsterResource.tier: 0=STANDARD 1=ELITE 2=BOSS
 
 var _intel_waves_label: Label
+var _finds_label: Label
 var _intel_roster: HFlowContainer
 
 
@@ -662,6 +668,12 @@ func _build_world_backdrop() -> void:
 ## "Enemy Forces" section under the objective: wave count, then one sprite per
 ## monster type the mission's waves field (bosses framed in warning orange).
 func _build_intel_section() -> void:
+	_finds_label = Label.new()
+	_finds_label.name = "MapFinds"
+	_finds_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_finds_label.add_theme_color_override("font_color", Color(ShellChromeStyle.UI_PARCHMENT, 0.8))
+	_config_body.add_child(_finds_label)
+	_config_body.move_child(_finds_label, _difficulty_header.get_index())
 	var header := Label.new()
 	header.name = "IntelHeader"
 	header.text = tr("MISSION_SELECT_INTEL_HEADER")
@@ -683,6 +695,38 @@ func _build_intel_section() -> void:
 	_config_body.move_child(_intel_roster, _difficulty_header.get_index())
 
 
+## What the map still holds or asks for: story pages, its boss's notice and blueprint, the
+## creature coming along, and the rules harder runs add.
+func _refresh_finds_label(entry: MissionEntry) -> void:
+	_finds_label.text = "\n".join(map_finds(entry)) if entry != null else ""
+	_finds_label.visible = not _finds_label.text.is_empty()
+
+
+func map_finds(entry: MissionEntry) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var boss: StringName = BossTrophies.new(GAchievements, mission_select).boss_of(entry.mission_id)
+	for slot: int in BountyBoard.SLOT_COUNT:
+		var bounty: BountyResource = GBountyBoard.get_bounty(slot)
+		if bounty != null and bounty.group == BountyResource.Group.WANTED and bounty.monster_ids.has(boss) and not GBountyBoard.is_done(slot):
+			lines.append(tr("MISSION_SELECT_WANTED") % GGameDataRegistry.get_monster_resource(boss).display_name)
+	var blueprint: TowerBlueprintData = BossBlueprints.held_by(boss)
+	if blueprint != null and not BossBlueprints.is_owned(blueprint, GAchievements, mission_select):
+		lines.append(tr("MISSION_SELECT_BLUEPRINT"))
+	var found: int = 0
+	var missing: PackedStringArray = []
+	for page: MapLore.Page in [MapLore.Page.PLACE, MapLore.Page.BOSS, MapLore.Page.LOG]:
+		if GEncyclopedia.is_discovered(MapLore.CATEGORY, MapLore.page_id(entry.mission_id, page)):
+			found += 1
+		else:
+			missing.append(MapLore.how(entry, page))
+	if entry.campaign_order > 0 and not missing.is_empty():
+		lines.append(tr("MISSION_SELECT_STORIES") % [found, found + missing.size(), missing[0]])
+	var companion: CreatureInstance = GMenagerie.get_companion()
+	if companion != null:
+		lines.append(tr("MISSION_SELECT_COMPANION") % String(companion.species).capitalize())
+	return lines
+
+
 func _refresh_intel(entry: MissionEntry) -> void:
 	for child: Node in _intel_roster.get_children():
 		child.free()
@@ -697,6 +741,12 @@ func _refresh_intel(entry: MissionEntry) -> void:
 		if resource == null:
 			continue
 		_intel_roster.add_child(_intel_icon(monster_id, resource))
+	if mission_select.is_endless_selected():
+		var visitors := Label.new()
+		visitors.name = "Visitors"
+		visitors.text = tr("MISSION_SELECT_VISITORS")
+		visitors.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_intel_roster.add_child(visitors)
 
 
 ## Monster ids across every wave of `entry`, in first-appearance order. Empty
@@ -928,6 +978,12 @@ func _refresh_endless_button() -> void:
 	_style_launch_toggle(_endless_button, on)
 
 
+## " (won)" behind a mode already won on this map and difficulty.
+func _won_mark(mode: StringName) -> String:
+	var record: MissionCompletionRecord = mission_select.get_completion_record(mission_select.get_current_mission_id(), mission_select.difficulty_tier)
+	return tr("MISSION_SELECT_MODE_WON") if record.won_modes.has(mode) else ""
+
+
 ## "Night: Off / On"; locked until that difficulty is cleared.
 func _refresh_night_button() -> void:
 	var tier: int = mission_select.difficulty_tier
@@ -936,7 +992,7 @@ func _refresh_night_button() -> void:
 	if _night_button.disabled:
 		_night_button.text = tr("MISSION_SELECT_NIGHT_LOCKED") % _tier_display_name(tier)
 	else:
-		_night_button.text = tr("MISSION_SELECT_NIGHT_ON") if on else tr("MISSION_SELECT_NIGHT_OFF")
+		_night_button.text = (tr("MISSION_SELECT_NIGHT_ON") if on else tr("MISSION_SELECT_NIGHT_OFF")) + _won_mark(NightLights.MODIFIER_ID)
 	_style_launch_toggle(_night_button, on)
 
 
@@ -948,7 +1004,7 @@ func _refresh_escort_button() -> void:
 	if _escort_button.disabled:
 		_escort_button.text = tr("MISSION_SELECT_ESCORT_LOCKED") % _tier_display_name(tier)
 	else:
-		_escort_button.text = tr("MISSION_SELECT_ESCORT_ON") if on else tr("MISSION_SELECT_ESCORT_OFF")
+		_escort_button.text = (tr("MISSION_SELECT_ESCORT_ON") if on else tr("MISSION_SELECT_ESCORT_OFF")) + _won_mark(EscortCaravan.MODIFIER_ID)
 	_style_launch_toggle(_escort_button, on)
 
 
@@ -960,7 +1016,7 @@ func _refresh_two_gates_button() -> void:
 	if _two_gates_button.disabled:
 		_two_gates_button.text = tr("MISSION_SELECT_TWO_GATES_LOCKED") % _tier_display_name(tier)
 	else:
-		_two_gates_button.text = tr("MISSION_SELECT_TWO_GATES_ON") if on else tr("MISSION_SELECT_TWO_GATES_OFF")
+		_two_gates_button.text = (tr("MISSION_SELECT_TWO_GATES_ON") if on else tr("MISSION_SELECT_TWO_GATES_OFF")) + _won_mark(TwoGates.MODIFIER_ID)
 	_style_launch_toggle(_two_gates_button, on)
 
 

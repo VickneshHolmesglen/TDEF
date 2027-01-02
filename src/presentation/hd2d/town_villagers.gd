@@ -58,6 +58,8 @@ const CHEER_HOP_GAP_S: float = 0.42
 class Villager:
 	var id: StringName
 	var model: UnitModel3D
+	## The model's own box, nose toward +X.
+	var box: AABB
 	var pos: Vector2
 	var offset: Vector2
 	var route: Array[Vector2] = []
@@ -72,6 +74,8 @@ class Villager:
 	var greet_cooldown: float = 0.0
 	var hops_left: int = 0
 	var hop_in: float = 0.0
+	## Seconds still standing for the player who pointed at or spoke to them.
+	var hold: float = 0.0
 
 
 var _scenery: Hd2dScenery = null
@@ -159,6 +163,7 @@ func set_count(count: int) -> void:
 		v.model.name = "TownVillager_%d" % _folk.size()
 		_scenery.get_dynamic_root().add_child(v.model)
 		v.model.build(id, _scale)
+		v.box = v.model.bounds()  # before it turns
 		v.model.advance(_world(v.pos), Vector2(_rng.randf_range(-1.0, 1.0), 1.0), 1.0, _scenery.get_z_stretch())
 		_folk.append(v)
 
@@ -183,6 +188,45 @@ func get_positions_px() -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	for v: Villager in _folk:
 		out.append(v.pos)
+	return out
+
+
+## Villagers living here now.
+func get_count() -> int:
+	return _folk.size()
+
+
+## Who villager `index` is, e.g. &"villager_elder".
+func get_id(index: int) -> StringName:
+	return _folk[index].id
+
+
+## Villager `index` stops for `seconds` and looks at the player.
+func attend(index: int, seconds: float) -> void:
+	_folk[index].hold = maxf(_folk[index].hold, seconds)
+
+
+## The rect villager `index` covers in the town, in town pixels.
+func screen_rect(index: int) -> Rect2:
+	var model: UnitModel3D = _folk[index].model
+	var box: AABB = _folk[index].box
+	var turn := Basis(Vector3.UP, model.rotation.y)
+	var rect := Rect2(_scenery.to_screen(model.position + turn * box.position), Vector2.ZERO)
+	for corner: int in range(1, 8):
+		rect = rect.expand(_scenery.to_screen(model.position + turn * box.get_endpoint(corner)))
+	return rect
+
+
+## The pairs talking right now, as [index, index].
+func get_chats() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for i: int in _folk.size():
+		var v: Villager = _folk[i]
+		if v.partner == null or v.partner.partner != v or not v.route.is_empty() or not v.partner.route.is_empty():
+			continue
+		var other: int = _folk.find(v.partner)
+		if other > i:
+			out.append(Vector2i(i, other))
 	return out
 
 
@@ -212,6 +256,11 @@ func _step(v: Villager, delta: float) -> void:
 			v.hop_in = CHEER_HOP_GAP_S
 			v.model.play_hop()
 		v.model.advance(_world(v.pos), Vector2.ZERO, delta, z_stretch)
+		return
+	if v.hold > 0.0:
+		v.hold -= delta
+		v.model.advance(_world(v.pos), Vector2.ZERO, delta, z_stretch)
+		v.model.turn_toward(Vector2.DOWN, delta, z_stretch)
 		return
 	if _greets_hero(v, delta):
 		v.model.advance(_world(v.pos), Vector2.ZERO, delta, z_stretch)

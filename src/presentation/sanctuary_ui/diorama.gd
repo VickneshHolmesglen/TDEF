@@ -151,6 +151,7 @@ var _merchant_panel: MerchantPanel = null
 var _trophy_court: TrophyCourt = null
 ## Petting the creatures that wander the town (2026-12-28).
 var _creature_touch: TownCreatureTouch = null
+var _villager_touch: TownVillagerTouch = null
 ## The town's background sound and its buildings at work (2026-12-30).
 var _sounds: TownSounds = null
 ## What the Castle opens instead of a room: the achievements (2026-12-26).
@@ -304,6 +305,8 @@ func _build_town() -> void:
 		_town_views[res.building_id] = view
 	_build_bounty_board(town)
 	_build_merchant(town)
+	_villager_touch = TownVillagerTouch.new()
+	town.add_child(_villager_touch)
 	_creature_touch = TownCreatureTouch.new()
 	_creature_touch.info_changed.connect(_on_spot_info_changed)
 	town.add_child(_creature_touch)
@@ -360,6 +363,7 @@ func _setup_hd2d_backdrop() -> void:
 		background.stretch_mode = TextureRect.STRETCH_SCALE
 		_trophy_court.show_in(_town_backdrop.get_scenery())
 		_creature_touch.follow(_town_backdrop.get_creature_roamer())
+		_villager_touch.follow(_town_backdrop.get_villagers())
 		for view: TownBuildingView in _all_views():
 			view.show_in(_town_backdrop.get_scenery())
 		if GMerchant.has_news():
@@ -649,6 +653,10 @@ func get_trophy_court() -> TrophyCourt:
 
 func get_creature_touch() -> TownCreatureTouch:
 	return _creature_touch
+
+
+func get_villager_touch() -> TownVillagerTouch:
+	return _villager_touch
 
 
 func get_sounds() -> TownSounds:

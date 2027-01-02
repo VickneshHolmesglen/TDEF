@@ -219,5 +219,5 @@ campaign_order = 12
 map_position = Vector2(0.8, 0.15)
 spawn_count = 2
 path_winding = 0.7
-icon_path = "res://assets/art/ui/mission_card_the_riftgate.png"
+icon_path = "res://assets/art/campaign_map/medallion_the_riftgate.png"
 hazard = &"lava_vents"

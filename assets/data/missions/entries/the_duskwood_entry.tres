@@ -219,4 +219,4 @@ campaign_order = 8
 map_position = Vector2(0.335, 0.46)
 rubble_piles = 3
 lane_fork = true
-icon_path = "res://assets/art/ui/mission_card_the_duskwood.png"
+icon_path = "res://assets/art/campaign_map/medallion_the_duskwood.png"

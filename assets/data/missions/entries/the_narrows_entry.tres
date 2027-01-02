@@ -105,4 +105,4 @@ nightmare_rule = &"restless_dead"
 wave_config_path = "res://assets/data/waves/the_narrows_waves.tres"
 base_wave_count = 7
 recommended_difficulty_tier = 2
-icon_path = "res://assets/art/ui/mission_card_the_narrows.png"
+icon_path = "res://assets/art/campaign_map/medallion_the_narrows.png"

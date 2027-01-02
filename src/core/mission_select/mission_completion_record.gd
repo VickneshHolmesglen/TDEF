@@ -16,3 +16,8 @@ var best_time_seconds: float = -1.0
 ## Best star rating (MissionRating), 1 to 3. 0 = not rated: a clear from before
 ## ratings existed (2026-12-26).
 var best_stars: int = 0
+## Extra ways this was won: ids of MODES, in the order they were first won.
+var won_modes: Array[StringName] = []
+
+## Launch choices that leave a mark once won.
+const MODES: Array[StringName] = [NightLights.MODIFIER_ID, EscortCaravan.MODIFIER_ID, TwoGates.MODIFIER_ID]

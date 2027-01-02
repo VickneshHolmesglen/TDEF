@@ -220,4 +220,4 @@ map_position = Vector2(0.51, 0.17)
 rubble_piles = 3
 spawn_count = 2
 path_winding = 0.15
-icon_path = "res://assets/art/ui/mission_card_the_shardplain.png"
+icon_path = "res://assets/art/campaign_map/medallion_the_shardplain.png"
