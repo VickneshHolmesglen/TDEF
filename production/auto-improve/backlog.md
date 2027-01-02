@@ -212,12 +212,12 @@ The entries below this list were closed on 2027-01-02: what they asked for is bu
 - [ ] Monsters: monsters walk over glowing vents.
 - [ ] Escort: hazards roll through the wagon.
 - [x] Hero and companion: the companion steps round towers, a salute waits for the wave banner to go, a defeated hero lies down (2027-01-02).
-- [ ] HUD: the boon picker covers a gate on the bottom edge. (Loot messages stand on the dare card and level-up words avoid the wave banner since 2027-01-02.)
+- [ ] HUD: the boon picker covers a gate on the bottom edge, and the upgrade branch buttons of a selected tower. (Loot messages stand on the dare card and level-up words avoid the wave banner since 2027-01-02.)
 - [ ] Town: the aurora stag has no idle; a treat's happiness counts from the next mission only.
 - [ ] Records: an older save is not told that its counts start at 0; the hero has no favourite skill or stance.
 - [ ] Sounds still borrowed: medals and bounties; the prism ray has no hum.
 - [ ] War totems: how much harder they make a wave is unmeasured; nobody has listened to the two sounds; in a night mission the model itself is dark outside the light (ring and sparks stay bright); a totem low on the map can be partly covered by the tip card, and one beside trees by a tree in front of it; slimelets from a Mire Totem add XP nobody has simulated; for a totem at the top of the map, "Totem broken! +16g" is cut off by the screen edge.
-- [ ] Captives: how much a crew helps is unmeasured; their four sounds are borrowed (a villager's voice, a wave, an objective lost, a tower's promotion); the crew line on the tower card gives way to what the tower holds (spirits, heat).
+- [ ] Captives: how much a crew helps is unmeasured; their four sounds are borrowed (a villager's voice, a wave, an objective lost, a tower's promotion); the crew line on the tower card gives way to what the tower holds (spirits, heat), only the Send button names them there; a tower under the right-hand buttons can't be clicked until the camera moves.
 - [ ] Balance sim: the greedy shopper swings with tiny income changes; the merchant is not in it.
 
 - [x] Constellation follow-ups: how much they ease a mission is unmeasured (the progression sim has no tower layouts), nor is what the runes that now reach the Forge add to the hero; the activation and break sounds are old placeholders nobody has listened to; the bonuses keep the same place on the card even with one line; not seen live on hills, at night, or on a full map (found 2027-01-02).
@@ -416,7 +416,7 @@ The entries below this list were closed on 2027-01-02: what they asked for is bu
 - [ ] Captives: a monster drags a villager along the lane; kill it and they man the nearest tower for the rest of the mission. Spec and sources: design/quick-specs/captives-2027-01-03.md. Why: where a monster died never mattered, and the townsfolk never took part in the fight. Slices:
   - [x] 1. The mechanic: captor +60% health, 15% slower; the freed villager gives the tower +25% attack speed; rope, marker, tip and tower card line. Done 2027-01-03.
   - [x] 2. Trades: the smith mends the tower and gives +15% damage, the elder +1 range, farmers and goodwives keep the speed. Done 2027-01-03.
-  - [ ] 3. Send a villager to another tower from the tower card between waves.
+  - [x] 3. Send a villager to another tower from the tower card between waves. Done 2027-01-03.
   - [ ] 4. Freed captives in the Records, an achievement, a bounty, and thanks in the town.
 
 ## Decisions

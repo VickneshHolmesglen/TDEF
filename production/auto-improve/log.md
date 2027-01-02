@@ -1750,3 +1750,15 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves and settings match the backup. Driver deleted.
 - Commit: a72a66b4
 - Follow-ups: Roadmap: slices 3 and 4 (sending a villager to another tower, Records with an achievement and a bounty).
+
+## 2027-01-03 06:56 done — Send a freed villager to another tower
+- Item: Roadmap, "Captives", slice 3 of 4. The only open Queue item, Hero respawn, is `needs-user`; the other open "Found" entries are small polish, play-testing or listening.
+- Change: between waves, the card of a manned tower has a new button, for example "Send farmhand". Press it, and every tower the villager can go to gets a green ring, with a dashed line to the one you point at. Click one and the villager runs there, taking the bonus along. If that tower is manned, the two villagers change places. Files: captives.gd, captive_view.gd, tower_system.gd, mission_scene.gd, planning_cluster.gd, event_bus.gd, strings.csv, the captives spec, the wave manager GDD.
+- Also fixed: a starting wave now clears the selected tower. By my reading of the code, selecting the same manned tower again in the next break would have left the "Crew" line off its card; I did not reproduce that first.
+- Design calls: sending is free and unlimited, but only between waves. The old tower loses the bonus at once and the new one gains it on arrival. Pressing Send again, clicking the ground or starting to build cancels. Towers a villager does nothing for get no ring and say "No use here".
+- Proof: import pass run. 5 new test cases. Ten affected test folders (940 cases): 0 failures. Live and muted in a real window on The Foothills, twice by day and once at night, with real mouse clicks: the farmhand was sent to a free tower and then changed places with the smith, and both bonuses moved along. Starting a wave while picking ended the picking. The first rings were gold like the selected tower's ring, so I made them green. No script errors, only the known path warning and resource note at exit.
+- Balance: no numbers changed, so I did not run the progression sim. Being able to move villagers makes them worth somewhat more; that is not measured.
+- Not checked: the driver jumped to wave 3, put two captives in it, placed the towers and killed the monsters through code. The "No use here" note, cancelling by clicking the ground, the longer captive tip and the elder's button were not seen live. Endless, escort, two gates and Reduce Motion were not tried. The gamepad path exists in the code but is untested. The two sounds (a wave, a refusal) are borrowed.
+- Real saves: the live runs used the test folder; the real saves and settings match the backup. Driver deleted.
+- Commit: 19cc9d7a
+- Follow-ups: Roadmap: slice 4 (Records, an achievement, a bounty, thanks in the town). Found: the boon choice covers the upgrade buttons of a selected tower; a tower under the right-hand buttons can't be clicked until the camera moves.
