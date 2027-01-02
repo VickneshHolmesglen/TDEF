@@ -655,7 +655,7 @@ func _connect_all_events() -> void:
 				dispatch_cue(&"war_totem_broken"))
 	# Captives (2027-01-03) borrow cues: a worried voice, a cheer, a promotion.
 	_wire(GEventBus.captive_taken, func(_a: int, _b: StringName) -> void: dispatch_cue(&"villager_chat"))
-	_wire(GEventBus.captive_freed, func(_a: Vector2) -> void: dispatch_cue(&"hero_emoted_wave"))
+	_wire(GEventBus.captive_freed, func(_a: Vector2, _b: StringName) -> void: dispatch_cue(&"hero_emoted_wave"))
 	_wire(GEventBus.captive_lost, func(_a: Vector2) -> void: dispatch_cue(&"objective_lost"))
 	_wire(GEventBus.captive_manned_tower, func(_a: int, at: Vector2, _b: StringName) -> void:
 			_dispatch_spatial(&"tower_ranked_up", GGrid.world_to_cell(at)))

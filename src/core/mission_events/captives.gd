@@ -238,7 +238,7 @@ func _on_monster_died(payload: MonsterDiedEvent) -> void:
 	var captive: Captive = _roped_to(payload.entity_id)
 	if captive != null:
 		captive.state = State.RUNNING
-		GEventBus.captive_freed.emit(captive.position)
+		GEventBus.captive_freed.emit(captive.position, captive.villager)
 
 
 func _on_monsters_died_batch(payloads: Array[MonsterDiedEvent]) -> void:

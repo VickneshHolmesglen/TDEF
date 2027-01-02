@@ -950,6 +950,8 @@ BOUNTY_LOST_SUPPLIES_TITLE,Lost Supplies
 BOUNTY_LOST_SUPPLIES_TASK,Pick up %d supply caches in missions
 BOUNTY_IDOLS_DOWN_TITLE,Down with the Idols
 BOUNTY_IDOLS_DOWN_TASK,Break %d war totems
+BOUNTY_CUT_THE_ROPES_TITLE,Cut the Ropes
+BOUNTY_CUT_THE_ROPES_TASK,Free %d captives from the monsters
 BOUNTY_THE_HARD_WAY_TITLE,The Hard Way
 BOUNTY_THE_HARD_WAY_TASK,Win a mission on Hard or above
 BOUNTY_WANTED_TITLE,Wanted: %s
@@ -1386,6 +1388,10 @@ MISSION_SELECT_WANTED,"Wanted notice: %s is on this map."
 MISSION_SELECT_BLUEPRINT,The boss guards a tower blueprint.
 MISSION_SELECT_STORIES,"Stories found: %d of %d. %s"
 MISSION_SELECT_COMPANION,Coming along: %s
+VILLAGER_THANKS_FARMER,You cut that rope! The first beans are yours.
+VILLAGER_THANKS_GOODWIFE,I thought nobody would come. Thank you.
+VILLAGER_THANKS_ELDER,"Dragged like a sack, at my age! Thank you, Warden."
+VILLAGER_THANKS_SMITH,I owe you one. And a good hammer.
 VILLAGER_SAY_FARMER_1,The beans are up. That is more than last year.
 VILLAGER_SAY_FARMER_2,Goblins trampled my fence. Again.
 VILLAGER_SAY_FARMER_3,Sleep well? I did. First time in a while.
@@ -1432,10 +1438,13 @@ CONSTELLATION_RAINBOW_LINE,The Rainbow
 CONSTELLATION_BONUS_PIERCE_PCT,%d%% of armor and resistance ignored
 ACHV_TOTEM_BREAKER_TITLE,Totem Breaker
 ACHV_TOTEM_BREAKER_TASK,Break %d war totems with your hammer or a bomb
+ACHV_NOBODY_LEFT_BEHIND_TITLE,Nobody Left Behind
+ACHV_NOBODY_LEFT_BEHIND_TASK,Free %d captives before they reach the gate
 ACHV_STAR_READER_TITLE,Star Reader
 ACHV_STAR_READER_TASK,Form %d constellations and start the wave with them
 RECORDS_STAT_CONSTELLATIONS,Constellations
 RECORDS_STAT_TOTEMS,Totems broken
+RECORDS_STAT_CAPTIVES,Captives freed
 DISCOVERY_KIND_CONSTELLATION,Constellation
 DISCOVERY_COUNT_CONSTELLATION,Constellations: %d of %d
 DISCOVERY_STARS_SAME,"%d towers with the same badge, in this shape."

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="BountyCatalog" load_steps=36 format=3]
+[gd_resource type="Resource" script_class="BountyCatalog" load_steps=37 format=3]
 
 [ext_resource type="Script" path="res://src/core/bounties/bounty_catalog.gd" id="1"]
 [ext_resource type="Script" path="res://src/core/bounties/bounty_resource.gd" id="2"]
@@ -387,6 +387,18 @@ material_id = &"warlord_iron"
 material_quantity = 10
 icon_item_id = &"sup_mod_totem_life"
 
+[sub_resource type="Resource" id="cut_the_ropes"]
+script = ExtResource("2")
+bounty_id = &"cut_the_ropes"
+group = 2
+counts = &"captives"
+target = 4
+from_map = "the_foothills"
+gold = 65
+material_id = &"healing_salve"
+material_quantity = 3
+icon_item_id = &"sup_mod_chain"
+
 [sub_resource type="Resource" id="the_hard_way"]
 script = ExtResource("2")
 bounty_id = &"the_hard_way"
@@ -402,4 +414,4 @@ icon_item_id = &"steel_greatsword"
 
 [resource]
 script = ExtResource("1")
-bounties = Array[ExtResource("2")]([SubResource("goblin_raiders"), SubResource("troll_cull"), SubResource("spore_sweep"), SubResource("brute_force"), SubResource("lurker_trophies"), SubResource("iron_giants"), SubResource("moth_swarm"), SubResource("silence_the_menders"), SubResource("burst_the_sacs"), SubResource("shade_hunt"), SubResource("stop_the_drums"), SubResource("rift_pack"), SubResource("wanted_goblin_warlord"), SubResource("wanted_cairn_ogre"), SubResource("wanted_boulderback"), SubResource("wanted_hollowbark_elder"), SubResource("wanted_pyrewing"), SubResource("wanted_mire_matriarch"), SubResource("wanted_warren_queen"), SubResource("wanted_gloamhart"), SubResource("wanted_twinhead_warden"), SubResource("wanted_sporemaw"), SubResource("wanted_prismhorn"), SubResource("wanted_rift_sentinel"), SubResource("own_hand"), SubResource("no_waiting"), SubResource("chain_of_elements"), SubResource("three_victories"), SubResource("not_one_through"), SubResource("captains_heads"), SubResource("lost_supplies"), SubResource("idols_down"), SubResource("the_hard_way")])
+bounties = Array[ExtResource("2")]([SubResource("goblin_raiders"), SubResource("troll_cull"), SubResource("spore_sweep"), SubResource("brute_force"), SubResource("lurker_trophies"), SubResource("iron_giants"), SubResource("moth_swarm"), SubResource("silence_the_menders"), SubResource("burst_the_sacs"), SubResource("shade_hunt"), SubResource("stop_the_drums"), SubResource("rift_pack"), SubResource("wanted_goblin_warlord"), SubResource("wanted_cairn_ogre"), SubResource("wanted_boulderback"), SubResource("wanted_hollowbark_elder"), SubResource("wanted_pyrewing"), SubResource("wanted_mire_matriarch"), SubResource("wanted_warren_queen"), SubResource("wanted_gloamhart"), SubResource("wanted_twinhead_warden"), SubResource("wanted_sporemaw"), SubResource("wanted_prismhorn"), SubResource("wanted_rift_sentinel"), SubResource("own_hand"), SubResource("no_waiting"), SubResource("chain_of_elements"), SubResource("three_victories"), SubResource("not_one_through"), SubResource("captains_heads"), SubResource("lost_supplies"), SubResource("idols_down"), SubResource("cut_the_ropes"), SubResource("the_hard_way")])

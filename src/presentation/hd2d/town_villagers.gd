@@ -168,6 +168,12 @@ func set_count(count: int) -> void:
 		_folk.append(v)
 
 
+## Villager `index` stops and hops twice for joy.
+func rejoice(index: int) -> void:
+	_folk[index].hops_left = 2
+	_folk[index].hop_in = 0.0
+
+
 ## Everybody stops and hops for joy (a building grew).
 func cheer() -> void:
 	for v: Villager in _folk:

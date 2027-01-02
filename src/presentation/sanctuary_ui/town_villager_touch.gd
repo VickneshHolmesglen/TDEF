@@ -4,8 +4,11 @@ extends Control
 ## Talking to the townsfolk of the Sanctuary: a button follows each villager. Pointed
 ## at, they stop and look up; pressed, they say a line in a speech bubble. Two who chat
 ## with each other take turns under a small bubble with three dots.
-## TownVillagers walks them; this holds the buttons over them. Mouse only, and nothing
-## is lost without it: the lines are colour.
+## Who was freed from a monster's rope in a mission (Captives) says thank you of their own
+## accord, a moment after the player is back, one villager after the other; who isn't out
+## in the town does it when they next are.
+## TownVillagers walks them; this holds the buttons over them. Pressing is mouse only, and
+## nothing is lost without it: the lines are colour.
 ##
 ## Example:
 ##   var touch := TownVillagerTouch.new()
@@ -21,6 +24,11 @@ const TIP_GAP_PX: float = 4.0
 ## Each of a chatting pair speaks this long before the other answers.
 const TURN_S: float = 1.5
 const DOTS_SIZE: Vector2 = Vector2(24.0, 13.0)
+## The town stands in view this long, with nobody speaking, before somebody says thank you.
+const THANKS_AFTER_S: float = 2.5
+
+## Defaults to the GAchievements autoload.
+var achievements: Achievements = null
 
 var _folk: TownVillagers = null
 var _buttons: Array[Button] = []
@@ -28,17 +36,26 @@ var _buttons: Array[Button] = []
 var _said: Dictionary[StringName, int] = {}
 var _bubble: HeroEmoteBubble = null
 var _time: float = 0.0
+var _quiet_s: float = 0.0
+var _hushed: bool = false
 
 
 func _ready() -> void:
 	name = "TownVillagerTouch"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if achievements == null:
+		achievements = GAchievements
 
 
 ## Follows these villagers from now on.
 func follow(folk: TownVillagers) -> void:
 	_folk = folk
 	_sync()
+
+
+## While hushed nobody starts to speak: a panel covers the town.
+func set_hushed(hushed: bool) -> void:
+	_hushed = hushed
 
 
 ## The button over villager `index` (for tests and live checks).
@@ -56,7 +73,18 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_sync()
+	_wait_to_thank(delta)
 	queue_redraw()
+
+
+func _wait_to_thank(delta: float) -> void:
+	_quiet_s = 0.0 if _hushed or not get_words().is_empty() else _quiet_s + delta
+	if _quiet_s < THANKS_AFTER_S:
+		return
+	for i: int in _folk.get_count():
+		if achievements.owes_thanks(_folk.get_id(i)):
+			talk(i)
+			return
 
 
 func _sync() -> void:
@@ -87,23 +115,38 @@ func _add() -> void:
 	_buttons.append(button)
 
 
-## Villager `index` says their next line.
+## Villager `index` says their next line, or their thanks if they owe some.
 func talk(index: int) -> void:
 	var id: StringName = _folk.get_id(index)
-	var line: int = _said.get(id, 0)
-	_said[id] = (line + 1) % LINES
+	var key: String = thanks_key(id)
+	if achievements.owes_thanks(id):
+		achievements.note_thanked(id)
+		_folk.rejoice(index)
+	else:
+		var line: int = _said.get(id, 0)
+		_said[id] = (line + 1) % LINES
+		key = line_key(id, line)
 	if is_instance_valid(_bubble):
 		_bubble.queue_free()
 	_folk.attend(index, TALK_S)
 	_bubble = HeroEmoteBubble.new()
 	add_child(_bubble)
-	_bubble.say(tr(line_key(id, line)), _crown.bind(index), TIP_GAP_PX, TALK_S, LINE_FONT_SIZE)
+	_bubble.say(tr(key), _crown.bind(index), TIP_GAP_PX, TALK_S, LINE_FONT_SIZE)
 	GEventBus.cue_requested.emit(&"villager_chat")
 
 
 ## Example: line_key(&"villager_farmer_b", 0) == "VILLAGER_SAY_FARMER_1"
 static func line_key(id: StringName, line: int) -> String:
-	return "VILLAGER_SAY_%s_%d" % [String(id).trim_prefix("villager_").trim_suffix("_b").to_upper(), line + 1]
+	return "VILLAGER_SAY_%s_%d" % [_speaker(id), line + 1]
+
+
+## Example: thanks_key(&"villager_smith") == "VILLAGER_THANKS_SMITH"
+static func thanks_key(id: StringName) -> String:
+	return "VILLAGER_THANKS_%s" % _speaker(id)
+
+
+static func _speaker(id: StringName) -> String:
+	return String(id).trim_prefix("villager_").trim_suffix("_b").to_upper()
 
 
 ## Over the villager's head, in canvas pixels.

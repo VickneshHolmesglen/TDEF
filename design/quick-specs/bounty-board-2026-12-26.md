@@ -7,7 +7,7 @@ Stars and bonus objectives ask for something on one map. Nothing ran across miss
 - A notice board stands in the Sanctuary town with three open bounties, always one of each kind:
   - **Hunt**: defeat a number of one sort of monster (12 of them).
   - **Wanted**: defeat one named boss, seen on the map the notice names (12, one per map).
-  - **Feat**: something other than killing by count: hero kills, early calls, elemental reactions, wins, a three-star win, captains, supply caches, war totems, a win on Hard (9).
+  - **Feat**: something other than killing by count: hero kills, early calls, elemental reactions, wins, a three-star win, captains, supply caches, war totems, captives, a win on Hard (10).
 - They fill up in any mission and mode, won or lost, and carry over between missions. Any kill counts, by tower, trap or hero; monsters swept away at the end of a wave don't.
 - A finished bounty waits at the board. Collecting it pays Sanctuary gold and a material, and pins up another of its kind. It never pays into a bag without room: the bounty waits.
 - A new notice is random among the maps (and difficulty) the player can play, and not the one that just hung there unless the kind has no other. On a new game that means one Wanted notice, the Goblin Warlord, until The Gap is won.

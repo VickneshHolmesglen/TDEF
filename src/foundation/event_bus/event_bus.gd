@@ -485,9 +485,9 @@ signal hero_war_totem_in_reach_changed(at: Vector2)
 ## Key subscribers: MissionHud (toast, tip), audio.
 signal captive_taken(captor_id: int, trade: StringName)
 
-## The captor fell: the villager at `at` is free and runs for a tower.
-## Key subscribers: CaptiveView (note), audio.
-signal captive_freed(at: Vector2)
+## The captor fell: the `villager` at `at` (one of TownVillagers.VILLAGERS) is free and runs for
+## a tower. Key subscribers: CaptiveView (note), audio, Achievements, BountyBoard.
+signal captive_freed(at: Vector2, villager: StringName)
 
 ## The captor got through the gate with its captive.
 ## Key subscribers: MissionHud (toast), audio.

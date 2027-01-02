@@ -47,6 +47,7 @@ const BOUNTIES: StringName = &"bounties"            ## Bounties collected.
 const CRAFTED: StringName = &"crafted"              ## Tower parts and hero gear made.
 const DARES_WON: StringName = &"dares_won"          ## Wave dares won, great ones included.
 const TOTEMS_BROKEN: StringName = &"totems_broken"  ## War totems broken by hammer or bomb; a bound pair is two.
+const CAPTIVES_FREED: StringName = &"captives_freed"  ## Villagers whose captor fell before the gate.
 ## Read from the system that owns them; only the best is kept.
 const HERO_LEVEL: StringName = &"hero_level"
 const MAPS: StringName = &"maps"                    ## Maps cleared.
@@ -77,13 +78,17 @@ const MAP_MISSIONS: StringName = &"map_missions"    ## By mission id.
 const MAP_WINS: StringName = &"map_wins"
 ## By boss id: the metal of the statue last seen in the Trophy Court (BossTrophies).
 const TROPHY_SHOWN: StringName = &"trophy_shown"
+## By villager (see _person): how often they were freed, and how many of those they have
+## thanked the player for in the town (TownVillagerTouch).
+const VILLAGER_FREED: StringName = &"villager_freed"
+const VILLAGER_THANKED: StringName = &"villager_thanked"
 
 const STATS: Array[StringName] = [
 	KILLS, BOSS_KILLS, CAPTAINS, REACTIONS, VETERANS, WAVES, HERO_KILLS, DODGES, ULTIMATES, BIG_BLASTS,
 	WRATHS_BROKEN, SPECIAL_WINS, BOUNTIES, CRAFTED, HERO_LEVEL, MAPS, HARD_MAPS, NIGHTMARE_MAPS, STARS,
 	ENDLESS_WAVE, OBJECTIVES, SPECIES, KEEP_WORKS, DISCOVERIES, BATTLE_SECONDS, MISSIONS, WINS, GOLD_EARNED,
 	TOWERS_BUILT, LEAKS, DARES_WON, DARES_FOUGHT, GREAT_DARES_WON,
-	CONSTELLATIONS, TOTEMS_BROKEN,
+	CONSTELLATIONS, TOTEMS_BROKEN, CAPTIVES_FREED,
 ]
 
 ## Gold the player starts with or gets back rather than earns.
@@ -173,6 +178,7 @@ func _connect_events() -> void:
 	GEventBus.hero_bomb_exploded.connect(_on_hero_bomb_exploded)
 	GEventBus.boss_wrath_ended.connect(_on_boss_wrath_ended)
 	GEventBus.war_totem_ended.connect(_on_war_totem_ended)
+	GEventBus.captive_freed.connect(_on_captive_freed)
 	GEventBus.hero_xp_progress_changed.connect(func(level: int, _xp: int, _needed: int) -> void: _raise(HERO_LEVEL, level))
 	GEventBus.mission_launched.connect(_on_mission_launched)
 	GEventBus.mission_completion_recorded.connect(_on_mission_completion_recorded)
@@ -203,6 +209,17 @@ func get_tally(tally: StringName, id: StringName) -> int:
 ## The Trophy Court now shows this boss in `metal` (1 bronze to 3 gold).
 func note_trophy_shown(boss: StringName, metal: int) -> void:
 	_raise(_tally_key(TROPHY_SHOWN, boss), metal)
+
+
+## True while this villager was freed and has not thanked the player for it yet.
+## Example: owes_thanks(&"villager_smith")
+func owes_thanks(villager: StringName) -> bool:
+	return get_tally(VILLAGER_FREED, _person(villager)) > get_tally(VILLAGER_THANKED, _person(villager))
+
+
+## The villager has said thank you, for every time they were freed so far.
+func note_thanked(villager: StringName) -> void:
+	_raise(_tally_key(VILLAGER_THANKED, _person(villager)), get_tally(VILLAGER_FREED, _person(villager)))
 
 
 ## The id with the highest tally, or &"" when nothing was counted. `exists` can
@@ -286,6 +303,12 @@ func _count_tally(tally: StringName, id: StringName) -> void:
 	if id != &"":
 		_count(_tally_key(tally, id))
 		tally_counted.emit(tally, id)
+
+
+## The two farmers, and the two goodwives, speak for each other: the second one of each
+## only lives in a grown town.
+static func _person(villager: StringName) -> StringName:
+	return StringName(String(villager).trim_suffix("_b"))
 
 
 static func _tally_key(tally: StringName, id: StringName) -> StringName:
@@ -446,6 +469,11 @@ func _on_boss_wrath_ended(_entity_id: int, broken: bool) -> void:
 func _on_war_totem_ended(_at: Vector2, broken: bool, _gold: int) -> void:
 	if broken:
 		_count(TOTEMS_BROKEN)
+
+
+func _on_captive_freed(_at: Vector2, villager: StringName) -> void:
+	_count(CAPTIVES_FREED)
+	_count_tally(VILLAGER_FREED, _person(villager))
 
 
 func _on_mission_launched(mission_id: String, modifiers: PackedStringArray, _tier: int) -> void:

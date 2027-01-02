@@ -30,6 +30,7 @@ const REACTIONS: StringName = &"reactions"      ## Elemental reactions set off.
 const EARLY_CALLS: StringName = &"early_calls"  ## Waves called early.
 const CACHES: StringName = &"caches"            ## Supply caches picked up.
 const TOTEMS: StringName = &"totems"            ## War totems broken.
+const CAPTIVES: StringName = &"captives"        ## Captives freed from their captors.
 const WINS: StringName = &"wins"                ## Missions won.
 const HARD_WINS: StringName = &"hard_wins"      ## Missions won on Hard or above.
 const PERFECT_WINS: StringName = &"perfect_wins"  ## Missions won with three stars.
@@ -68,6 +69,7 @@ func _ready() -> void:
 	GEventBus.wave_called_early.connect(_on_wave_called_early)
 	GEventBus.supply_cache_collected.connect(_on_supply_cache_collected)
 	GEventBus.war_totem_ended.connect(_on_war_totem_ended)
+	GEventBus.captive_freed.connect(_on_captive_freed)
 	GEventBus.mission_completion_recorded.connect(_on_mission_completion_recorded)
 	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
 
@@ -81,6 +83,7 @@ func _exit_tree() -> void:
 	GEventBus.wave_called_early.disconnect(_on_wave_called_early)
 	GEventBus.supply_cache_collected.disconnect(_on_supply_cache_collected)
 	GEventBus.war_totem_ended.disconnect(_on_war_totem_ended)
+	GEventBus.captive_freed.disconnect(_on_captive_freed)
 	GEventBus.mission_completion_recorded.disconnect(_on_mission_completion_recorded)
 	GEventBus.mission_phase_changed.disconnect(_on_mission_phase_changed)
 
@@ -222,6 +225,10 @@ func _on_supply_cache_collected(_cache_id: int, _position: Vector2, _gold: int, 
 func _on_war_totem_ended(_at: Vector2, broken: bool, _gold: int) -> void:
 	if broken:
 		_count(TOTEMS)
+
+
+func _on_captive_freed(_at: Vector2, _villager: StringName) -> void:
+	_count(CAPTIVES)
 
 
 func _on_mission_completion_recorded(_mission_id: String, tier: int) -> void:

@@ -105,6 +105,8 @@ func test_achievements_other_deeds_count_only_when_earned() -> void:
 	_achv._on_war_totem_ended(Vector2.ZERO, true, 0)  # the first of a bound pair
 	_achv._on_war_totem_ended(Vector2.ZERO, true, 48)
 	assert_int(_achv.get_total(Achievements.TOTEMS_BROKEN)).is_equal(2)
+	_achv._on_captive_freed(Vector2.ZERO, &"villager_smith")
+	assert_int(_achv.get_total(Achievements.CAPTIVES_FREED)).is_equal(1)
 	_achv._on_wave_completed(1, 0, true)
 	_achv._on_wave_completed(2, 0, false)
 	assert_int(_achv.get_total(Achievements.WAVES)).is_equal(1)
@@ -130,11 +132,25 @@ func test_achievements_dares_count_when_fought_and_when_won() -> void:
 
 
 ## The deeds counted by a one-line listener are wired on the real autoload.
+func test_a_freed_villager_owes_thanks_until_they_gave_them() -> void:
+	assert_bool(_achv.owes_thanks(&"villager_farmer")).is_false()
+	_achv._on_captive_freed(Vector2.ZERO, &"villager_farmer_b")
+	_achv._on_captive_freed(Vector2.ZERO, &"villager_farmer")
+	assert_bool(_achv.owes_thanks(&"villager_smith")).is_false()
+	var loaded: Achievements = _make()
+	loaded.restore_save_data(_achv.get_save_data())
+	assert_bool(loaded.owes_thanks(&"villager_farmer")).is_true()
+	loaded.note_thanked(&"villager_farmer")  # once, for both times
+	assert_bool(loaded.owes_thanks(&"villager_farmer_b")).is_false()
+	loaded._on_captive_freed(Vector2.ZERO, &"villager_farmer")
+	assert_bool(loaded.owes_thanks(&"villager_farmer")).is_true()
+
+
 func test_achievements_autoload_hears_the_event_bus() -> void:
 	for event: Signal in [GEventBus.captain_slain, GEventBus.elemental_reaction, GEventBus.hero_dodged_blow,
 			GEventBus.hero_ultimate_unleashed, GEventBus.hero_xp_progress_changed, GEventBus.bounty_collected,
 			GEventBus.component_crafted, GEventBus.hero_equipment_crafted, GEventBus.mission_launched,
-			GEventBus.wave_dare_changed, GEventBus.war_totem_ended]:
+			GEventBus.wave_dare_changed, GEventBus.war_totem_ended, GEventBus.captive_freed]:
 		var heard: bool = event.get_connections().any(func(link: Dictionary) -> bool:
 				return (link["callable"] as Callable).get_object() == GAchievements)
 		assert_bool(heard).override_failure_message(String(event.get_name())).is_true()

@@ -118,6 +118,7 @@ func test_bounties_every_feat_moves_on_its_event() -> void:
 		&"captains_heads": _board._on_captain_slain.bind(1, &"X"),
 		&"lost_supplies": _board._on_supply_cache_collected.bind(1, Vector2.ZERO, 5, 0),
 		&"idols_down": _board._on_war_totem_ended.bind(Vector2.ZERO, true, 20),
+		&"cut_the_ropes": _board._on_captive_freed.bind(Vector2.ZERO, &"villager_elder"),
 		&"three_victories": _board._on_mission_completion_recorded.bind("the_gap", 1),
 		&"not_one_through": _board._on_mission_completion_recorded.bind("the_gap", 1),
 		&"the_hard_way": _board._on_mission_completion_recorded.bind("the_gap", 2),

@@ -625,12 +625,14 @@ func _on_sanctuary_state_restored(_save_slot: int) -> void:
 	_trophy_court.refresh()
 
 
-## Keyboard and gamepad focus stays off the town while the panel covers it.
+## Keyboard and gamepad focus stays off the town while the panel covers it, and nobody
+## starts to speak behind it.
 func _set_town_focusable(focusable: bool) -> void:
 	for view: TownBuildingView in _all_views():
 		view.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
 	_trophy_court.set_focusable(focusable)
 	_creature_touch.set_focusable(focusable)
+	_villager_touch.set_hushed(not focusable)
 
 
 func _show_bounty_info() -> void:

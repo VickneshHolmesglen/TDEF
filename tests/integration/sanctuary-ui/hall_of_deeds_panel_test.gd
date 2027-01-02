@@ -102,6 +102,7 @@ func test_records_tab_names_favourites_and_keeps_the_panel_its_size() -> void:
 	GAchievements._count(Achievements.DARES_FOUGHT, 4)
 	GAchievements._count(Achievements.DARES_WON, 3)
 	GAchievements._count(Achievements.TOTEMS_BROKEN, 6)
+	GAchievements._count(Achievements.CAPTIVES_FREED, 9)
 	_panel().show_category(HallOfDeedsPanel.RECORDS_TAB)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -111,10 +112,11 @@ func test_records_tab_names_favourites_and_keeps_the_panel_its_size() -> void:
 	assert_str(_text("Plate_MAP", "Title")).is_equal(GGameDataRegistry.get_mission_entry("the_gap").display_name)
 	assert_str(_text("Stat_GOLD", "Value")).is_equal("12,345")
 	assert_str(_text("Stat_TOTEMS", "Value")).is_equal("6")
+	assert_str(_text("Stat_CAPTIVES", "Value")).is_equal("9")
 	assert_str(_text("Stat_DARES", "Value")).is_equal("3 (75%)")
 	assert_vector(frame.size).is_equal_approx(before, Vector2(2, 2))
 	_panel().show_category(AchievementResource.Category.HERO)
-	assert_int(_cards().size()).is_equal(7)
+	assert_int(_cards().size()).is_equal(8)
 	assert_object(_panel().find_child("Plate_TOWER", true, false)).is_null()
 
 

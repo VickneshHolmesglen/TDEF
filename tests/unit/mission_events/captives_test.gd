@@ -144,8 +144,12 @@ func test_a_freed_villager_mans_the_nearest_tower_that_can_use_them() -> void:
 	captor.path_anchor = _grid.cell_to_world(Vector2i(4, LANE_ROW))
 	captor.path_step_index = 5
 	_captives.tick(0.1)
+	var freed: Array[StringName] = []
+	var note: Callable = func(_at: Vector2, villager: StringName) -> void: freed.append(villager)
+	GEventBus.captive_freed.connect(note)
 	_kill(captor)
-	assert_int(_spy.count("captive_freed")).is_equal(1)
+	GEventBus.captive_freed.disconnect(note)
+	assert_array(freed).is_equal([_only().villager])
 	_captives.tick(0.01)
 	assert_float(_towers._haste_of(near)).is_equal_approx(1.0, 0.001)  # still on the way
 	_captives.tick(5.0)

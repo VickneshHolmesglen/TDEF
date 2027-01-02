@@ -192,7 +192,7 @@ func _on_screen(at: Vector2) -> Vector2:
 	return at - Vector2(0.0, _scenery.screen_lift(at) if terrain else 0.0)
 
 
-func _on_freed(at: Vector2) -> void:
+func _on_freed(at: Vector2, _villager: StringName) -> void:
 	_note(at, tr("CAPTIVE_FREED"))
 	_hop_at(at)
 
