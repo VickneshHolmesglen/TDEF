@@ -1439,11 +1439,14 @@ DISCOVERY_STARS_GIVE,Its towers: %s
 HUD_TOAST_WAR_TOTEM_FURY,Fury Totem! Monsters near it run 40% faster.
 HUD_TOAST_WAR_TOTEM_MENDING,Mending Totem! Monsters near it heal.
 HUD_TOAST_WAR_TOTEM_STONE,Stone Totem! Towers deal 35% less damage near it.
+HUD_TOAST_WAR_TOTEM_EMBER,Ember Totem! It burns down the tower nearest to it.
+HUD_TOAST_WAR_TOTEM_FROST,Frost Totem! Towers in its ring fire 30% slower.
+HUD_TOAST_WAR_TOTEM_MIRE,Mire Totem! Monsters that fall near it leave two slimelets.
 HUD_TOAST_WAR_TOTEMS_BOUND,Bound pair! Break both within %d s or the first rises again.
 HUD_TOAST_WAR_TOTEM_STOOD_UP,The broken totem rises again!
 WAR_TOTEM_HINT,Hold E: break totem
 WAR_TOTEM_BROKEN,Totem broken! +%dg
 WAR_TOTEM_FELL,Now its twin!
 TIP_TOTEM_TITLE,A war totem
-TIP_TOTEM_BODY,"It strengthens every monster inside its ring, except bosses, until the wave ends. Towers can't hit it: stand next to it and hold E to break it, or throw a bomb. It pays gold."
-TIP_TOTEM_BODY_PAD,"It strengthens every monster inside its ring, except bosses, until the wave ends. Towers can't hit it: stand next to it and hold D-pad up to break it, or throw a bomb. It pays gold."
+TIP_TOTEM_BODY,"It helps the monsters inside its ring, or hurts your towers there, until the wave ends. Towers can't hit it: stand next to it and hold E to break it, or throw a bomb. It pays gold."
+TIP_TOTEM_BODY_PAD,"It helps the monsters inside its ring, or hurts your towers there, until the wave ends. Towers can't hit it: stand next to it and hold D-pad up to break it, or throw a bomb. It pays gold."

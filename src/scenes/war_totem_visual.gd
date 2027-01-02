@@ -10,6 +10,8 @@ extends Node2D
 ##   4. finish(): broken, it bursts; with the wave over, it sinks back. Then it frees itself.
 ## A bound pair: bind_to() hangs a chain of light between the two. topple() leaves one
 ## askew in the ground, its power out, under a ring that runs down; stand_up() raises it again.
+## Ember and Frost hold towers: grip() runs a line of fire or cold to each one and sets
+## flames or ice on its foot until the next pulse.
 ## The model lies in Hd2dScenery; all else is drawn here. Without scenery it is a flat
 ## post. Reduce Motion: a still ring and chain, no motes or jolt, few splinters.
 ##
@@ -41,12 +43,21 @@ const CHAIN_LIFT: float = 44.0
 const CHAIN_SAG: float = 16.0
 ## Links on each totem's half of the chain.
 const CHAIN_LINKS: int = 5
+## How long a hold shows after a pulse, and the flames or ice spikes round a tower's foot.
+const GRIP_SECONDS: float = 0.8
+const GRIP_SPIKES: int = 7
+const GRIP_RADIUS: Vector2 = Vector2(27.0, 13.0)
+const GRIP_BEADS: int = 5
 const WOOD_DARK: Color = Color(0.25, 0.14, 0.08)
 
 enum State { RISING, STANDING, SINKING, BROKEN, TOPPLED }
 
 var _state: State = State.RISING
+var _kind: StringName = &""
 var _color: Color = Color.WHITE
+## The feet of the towers it holds, from this node, and the seconds that still shows.
+var _held: Array = []
+var _held_left: float = 0.0
 var _reach: float = 176.0
 var _rise_seconds: float = 1.0
 ## How far it stood out of the ground when its state began.
@@ -71,6 +82,7 @@ var _dust_left: float = 0.0
 ## `lift_source` tells how far the terrain raises a point on screen.
 func setup(kind: StringName, center: Vector2, reach: float, rise_seconds: float, lift_source: Callable,
 		scenery: Hd2dScenery = null) -> void:
+	_kind = kind
 	_color = WarTotems.COLORS[kind]
 	_reach = reach
 	_rise_seconds = maxf(rise_seconds, 0.1)
@@ -112,6 +124,17 @@ func strike(blows_left: int, blows_total: int) -> void:
 	_share = clampf(float(blows_left) / maxi(blows_total, 1), 0.0, 1.0)
 	_jolt = 0.0 if _still else JOLT_SECONDS
 	_splinters.scatter(2 if _still else 7, 0.75)
+
+
+## Ember and Frost have hold of the towers whose feet are at `towers` (Vector2s from this node).
+func grip(towers: Array) -> void:
+	_held = towers
+	_held_left = GRIP_SECONDS
+
+
+## How many towers it is shown to hold.
+func get_held_count() -> int:
+	return _held.size() if _held_left > 0.0 and _state == State.STANDING else 0
 
 
 ## Hangs this totem's half of the chain towards its `twin`.
@@ -196,6 +219,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	_state_time += delta
 	_jolt = maxf(0.0, _jolt - delta)
+	_held_left = maxf(0.0, _held_left - delta)
 	match _state:
 		State.RISING:
 			_dust_left -= delta
@@ -279,6 +303,37 @@ func _chain_point(from: Vector2, to: Vector2, sag: float, t: float) -> Vector2:
 	return from.lerp(to, t) + Vector2(0.0, sag * 4.0 * t * (1.0 - t))
 
 
+## Beads run from the totem to each tower it holds, and its foot burns or freezes.
+func _draw_grip() -> void:
+	var from := Vector2(0.0, -CHAIN_LIFT)
+	for foot: Vector2 in _held:
+		var to: Vector2 = foot - Vector2(0.0, 12.0)
+		draw_line(from, to, Color(_color.darkened(0.6), 0.45), 6.0, true)
+		draw_line(from, to, Color(_color, 0.55), 2.0, true)
+		for i: int in GRIP_BEADS:
+			var t: float = (i + (0.5 if _still else fposmod(_time * 1.6, 1.0))) / GRIP_BEADS
+			draw_circle(from.lerp(to, t), 3.5, _color.lightened(0.3), true, -1.0, true)
+		draw_set_transform(foot, 0.0, Vector2(1.0, GRIP_RADIUS.y / GRIP_RADIUS.x))
+		draw_circle(Vector2.ZERO, GRIP_RADIUS.x, Color(_color, 0.28), true, -1.0, true)
+		draw_arc(Vector2.ZERO, GRIP_RADIUS.x, 0.0, TAU, 32, Color(_color, 0.9), 3.0, true)
+		draw_set_transform(Vector2.ZERO)
+		for i: int in GRIP_SPIKES:
+			var root: Vector2 = foot + Vector2.from_angle(PI * (i + 0.5) / GRIP_SPIKES) * GRIP_RADIUS
+			if _kind == WarTotems.EMBER:
+				var lick: float = 0.0 if _still else sin(_time * 11.0 + i * 2.1)
+				_draw_spike(root, 6.0, 21.0 + 5.0 * lick, 3.0 * lick, Color(0.95, 0.32, 0.06, 0.9))
+				_draw_spike(root, 3.5, 12.0 + 3.5 * lick, 2.0 * lick, Color(1.0, 0.85, 0.35, 0.95))
+			else:
+				var lean: float = (root.x - foot.x) * 0.25
+				_draw_spike(root, 5.0, 9.0 + 4.0 * (i % 3), lean, Color(0.36, 0.62, 0.86, 0.95))
+				_draw_spike(root, 3.0, 7.0 + 3.5 * (i % 3), lean, Color(0.92, 0.98, 1.0, 0.95))
+
+
+func _draw_spike(root: Vector2, half_width: float, height: float, lean: float, color: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([root - Vector2(half_width, 0.0), root + Vector2(lean, -height),
+			root + Vector2(half_width, 0.0)]), color)
+
+
 func _draw_toppled() -> void:
 	draw_arc(Vector2.ZERO, _reach, 0.0, TAU, 72, Color(_color, 0.3), 2.0, true)
 	if _scenery == null:
@@ -305,6 +360,8 @@ func _draw() -> void:
 	var breath: float = 0.0 if _still else 0.15 * sin(_time * 3.0)
 	draw_arc(Vector2.ZERO, reach, 0.0, TAU, 72, Color(_color.darkened(0.65), 0.45 * shown), 6.0, true)
 	draw_arc(Vector2.ZERO, reach, 0.0, TAU, 72, Color(_color, (0.75 + breath) * shown), 3.0, true)
+	if get_held_count() > 0:
+		_draw_grip()
 	if _state == State.STANDING and not _still:
 		var wave: float = fposmod(_state_time, WAVE_SECONDS) / WAVE_SECONDS
 		draw_arc(Vector2.ZERO, reach * wave, 0.0, TAU, 64, Color(_color, 0.55 * (1.0 - wave)), 4.0, true)

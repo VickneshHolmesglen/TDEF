@@ -358,7 +358,8 @@ func _tick_combat(delta: float) -> void:
 func _haste_of(state: TowerMissionState) -> float:
 	return _boon_attack_speed_mult() * _overcharge_mult(state) \
 			* (1.0 + _constellation_bonus(state, Constellation.HASTE)) \
-			* (1.0 + state.haste_buff_fraction + _rally_haste(state)) * veterancy_attack_speed_multiplier(state.rank)
+			* (1.0 + state.haste_buff_fraction + _rally_haste(state)) * veterancy_attack_speed_multiplier(state.rank) \
+			* (1.0 - state.chill_slow if state.chill_remaining > 0.0 else 1.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -606,6 +607,39 @@ func rally_towers(center: Vector2, radius: float, haste: float, damage: float, d
 		if damage > 0.0:
 			state.rally_damage = damage
 			state.rally_damage_remaining = duration
+
+
+## Frost Totem: every tower within `radius` world units of `center` attacks `slow` (a
+## share) slower for `seconds`. Returns the centres of those towers.
+## Example: chill_towers(center, 176.0, 0.3, 0.8)
+func chill_towers(center: Vector2, radius: float, slow: float, seconds: float) -> Array[Vector2]:
+	var chilled: Array[Vector2] = []
+	for id: int in placed_towers:
+		var state: TowerMissionState = placed_towers[id] as TowerMissionState
+		if center.distance_to(_tower_center(state)) <= radius:
+			state.chill_slow = slow
+			state.chill_remaining = seconds
+			chilled.append(_tower_center(state))
+	return chilled
+
+
+## The tower nearest to `center` within `radius` world units, or -1.
+## Example: nearest_tower(center, 176.0)
+func nearest_tower(center: Vector2, radius: float) -> int:
+	var best_id: int = -1
+	var best_distance: float = radius
+	for id: int in placed_towers:
+		var distance: float = center.distance_to(_tower_center(placed_towers[id] as TowerMissionState))
+		if distance < best_distance or (best_id == -1 and distance <= radius):
+			best_id = id
+			best_distance = distance
+	return best_id
+
+
+## A placed tower's full health, 0 for an unknown id.
+func get_tower_max_hp(tower_id: int) -> float:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	return 0.0 if state == null else state.max_hp
 
 
 func _rally_haste(state: TowerMissionState) -> float:
@@ -2677,6 +2711,7 @@ func _on_wave_completed(_wave_number: int, _enemies_remaining: int, _was_boss_br
 		state.overcharge_remaining = 0.0
 		state.rally_haste_remaining = 0.0
 		state.rally_damage_remaining = 0.0
+		state.chill_remaining = 0.0
 		state.overcharge_cooldown = 0.0
 		var summary := TowerWaveSummary.new()
 		summary.tower_id = id

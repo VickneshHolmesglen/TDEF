@@ -217,6 +217,7 @@ base_wave_count = 9
 recommended_difficulty_tier = 3
 hazard = &"boulders"
 campaign_order = 9
+land_totem = &"ember"
 map_position = Vector2(0.135, 0.44)
 spawn_count = 2
 path_winding = 0.5

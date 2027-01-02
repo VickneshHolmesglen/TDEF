@@ -445,7 +445,7 @@ signal rubble_cleared(cell: Vector2i)
 ## Emitted by: HeroRepair. Key subscribers: MissionScene (key hint).
 signal hero_rubble_target_changed(cell: Vector2i)
 
-## War totems (war-totems spec 2027-01-03): one of `kind` (WarTotems.KINDS) breaks out of
+## War totems (war-totems spec 2027-01-03): one of `kind` (WarTotems.KINDS, LAND_KINDS) breaks out of
 ## the ground at `at`; after `rise_seconds` it strengthens the monsters within `reach` world
 ## units. Emitted by: WarTotems. Key subscribers: MissionScene (model), MissionHud (toast), audio.
 signal war_totem_rose(kind: StringName, at: Vector2, reach: float, rise_seconds: float)
@@ -453,6 +453,10 @@ signal war_totem_rose(kind: StringName, at: Vector2, reach: float, rise_seconds:
 ## A hammer blow hit it; `blows_left` of `blows_total` remain.
 ## Key subscribers: MissionScene (chips, bar), audio.
 signal war_totem_struck(at: Vector2, blows_left: int, blows_total: int)
+
+## The Ember or Frost Totem at `at` has hold of `towers` (world centres) until its next
+## pulse; empty when none is in reach. Key subscribers: MissionScene (flames, frost).
+signal war_totem_gripped(at: Vector2, towers: Array[Vector2])
 
 ## The totems at `first` and `second` rose as a bound pair: one that falls alone rises
 ## again after `window_seconds`. Follows their two war_totem_rose.

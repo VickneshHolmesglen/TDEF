@@ -345,6 +345,130 @@ func test_the_model_rises_shows_its_hint_and_goes() -> void:
 	assert_bool(visual.is_hint_shown()).is_false()
 	visual._process(Splinters.CHIP_SECONDS + 0.1)
 	assert_bool(visual.is_queued_for_deletion()).is_true()
-	for kind: StringName in WarTotems.KINDS:
+	for kind: StringName in WarTotems.KINDS + WarTotems.LAND_KINDS:
 		assert_bool(ResourceLoader.exists(WarTotemVisual.MODEL_PATH % kind)).is_true()
 		assert_str(tr("HUD_TOAST_WAR_TOTEM_" + String(kind).to_upper())).not_contains("HUD_TOAST")
+
+
+func _add_tower(towers: TowerSystem, id: int, cells_away: float) -> TowerMissionState:
+	var tower := TowerMissionState.new()
+	tower.tower_id = id
+	tower.world_position = _grid.cell_to_world(SPOT) + Vector2(cells_away * 64.0, 0.0)
+	tower.foundation = FoundationComponent.new()
+	tower.weapon = WeaponComponent.new()
+	tower.power = PowerComponent.new()
+	tower.max_hp = 200.0
+	tower.current_hp = 200.0
+	towers.placed_towers[id] = tower
+	return tower
+
+
+func _towers() -> TowerSystem:
+	var towers: TowerSystem = auto_free(TowerSystem.new())
+	towers._grid = _grid
+	_totems.tower_system = towers
+	_spy.watch(GEventBus.war_totem_gripped)
+	_spy.watch(GEventBus.tower_destroyed)
+	return towers
+
+
+func test_the_lands_own_totem_rises_first_and_only_there() -> void:
+	_totems._on_mission_launched("the_ashfields", [], 1)
+	_totems._on_wave_started(4, 8, 1.0)
+	_totems.tick(_numbers.delay_s + 0.1)
+	assert_array(_totems.get_kinds()).is_equal([WarTotems.EMBER])
+	var seen: Dictionary[StringName, bool] = {}
+	for i: int in 60:
+		_totems._on_wave_started(8, 8, 1.0)
+		_totems.tick(_numbers.delay_s + 0.1)
+		assert_str(_totems.get_kinds()[0]).is_not_equal(_totems.get_kinds()[1])
+		for kind: StringName in _totems.get_kinds():
+			seen[kind] = true
+	assert_array(seen.keys()).contains_exactly_in_any_order([WarTotems.FURY, WarTotems.MENDING, WarTotems.STONE, WarTotems.EMBER])
+	_totems._on_mission_launched("the_foothills", [], 1)
+	for i: int in 30:
+		_totems._on_wave_started(4, 8, 1.0)
+		_totems.tick(_numbers.delay_s + 0.1)
+		assert_array(WarTotems.KINDS).contains(_totems.get_kinds())
+
+
+func test_every_map_names_a_known_land_totem() -> void:
+	for entry: MissionEntry in GGameDataRegistry.get_all_mission_entries().values():
+		assert_bool(entry.land_totem == &"" or entry.land_totem in WarTotems.LAND_KINDS).is_true()
+
+
+func test_ember_burns_down_the_nearest_tower_then_the_next() -> void:
+	var towers: TowerSystem = _towers()
+	var near: TowerMissionState = _add_tower(towers, 1, 1.0)
+	var next: TowerMissionState = _add_tower(towers, 2, 2.0)
+	var far: TowerMissionState = _add_tower(towers, 3, 4.0)
+	_stand(WarTotems.EMBER)
+	for i: int in 2:
+		_totems.tick(_numbers.pulse_s)
+	assert_float(near.current_hp).is_equal_approx(192.0, 0.01)  # 4 % of 200 in a second
+	assert_float(next.current_hp).is_equal(200.0)
+	assert_array(_last("war_totem_gripped")[1]).is_equal([near.world_position])
+	for i: int in 48:
+		_totems.tick(_numbers.pulse_s)
+	assert_int(_spy.count("tower_destroyed")).is_equal(1)
+	_totems.tick(_numbers.pulse_s)
+	assert_float(next.current_hp).is_less(200.0)
+	assert_float(far.current_hp).is_equal(200.0)
+	towers.placed_towers.clear()
+	_totems.tick(_numbers.pulse_s)
+	assert_array(_last("war_totem_gripped")[1]).is_empty()
+
+
+func test_frost_slows_the_towers_in_reach_until_it_breaks() -> void:
+	var towers: TowerSystem = _towers()
+	var near: TowerMissionState = _add_tower(towers, 1, 1.0)
+	var far: TowerMissionState = _add_tower(towers, 2, 4.0)
+	_stand(WarTotems.FROST)
+	_totems.tick(0.1)
+	assert_float(towers._haste_of(near)).is_equal_approx(0.7, 0.001)
+	assert_float(towers._haste_of(far)).is_equal_approx(1.0, 0.001)
+	_break(SPOT)
+	_totems.tick(1.0)
+	near.tick_modifiers(_numbers.linger_s + 0.1)
+	assert_float(towers._haste_of(near)).is_equal_approx(1.0, 0.001)
+
+
+func test_the_fallen_leave_slimelets_round_a_mire_totem() -> void:
+	var slimelet := load("res://assets/data/monsters/bog_slimelet.tres") as MonsterResource
+	_mm._resource_table[slimelet.monster_id] = slimelet
+	var near: MonsterEntity = _spawn("goblin_runner", 1.0)
+	var far: MonsterEntity = _spawn("goblin_runner", 4.0)
+	_stand(WarTotems.MIRE)
+	_totems.tick(0.1)
+	var health: float = near.scaled_hp
+	_mm._emit_death(far, &"tower")
+	_mm._spawn_pending_splits()
+	assert_int(_slimelets().size()).is_equal(0)
+	_mm._emit_death(near, &"tower")
+	_mm._spawn_pending_splits()
+	assert_int(_slimelets().size()).is_equal(2)
+	assert_float(_slimelets()[0].scaled_hp).is_equal_approx(health * 0.2, 0.01)
+	for slime: MonsterEntity in _slimelets():  # and they leave none themselves
+		slime.global_position = _grid.cell_to_world(SPOT)
+		slime.lifecycle_state = MonsterEntity.State.ACTIVE
+	_totems.tick(_numbers.pulse_s)
+	assert_float(_slimelets()[0].mire_remaining).is_greater(0.0)
+	for slime: MonsterEntity in _slimelets():
+		_mm._emit_death(slime, &"tower")
+	assert_array(_mm._pending_splits).is_empty()
+
+
+func _slimelets() -> Array[MonsterEntity]:
+	return _mm.active_monsters.filter(func(entity: MonsterEntity) -> bool:
+			return entity.resource.monster_id == &"bog_slimelet" and entity.lifecycle_state != MonsterEntity.State.DEAD)
+
+
+func test_the_hold_on_a_tower_shows_until_the_pulses_stop() -> void:
+	var visual: WarTotemVisual = auto_free(WarTotemVisual.new())
+	add_child(visual)
+	visual.setup(WarTotems.EMBER, Vector2(300.0, 300.0), 176.0, 2.0, Callable())
+	visual._process(2.1)
+	visual.grip([Vector2(60.0, 0.0)])
+	assert_int(visual.get_held_count()).is_equal(1)
+	visual._process(WarTotemVisual.GRIP_SECONDS + 0.1)
+	assert_int(visual.get_held_count()).is_equal(0)

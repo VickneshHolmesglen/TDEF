@@ -30,7 +30,21 @@ During a wave the hero mostly stands by the towers. Supply caches, repairs and r
 - A broken pair pays for both (wave 8: 48 gold) when the second falls; half a pair pays nothing. One bomb that covers both breaks both.
 - Why 10 s: the second totem takes 4.2 s of hammering and a walk of a few seconds, so one interruption is affordable, two are not. Hammering both nearly down first is a fair plan, and so is silencing one for 10 s.
 
-Numbers: `assets/data/mission_events/war_totem.tres`. Code: `WarTotems`, `WarTotemVisual`, `MonsterManager.haste_around / mend_around / shield_around`. Models: `tools/asset-pipeline/blender/war_totems.py`; sounds: `tools/audio/synth_war_totems.py`.
+### Totems of the land
+
+- Nine maps add a fourth kind of their own (`MissionEntry.land_totem`). It is always the first to rise in a mission there; after that all four kinds take turns at random. The Foothills and The Narrows have only the common three, The Gap has none.
+
+| Totem | Maps | Effect |
+|---|---|---|
+| Ember (orange) | The Ashfields, The Twinpass, The Rift Gate | The tower nearest to it, in reach, loses 4 % of its full health per second; once it has fallen, the next one burns |
+| Frost (white) | The Hollow, The Duskwood, The Shardplain | Towers in reach attack 30 % slower |
+| Mire (teal) | The Mirefen, The Broodwarrens, The Coilmarsh | A monster that falls in reach leaves 2 Bog Slimelets with 20 % of its health each |
+
+- Ember needs 25 s for a tower, so an ignored one costs about one tower per wave. The hero can also repair the tower instead, and heal it faster than it burns. A line of fire shows which tower it has.
+- Slimelets pay a quarter of a kill each, like the Splitting affix's brood. Bosses, captains, the risen, swarm members, thieves on the run, necromancers and whatever already breaks into a brood leave none.
+- Changed from the first plan (Ember slows towers, Frost slows the hero): a slowed hero alone is no reason to go and break anything.
+
+Numbers: `assets/data/mission_events/war_totem.tres`. Code: `WarTotems`, `WarTotemVisual`, `MonsterManager.haste_around / mend_around / shield_around / mire_around`, `TowerSystem.chill_towers / nearest_tower`. Models: `tools/asset-pipeline/blender/war_totems.py`; sounds: `tools/audio/synth_war_totems.py`.
 
 Balance: up to three totems in an 8-wave mission pay about 54 gold, of which 25 % and up is banked. `progression_sim.py --objective-gold 20` (an upper bound) moves purchases by at most two at any checkpoint; level pace is unchanged. How much harder totems make a wave is unmeasured: the sim has no lanes. With bound pairs the totems of an 8-wave mission pay 84 gold at most. `--objective-gold 40` banked moves purchases by at most three at any checkpoint; levels do not change.
 
@@ -38,5 +52,5 @@ Balance: up to three totems in an 8-wave mission pay about 54 gold, of which 25 
 
 1. The mechanic, three totems, models, sounds, tip. Done 2027-01-03.
 2. Bound pairs: from wave 8, and in Endless, two totems at once; the second must fall within a few seconds of the first or the first rises again. Done 2027-01-03.
-3. Totems of the land: a fourth kind per group of maps (ember: nearby towers fire slower; frost: the hero is slowed; mire: fallen monsters leave slimelets).
+3. Totems of the land: a fourth kind per group of maps (Ember, Frost, Mire). Done 2027-01-03.
 4. Totems broken in the Records, an achievement and a bounty.

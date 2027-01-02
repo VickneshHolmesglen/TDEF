@@ -203,6 +203,11 @@ var guard_source: MonsterEntity = null
 ## the seconds left since its last pulse. Joins guard_reduction; the larger one counts.
 var stone_reduction: float = 0.0
 var stone_remaining: float = 0.0
+## Mire Totem (war-totems spec 2027-01-03): slimelets it leaves when it falls, the share
+## of its health each has, and the seconds left since the totem's last pulse.
+var mire_slimelets: int = 0
+var mire_hp_share: float = 0.0
+var mire_remaining: float = 0.0
 var guarding_count: int = 0
 ## Haste from a drummer (2026-11-04): seconds left and the multiplier. A new
 ## pulse refreshes the timer and keeps the larger multiplier; hastes never stack.

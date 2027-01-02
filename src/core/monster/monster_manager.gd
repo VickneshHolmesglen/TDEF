@@ -634,6 +634,13 @@ func _emit_death(entity: MonsterEntity, kill_source: StringName) -> void:
 			"affix": AFFIX_SPLITLING,
 			"body_scale": AFFIX_SPLIT_BODY_SCALE,
 		})
+	if kill_source != &"wave_end" and entity.mire_remaining > 0.0 and _leaves_slimelets(entity):
+		_queue_split(entity, MIRE_SLIMELET, entity.mire_slimelets, {
+			"hp": entity.scaled_hp * entity.mire_hp_share,
+			"affix": AFFIX_SPLITLING,
+			"body_scale": 1.0,
+		})
+		GEventBus.monster_feat.emit(&"split", entity.global_position)
 	if kill_source != &"wave_end" and _rule_bond_heal > 0.0:
 		_bond_heal(entity)
 	if kill_source == &"wave_end" or not _try_rise(entity):
@@ -2192,6 +2199,8 @@ const AFFIX_SPLIT_BODY_SCALE: float = 0.7
 ## splits again, and each kill pays this share of a normal kill.
 const AFFIX_SPLITLING: StringName = &"splitling"
 const SPLITLING_REWARD_MULT: float = 0.25
+## What the fallen leave round a Mire Totem (war-totems spec 2027-01-03).
+const MIRE_SLIMELET: StringName = &"bog_slimelet"
 ## Swarm waves (2026-12-15): internal affix marking a swarm member (a
 ## WaveSpawnEntry with swarm_count > 0). No ring, no tag, no affix roll; it
 ## has SWARMLING_HP_FRACTION of the monster's scaled HP, is drawn at
@@ -2940,6 +2949,7 @@ func _pass2c_archetype_behaviours(delta: float) -> void:
 		if entity.haste_remaining > 0.0:
 			entity.haste_remaining = maxf(0.0, entity.haste_remaining - delta)
 		entity.stone_remaining = maxf(0.0, entity.stone_remaining - delta)
+		entity.mire_remaining = maxf(0.0, entity.mire_remaining - delta)
 		var regen: float = (_twist_regen if res.tier != 2 else 0.0) + (AFFIX_REGEN_FRACTION_PER_SECOND if entity.has_affix(&"regenerating") else 0.0)
 		if regen > 0.0 and entity.current_hp < entity.scaled_hp:
 			entity.current_hp = minf(entity.scaled_hp, entity.current_hp + entity.scaled_hp * regen * delta)
@@ -3580,6 +3590,23 @@ func shield_around(center: Vector2, reach: float, reduction: float, seconds: flo
 	for entity: MonsterEntity in _totem_targets(center, reach):
 		entity.stone_reduction = reduction
 		entity.stone_remaining = seconds
+
+
+## Mire Totem: a monster in reach that falls within `seconds` leaves `count` slimelets, each
+## with `hp_share` of its health.
+## Example: monster_manager.mire_around(center, 176.0, 2, 0.2, 0.8)
+func mire_around(center: Vector2, reach: float, count: int, hp_share: float, seconds: float) -> void:
+	for entity: MonsterEntity in _totem_targets(center, reach):
+		entity.mire_slimelets = count
+		entity.mire_hp_share = hp_share
+		entity.mire_remaining = seconds
+
+
+## What leaves no body leaves none either, nor does a brood or whatever already breaks
+## into one, so nothing multiplies twice.
+func _leaves_slimelets(entity: MonsterEntity) -> bool:
+	return _leaves_corpse(entity) and entity.resource.monster_id != MIRE_SLIMELET \
+			and not entity.resource.is_splitter() and entity.affix not in [&"splitting", AFFIX_SPLITLING]
 
 
 func _haste_pulse(drummer: MonsterEntity) -> bool:

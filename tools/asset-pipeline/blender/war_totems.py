@@ -1,8 +1,8 @@
-"""War totems: one carved post per kind (fury, mending, stone), 2027-01-03.
+"""War totems: one carved post per kind (fury, mending, stone; ember, frost, mire), 2027-01-03.
 
 Run headless from the repo root (it renders previews and exports the models):
 
-    blender --background --factory-startup --python tools/asset-pipeline/blender/war_totems.py -- <preview_dir>
+    blender --background --factory-startup --python tools/asset-pipeline/blender/war_totems.py -- <preview_dir> [kind ...]
 
 Built with tower_kit.py's palette and scale (1 unit = one cell, standing on z = 0). The gltfs
 point at the shipped kit textures (assets/art/towers3d/textures), so they add none.
@@ -28,8 +28,10 @@ PALETTE.update({
     "spore": ((0.78, 0.96, 0.36), 0.03, 0.0, 0.4, 0.0),
     "bramble": ((0.24, 0.36, 0.13), 0.05, 0.0, 0.8, 0.0),
     "pennant_red": ((0.62, 0.12, 0.10), 0.04, 0.0, 0.8, 0.0),
+    "slime": ((0.36, 0.56, 0.20), 0.05, 0.0, 0.35, 0.0),
+    "slime_lite": ((0.62, 0.78, 0.36), 0.05, 0.0, 0.35, 0.0),
 })
-EMISSIVE.update({"ember": 1.2, "spore": 1.4})
+EMISSIVE.update({"ember": 1.2, "spore": 1.4, "slime_lite": 1.0})
 
 
 def _make_texture(name, rgb, amp, streak, size=256, seed=0):  # the shipped paintings
@@ -122,6 +124,58 @@ def build_stone():
     return root
 
 
+def blob(name, radius, loc, mat, root, squash=1.0):
+    """A round lump, flattened by `squash`."""
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=radius, location=loc)
+    obj = bpy.context.active_object
+    obj.scale.z = squash
+    bpy.ops.object.transform_apply(scale=True)
+    _finish(obj, mat, 0, root).name = name
+
+
+def build_ember():
+    """A black crater, broken open and full of fire."""
+    root, top = post("war_totem_ember", "flame")
+    prism("crater", 9, 0.34, top, 0.2, "stone_dark", root, top_radius=0.22)
+    prism("lava", 9, 0.19, top + 0.16, 0.06, "flame", root, bevel=0.0)
+    for i in range(6):
+        a = math.tau * i / 6 + 0.25
+        x, y = math.cos(a), math.sin(a)
+        spike(f"crag{i}", (0.24 * x, 0.24 * y, top + 0.12), (0.33 * x, 0.33 * y, top + 0.36 + 0.1 * (i % 2)), 0.085, "stone_dark", root)
+        slab(f"crack{i}", (0.035, 0.03, 0.18), (0.29 * x, 0.29 * y, top + 0.09), (-0.5, 0, a - math.pi / 2), "ember", root, bevel=0.0)
+    for i, (x, y, h) in enumerate(((0, 0, 0.5), (0.1, 0.02, 0.32), (-0.1, 0.03, 0.36))):
+        spike(f"jet{i}", (x, y, top + 0.2), (x * 1.5, y, top + 0.2 + h), 0.08, "ember" if i else "flame", root)
+    return root
+
+
+def build_frost():
+    """A burst of ice, with icicles under the brows."""
+    root, top = post("war_totem_frost", "ice")
+    prism("cap", 8, 0.27, top, 0.07, "stone_lite", root, bevel=0.02)
+    spike("heart", (0, 0, top + 0.04), (0, 0, top + 0.72), 0.13, "ice", root)
+    for i in range(7):
+        a = math.tau * i / 7 + 0.2
+        x, y = math.cos(a), math.sin(a)
+        spike(f"shard{i}", (0.1 * x, 0.1 * y, top + 0.04), (0.4 * x, 0.4 * y, top + 0.28 + 0.14 * (i % 2)), 0.085, "ice", root)
+    for i in range(5):
+        x = 0.1 * (i - 2)
+        spike(f"icicle{i}", (x, -0.235, top + 0.02), (x, -0.245, top - 0.1 - 0.06 * (i % 2)), 0.032, "ice", root)
+    return root
+
+
+def build_mire():
+    """A sagging heap of slime that runs down the post, with eyes in it."""
+    root, top = post("war_totem_mire", "slime_lite")
+    blob("heap", 0.33, (0, 0, top + 0.14), "slime", root, 0.72)
+    blob("crown", 0.2, (0.04, 0.02, top + 0.36), "slime", root, 0.85)
+    for i, (x, drop) in enumerate(((-0.25, 0.24), (-0.1, 0.1), (0.1, 0.3), (0.26, 0.16))):
+        cylinder(f"run{i}", 0.05, drop, (x, -0.2 + 0.25 * abs(x), top + 0.06 - drop / 2), (0, 0, 0), "slime", root, verts=8)
+        blob(f"drop{i}", 0.065, (x, -0.2 + 0.25 * abs(x), top + 0.06 - drop), "slime", root, 1.2)
+    for i, (x, y, z, r) in enumerate(((-0.14, -0.25, 0.2, 0.065), (0.13, -0.24, 0.24, 0.085), (0.02, -0.15, 0.42, 0.07))):
+        blob(f"bubble{i}", r, (x, y, top + z), "slime_lite", root)
+    return root
+
+
 def export(root):
     """Rubble.py's export: one mesh, its images pointed at the kit's textures."""
     name = root.name
@@ -152,5 +206,7 @@ def export(root):
 
 if "Cube" in bpy.data.objects:
     bpy.data.objects.remove(bpy.data.objects["Cube"], do_unlink=True)
-for build in (build_fury, build_mending, build_stone):
-    export(build())
+BUILDS = {"fury": build_fury, "mending": build_mending, "stone": build_stone,
+          "ember": build_ember, "frost": build_frost, "mire": build_mire}
+for kind in sys.argv[sys.argv.index("--") + 2:] if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 2 else BUILDS:
+    export(BUILDS[kind]())

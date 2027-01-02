@@ -216,6 +216,7 @@ wave_config_path = "res://assets/data/waves/the_ashfields_waves.tres"
 base_wave_count = 8
 recommended_difficulty_tier = 2
 campaign_order = 5
+land_totem = &"ember"
 map_position = Vector2(0.895, 0.52)
 icon_path = "res://assets/art/campaign_map/medallion_the_ashfields.png"
 hazard = &"lava_vents"

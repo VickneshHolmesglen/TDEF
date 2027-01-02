@@ -83,6 +83,10 @@ var rally_haste: float = 0.0
 var rally_damage: float = 0.0
 var rally_haste_remaining: float = 0.0
 var rally_damage_remaining: float = 0.0
+## Frost Totem (war-totems spec 2027-01-03): share of its attack speed lost, and the
+## seconds left since the totem's last pulse.
+var chill_slow: float = 0.0
+var chill_remaining: float = 0.0
 ## Saboteurs (2026-12-07): seconds left jammed. A jammed tower doesn't attack
 ## and its attack timer holds; cleared at wave end.
 var sabotaged_remaining: float = 0.0
@@ -147,6 +151,7 @@ func tick_modifiers(delta: float) -> bool:
 			range_buff_cells = 0
 	rally_haste_remaining = maxf(0.0, rally_haste_remaining - delta)
 	rally_damage_remaining = maxf(0.0, rally_damage_remaining - delta)
+	chill_remaining = maxf(0.0, chill_remaining - delta)
 	# Overcharge runs out on time even while the tower is jammed.
 	if overcharge_cooldown > 0.0:
 		overcharge_cooldown = maxf(0.0, overcharge_cooldown - delta)

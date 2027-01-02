@@ -44,6 +44,14 @@ extends Resource
 @export var mending_share_per_s: float = 0.03
 ## Stone: share of tower damage that is turned away.
 @export var stone_reduction: float = 0.35
+## Ember: share of its health the nearest tower in reach loses per second.
+@export var ember_share_per_s: float = 0.04
+## Frost: share of their attack speed the towers in reach lose.
+@export var frost_slow: float = 0.3
+## Mire: how many slimelets a monster that falls in reach leaves, and the share of
+## its health each one has.
+@export var mire_slimelets: int = 2
+@export var mire_slimelet_hp_share: float = 0.2
 ## Gold for breaking one: gold_base + gold_per_wave * wave.
 @export var gold_base: int = 8
 @export var gold_per_wave: int = 2

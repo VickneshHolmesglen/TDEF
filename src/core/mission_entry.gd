@@ -52,6 +52,9 @@ extends Resource
 ## Mission events (supply caches, ambush packs) roll on this map. Off on
 ## the_gap so a brand-new player's first run stays calm (user, 2026-12-08).
 @export var mission_events: bool = true
+## The war totem only this map's land raises beside the three common ones
+## (war-totems spec 2027-01-03): WarTotems.EMBER, FROST or MIRE. &"" = none.
+@export var land_totem: StringName = &""
 ## Map hazard of this map (map-hazards spec 2026-12-25), named on Mission
 ## Select. &"" = none; RollingBoulders.HAZARD_ID = boulders roll up the lane,
 ## LavaVents.HAZARD_ID = vents on the lane erupt, RisingWater.HAZARD_ID = the

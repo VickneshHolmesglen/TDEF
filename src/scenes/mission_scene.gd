@@ -391,6 +391,7 @@ func _ready() -> void:
 	var war_totems := WarTotems.new()
 	war_totems.name = "WarTotems"
 	war_totems.monster_manager = _monster_manager
+	war_totems.tower_system = _tower_system
 	_gameplay_root.add_child(war_totems)
 	# Repairing towers (2026-12-24): hold the key beside a damaged tower.
 	var hero_repair := HeroRepair.new()
@@ -558,6 +559,7 @@ func _ready() -> void:
 	GEventBus.hero_rubble_target_changed.connect(_on_hero_rubble_target_changed)
 	GEventBus.war_totem_rose.connect(_on_war_totem_rose)
 	GEventBus.war_totem_struck.connect(_on_war_totem_struck)
+	GEventBus.war_totem_gripped.connect(_on_war_totem_gripped)
 	GEventBus.war_totems_bound.connect(_on_war_totems_bound)
 	GEventBus.war_totem_fell.connect(_on_war_totem_fell)
 	GEventBus.war_totem_stood_up.connect(_on_war_totem_stood_up)
@@ -675,6 +677,7 @@ func _exit_tree() -> void:
 	GEventBus.hero_rubble_target_changed.disconnect(_on_hero_rubble_target_changed)
 	GEventBus.war_totem_rose.disconnect(_on_war_totem_rose)
 	GEventBus.war_totem_struck.disconnect(_on_war_totem_struck)
+	GEventBus.war_totem_gripped.disconnect(_on_war_totem_gripped)
 	GEventBus.war_totems_bound.disconnect(_on_war_totems_bound)
 	GEventBus.war_totem_fell.disconnect(_on_war_totem_fell)
 	GEventBus.war_totem_stood_up.disconnect(_on_war_totem_stood_up)
@@ -1869,6 +1872,11 @@ func _on_war_totem_rose(kind: StringName, at: Vector2, reach: float, rise_second
 
 func _on_war_totem_struck(at: Vector2, blows_left: int, blows_total: int) -> void:
 	_totem_visuals[at].strike(blows_left, blows_total)
+
+
+func _on_war_totem_gripped(at: Vector2, towers: Array[Vector2]) -> void:
+	_totem_visuals[at].grip(towers.map(func(tower: Vector2) -> Vector2:
+			return tower - Vector2(0.0, _terrain_lift(tower)) - _totem_visuals[at].position))
 
 
 func _on_war_totems_bound(first: Vector2, second: Vector2, _window_seconds: float) -> void:

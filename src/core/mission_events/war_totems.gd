@@ -8,6 +8,10 @@ extends Node
 ## away. Towers can't hit it. The hero hammers it down (HeroRepair) for gold, or a
 ## bomb breaks it at once. What still stands when the wave ends crumbles, unpaid.
 ##
+## Totems of the land: most maps add a kind of their own (MissionEntry.land_totem), and
+## it is the first to rise there. The Ember Totem burns the tower nearest to it down, the
+## Frost Totem slows the towers in reach, and round the Mire Totem the fallen leave slimelets.
+##
 ## Bound pairs: from wave `pair_from_wave` two totems of different kinds rise a short
 ## walk apart. One that falls alone only lies there and rises again, whole, after
 ## `bound_window_s`; fell both within that time and they are gone and pay for two.
@@ -18,6 +22,7 @@ extends Node
 ## [codeblock]
 ## var totems := WarTotems.new()
 ## totems.monster_manager = monster_manager
+## totems.tower_system = tower_system
 ## add_child(totems)  # wires itself to the EventBus, GGrid and pathfinding
 ## totems.strike(totems.reachable_from(hero.global_position))  # one hammer blow
 ## [/codeblock]
@@ -29,17 +34,27 @@ const NO_CELL: Vector2i = Vector2i(-1, -1)
 const FURY: StringName = &"fury"
 const MENDING: StringName = &"mending"
 const STONE: StringName = &"stone"
+const EMBER: StringName = &"ember"
+const FROST: StringName = &"frost"
+const MIRE: StringName = &"mire"
+## The kinds every map has, and the ones that belong to a land.
 const KINDS: Array[StringName] = [FURY, MENDING, STONE]
+const LAND_KINDS: Array[StringName] = [EMBER, FROST, MIRE]
 ## Each kind's colour: its ring, its motes and its note.
 const COLORS: Dictionary[StringName, Color] = {
 	FURY: Color(1.0, 0.24, 0.16),
 	MENDING: Color(0.6, 0.95, 0.3),
 	STONE: Color(0.5, 0.85, 1.0),
+	EMBER: Color(1.0, 0.62, 0.12),
+	FROST: Color(0.9, 0.97, 1.0),
+	MIRE: Color(0.2, 0.9, 0.7),
 }
 ## How far beside the lane it may stand, in cells.
 const LANE_GAP_CELLS: int = 2
 
 var monster_manager: MonsterManager = null
+## The towers Ember and Frost work on.
+var tower_system: TowerSystem = null
 ## The totem's numbers; defaults to NUMBERS_PATH.
 var numbers: WarTotemResource = null
 ## The grid it stands on; defaults to the GGrid autoload.
@@ -49,6 +64,8 @@ var grid: Grid = null
 var lane_source: Callable
 ## False on maps whose MissionEntry turns mission events off (the_gap).
 var events_enabled: bool = true
+## This map's own kind, or &"" (MissionEntry.land_totem).
+var land_kind: StringName = &""
 
 ## One totem on the map.
 class Totem:
@@ -259,8 +276,14 @@ func _rise_somewhere() -> void:
 	var cell: Vector2i = pick_cell(grid, lane, numbers, _rng)
 	if cell == NO_CELL:
 		return
-	var kinds: Array[StringName] = KINDS.filter(func(other: StringName) -> bool: return other != _last_kind)
-	var kind: StringName = kinds.pop_at(_rng.randi_range(0, kinds.size() - 1))
+	var kinds: Array[StringName] = KINDS.duplicate()
+	if land_kind != &"":
+		kinds.append(land_kind)
+	kinds.erase(_last_kind)
+	var kind: StringName = kinds[_rng.randi_range(0, kinds.size() - 1)]
+	if _last_kind == &"" and land_kind != &"":  # the mission's first is the land's own
+		kind = land_kind
+	kinds.erase(kind)
 	var twin: Vector2i = pick_cell(grid, lane, numbers, _rng, cell) if is_pair_wave(_wave) else NO_CELL
 	if twin == NO_CELL:
 		raise(kind, cell, _wave)
@@ -294,6 +317,23 @@ func _pulse(totem: Totem) -> void:
 			monster_manager.mend_around(center, get_reach(), numbers.mending_share_per_s * numbers.pulse_s)
 		STONE:
 			monster_manager.shield_around(center, get_reach(), numbers.stone_reduction, numbers.linger_s)
+		MIRE:
+			monster_manager.mire_around(center, get_reach(), numbers.mire_slimelets,
+					numbers.mire_slimelet_hp_share, numbers.linger_s)
+		EMBER:
+			var tower_id: int = tower_system.nearest_tower(center, get_reach())
+			if tower_id == -1:
+				_grip(totem, [])
+				return
+			_grip(totem, [tower_system.get_tower_position(tower_id)])
+			tower_system.damage_tower(tower_id, tower_system.get_tower_max_hp(tower_id) * numbers.ember_share_per_s * numbers.pulse_s)
+		FROST:
+			_grip(totem, tower_system.chill_towers(center, get_reach(), numbers.frost_slow, numbers.linger_s))
+
+
+## Tells the scene which towers (world centres) `totem` has hold of now.
+func _grip(totem: Totem, towers: Array[Vector2]) -> void:
+	GEventBus.war_totem_gripped.emit(get_center(totem.cell), towers)
 
 
 ## The player brought `totem` down. While its twin stands it only lies there.
@@ -330,7 +370,9 @@ func _end(broken: bool, last: Totem = null) -> void:
 func _on_mission_launched(mission_id: String, _modifiers: PackedStringArray, _difficulty_tier: int) -> void:
 	_end(false)
 	_last_kind = &""
-	events_enabled = MissionEntry.events_enabled_for(GGameDataRegistry.get_mission_entry(mission_id))
+	var entry: MissionEntry = GGameDataRegistry.get_mission_entry(mission_id)
+	events_enabled = MissionEntry.events_enabled_for(entry)
+	land_kind = entry.land_totem if entry != null else &""
 
 
 func _on_wave_started(wave_number: int, _total_waves: int, _wave_difficulty: float) -> void:
