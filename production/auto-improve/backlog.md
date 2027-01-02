@@ -216,7 +216,7 @@ The entries below this list were closed on 2027-01-02: what they asked for is bu
 - [ ] Town: the aurora stag has no idle; a treat's happiness counts from the next mission only.
 - [ ] Records: an older save is not told that its counts start at 0; the hero has no favourite skill or stance.
 - [ ] Sounds still borrowed: medals and bounties; the prism ray has no hum.
-- [ ] War totems: how much harder they make a wave is unmeasured; nobody has listened to the two sounds; in a night mission the model itself is dark outside the light (ring and sparks stay bright); a totem low on the map can be partly covered by the tip card.
+- [ ] War totems: how much harder they make a wave is unmeasured; nobody has listened to the two sounds; in a night mission the model itself is dark outside the light (ring and sparks stay bright); a totem low on the map can be partly covered by the tip card, and one beside trees by a tree in front of it.
 - [ ] Balance sim: the greedy shopper swings with tiny income changes; the merchant is not in it.
 
 - [x] Constellation follow-ups: how much they ease a mission is unmeasured (the progression sim has no tower layouts), nor is what the runes that now reach the Forge add to the hero; the activation and break sounds are old placeholders nobody has listened to; the bonuses keep the same place on the card even with one line; not seen live on hills, at night, or on a full map (found 2027-01-02).
@@ -408,7 +408,7 @@ The entries below this list were closed on 2027-01-02: what they asked for is bu
 
 - [ ] War totems: in every second wave the enemy raises a totem where the towers stand thickest; it strengthens the monsters around it until the hero breaks it. Spec and sources: design/quick-specs/war-totems-2027-01-03.md. Why: nothing the enemy did on the map had to be answered by the hero walking somewhere. Slices:
   - [x] 1. The mechanic: Fury (+40% speed), Mending (3% health a second) and Stone (35% less tower damage), broken with E or a bomb for gold, with models, sounds and a tip. Done 2027-01-03.
-  - [ ] 2. Bound pairs: from wave 8 and in Endless, two at once that must fall within a few seconds of each other.
+  - [x] 2. Bound pairs: from wave 8 and in Endless, two at once that must fall within 10 s of each other, or the first rises again. Done 2027-01-03.
   - [ ] 3. Totems of the land: a further kind per group of maps.
   - [ ] 4. Totems broken in the Records, an achievement and a bounty.
 
