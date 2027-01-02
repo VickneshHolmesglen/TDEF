@@ -219,6 +219,8 @@ PAUSE_BUS_MUSIC,Music
 PAUSE_BUS_SFX,SFX
 PAUSE_BUS_VOICE,Voice
 PAUSE_BUS_UI,UI
+PAUSE_TIPS_AGAIN,Show tips again
+PAUSE_TIPS_ON,Tips are on again
 PAUSE_BACK,Back
 PAUSE_QUIT_CONFIRM,You'll lose progress in this attempt. Continue?
 PAUSE_YES,Yes
@@ -537,7 +539,7 @@ HINT_READY_BODY,"Build more if you can afford it. When you're set, press Space o
 HINT_HERO_TITLE,Your hero fights too
 HINT_HERO_BODY,Move with WASD or the arrow keys. Press 1-4 to cast your skills. Press C or right-click to roll: blows pass through you. Fighting near your towers teaches your hero new skills.
 HINT_INTERMISSION_TITLE,Wave cleared
-HINT_INTERMISSION_BODY,"Between waves you can build, sell and repair. The Next Wave card on the right shows what's coming."
+HINT_INTERMISSION_BODY,"Between waves you can build and sell. The Next Wave card on the right shows what's coming."
 FORGE_NEXT_RECIPES_HEADER,Next recipes
 FORGE_NEXT_RECIPE_NEEDS_TECH,Needs %s (Defense Building)
 FORGE_COST_PROGRESS,%d/%d %s
@@ -650,6 +652,23 @@ VETERANCY_NOTE_RANK_UP,Rank up! %s
 REACTION_COMBUST,Combust!
 REACTION_SHATTER,Shatter!
 REACTION_SCALD,Scald!
+HINT_BUILD_BODY_PAD,"Press A for the build cursor, then A on an open tile beside the path: pick a tower and place it. Towers cost gold."
+HINT_READY_BODY_PAD,"Build more if you can afford it. When you're set, press Y with the build cursor open. Press R3 any time to speed up."
+HINT_HERO_BODY_PAD,"Move with the left stick. Press X, LB, RB or RT to cast your skills. Press B to roll: blows pass through you. Fighting near your towers teaches your hero new skills."
+TIP_HERO_LOW_TITLE,Your hero is hurt
+TIP_HERO_LOW_BODY,"If your hero falls, the mission is lost. Step back behind your towers, and roll away with C or right-click: blows pass through you."
+TIP_HERO_LOW_BODY_PAD,"If your hero falls, the mission is lost. Step back behind your towers, and roll away with B: blows pass through you."
+TIP_REPAIR_TITLE,A tower is damaged
+TIP_REPAIR_BODY,"Stand next to it and hold E during the wave: your hero hammers it back into shape. Taking a hit interrupts the work."
+TIP_REPAIR_BODY_PAD,"Stand next to it and hold D-pad up during the wave: your hero hammers it back into shape. Taking a hit interrupts the work."
+TIP_OVERCHARGE_TITLE,Push a tower harder
+TIP_OVERCHARGE_BODY,"During a wave, click a tower that attacks: it fires twice as fast for 5 seconds. It costs a little gold, and the tower needs a rest afterwards."
+TIP_OVERCHARGE_BODY_PAD,"During a wave, press A: the ringed tower fires twice as fast for 5 seconds. It costs a little gold, and the tower needs a rest afterwards."
+TIP_BOON_TITLE,Choose a boon
+TIP_BOON_BODY,"Pick one of the cards below. It helps you for the rest of this mission. You can build first, the cards will wait."
+TIP_PACE_TITLE,Set your own pace
+TIP_PACE_BODY,"Calling a wave early pays extra gold. Press H to hold the countdown while you build, or N to let waves start by themselves."
+TIP_PACE_BODY_PAD,"Calling a wave early pays extra gold. With the build cursor open, LB holds the countdown and RB lets waves start by themselves."
 REACTION_HINT_BURN,Reacts: + poison = Combust; on a chilled foe = Scald
 REACTION_HINT_POISON,Reacts: + burn = Combust
 REACTION_HINT_SLOW,"Reacts: chills; heavy hits Shatter, burns Scald"

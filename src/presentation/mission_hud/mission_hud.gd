@@ -399,8 +399,11 @@ func _ready() -> void:
 	add_child(_pad_prompts)
 	# Boons taken so far, as chips in the same spot while no offer is open.
 	add_child(ActiveBoonsStrip.new())
-	# First-mission coaching card; self-subscribing, shows once per install.
-	add_child(FirstMissionHints.new())
+	# First-mission coaching card and one-time tips; self-subscribing, once per install.
+	var hints := FirstMissionHints.new()
+	hints.neighbours = [_boon_panel.get_card_area(), _pad_prompts]
+	hints.right_neighbour = wave_report.get_panel()
+	add_child(hints)
 	# The blueprint a boss gives up when first beaten; self-subscribing.
 	add_child(BlueprintReveal.new())
 	for child: Node in get_children():

@@ -100,6 +100,11 @@ func focus_first_card() -> bool:
 	return true
 
 
+## The part of the screen the cards take, for whatever shares the bottom centre.
+func get_card_area() -> Control:
+	return _panel
+
+
 ## Screen y of the cards' top edge.
 func get_top() -> float:
 	return _panel.position.y

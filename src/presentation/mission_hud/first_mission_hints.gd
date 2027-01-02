@@ -3,18 +3,26 @@ extends PanelContainer
 ## Short coaching card for a player's first mission: build, start the wave, use
 ## the hero, then what intermission is for. Each step is advanced by the real
 ## gameplay event it teaches, so a player who already knows moves past quickly.
+## After that the same card gives each of TIPS once, the first time it matters, in
+## whatever mission that is. The text names gamepad buttons while one is in use.
 ##
-## Shown once per install: completion is stored in UserDataPaths.root() +
+## Shown once per install: what has been shown is stored in UserDataPaths.root() +
 ## "tutorial.cfg" (a device preference like the audio and display settings, not
 ## save data). Pure presentation: subscribes to EventBus, owns no gameplay
 ## state, never takes input.
 ##
 ## Mounted by MissionHud._ready(). Honors ReduceMotion (fade only, no slide).
+## Forget everything shown, from anywhere (the pause menu does):
+##   FirstMissionHints.show_again(get_tree())
 
 const SETTINGS_SECTION: String = "tutorial"
 const SETTINGS_KEY: String = "first_mission_hints_done"
+const TIPS_SECTION: String = "tips_shown"
+const GROUP_NAME: StringName = &"first_mission_hints"
 const CARD_WIDTH: float = 560.0
-const BOTTOM_MARGIN: float = 24.0
+const BOTTOM_MARGIN: float = 40.0
+## Gap to the boon cards or gamepad hints when they take the card's place.
+const STACK_GAP: float = 8.0
 ## Horizontal room taken by the skin panel's content margins (both sides).
 const CARD_PADDING: float = 40.0
 const FADE_SECONDS: float = 0.25
@@ -22,11 +30,41 @@ const SLIDE_PX: float = 16.0
 ## Informational steps (nothing to do) retire after this many real seconds.
 const INFO_HOLD_SECONDS: float = 9.0
 
+## Tip -> the phase in which it is useful, most urgent first. Texts: TIP_<id>_TITLE
+## and TIP_<id>_BODY, with TIP_<id>_BODY_PAD where the gamepad differs.
+const TIPS: Dictionary[StringName, String] = {
+	&"HERO_LOW": "WAVE_ACTIVE",
+	&"REPAIR": "WAVE_ACTIVE",
+	&"OVERCHARGE": "WAVE_ACTIVE",
+	&"BOON": "INTERMISSION",
+	&"PACE": "INTERMISSION",
+}
+const HERO_LOW_SHARE: float = 0.5
+## First wave of a mission with these tips, so the basics come first.
+const TIP_WAVE: int = 2
+
 enum Step { NONE, BUILD, READY, HERO, INTERMISSION, DONE }
 
 static var SETTINGS_PATH: String = UserDataPaths.root() + "tutorial.cfg"
 
+## Neighbours at the bottom centre; the card steps above whichever is showing.
+var neighbours: Array[Control] = []
+## Stands to the right; the card moves left of it while it shows.
+var right_neighbour: Control = null
+
 var _step: Step = Step.NONE
+## The tip on the card, &"" for none.
+var _tip: StringName = &""
+var _waiting: Array[StringName] = []
+var _shown_tips: Dictionary[StringName, bool] = {}
+var _phase: String = ""
+var _has_tower: bool = false
+var _pad: bool = false
+var _showing: bool = false
+## Counts the cards shown, so an old card's timer cannot retire a newer one.
+var _serial: int = 0
+var _body_key: StringName = &""
+var _slide: float = 0.0
 var _title: Label
 var _body: Label
 var _tween: Tween
@@ -46,13 +84,28 @@ static func mark_completed() -> void:
 	config.save(SETTINGS_PATH)
 
 
-## Clears the flag so the hints play again (tests, a future "replay tips" option).
-static func reset_completed() -> void:
+static func is_tip_shown(tip: StringName) -> bool:
 	var config := ConfigFile.new()
-	if config.load(SETTINGS_PATH) != OK:
-		return
-	config.set_value(SETTINGS_SECTION, SETTINGS_KEY, false)
+	return config.load(SETTINGS_PATH) == OK and bool(config.get_value(TIPS_SECTION, String(tip), false))
+
+
+static func mark_tip_shown(tip: StringName) -> void:
+	var config := ConfigFile.new()
+	config.load(SETTINGS_PATH)
+	config.set_value(TIPS_SECTION, String(tip), true)
 	config.save(SETTINGS_PATH)
+
+
+## Forgets what was shown, so the basics and every tip play again.
+static func reset_completed() -> void:
+	ConfigFile.new().save(SETTINGS_PATH)
+
+
+## The same, also for a mission already running: its tips come back at once, the
+## basics with the next mission.
+static func show_again(tree: SceneTree) -> void:
+	reset_completed()
+	tree.call_group(GROUP_NAME, &"forget_shown_tips")
 
 
 func _ready() -> void:
@@ -60,15 +113,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	add_theme_stylebox_override("panel", ShellChromeStyle.skin_panel(true))
-	anchor_left = 0.5
-	anchor_right = 0.5
-	anchor_top = 1.0
-	anchor_bottom = 1.0
-	offset_left = -CARD_WIDTH * 0.5
-	offset_right = CARD_WIDTH * 0.5
-	offset_top = -BOTTOM_MARGIN
-	offset_bottom = -BOTTOM_MARGIN
-	grow_vertical = Control.GROW_DIRECTION_BEGIN
+	custom_minimum_size.x = CARD_WIDTH
+	add_to_group(GROUP_NAME)
 
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -91,22 +137,66 @@ func _ready() -> void:
 
 	if is_completed():
 		_step = Step.DONE
-		return
+	for tip: StringName in TIPS:
+		_shown_tips[tip] = is_tip_shown(tip)
 	GEventBus.mission_phase_changed.connect(_on_mission_phase_changed)
 	GEventBus.tower_placed.connect(_on_tower_placed)
 	GEventBus.wave_started.connect(_on_wave_started)
 	GEventBus.wave_completed.connect(_on_wave_completed)
+	GEventBus.boon_offer_changed.connect(_on_boon_offer_changed)
+	GEventBus.tower_damaged.connect(_on_tower_damaged)
+	GEventBus.hero_health_changed.connect(_on_hero_health_changed)
 
 
 func _exit_tree() -> void:
-	if GEventBus.mission_phase_changed.is_connected(_on_mission_phase_changed):
-		GEventBus.mission_phase_changed.disconnect(_on_mission_phase_changed)
-	if GEventBus.tower_placed.is_connected(_on_tower_placed):
-		GEventBus.tower_placed.disconnect(_on_tower_placed)
-	if GEventBus.wave_started.is_connected(_on_wave_started):
-		GEventBus.wave_started.disconnect(_on_wave_started)
-	if GEventBus.wave_completed.is_connected(_on_wave_completed):
-		GEventBus.wave_completed.disconnect(_on_wave_completed)
+	GEventBus.mission_phase_changed.disconnect(_on_mission_phase_changed)
+	GEventBus.tower_placed.disconnect(_on_tower_placed)
+	GEventBus.wave_started.disconnect(_on_wave_started)
+	GEventBus.wave_completed.disconnect(_on_wave_completed)
+	GEventBus.boon_offer_changed.disconnect(_on_boon_offer_changed)
+	GEventBus.tower_damaged.disconnect(_on_tower_damaged)
+	GEventBus.hero_health_changed.disconnect(_on_hero_health_changed)
+
+
+## The card follows the device in use.
+func _input(event: InputEvent) -> void:
+	var pad: bool = _pad
+	if event is InputEventJoypadButton:
+		pad = true
+	elif event is InputEventKey or event is InputEventMouseButton:
+		pad = false
+	if pad != _pad:
+		_pad = pad
+		_write_body()
+
+
+func _process(_delta: float) -> void:
+	if visible:
+		_place()
+
+
+func _place() -> void:
+	var view: Vector2 = get_viewport_rect().size
+	var bottom: float = view.y - BOTTOM_MARGIN
+	for neighbour: Control in neighbours:
+		if neighbour.is_visible_in_tree():
+			bottom = minf(bottom, neighbour.get_global_rect().position.y - STACK_GAP)
+	size = Vector2(CARD_WIDTH, 0.0)  # grows to what the text needs
+	var left: float = (view.x - size.x) * 0.5
+	if right_neighbour != null and right_neighbour.is_visible_in_tree():
+		left = minf(left, right_neighbour.get_global_rect().position.x - STACK_GAP - size.x)
+	position = Vector2(left, bottom - size.y + _slide)
+
+
+func forget_shown_tips() -> void:
+	_shown_tips.clear()
+	if _step == Step.DONE:
+		_step = Step.NONE
+
+
+## The tip on the card, or &"" (tests, live checks).
+func get_tip() -> StringName:
+	return _tip if _showing else &""
 
 
 func get_step() -> Step:
@@ -114,15 +204,22 @@ func get_step() -> Step:
 
 
 func _on_mission_phase_changed(_previous_phase: String, new_phase: String, _timestamp: float) -> void:
+	_phase = new_phase
+	_waiting.assign(_waiting.filter(func(tip: StringName) -> bool: return TIPS[tip] == new_phase))
 	match new_phase:
 		"SCOUT":
+			_has_tower = false
 			if _step == Step.NONE:
 				_show(Step.BUILD)
 		"MISSION_COMPLETE", "DEFEAT":
 			_finish()
+	if _tip != &"" and TIPS[_tip] != new_phase:
+		_animate_out()
+	_show_next_tip()
 
 
 func _on_tower_placed(_payload: TowerPlacedEvent) -> void:
+	_has_tower = true
 	if _step == Step.BUILD:
 		_show(Step.READY)
 
@@ -131,20 +228,87 @@ func _on_wave_started(wave_number: int, _total_waves: int, _difficulty: float) -
 	if wave_number == 1 and _step in [Step.NONE, Step.BUILD, Step.READY]:
 		_show(Step.HERO)
 		_retire_after_hold()
+	if wave_number >= TIP_WAVE and _has_tower:
+		_request_tip(&"OVERCHARGE")
 
 
-func _on_wave_completed(_wave_number: int, _enemies_remaining: int, _was_boss_breached: bool) -> void:
+func _on_wave_completed(wave_number: int, _enemies_remaining: int, _was_boss_breached: bool) -> void:
 	if _step == Step.HERO:
 		_show(Step.INTERMISSION)
 		_retire_after_hold()
+	if wave_number >= TIP_WAVE:
+		_request_tip(&"PACE")
+
+
+## Picked already: no need to say it.
+func _on_boon_offer_changed(offer: Array[StringName], _pending: int) -> void:
+	if not offer.is_empty():
+		_request_tip(&"BOON")
+		return
+	_waiting.erase(&"BOON")
+	if _tip == &"BOON":
+		_animate_out()
+
+
+func _on_tower_damaged(_tower_id: int, _damage_dealt: float, _current_hp: float, _max_hp: float) -> void:
+	if _phase == "WAVE_ACTIVE":
+		_request_tip(&"REPAIR")
+
+
+func _on_hero_health_changed(current_health: float, max_health: float) -> void:
+	if _phase == "WAVE_ACTIVE" and current_health > 0.0 and current_health < max_health * HERO_LOW_SHARE:
+		_request_tip(&"HERO_LOW")
+
+
+func _request_tip(tip: StringName) -> void:
+	if _shown_tips.get(tip, false) or _waiting.has(tip) or _tip == tip:
+		return
+	_waiting.append(tip)
+	_show_next_tip()
+
+
+## The most urgent waiting tip that fits the phase, once the card is free.
+func _show_next_tip() -> void:
+	if _showing:
+		return
+	for tip: StringName in TIPS:
+		if _waiting.has(tip) and TIPS[tip] == _phase:
+			_waiting.erase(tip)
+			_tip = tip
+			_shown_tips[tip] = true
+			mark_tip_shown(tip)
+			_write(tip_keys(tip))
+			_retire_after_hold()
+			return
 
 
 func _show(step: Step) -> void:
 	_step = step
-	var keys: Array[StringName] = keys_for(step)
+	_tip = &""
+	_write(keys_for(step))
+
+
+func _write(keys: Array[StringName]) -> void:
+	_serial += 1
 	_title.text = tr(keys[0])
-	_body.text = tr(keys[1])
+	_body_key = keys[1]
+	_write_body()
 	_animate_in()
+
+
+func _write_body() -> void:
+	_body.text = tr(body_key(_body_key, _pad))
+
+
+## The gamepad wording of a text when there is one.
+## Example: body_key(&"TIP_REPAIR_BODY", true) -> &"TIP_REPAIR_BODY_PAD"
+static func body_key(key: StringName, pad: bool) -> StringName:
+	var pad_key := StringName("%s_PAD" % key)
+	return pad_key if pad and TranslationServer.translate(pad_key) != pad_key else key
+
+
+static func tip_keys(tip: StringName) -> Array[StringName]:
+	return [StringName("TIP_%s_TITLE" % tip), StringName("TIP_%s_BODY" % tip)]
 
 
 static func keys_for(step: Step) -> Array[StringName]:
@@ -161,11 +325,12 @@ static func keys_for(step: Step) -> Array[StringName]:
 
 
 ## Real-time hold (ignore_time_scale), so 3x speed does not rush the reading time.
+## A paused game holds it too.
 func _retire_after_hold() -> void:
-	var step_at_start: Step = _step
-	var timer: SceneTreeTimer = get_tree().create_timer(INFO_HOLD_SECONDS, true, false, true)
+	var serial: int = _serial
+	var timer: SceneTreeTimer = get_tree().create_timer(INFO_HOLD_SECONDS, false, false, true)
 	timer.timeout.connect(func() -> void:
-		if _step != step_at_start:
+		if serial != _serial:
 			return
 		if _step == Step.INTERMISSION:
 			_finish()
@@ -185,24 +350,28 @@ func _finish() -> void:
 
 func _animate_in() -> void:
 	_kill_tween()
+	_showing = true
 	visible = true
 	modulate.a = 0.0
+	_slide = 0.0 if ReduceMotion.enabled() else SLIDE_PX
+	_place()
 	_tween = create_tween().set_parallel(true)
 	_tween.tween_property(self, "modulate:a", 1.0, FADE_SECONDS)
-	if not ReduceMotion.enabled():
-		var rest_y: float = position.y
-		position.y = rest_y + SLIDE_PX
-		_tween.tween_property(self, "position:y", rest_y, FADE_SECONDS) \
-				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "_slide", 0.0, FADE_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
+## Fades the card, then gives the next waiting tip its turn.
 func _animate_out() -> void:
-	if not visible:
+	if not _showing:
 		return
+	_tip = &""
 	_kill_tween()
 	_tween = create_tween()
 	_tween.tween_property(self, "modulate:a", 0.0, FADE_SECONDS)
-	_tween.tween_callback(func() -> void: visible = false)
+	_tween.tween_callback(func() -> void:
+		visible = false
+		_showing = false
+		_show_next_tip())
 
 
 func _kill_tween() -> void:

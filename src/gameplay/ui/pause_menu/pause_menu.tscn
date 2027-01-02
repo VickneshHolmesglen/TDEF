@@ -251,6 +251,14 @@ offset_right = 450.0
 offset_bottom = 646.0
 text = "PAUSE_BACK"
 
+[node name="TipsButton" type="Button" parent="ControlsPanel/ControlsContent"]
+layout_mode = 0
+offset_left = 740.0
+offset_top = 606.0
+offset_right = 950.0
+offset_bottom = 646.0
+text = "PAUSE_TIPS_AGAIN"
+
 [node name="QuitToMainMenuConfirmPanel" type="ColorRect" parent="."]
 anchors_preset = 15
 anchor_right = 1.0

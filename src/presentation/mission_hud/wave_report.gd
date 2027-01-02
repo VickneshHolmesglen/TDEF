@@ -116,6 +116,11 @@ func _subscriptions() -> Array:
 	]
 
 
+## The part of the screen the report takes.
+func get_panel() -> Control:
+	return _panel
+
+
 func _build() -> void:
 	_markers = Control.new()
 	_markers.name = &"Markers"

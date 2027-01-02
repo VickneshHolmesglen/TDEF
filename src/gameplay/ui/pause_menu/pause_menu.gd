@@ -71,6 +71,7 @@ const VOLUME_BUSES: Array[StringName] = [&"Music", &"SFX", &"Voice", &"UI"]
 
 @onready var _controls_panel: Control = $ControlsPanel
 @onready var _controls_back_button: Button = $ControlsPanel/ControlsContent/BackButton
+@onready var _tips_button: Button = $ControlsPanel/ControlsContent/TipsButton
 
 @onready var _quit_confirm_panel: Control = $QuitToMainMenuConfirmPanel
 @onready var _quit_confirm_yes_button: Button = $QuitToMainMenuConfirmPanel/ConfirmContent/ConfirmButtons/YesButton
@@ -105,6 +106,7 @@ func _ready() -> void:
 	_objective_back_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CANCEL)
 	_controls_button.pressed.connect(_on_controls_pressed)
 	_controls_back_button.pressed.connect(_on_controls_back_pressed)
+	_tips_button.pressed.connect(_on_tips_pressed)
 	_controls_back_button.set_meta(UiAudioBinder.META_KEY, UiAudioBinder.KIND_CANCEL)
 	_quit_confirm_yes_button.pressed.connect(_on_quit_confirm_yes_pressed)
 	_quit_confirm_cancel_button.pressed.connect(_on_quit_confirm_cancel_pressed)
@@ -139,6 +141,7 @@ func _exit_tree() -> void:
 	_objective_back_button.pressed.disconnect(_on_objective_back_pressed)
 	_controls_button.pressed.disconnect(_on_controls_pressed)
 	_controls_back_button.pressed.disconnect(_on_controls_back_pressed)
+	_tips_button.pressed.disconnect(_on_tips_pressed)
 	_quit_confirm_yes_button.pressed.disconnect(_on_quit_confirm_yes_pressed)
 	_quit_confirm_cancel_button.pressed.disconnect(_on_quit_confirm_cancel_pressed)
 	if GEventBus.mission_launched.is_connected(_on_mission_launched):
@@ -353,8 +356,18 @@ func _on_objective_back_pressed() -> void:
 # ---------------------------------------------------------------------------
 
 func _on_controls_pressed() -> void:
+	_tips_button.text = "PAUSE_TIPS_AGAIN"
+	_tips_button.disabled = false
 	_controls_panel.visible = true
 	_set_button_stack_focusable(false)
+	_controls_back_button.grab_focus()
+
+
+## The coaching card and every one-time tip play again.
+func _on_tips_pressed() -> void:
+	FirstMissionHints.show_again(get_tree())
+	_tips_button.text = "PAUSE_TIPS_ON"
+	_tips_button.disabled = true
 	_controls_back_button.grab_focus()
 
 

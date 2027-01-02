@@ -179,7 +179,7 @@ Controls, comfort and accessibility
 - [ ] Game speed 1x / 2x / 3x. (Note 2026-12-30: `GameSpeed` and the HUD's speed button already do this and were seen working; confirm and tick.)
 - [x] Build while paused; auto-start next wave toggle. Done 2027-01-02: Hold (H) stops the planning countdown while you build and gives up that break's early-call gold; Auto (N) starts the next wave 3 s after a wave, once the boon is picked (`WaveAutoStart`). Building during a wave stays off, as designed.
 - [x] Hotkeys for towers and skills, shown on their buttons. Done 2027-01-01: F1 to F9 for the first nine build tiles (1-4 stay the skills).
-- [ ] First-mission tutorial with contextual tips.
+- [x] First-mission tutorial with contextual tips. Done 2027-01-02: the four basics existed since 2026-11-02; now the same card gives five one-time tips when they first matter (hurt hero, damaged tower, overcharge, boon, hold/auto), in gamepad wording too, and Controls has "Show tips again" (`FirstMissionHints.TIPS`).
 - [ ] Colourblind-friendly option for status and range colours.
 - [ ] Gamepad radial build menu.
 

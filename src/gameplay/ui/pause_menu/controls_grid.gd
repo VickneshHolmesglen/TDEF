@@ -38,7 +38,7 @@ const NONE: String = "-"
 
 func _ready() -> void:
 	columns = 3
-	add_theme_constant_override("v_separation", 8)
+	add_theme_constant_override("v_separation", 4)
 	for heading: String in ["", "CONTROLS_KEYBOARD", "CONTROLS_GAMEPAD"]:
 		_add_cell(tr(heading) if heading != "" else "", ShellChromeStyle.UI_ACCENT)
 	for row: String in ROWS:
