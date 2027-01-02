@@ -113,6 +113,7 @@ func _subscriptions() -> Array:
 		[GEventBus.wave_started, _on_wave_started],
 		[GEventBus.wave_completed, _on_wave_completed],
 		[GEventBus.mission_phase_changed, _on_mission_phase_changed],
+		[GEventBus.tower_holds_shown, _on_tower_holds_shown],
 	]
 
 
@@ -231,6 +232,11 @@ func _on_mission_phase_changed(_previous_phase: String, new_phase: String, _time
 			_set_shown(false)
 		"WAVE_ACTIVE", "MISSION_COMPLETE", "DEFEAT":
 			_set_shown(false)
+
+
+## The line on a selected tower's card stands where the panel does: the card goes first.
+func _on_tower_holds_shown(line: String) -> void:
+	_panel.visible = line.is_empty()
 
 
 # ---------------------------------------------------------------------------

@@ -4,8 +4,9 @@ extends Node
 ## Captives (design/quick-specs/captives-2027-01-03.md): every second wave or so one
 ## monster drags a roped villager along the lane. Kill it and the villager is free:
 ## they run to the nearest tower nobody mans yet and stay there for the rest of the
-## mission, making it fire faster. So where the captor falls decides which tower
-## gains. If the captor reaches the gate, the villager is lost.
+## mission. What the tower gains is their trade: a farmhand makes it fire faster, the
+## smith makes it hit harder and mends it, the elder sees further. So where the captor
+## falls decides which tower gains. If the captor reaches the gate, the villager is lost.
 ##
 ## A villager whose tower is sold or destroyed runs to the next one; with no tower
 ## free they wait where they stand for one to be built.
@@ -23,11 +24,18 @@ extends Node
 const NUMBERS_PATH: String = "res://assets/data/mission_events/captives.tres"
 const END_PHASES: Array[String] = ["MISSION_COMPLETE", "DEFEAT", "SANCTUARY"]
 const NO_TOWER: int = -1
-## Who gets caught, in turn: the town's grown-ups (TownVillagers.VILLAGERS).
-const VILLAGERS: Array[StringName] = [
-	&"villager_farmer", &"villager_goodwife", &"villager_smith",
-	&"villager_farmer_b", &"villager_goodwife_b", &"villager_elder",
+## Who gets caught, in turn, so three captives bring one of each.
+const TRADE_HAND: StringName = &"hand"
+const TRADE_SMITH: StringName = &"smith"
+const TRADE_ELDER: StringName = &"elder"
+const TRADES: Array[StringName] = [TRADE_HAND, TRADE_SMITH, TRADE_ELDER]
+## The models (TownVillagers.VILLAGERS). The farmhands take turns from a random one.
+const HANDS: Array[StringName] = [
+	&"villager_farmer", &"villager_goodwife", &"villager_farmer_b", &"villager_goodwife_b",
 ]
+const MASTERS: Dictionary[StringName, StringName] = {
+	TRADE_SMITH: &"villager_smith", TRADE_ELDER: &"villager_elder",
+}
 
 enum State { ROPED, RUNNING, CREW }
 
@@ -35,6 +43,10 @@ enum State { ROPED, RUNNING, CREW }
 ## One villager on the map.
 class Captive:
 	var villager: StringName = &""
+	## What they do for a tower (TRADES).
+	var trade: StringName = TRADE_HAND
+	## Seconds a smith has worked since the last blow (CREW).
+	var mend_time: float = 0.0
 	var state: State = State.ROPED
 	## Where their feet are (world units).
 	var position: Vector2 = Vector2.ZERO
@@ -55,6 +67,7 @@ var _captives: Array[Captive] = []
 ## The wave from which the next captive is due, and how many came so far.
 var _next_wave: int = 0
 var _taken: int = 0
+var _first_hand: int = randi_range(0, HANDS.size() - 1)
 
 
 func _ready() -> void:
@@ -96,6 +109,8 @@ func tick(delta: float) -> void:
 				if tower_system.get_tower_position(captive.tower_id) == Vector2.INF:
 					captive.state = State.RUNNING  # it was sold or destroyed
 					captive.tower_id = NO_TOWER
+				elif captive.trade == TRADE_SMITH:
+					_mend(captive, delta)
 
 
 func _physics_process(delta: float) -> void:
@@ -111,15 +126,25 @@ func _drag(captive: Captive) -> void:
 
 func _run(captive: Captive, delta: float) -> void:
 	if tower_system.get_tower_position(captive.tower_id) == Vector2.INF:
-		captive.tower_id = tower_system.nearest_crewable_tower(captive.position, _manned_towers())
+		captive.tower_id = tower_system.nearest_crewable_tower(captive.position, _manned_towers(),
+				captive.trade == TRADE_ELDER)
 		if captive.tower_id == NO_TOWER:
 			return
 	var spot: Vector2 = tower_system.get_crew_spot(captive.tower_id)
 	captive.position = captive.position.move_toward(spot, numbers.run_speed_cells * MonsterManager.CELL_SIZE * delta)
 	if captive.position == spot:
 		captive.state = State.CREW
-		tower_system.crew_tower(captive.tower_id, numbers.crew_haste)
-		GEventBus.captive_manned_tower.emit(captive.tower_id, spot, numbers.crew_haste)
+		captive.mend_time = 0.0
+		tower_system.crew_tower(captive.tower_id, captive.trade, numbers)
+		GEventBus.captive_manned_tower.emit(captive.tower_id, spot, captive.trade)
+
+
+## The smith's hammer: one blow every smith_mend_seconds on a damaged or jammed tower.
+func _mend(captive: Captive, delta: float) -> void:
+	captive.mend_time += delta
+	if captive.mend_time >= numbers.smith_mend_seconds:
+		captive.mend_time = 0.0
+		tower_system.repair_tower(captive.tower_id, numbers.smith_mend_share, numbers.smith_jam_cut)
 
 
 ## The towers somebody mans or is running to.
@@ -146,12 +171,14 @@ func _on_monster_spawning(entity: MonsterEntity) -> void:
 		return
 	_next_wave = entity.wave_index + numbers.wave_step
 	var captive := Captive.new()
-	captive.villager = VILLAGERS[_taken % VILLAGERS.size()]
+	captive.trade = TRADES[_taken % TRADES.size()]
+	captive.villager = MASTERS.get(captive.trade,
+			HANDS[(_first_hand + _taken / TRADES.size()) % HANDS.size()])
 	captive.captor_id = entity.entity_id
 	captive.position = entity.global_position
 	_taken += 1
 	_captives.append(captive)
-	GEventBus.captive_taken.emit(entity.entity_id)
+	GEventBus.captive_taken.emit(entity.entity_id, captive.trade)
 
 
 func _on_monster_died(payload: MonsterDiedEvent) -> void:
@@ -182,6 +209,7 @@ func _on_mission_launched(mission_id: String, _modifiers: PackedStringArray, _di
 	_captives.clear()
 	_next_wave = numbers.first_wave
 	_taken = 0
+	_first_hand = randi_range(0, HANDS.size() - 1)
 	events_enabled = MissionEntry.events_enabled_for(GGameDataRegistry.get_mission_entry(mission_id))
 
 

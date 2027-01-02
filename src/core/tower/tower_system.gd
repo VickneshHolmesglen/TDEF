@@ -640,15 +640,18 @@ func nearest_tower(center: Vector2, radius: float) -> int:
 
 
 ## Captives (captives spec 2027-01-03): the tower nearest to `center` that a villager can
-## man, or -1. Skips `taken` ids and towers that attack speed does nothing for: Support
-## towers and those whose moths, hatchlings or wall do the work.
+## man, or -1. Skips `taken` ids and towers a villager does nothing for: Support towers,
+## those whose moths, hatchlings or wall do the work and, `for_range`, those that already
+## reach the whole map.
 ## Example: nearest_crewable_tower(captive_position, [3])
-func nearest_crewable_tower(center: Vector2, taken: Array[int]) -> int:
+func nearest_crewable_tower(center: Vector2, taken: Array[int], for_range: bool = false) -> int:
 	var best_id: int = -1
 	var best_distance: float = INF
 	for id: int in placed_towers:
 		var state: TowerMissionState = placed_towers[id] as TowerMissionState
 		if id in taken or state.weapon == null or state.weapon.projectile_type in ["AURA", "HUNT", "BROOD", "WALL"]:
+			continue
+		if for_range and state.focus != null and state.focus.whole_map:
 			continue
 		var distance: float = center.distance_squared_to(_tower_center(state))
 		if distance < best_distance:
@@ -657,10 +660,33 @@ func nearest_crewable_tower(center: Vector2, taken: Array[int]) -> int:
 	return best_id
 
 
-## A villager mans the tower: it fires `haste` (a share) faster while it stands.
-## Example: crew_tower(tower_id, 0.25)
-func crew_tower(tower_id: int, haste: float) -> void:
-	(placed_towers[tower_id] as TowerMissionState).crew_haste = haste
+## A villager of `trade` (Captives.TRADES) mans the tower while it stands: it fires faster,
+## hits harder or reaches further. A smith's mending is done by Captives.
+## Example: crew_tower(tower_id, Captives.TRADE_ELDER, numbers)
+func crew_tower(tower_id: int, trade: StringName, numbers: CaptiveResource) -> void:
+	var state: TowerMissionState = placed_towers[tower_id] as TowerMissionState
+	match trade:
+		Captives.TRADE_SMITH:
+			state.crew_damage = numbers.smith_damage
+		Captives.TRADE_ELDER:
+			state.crew_range_cells = numbers.elder_range_cells
+		_:
+			state.crew_haste = numbers.crew_haste
+
+
+## What the villager manning the tower gives it, in words. "" = nobody.
+## Example: crew_line(tower_id) -> "+25% speed"
+func crew_line(tower_id: int) -> String:
+	var state: TowerMissionState = placed_towers.get(tower_id) as TowerMissionState
+	if state == null:
+		return ""
+	if state.crew_damage > 0.0:
+		return TranslationServer.translate(&"CREW_GIVES_SMITH") % roundi(state.crew_damage * 100.0)
+	if state.crew_range_cells > 0:
+		return TranslationServer.translate(&"CREW_GIVES_ELDER") % state.crew_range_cells
+	if state.crew_haste > 0.0:
+		return TranslationServer.translate(&"CREW_GIVES_HAND") % roundi(state.crew_haste * 100.0)
+	return ""
 
 
 ## Where a villager stands to man the tower (world units): at its front right corner, or
@@ -1133,10 +1159,10 @@ func _hero_position() -> Vector2:
 
 
 ## A placed tower's live attack range in cells: _get_effective_range() plus
-## any Seer's Lantern range aura currently on it.
+## any Seer's Lantern range aura currently on it and a manning elder's range.
 ## Example: _tower_system.effective_range_of(state) -> 5
 func effective_range_of(state: TowerMissionState) -> int:
-	return _get_effective_range(state.focus, state.shaft, state.terrain_level) + state.range_buff_cells
+	return _get_effective_range(state.focus, state.shaft, state.terrain_level) + state.range_buff_cells + state.crew_range_cells
 
 
 ## Reach in cells drawn by the placement range overlay: a Support (AURA)
@@ -1375,7 +1401,8 @@ func _hit_damage(state: TowerMissionState, entry: Dictionary, is_crit: bool) -> 
 	var rank_mult: float = veterancy_multiplier(state.rank)
 	var boon_mult: float = boons.tower_damage_mult(state.weapon.element) if boons != null else 1.0
 	var constellation_mult: float = 1.0 + _constellation_bonus(state, Constellation.DAMAGE)
-	var damage: float = base_damage * crit_mult * vs_tag_mult * boss_mult * aura_mult * rank_mult * boon_mult * constellation_mult
+	var damage: float = base_damage * crit_mult * vs_tag_mult * boss_mult * aura_mult * rank_mult * boon_mult * constellation_mult \
+			* (1.0 + state.crew_damage)
 	var resistance: float = _resolve_element_resistance(state.weapon.element, entry)
 	if resistance > 0.0:  # a weakness stays whole
 		resistance *= 1.0 - _constellation_bonus(state, Constellation.PIERCE)
@@ -1806,9 +1833,8 @@ func holds_line(tower_id: int) -> String:
 		for spawn: Vector2i in _grid.get_spawn_cells():
 			cells = maxf(cells, _grid.cell_to_world(spawn).distance_to(_tower_center(state)) / _grid.get_cell_size())
 		return TranslationServer.translate(&"HUD_HOLDS_SPOT") % roundi(state.weapon.distance_step * minf(cells, RIFT_FAR_CELLS) * 100.0)
-	if state.crew_haste > 0.0:
-		return TranslationServer.translate(&"HUD_HOLDS_CREW") % roundi(state.crew_haste * 100.0)
-	return ""
+	var crew: String = crew_line(tower_id)
+	return "" if crew.is_empty() else TranslationServer.translate(&"HUD_HOLDS_CREW") % crew
 
 
 ## Rays let go of what fell, got away or hid, and go dark with a jammed tower.

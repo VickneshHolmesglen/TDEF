@@ -1405,7 +1405,10 @@ func _on_tower_repaired(tower_id: int, _amount: float, current_hp: float, max_hp
 	fx.name = "TowerRepairSparks"
 	_dynamic_visuals_root.add_child(fx)
 	fx.position = tower_vis.position
-	fx.setup(_hero_feet_on_screen() - fx.global_position, done)
+	# A blow the hero didn't strike is the smith's at the tower's foot.
+	var striker: Vector2 = _hero_feet_on_screen() if tower_id == _repair_target_id \
+			else fx.global_position + _tower_system.get_crew_spot(tower_id) - _tower_system.get_tower_position(tower_id)
+	fx.setup(striker - fx.global_position, done)
 	if done:
 		TowerOverchargeGlow.spawn_note(_dynamic_visuals_root, tower_vis.position + REPAIR_NOTE_OFFSET,
 				tr("REPAIR_DONE"), TowerRepairSparks.MEND_COLOR)

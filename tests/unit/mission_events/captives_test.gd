@@ -90,7 +90,10 @@ func test_one_monster_of_every_second_wave_from_the_third_drags_a_villager() -> 
 		_spawn("goblin_runner", wave)
 		_spawn("goblin_runner", wave)
 		assert_array(_captives.get_captives()).has_size(so_far[wave - 1])
-	assert_str(_captives.get_captives()[0].villager).is_not_equal(_captives.get_captives()[1].villager)
+	var trades: Array = _captives.get_captives().map(func(captive: Captives.Captive) -> StringName: return captive.trade)
+	assert_array(trades).is_equal(Captives.TRADES)
+	for captive: Captives.Captive in _captives.get_captives():
+		assert_bool(ResourceLoader.exists("res://assets/art/units3d/%s.glb" % captive.villager)).is_true()
 
 
 func test_the_captor_is_tougher_and_slower_and_reported_so() -> void:
@@ -200,3 +203,44 @@ func test_whoever_is_still_roped_goes_with_the_monsters_when_they_are_cleared() 
 	_spawn("goblin_runner", 3)
 	_mm.clear_all_entities()
 	assert_array(_captives.get_captives()).is_empty()
+
+
+## Frees somebody of `trade`; they man the nearest tower.
+func _man(trade: StringName) -> void:
+	_captives._taken = Captives.TRADES.find(trade)
+	_kill(_spawn("goblin_runner", 3))
+	_captives.tick(0.01)
+	_captives.tick(20.0)
+	assert_int(_only().state).is_equal(Captives.State.CREW)
+
+
+func test_the_smith_mends_his_tower_and_makes_it_hit_harder() -> void:
+	var tower: TowerMissionState = _add_tower(1, Vector2i(5, 4))
+	tower.top = TopComponent.new()
+	var entry: Dictionary = {"cell": Vector2i.ZERO}
+	var before: float = _towers._hit_damage(tower, entry, false)
+	tower.max_hp = 100.0
+	tower.current_hp = 50.0
+	tower.sabotaged_remaining = 3.0
+	_man(Captives.TRADE_SMITH)
+	assert_float(_towers._hit_damage(tower, entry, false)).is_equal_approx(before * 1.15, 0.01)
+	assert_float(_towers._haste_of(tower)).is_equal_approx(1.0, 0.001)
+	_captives.tick(1.9)
+	assert_float(tower.current_hp).is_equal(50.0)
+	_captives.tick(0.2)
+	assert_float(tower.current_hp).is_equal_approx(54.0, 0.01)
+	assert_float(tower.sabotaged_remaining).is_equal_approx(1.0, 0.01)
+	assert_str(_towers.holds_line(1)).contains("15")
+
+
+func test_the_elder_sees_further_from_a_tower_whose_range_has_an_end() -> void:
+	var nearest: TowerMissionState = _add_tower(1, Vector2i(1, 4))
+	nearest.focus = FocusComponent.new()
+	nearest.focus.whole_map = true
+	var tower: TowerMissionState = _add_tower(2, Vector2i(9, 4))
+	tower.focus = FocusComponent.new()
+	var before: int = _towers.effective_range_of(tower)
+	_man(Captives.TRADE_ELDER)
+	assert_int(_towers.effective_range_of(tower)).is_equal(before + 1)
+	assert_int(nearest.crew_range_cells).is_equal(0)
+	assert_str(_towers.holds_line(2)).contains("+1")

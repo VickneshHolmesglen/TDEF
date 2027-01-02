@@ -102,6 +102,13 @@ func test_wave_report_shows_after_wave_and_hides_on_next_wave_and_outcome() -> v
 	assert_bool(_report.visible).is_false()
 
 
+func test_wave_report_gives_way_to_the_line_on_a_selected_towers_card() -> void:
+	GEventBus.tower_holds_shown.emit("Crew: +1 range")
+	assert_bool(_report.get_panel().visible).is_false()
+	GEventBus.tower_holds_shown.emit("")
+	assert_bool(_report.get_panel().visible).is_true()
+
+
 func test_wave_report_caps_rows_and_hides_when_empty() -> void:
 	# Arrange
 	for i: int in 10:

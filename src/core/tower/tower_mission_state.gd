@@ -87,9 +87,12 @@ var rally_damage_remaining: float = 0.0
 ## seconds left since the totem's last pulse.
 var chill_slow: float = 0.0
 var chill_remaining: float = 0.0
-## Captives (2027-01-03): share of attack speed the villager manning this tower adds.
-## Lasts as long as the tower stands.
+## Captives (2027-01-03): what the villager manning this tower adds, by trade: share of
+## attack speed, share of damage (the smith) or cells of range (the elder). Lasts as long
+## as the tower stands.
 var crew_haste: float = 0.0
+var crew_damage: float = 0.0
+var crew_range_cells: int = 0
 ## Saboteurs (2026-12-07): seconds left jammed. A jammed tower doesn't attack
 ## and its attack timer holds; cleared at wave end.
 var sabotaged_remaining: float = 0.0

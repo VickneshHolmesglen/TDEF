@@ -481,8 +481,9 @@ signal war_totem_ended(at: Vector2, broken: bool, gold: int)
 signal hero_war_totem_in_reach_changed(at: Vector2)
 
 ## Captives (captives spec 2027-01-03): the monster `captor_id` walks in dragging a roped
-## villager. Emitted by: Captives. Key subscribers: MissionHud (toast, tip), audio.
-signal captive_taken(captor_id: int)
+## villager of `trade` (Captives.TRADES). Emitted by: Captives.
+## Key subscribers: MissionHud (toast, tip), audio.
+signal captive_taken(captor_id: int, trade: StringName)
 
 ## The captor fell: the villager at `at` is free and runs for a tower.
 ## Key subscribers: CaptiveView (note), audio.
@@ -492,9 +493,9 @@ signal captive_freed(at: Vector2)
 ## Key subscribers: MissionHud (toast), audio.
 signal captive_lost(at: Vector2)
 
-## A freed villager reached `tower_id` and mans it from `at`: it fires `haste` (a share)
-## faster while it stands. Key subscribers: CaptiveView (note), audio.
-signal captive_manned_tower(tower_id: int, at: Vector2, haste: float)
+## A freed villager reached `tower_id` and mans it from `at`, which gives it
+## what their `trade` does while it stands. Key subscribers: CaptiveView (note), audio.
+signal captive_manned_tower(tower_id: int, at: Vector2, trade: StringName)
 
 ## Escort missions (escort-mission spec 2026-12-25): the caravan stands ready on
 ## the lane at `at`. Emitted by: EscortCaravan. Key subscribers: MissionScene.

@@ -2019,8 +2019,8 @@ func _on_war_totem_stood_up(_at: Vector2, _rise_seconds: float) -> void:
 
 
 ## Captives (2027-01-03): somebody to save walks in, or is gone for good.
-func _on_captive_taken(_captor_id: int) -> void:
-	_show_toast(tr("HUD_TOAST_CAPTIVE_TAKEN"), true)
+func _on_captive_taken(_captor_id: int, trade: StringName) -> void:
+	_show_toast(tr("HUD_TOAST_CAPTIVE_%s" % trade.to_upper()), true)
 
 
 func _on_captive_lost(_at: Vector2) -> void:

@@ -2,7 +2,8 @@ class_name CaptiveView
 extends Node2D
 
 ## Draws the Captives (captives spec 2027-01-03): each villager's rigged 3D model in
-## the mission scenery, the rope to the captor with a marker over the captive, and the
+## the mission scenery, the rope to the captor with a badge over the captive that shows
+## their trade, a ring in the trade's colour at the foot of the tower they man, and the
 ## notes when they are freed and when they man a tower. Without a scenery (no 3D
 ## backdrop) a plain figure stands in. Reduce Motion: marker and rope hang still.
 
@@ -11,6 +12,11 @@ const MODEL_SIZE: float = 0.85
 const ROPE: Color = Color(0.87, 0.7, 0.42)
 const ROPE_EDGE: Color = Color(0.2, 0.12, 0.05, 0.85)
 const MARK: Color = Color(1.0, 0.84, 0.3)
+const TRADE_COLORS: Dictionary[StringName, Color] = {
+	Captives.TRADE_HAND: MARK,
+	Captives.TRADE_SMITH: Color(1.0, 0.56, 0.3),
+	Captives.TRADE_ELDER: Color(0.5, 0.82, 1.0),
+}
 const FREE_COLOR: Color = Color(0.75, 1.0, 0.6)
 const ROPE_POINTS: int = 10
 const ROPE_SAG_PX: float = 9.0
@@ -92,10 +98,10 @@ func _draw() -> void:
 		match captive.state:
 			Captives.State.ROPED:
 				_draw_rope(captive, foot)
-				_draw_mark(foot)
+				_draw_mark(foot, captive.trade)
 			Captives.State.CREW:
 				draw_set_transform(foot, 0.0, Vector2(1.0, 0.5))
-				draw_arc(Vector2.ZERO, CREW_RING_RADIUS, 0.0, TAU, 28, Color(MARK, 0.75), 2.5, true)
+				draw_arc(Vector2.ZERO, CREW_RING_RADIUS, 0.0, TAU, 28, Color(TRADE_COLORS[captive.trade], 0.75), 2.5, true)
 				draw_set_transform(Vector2.ZERO)
 
 
@@ -114,14 +120,35 @@ func _draw_rope(captive: Captives.Captive, foot: Vector2) -> void:
 	draw_polyline(line, ROPE, 3.0, true)
 
 
-## A bound-hands badge over the captive: two rope loops on a dark disc.
-func _draw_mark(foot: Vector2) -> void:
+## A badge over the captive with what they can do: arrows up for a farmhand (speed), a
+## hammer for the smith, an eye for the elder.
+func _draw_mark(foot: Vector2, trade: StringName) -> void:
 	var bob: float = 0.0 if ReduceMotion.enabled() else 3.0 * sin(_age * 4.0)
 	var at: Vector2 = foot - Vector2(0.0, MARK_RISE + bob)
-	draw_circle(at, 13.0, Color(0.12, 0.08, 0.05, 0.85))
-	draw_arc(at, 13.0, 0.0, TAU, 28, MARK, 2.0, true)
-	draw_arc(at - Vector2(4.0, 0.0), 4.5, 0.0, TAU, 16, MARK, 2.5, true)
-	draw_arc(at + Vector2(4.0, 0.0), 4.5, 0.0, TAU, 16, MARK, 2.5, true)
+	var color: Color = TRADE_COLORS[trade]
+	draw_circle(at, 15.0, Color(0.12, 0.08, 0.05, 0.88))
+	draw_arc(at, 15.0, 0.0, TAU, 32, color, 2.0, true)
+	draw_set_transform(at)
+	match trade:
+		Captives.TRADE_SMITH:
+			draw_line(Vector2(-6.0, 8.0), Vector2(2.0, -3.0), color, 3.0, true)
+			draw_line(Vector2(-3.5, -7.5), Vector2(7.5, 0.5), color, 6.0, true)
+		Captives.TRADE_ELDER:
+			draw_polyline(_eye_outline(), color, 2.2, true)
+			draw_circle(Vector2.ZERO, 3.2, color)
+		_:
+			for y: float in [0.0, 7.0]:
+				draw_polyline(PackedVector2Array([Vector2(-6.5, y), Vector2(0.0, y - 6.5), Vector2(6.5, y)]), color, 3.0, true)
+	draw_set_transform(Vector2.ZERO)
+
+
+## An almond, its corners 9 px left and right of the middle.
+func _eye_outline() -> PackedVector2Array:
+	var outline := PackedVector2Array()
+	for i: int in 17:
+		var angle: float = TAU * i / 16.0
+		outline.append(Vector2(9.0 * cos(angle), 5.5 * sin(angle) * absf(sin(angle))))
+	return outline
 
 
 func _on_screen(at: Vector2) -> Vector2:
@@ -134,8 +161,8 @@ func _on_freed(at: Vector2) -> void:
 	_hop_at(at)
 
 
-func _on_manned_tower(_tower_id: int, at: Vector2, haste: float) -> void:
-	_note(at, tr("CAPTIVE_MANS_TOWER") % roundi(haste * 100.0))
+func _on_manned_tower(tower_id: int, at: Vector2, _trade: StringName) -> void:
+	_note(at, tr("CAPTIVE_MANS_TOWER") % _captives.tower_system.crew_line(tower_id))
 	_hop_at(at)
 
 

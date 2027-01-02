@@ -19,5 +19,13 @@ extends Resource
 @export var rope_cells: float = 0.8
 ## How fast a freed villager runs to a tower, in cells per second.
 @export var run_speed_cells: float = 3.0
-## Share of attack speed a villager adds to the tower they man.
+## What the villager gives the tower they man, by trade. A farmhand: share of attack speed.
 @export var crew_haste: float = 0.25
+## The smith: share of damage, and every smith_mend_seconds the share of the tower's full
+## health mended and the seconds taken off a jam.
+@export var smith_damage: float = 0.15
+@export var smith_mend_seconds: float = 2.0
+@export var smith_mend_share: float = 0.04
+@export var smith_jam_cut: float = 2.0
+## The elder: extra range in cells.
+@export var elder_range_cells: int = 1

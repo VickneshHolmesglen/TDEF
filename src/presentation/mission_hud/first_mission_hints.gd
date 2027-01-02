@@ -368,7 +368,7 @@ func _on_war_totem_rose(_kind: StringName, _at: Vector2, _reach: float, _rise_se
 	_request_tip(&"TOTEM")
 
 
-func _on_captive_taken(_captor_id: int) -> void:
+func _on_captive_taken(_captor_id: int, _trade: StringName) -> void:
 	_request_tip(&"CAPTIVE")
 
 
