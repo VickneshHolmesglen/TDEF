@@ -80,10 +80,9 @@ about whether it works.
 ## Tech
 
 Godot 4.6.2, GDScript, built on a single rule: **every system talks only
-through one shared `EventBus`**, documented as the project's first of 41
-Architecture Decision Records (`docs/architecture/adr-*.md`). 158 scripts,
-~38k lines of game code; 289 test files, ~2,946 test functions, more test
-code than game code, run automatically on every push and pull request via
+through one shared `EventBus`**, documented as the project's first of 50
+Architecture Decision Records (`docs/architecture/adr-*.md`). 401 scripts,
+~98k lines of game code; 498 test files with 4,995 test cases, run automatically on every push and pull request via
 [GitHub Actions](.github/workflows/tests.yml).
 
 ```

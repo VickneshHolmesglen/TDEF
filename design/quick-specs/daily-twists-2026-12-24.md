@@ -4,7 +4,7 @@ Date: 2026-12-24, finished 2026-12-25. Status: **built**. Extends `daily-challen
 
 ## Why
 
-The Daily Challenge fixed the map and layout but rolled two run modifiers that no system reads, so a daily played exactly like a normal run. Twists give each day its own puzzle: a rule about the monsters and a rule about the defence, and the player builds for that pair.
+The Daily Challenge fixed the map and layout but rolled two run modifiers that no system read at the time (they work since 2027-01-01), so a daily played exactly like a normal run. Twists give each day its own puzzle: a rule about the monsters and a rule about the defence, and the player builds for that pair.
 
 ## Rules
 

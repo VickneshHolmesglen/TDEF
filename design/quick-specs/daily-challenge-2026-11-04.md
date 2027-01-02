@@ -6,7 +6,7 @@ Date: 2026-11-04. Status: **built** (overnight autonomy pass). Source idea: the 
 
 - **One setup per UTC calendar day**, rolled by `DailyChallenge.roll(date, unlocked maps)`:
   - the map, from the maps the player can launch (sorted, so the pick is stable);
-  - two twists, one for the monsters and one for the defence (`daily-twists-2026-12-24.md`; until 2026-12-24 this rolled the two run modifiers, which have no effect in the game);
+  - two twists, one for the monsters and one for the defence (`daily-twists-2026-12-24.md`; until 2026-12-24 this rolled the two run modifiers, which had no effect then; they work since 2027-01-01, but the Daily Challenge still uses the twists);
   - the tier: the best tier the player has cleared on that map (Normal if none), so the daily sits at their proven level, changed by the twists.
 - **Same board all day.** The date seeds `MapGenerator.generate`, so every attempt that day, retries included, plays the same layout. Normal runs stay fresh per launch.
 - **Changing the setup ends the daily.** Pressing a tier or modifier after choosing the daily makes it a normal run (`set_difficulty_tier` / `set_run_modifier` clear the daily flag). Retrying a defeated daily keeps it.

@@ -56,7 +56,7 @@ The HUD is always present during an active mission regardless of phase. It canno
 |---|---|---|
 | Pause Menu overlay | Player presses Pause (any phase) | HUD remains mounted beneath; resumes on unpause |
 | MISSION_COMPLETE screen | Final wave cleared (`mission_phase_changed → MISSION_COMPLETE`) | One-way — player cannot return to the HUD without relaunching |
-| DEFEAT screen | Hero HP reaches 0 (`hero_died` → `mission_phase_changed → DEFEAT`) | One-way; Sanctuary state fully preserved |
+| DEFEAT screen | Hero HP reaches 0 (`hero_died`), or, since 2027-01-01, the gate's strength reaches 0 (`gate_lost`); both → `mission_phase_changed → DEFEAT` | One-way; Sanctuary state fully preserved |
 
 ---
 
@@ -151,6 +151,7 @@ The HUD is always present during an active mission regardless of phase. It canno
 | Skill buttons (×4) | Cooldown icon buttons | Skill icon + cooldown fill; dims when on cooldown | Yes — activate skill | Pattern 12 (Skill Cooldown Button) |
 | Ultimate button | Cooldown icon button | Larger than skills; "READY" overlay when off cooldown | Yes — activate ultimate | Pattern 12 (Skill Cooldown Button — Ultimate variant) |
 | Breach counter | Data display | Breach count; scale-pops on increment | No | Pattern 5 (Resource Counter) |
+| Gate strength line (`EndlessGateLine`, every mission since 2027-01-01) | Data display | "Gate: 25/25" with a bar that flashes on a loss; shows the caravan in escort missions; two-gate missions show one line per gate (`GateLines`) instead | No | — |
 
 #### Zone E — Build Panel
 
@@ -249,6 +250,7 @@ The diamond outline (vs. PC-2's full-square outline), the cross-hatch (vs. PC-2'
 | **DEFEAT** | `mission_phase_changed → DEFEAT` | Hero death VFX fires; HUD fades out; defeat screen overlays |
 | **Low HP variant** | Hero HP < 20% | Screen-edge vignette activates; HP bar pulses red; no layout change |
 | **Breach event** | `monster_breached` | Screen-edge flash (goal-side for STANDARD/ELITE; all-edge ring for BOSS tier); breach counter scale-pops |
+| **Gate weak** | `endless_gate_changed`, first time the gate is close to falling | Callout "The Gate Is Failing!", once; the gatehouse on the map is cracked by then |
 | **Paused** | Pause input (any phase) | Pause menu overlays; HUD dims to ~40% opacity beneath |
 | **Empty state — no tower selected** | SCOUT/INTERMISSION with no tower selected or hovered | Tower Info Panel shows "No tower selected" placeholder; Sell button absent |
 | **Wave stalled** | `wave_stalled` (wave has not progressed for 30s) | HUD warning text "Wave stalled — check spawn area" appears in Zone A alongside the phase indicator; camera nudges toward the spawn cell; no layout shift to other zones |
@@ -264,11 +266,13 @@ Interactions mapped for: **Keyboard/Mouse (primary), Gamepad (partial)**. All in
 | Ready button | Advance phase | Left click | A / South face button | Button depresses; brief flash | `player_ready` signal to Wave Manager; phase advances |
 | Skill button 1–4 | Activate skill | Keys 1 / 2 / 3 / 4 | TBD — defer to first gamepad playtest | Skill icon flashes; cooldown fill begins | Hero activates skill; cooldown timer starts |
 | Ultimate button | Activate ultimate | Key 5 | TBD — defer to first gamepad playtest | "READY" overlay clears; large icon flash | Hero activates ultimate; cooldown timer starts |
-| Tower build list entry | Select tower for placement | Left click | D-pad navigate + A | Entry highlights; placement cursor activates | Grid Placement Cursor enters active mode (Pattern 1) |
+| Tower build list entry | Select tower for placement | Left click, or F1 to F9 for the first nine (see below) | D-pad navigate + A | Entry highlights; placement cursor activates | Grid Placement Cursor enters active mode (Pattern 1) |
 | Placed tower (grid cell) | Inspect tower | Left click on tower / hover | D-pad navigate to cell + A | Tower Info Panel populates with stats | Info panel shows tower name, archetype, stats; Sell button appears in SCOUT/INTERMISSION |
 | Sell button | Remove placed tower | Left click | A / South (while Info Panel focused) | Build points counter flashes +refund; tower plays dissolve animation | Tower removed from grid; `round(cost × 0.4)` build points returned |
 | Any cell (SCOUT/INTERMISSION) | Deselect / cancel placement | Right click or Esc | B / East face button | Cursor returns to free mode; Info Panel clears | Placement cancelled; no state change |
 | Pause | Pause game | Esc or P (remappable) | Start / Menu button | Pause menu overlays; HUD dims to ~40% opacity | Game paused; all timers frozen |
+
+**Tower hotkeys (built 2027-01-01, actions `build_1` to `build_9`):** F1 to F9 press the first nine build tiles in SCOUT and INTERMISSION; each tile shows its key in the top left corner. If the tower is too expensive, the key only shows its stats. 1 to 4 stay the hero's skills. Keys follow the list order, so a new boss tower at the top shifts them; traps and later tiles have no key.
 
 **Gamepad building (built 2027-01-01, `PadBuildCursor`):** in SCOUT and INTERMISSION, A opens a cell cursor and the hero stands still. D-pad or left stick steps it (one cell per tap, repeats while held). A on free ground focuses the build list (the lane: the trap tiles), on a tower its buttons (Target first, so a double press never sells), on a signpost it switches the lane. Picking a tile returns to the map with the ghost; A places. B steps back one level, X undoes, Y starts the wave. An open boon offer is focused first. Mouse or keyboard input, or a wave starting, closes the cursor. Button hints (`PadPrompts`) show at the bottom centre while the gamepad is in use. During a wave A overcharges the ringed tower: the nearest to the hero that is ready, else the nearest still cooling down.
 
