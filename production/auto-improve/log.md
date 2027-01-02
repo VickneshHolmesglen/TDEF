@@ -1719,3 +1719,14 @@ One entry per `game-improver` run, newest last.
 - Real saves: the live runs used the test folder; the real saves and settings match the backup. Driver deleted.
 - Commit: 6266fad5
 - Follow-ups: Roadmap: slice 4 (totems in the Records, an achievement, a bounty). Found: slimelet XP is not simulated.
+
+## 2027-01-03 06:10 done — Broken totems earn a medal and fill a bounty
+- Item: Roadmap, "War totems", slice 4 of 4, which finishes the item. The only open Queue item, Hero respawn, is `needs-user`; the other open "Found" entries are small polish, play-testing or listening.
+- Change: every war totem you break now counts for the whole save. Totem Breaker, a new medal on the Hero tab of the Hall of Deeds, asks for 5, 40 and 150. Down with the Idols, a new bounty, asks for 5 and pays 70 gold and 10 Warlord Iron. The Records tab shows totems broken. Files: achievements.gd, achievement_catalog.tres, bounty_board.gd, bounty_catalog.tres, records_page.gd, event_bus.gd (a comment), strings.csv, four specs.
+- Design calls: a bound pair counts as two once both have fallen, and half a pair counts nothing. A totem that crumbles with the wave does not count. The bounty is offered once The Foothills is open, the first map with totems. The medal sits on the Hero tab because the Battle tab is full; the Hero tab now uses the slimmer cards.
+- Proof: import pass run. No new test cases, 4 extended. Five affected test folders (428 cases): 0 failures. Live and muted in a real window on The Foothills: the hero broke a totem with the repair action, 16 gold came in, and both messages appeared (bounty finished, bronze medal). The Hero tab, the Records tab and the bounty board looked right in the screenshots. No script errors in the final run.
+- Balance: the progression sim with 8 more gold a mission gave the same gear and purchases at every checkpoint.
+- Not checked: the driver set both counters to 4 first, raised the totem itself in wave 1 and placed the hero beside it. Breaking one with a bomb and breaking a bound pair were not tried live with the new counters. Collecting the bounty and the medal was not tried live either; they use the same path as all others. The marks are guesses. Totems broken before this update were not recorded and start at 0.
+- Real saves: the live runs used the test folder; the real saves and settings match the backup. Driver deleted.
+- Commit: b7a2f4e4
+- Follow-ups: Found: for a totem at the top of the map, "Totem broken! +16g" is cut off by the screen edge. The Roadmap is empty again, so the next run picks from Found or researches a new feature.
